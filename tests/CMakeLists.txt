@@ -4,13 +4,13 @@
 
 # Compile-time check of the Squish on-disk structure sizes
 add_library(pbx_squish_layout OBJECT layout_sizes_sq.c)
-target_link_libraries(pbx_squish_layout PRIVATE msgapi)
+target_link_libraries(pbx_squish_layout PRIVATE smapi)
 
 add_executable(smoke_libs smoke_libs.cpp)
 target_link_libraries(smoke_libs PRIVATE pblib)
 
 add_executable(smoke_squish smoke_squish.c)
-target_link_libraries(smoke_squish PRIVATE msgapi)
+target_link_libraries(smoke_squish PRIVATE smapi)
 
 set(PBX_TEST_DIR ${CMAKE_CURRENT_BINARY_DIR}/scratch)
 add_test(NAME prepare COMMAND ${CMAKE_COMMAND} -E rm -rf ${PBX_TEST_DIR})

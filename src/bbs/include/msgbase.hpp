@@ -1,6 +1,6 @@
-// PB-X: MSGAPI 2.00 area handle (msgapi.h has the same typedef)
-struct _msgapi;
-typedef struct _msgapi SQMSG;
+// PB-X: the Squish / *.MSG area handle (see pbx_sqapi.h)
+struct pbx_sq_area;
+typedef struct pbx_sq_area SQMSG;
 
 class Message;
 class MsgBase;

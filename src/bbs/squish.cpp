@@ -3,13 +3,15 @@
 #include <ctype.h>
 #include <string.h>
 #include <stdlib.h>
+#include <limits.h>
 #include <dos.h>
 
-extern "C" {
-#include <msgapi.h>
-}
-
 #include "proboard.hpp"
+
+/* PB-X: Squish and *.MSG go through the Husky project's SMAPI (LGPL)
+   instead of the original MSGAPI 2.00, by way of pbx_sqapi.h, which keeps
+   SMAPI's own headers out of ProBoard's code */
+#include "pbx_sqapi.h"
 
 /*
 #include "cache.hpp"
@@ -160,13 +162,13 @@ struct __sqidx
 bool
 SquishMsgBase::open()
 {
- _minf mi = { 0x200 , 0 };
+ word def_zone = 0;
 
  aka a;
 
- if(a.read(0) >= 0) mi.def_zone = a.zone;
+ if(a.read(0) >= 0) def_zone = a.zone;
 
- if(MsgOpenApi(&mi) < 0)
+ if(pbx_sq_open_api(def_zone) < 0)
    {
     fatalerror("Unable to initialize Squish API");
    }
@@ -189,7 +191,7 @@ SquishMsgBase::close()
     lastareanum = -1;
    }
 
- MsgCloseApi();
+ pbx_sq_close_api();
 
  //squishCache.purge();
 }
@@ -201,7 +203,31 @@ SquishMsgBase::readArea(MsgArea& ma)
    {
     if(lastarea != NULL) MsgCloseArea(lastarea);
 
-    lastarea = MsgOpenArea((byte *)ma.path,MSGAREA_CRIFNEC,(ma.msgBaseType == MSGBASE_SQUISH) ?
+    // PB-X: SMAPI opens its files itself, so the DOS path (C:\PB\...)
+    //       is turned into this system's path here (MSGAPI 2.00 went
+    //       through PB-X's sopen(), which does that)
+    char native[PATH_MAX];
+    pbx_host_path(ma.path, native, sizeof native);
+#ifndef _WIN32
+    if(ma.msgBaseType == MSGBASE_SQUISH)
+      {
+       // resolve the directory; the base name gets .sqd/.sqi from SMAPI
+       char *slash = strrchr(native, '/');
+       if(slash != NULL)
+         {
+          char base[PATH_MAX];
+          strcpy(base, slash + 1);
+          *slash = '\0';
+          pbx_resolve_case(native, sizeof native);
+          strcat(native, "/");
+          strcat(native, base);
+         }
+      }
+     else
+       pbx_resolve_case(native, sizeof native);
+#endif
+
+    lastarea = MsgOpenArea((byte *)native,MSGAREA_CRIFNEC,(ma.msgBaseType == MSGBASE_SQUISH) ?
                                                         MSGTYPE_SQUISH :
                                                         MSGTYPE_SDM);
 
@@ -270,6 +296,18 @@ SquishMsgBase::readMsg(Message &msg,long id)
 
     if(id < 0) msgnum = MsgUidToMsgn(sqarea,-id,UID_PREV);
           else msgnum = MsgUidToMsgn(sqarea, id,UID_NEXT);
+
+    /* PB-X: SMAPI answers UID_NEXT past the last message with the last
+       message, and UID_PREV before the first with the first; MSGAPI 2.00
+       answered 0 (no message).  Keep MSGAPI's answer. */
+    if(msgnum > 0)
+      {
+       UMSGID found = MsgMsgnToUid(sqarea, msgnum);
+
+       if(id < 0 ? (found > UMSGID(-id)) : (found < UMSGID(id))) msgnum = 0;
+      }
+
+    if(msgnum <= 0) return -1;
 
     if((mh = MsgOpenMsg(sqarea , MOPEN_READ , msgnum)) == NULL) return -1;
 
@@ -453,9 +491,9 @@ SquishMsgBase::appendMsg(Message& msg)
 
  MsgWriteMsg(mh,0,&xmsg,(byte *)(char *)text,text.len()+1,bytecount,control_text.len() + 1,(byte *)(char *)control_text);
 
- msg.num = mh->sq->high_msg;
-
  MsgCloseMsg(mh);
+
+ msg.num = MsgGetHighMsg(sqarea);     // PB-X: was mh->sq->high_msg (MSGAPI internals)
 
  msg.id  = MsgMsgnToUid(sqarea,msg.num);
 

@@ -1,11 +1,10 @@
 /*
- * Smoke test for the Squish MSGAPI: create a Squish area and a *.MSG
+ * Smoke test for the Squish MSGAPI (Husky SMAPI): create a Squish area and a *.MSG
  * area, write a message to each, close, reopen and read it back.
  * Usage: smoke_squish <empty-scratch-directory>
  */
 #include <stdio.h>
 #include <string.h>
-#include "prog.h"
 #include "msgapi.h"
 
 static int failures = 0;
@@ -18,7 +17,7 @@ static void test_area(const char *path, word type, const char *label)
     static char text[] = "Hello from PB-X.\r\nThis message was written by the ported MSGAPI.\r\n";
     XMSG   msg, back;
     char   buf[4096];   /* *.MSG reads need room for the kludge lines */
-    SQMSG *area;
+    MSGA *area;
     MSGH  *mh;
     dword  len = (dword)strlen(text);
 
@@ -44,6 +43,7 @@ static void test_area(const char *path, word type, const char *label)
         CHECK(MsgWriteMsg(mh, FALSE, &msg, (byte *)text, len, len, 0L, NULL) == 0);
         CHECK(MsgCloseMsg(mh) == 0);
     }
+    printf("     num_msg %lu high %lu\n", (unsigned long)MsgNumMsg(area), (unsigned long)MsgHighMsg(area));
     CHECK(MsgNumMsg(area) == 1);
     CHECK(MsgCloseArea(area) == 0);
 
@@ -84,14 +84,18 @@ int main(int argc, char **argv)
     snprintf(path, sizeof path, "%s/TESTSQ", argv[1]);
     test_area(path, MSGTYPE_SQUISH, "Squish");
 
-    /* Area names are case-insensitive, as on DOS/Windows */
+    /* Area names are case-insensitive on Windows.  SMAPI opens files
+       itself, so on Linux PB-X only folds the case of the directory
+       (squish.cpp); the base's own file names must match. */
+#ifdef _WIN32
     {
-        SQMSG *area;
+        MSGA *area;
         snprintf(path, sizeof path, "%s/testsq", argv[1]);
         area = MsgOpenArea((byte *)path, MSGAREA_NORMAL, MSGTYPE_SQUISH);
         CHECK(area != NULL && MsgNumMsg(area) == 1);
         if (area) MsgCloseArea(area);
     }
+#endif
 
     snprintf(path, sizeof path, "%s/netmail", argv[1]);
     test_area(path, MSGTYPE_SDM, "*.MSG");

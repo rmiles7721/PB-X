@@ -51,6 +51,7 @@ static PexHost *currentHost = nullptr;
 
 /* PexBBS for a PEX the BBS itself starts (no PEX running yet): the
    caller's connection is ProBoard's, so this only supplies the rest */
+
 class SessionBBS : public PexBBS
 {
 public:
@@ -68,6 +69,15 @@ public:
       pbx_resolve_case(buf, sizeof buf);
 #endif
       return buf;
+   }
+   /* MenuFunction(): ProBoard's own menu functions, as LOADPEX did */
+   void menuFunction(int func, const std::string& data) override
+   {
+      if(func < 0 || func >= num_menufunctions || !menufunctions[func]) return;
+      std::vector<char> buf(data.begin(), data.end());
+      buf.resize(std::max<size_t>(buf.size() + 1, 256), '\0');
+      (*menufunctions[func])(buf.data());
+      io.flush();
    }
    bool readUser(long recno, uint8_t *rec) override
    {
@@ -150,8 +160,11 @@ PexHost::runChild(const char *pexFile, int argc, char *argv[])
    inner.unload();
    currentHost = outer;
 
-   /* what the inner PEX did to CurUser is ProBoard's user now */
+   /* what the inner PEX did to CurUser is ProBoard's user now, and a
+      SetUser() picks ProBoard's user record (_LOGIN.PEX logs callers in
+      that way) */
    memcpy(static_cast<_User *>(&::user), inner.user, sizeof inner.user);
+   ::user_recnr = int(inner.userRecNr);
 
    if(trace) fprintf(stderr, "[pex] %s returned %d%s%s\n", pexFile, r,
                      inner.error().empty() ? "" : ": ", inner.error().c_str());

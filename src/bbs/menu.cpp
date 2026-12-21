@@ -359,6 +359,10 @@ void (*menufunctions[])(char *) =
      (void (*)(char *)) select_filegroup  // function 76 -> Select file area group
     };
 
+// PB-X: the table size, for callers outside menus (PEX MenuFunction)
+int num_menufunctions = int(sizeof menufunctions / sizeof menufunctions[0]);
+
+
 static void _near
 execute_function(MenuItem *item)
 {

@@ -1,7 +1,7 @@
 # Ported ProBoard 2.22 BBS sources (originals at the repository root).
 # Everything but the DOS-only parts (SHELL, LOADPEX, REGIS, proboard.cpp main).
 add_library(pbbs STATIC
-  hudson.cpp jam.cpp squish.cpp msgbase.cpp msg.cpp msgarea.cpp mark.cpp postmsg.cpp
+  hudson.cpp jam.cpp squish.cpp pbx_sqapi.c msgbase.cpp msg.cpp msgarea.cpp mark.cpp postmsg.cpp
   aka.cpp msgexprt.cpp msgfind.cpp wordwrap.cpp msgdel.cpp
   io.cpp language.cpp misc.cpp showmsg.cpp readmsg.cpp qscanmsg.cpp msged.cpp
   replymsg.cpp writemsg.cpp forward.cpp msgmove.cpp showans.cpp stacking.cpp
@@ -16,7 +16,7 @@ add_library(pbbs STATIC
   modem.cpp protocol.cpp
   session.cpp fossil.cpp tswin.cpp pbx_glue.cpp pbxmain.cpp)
 target_include_directories(pbbs PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(pbbs PUBLIC pb2 msgapi tslib)
+target_link_libraries(pbbs PUBLIC pb2 tslib PRIVATE smapi)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   target_compile_options(pbbs PRIVATE -fno-strict-aliasing -Wno-write-strings)
 endif()

@@ -536,6 +536,7 @@ void shell              (char * = NULL),    combined_clear     (char * = NULL),
 int  run_sdkfile        (char * = NULL);
 char showansascrip      (char *);
 extern void (*menufunctions[])(char *);
+extern int num_menufunctions;                 // PB-X
 
 void  parse_date(Date& d,char *s,int format);
 void  multilinechat(int);

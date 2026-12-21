@@ -466,6 +466,14 @@ int parse_data( char   *s,
                 String *param )
 {
      int i;   // PB-X: was declared in for()
+
+     // PB-X: menu functions called directly (mailcheck() etc.) pass NULL;
+     //       in DOS that read the interrupt table at 0000:0000
+     if ( s == NULL )
+     {
+          return 0;
+     }
+
      for(i = 0;  ;  i++ )
      {
           int inquote = 0;

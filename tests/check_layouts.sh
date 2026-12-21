@@ -8,7 +8,7 @@ set -e
 cd "$(dirname "$0")/.."
 OUT=${TMPDIR:-/tmp}/pbx-layouts
 mkdir -p "$OUT"
-INC="-Isrc/compat -Isrc/lib/tslib -Isrc/lib/pblib -Isrc/lib/msgapi/include"
+INC="-Isrc/compat -Isrc/lib/tslib -Isrc/lib/pblib -Isrc/lib/huskylib -Isrc/lib/huskylib/huskylib -Isrc/lib/smapi/smapi"
 
 build() { # target c++ c extra-flags
     $2 -std=c++17 $INC $4 -c tests/layout_sizes.cpp    -o "$OUT/$1.o"
