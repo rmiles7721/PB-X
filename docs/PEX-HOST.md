@@ -39,28 +39,30 @@ loads the PEX (`LOADPEX.CPP`, 229 entries): the C runtime (`fopen`,
   `Config` (a `CONFIG`), `Limits` ... These must be real memory inside
   the emulated 1 MB, in the exact 2.x layout - see `src/pb2/pb2_sdk.h`.
 
-## Status (21 Dec 2026)
+## Status (21 Dec 2026, later)
 
 | Step | Piece | Status |
 |------|-------|--------|
 | 1 | 2.x records (`src/pb2/pb2_sdk.h`) | **done** - sizes checked against Open Watcom 16-bit and real 2.30 files |
 | 2 | 2.x TSLIB names and 3-byte Date/Time (`src/pb2/tslib.hpp`) | **done** |
-| 3 | x86 CPU core (`src/pex/cpu86.*`) | **done** - our own, 8086 + 80186/286 real-mode instructions; no x87 or port I/O. Tested with `tests/cpu86` (Watcom-built DOS programs give output identical to the native build) |
+| 3 | x86 CPU core (`src/pex/cpu86.*`) | **done** - our own, 8086 + 80186/286 real-mode instructions, IN/OUT handed to the host; no x87. Tested with `tests/cpu86` (Watcom-built DOS programs give output identical to the native build) |
 | 4 | PEX loader (`src/pex/pex_loader.*`, `pexinfo`) | **done** - all 22 Shadowscope PEX files load (SDK 2.01-2.15) |
-| 5 | Trap mechanism | **done**, simpler than planned: slot *n* of the function table is set to the far pointer `F000:n`, and the CPU hands any far call into segment F000 to the host |
-| 6 | Function table (`src/pex/pex_host.*`) | **most of it** - C library (stdio, string, ctype, stdlib, time, handles, find_t), console, users, message/file area records, logging. Not yet: message base (`FirstMessage`, `PostMessage`...), tagged files, `GetIniVar`, `int86`/`intdosx`, `bsearch`/`qsort` |
-| 7 | Data table | **done** - CurUser, LoginDate/Time, Limits, Config, NodeNumber, paths ... copied in before `main()` and back after |
-| 8 | Tests | `pexrun` runs a PEX on the console against a ProBoard directory |
+| 5 | Trap mechanism | **done**: slot *n* of the function table is the far pointer `F000:n`; the CPU hands far calls into segment F000 to the host |
+| 6 | Function table (`src/pex/pex_host.*`, `pex_msg.cpp`, `pex_dos.cpp`) | **all but 6** - C library, console, users, areas, logging, `.INI` files, `int86`/`intdos`, and the message base functions, which run ProBoard 2.22's own message code (`src/bbs`). Not yet: `ShowMessage`, `ReadMarkedMessages`, `ListMarkedMessages`, `MsgEd` (they are ProBoard's reader/editor screens and need the 2.22 I/O + language code), tagged files, `bsearch`/`qsort` |
+| 7 | Data table | **done** - CurUser, LoginDate/Time, Limits, Config (normalised as ProBoard's `readconfig()` does), NodeNumber, paths ... |
+| 8 | BIOS / DOS | the services PEX files use: video BIOS (local screen only - output dropped, cursor tracked), keyboard BIOS (sysop's local keyboard), clock, DESQview/Windows time slicing, INT 21h files, directories, find first/next, date/time, memory, IOCTL, exit; colour VGA ports for adapter detection. Anything else stops the PEX with a message naming the service |
+| 9 | Tests | `pexrun` runs a PEX on the console against a ProBoard directory |
 
 ### Results with the Shadowscope PEX files (`pexrun`, against a copy of E:\PB)
 
-Run to completion: ANTIBOT, BIRTHDAY, DOES, FASTLOG, GOODBYE, LOC_PROT,
-NEWS, NODES, ONELINER, PAUSE, QOTD, RUMORS, TOPS (shows the real top
-callers from USERS.BBS), USERLIST (lists real users), _GRAPH, _LC, _LOGIN.
+All 22 run.  Those that wait for more input than the test gave (QWK,
+TEXTSRCH, _FSED, _LOGIN) are ended when the input runs out.
 
-Stop on a missing piece: ENTERZ (`GetIniVar`), TEXTSRCH
-(`UnMarkAllMessages`), CURSORYX (`int86`), QWK (`intdosx`), _FSED (calls
-the BIOS keyboard, `INT 16h`, directly).
+* TOPS and USERLIST show the real users; TEXTSRCH searches the Hudson
+  base and finds and marks the matching message; _FSED (TheEdit 2.10)
+  draws its editor screen and takes typing; QWK shows its menu.
+* CURSORYX stops with its own "No CSI-file defined" - it needs a CSI
+  script on its command line.
 
 ## Calling convention (as found in the PEX stubs)
 

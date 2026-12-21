@@ -25,6 +25,7 @@
 #include "pbx_platform.h"
 #include "dirport.h"
 #include "../pb2/pb2_sdk.h"
+#include "tslib.hpp"   /* get_ini_var */
 
 #ifdef ERROR            /* <windows.h> */
 #  undef ERROR
@@ -85,10 +86,19 @@ PexHost::PexHost(PexBBS& b) : bbs(b), cpu(mem), heapTop(linear(HEAP_SEG, 0))
    cpu.onHostCall = [this](Cpu&, uint16_t slot) { return hostCall(slot); };
    cpu.onInterrupt = [this](Cpu& c, uint8_t n) -> bool
    {
-      err = "PEX used INT " + std::to_string(n) + "h directly (AX=" +
-            std::to_string(c.r[Cpu::AX]) + "), which PB-X does not emulate";
-      return false;
+      DosRegs r;
+      r.ax = c.r[Cpu::AX]; r.bx = c.r[Cpu::BX]; r.cx = c.r[Cpu::CX]; r.dx = c.r[Cpu::DX];
+      r.si = c.r[Cpu::SI]; r.di = c.r[Cpu::DI]; r.ds = c.s[Cpu::DS]; r.es = c.s[Cpu::ES];
+      r.cf = c.flag(Cpu::CF); r.zf = c.flag(Cpu::ZF);
+      if(!interrupt(n, r)) return false;
+      c.r[Cpu::AX] = r.ax; c.r[Cpu::BX] = r.bx; c.r[Cpu::CX] = r.cx; c.r[Cpu::DX] = r.dx;
+      c.r[Cpu::SI] = r.si; c.r[Cpu::DI] = r.di; c.s[Cpu::DS] = r.ds; c.s[Cpu::ES] = r.es;
+      c.setFlag(Cpu::CF, r.cf); c.setFlag(Cpu::ZF, r.zf);
+      if(exited) c.stop();
+      return true;
    };
+   cpu.onPortIn  = [this](uint16_t p) { return portIn(p); };
+   cpu.onPortOut = [this](uint16_t p, uint8_t v) { portOut(p, v); };
    files.resize(MAX_FILES, nullptr);
 }
 
@@ -233,6 +243,8 @@ PexHost::run(const std::vector<std::string>& args)
    err.clear();
 
    syncIn();
+   startSession();
+   exited = false;
 
    cpu.s[Cpu::SS] = STACK_SEG;
    cpu.r[Cpu::SP] = 0xFFF0;
@@ -257,7 +269,7 @@ PexHost::run(const std::vector<std::string>& args)
    cpu.push(uint16_t(argc));
 
    bool ok = callFar(pexInfo.entry);
-   int result = int(int16_t(cpu.r[Cpu::AX]));
+   int result = exited ? exitCode : int(int16_t(cpu.r[Cpu::AX]));
    cpu.r[Cpu::SP] = uint16_t(cpu.r[Cpu::SP] + 6);
 
    syncOut();
@@ -415,6 +427,27 @@ std::string
 PexHost::hostPath(FarPtr dosPath)
 {
    return bbs.mapPath(readStr(dosPath, 260));
+}
+
+std::string
+PexHost::hostPathStr(const std::string& dosPath)
+{
+   return bbs.mapPath(dosPath);
+}
+
+/* struct find_t / DOS DTA: 21 reserved bytes, attrib, time, date,
+   size, name[13] */
+void
+PexHost::putFindData(uint32_t a, const struct pbx_dirent& ff)
+{
+   mem.setb(a + 21, uint8_t(ff.attr));
+   mem.setw(a + 22, uint16_t((ff.hour << 11) | (ff.minute << 5) | (ff.second / 2)));
+   mem.setw(a + 24, uint16_t(((ff.year - 1980) << 9) | (ff.month << 5) | ff.day));
+   mem.setw(a + 26, uint16_t(ff.size)); mem.setw(a + 28, uint16_t(uint32_t(ff.size) >> 16));
+   std::string nm = ff.name;
+   for(char& c : nm) c = char(toupper((unsigned char)c));
+   if(nm.size() > 12) nm.resize(12);
+   for(size_t i = 0; i < 13; i++) mem.setb(a + 30 + i, i < nm.size() ? uint8_t(nm[i]) : 0);
 }
 
 /* ------------------------------------------------------------------ */
@@ -586,6 +619,11 @@ PexHost::hostCall(uint16_t slot)
    if(!dispatch(slot))
    {
       if(err.empty()) err = std::string("PEX function ") + fnames[slot] + " failed";
+      return false;
+   }
+   if(bbs.stopRequested())
+   {
+      err = "the BBS ended the PEX (caller gone)";
       return false;
    }
    return true;
@@ -1187,15 +1225,7 @@ PexHost::dispatch(int slot)
       }
       if(r == 0)
       {
-         uint32_t a = lin(ft);
-         mem.setb(a + 21, uint8_t(ff.attr));
-         mem.setw(a + 22, uint16_t((ff.hour << 11) | (ff.minute << 5) | (ff.second / 2)));
-         mem.setw(a + 24, uint16_t(((ff.year - 1980) << 9) | (ff.month << 5) | ff.day));
-         mem.setw(a + 26, uint16_t(ff.size)); mem.setw(a + 28, uint16_t(uint32_t(ff.size) >> 16));
-         std::string nm = ff.name;
-         for(char& c : nm) c = char(toupper((unsigned char)c));
-         if(nm.size() > 12) nm.resize(12);
-         writeStr(FarPtr{uint16_t(ft.off + 30), ft.seg}, nm);
+         putFindData(lin(ft), ff);
       }
       ret16(r ? 18 : 0);   /* ENOFILE-style error code as DOS returns */
       return true;
@@ -1220,7 +1250,30 @@ PexHost::dispatch(int slot)
       return true;
    }
    if(fn == "IO_Carrier")   { ret16(bbs.carrier() ? 1 : 0); return true; }
-   if(fn == "IO_ByteReady") { ret16(0); return true; }
+   if(fn == "IO_ByteReady") { ret16(bbs.byteReady() ? 1 : 0); return true; }
+   if(fn == "IO_ReadByte")  { ret16(uint16_t(bbs.readByte())); return true; }
+   if(fn == "IO_SendBlock")
+   {
+      unsigned n = arg16(4);
+      std::string t(n, '\0');
+      readBytes(argPtr(0), &t[0], n);
+      bbs.out(t);
+      ret16(uint16_t(n));
+      return true;
+   }
+   if(fn == "IO_ReadBlock")
+   {
+      unsigned n = arg16(4), got = 0;
+      while(got < n && bbs.byteReady())
+      {
+         int c = bbs.readByte();
+         if(c < 0) break;
+         mem.setb(lin(argPtr(0)) + got++, uint8_t(c));
+      }
+      ret16(uint16_t(got));
+      return true;
+   }
+   if(fn == "IO_StartBreak" || fn == "IO_StopBreak" || fn == "IO_DTR") return true;
    if(fn == "IO_SendByte")  { bbs.out(std::string(1, char(arg16(0)))); ret16(1); return true; }
    if(fn == "IO_BufEmpty")  { ret16(1); return true; }
    if(fn == "ExternalInput"){ ret16(0); return true; }
@@ -1279,6 +1332,7 @@ PexHost::dispatch(int slot)
       long recno = int32_t(fn == "ReadUser" ? arg32(4) : arg32(0));
       uint8_t rec[1331];
       bool ok = bbs.readUser(recno, rec);
+      if(trace) fprintf(stderr, "[pex]    %s(%ld) -> %s \"%.35s\"\n", fn.c_str(), recno, ok ? "ok" : "failed", ok ? (char *)rec + offsetof(PB2_USER_REC, name) : "");
       if(ok)
       {
          int32_t r = int32_t(recno);
@@ -1303,31 +1357,53 @@ PexHost::dispatch(int slot)
       return true;
    }
 
-   /* ---- BBS: message and file areas (raw records from the system dir) ---- */
-   if(fn == "ReadMsgArea" || fn == "NumMsgAreas" || fn == "ReadFileArea" || fn == "NumFileAreas")
+   /* ---- BBS: file areas (raw records from FILECFG.PRO; FileArea isn't
+      ported yet) ---- */
+   if(fn == "ReadFileArea" || fn == "NumFileAreas")
    {
-      bool msg = fn.find("Msg") != std::string::npos;
-      const char *file = msg ? "MESSAGES.PB" : "FILECFG.PRO";
-      size_t recSize = msg ? sizeof(PB2_MSGAREA) : sizeof(PB2_FILEAREA);
-      FILE *f = fopen(bbs.mapPath(sysPath + file).c_str(), "rb");
-      std::vector<uint8_t> rec(recSize);
+      FILE *f = fopen(bbs.mapPath(sysPath + "FILECFG.PRO").c_str(), "rb");
+      std::vector<uint8_t> rec(sizeof(PB2_FILEAREA));
       int count = 0, high = 0;
       bool found = false;
-      int want = (fn == "ReadMsgArea" || fn == "ReadFileArea") ? int16_t(arg16(0)) : -1;
-
-      while(f && fread(rec.data(), recSize, 1, f) == 1)
+      int want = fn == "ReadFileArea" ? int16_t(arg16(0)) : -1;
+      while(f && fread(rec.data(), rec.size(), 1, f) == 1)
       {
          count++;
-         int num = msg ? int(rec[offsetof(PB2_MSGAREA, areaNum)] | (rec[offsetof(PB2_MSGAREA, areaNum) + 1] << 8)) : count;
-         bool used = rec[msg ? offsetof(PB2_MSGAREA, name) : offsetof(PB2_FILEAREA, name)] != 0;
-         if(used && num > high) high = num;
-         if(num == want && used) { writeBytes(argPtr(2), rec.data(), recSize); found = true; break; }
+         bool used = rec[offsetof(PB2_FILEAREA, name)] != 0;
+         if(used) high = count;
+         if(count == want && used) { writeBytes(argPtr(2), rec.data(), rec.size()); found = true; break; }
       }
       if(f) fclose(f);
+      if(fn == "ReadFileArea") ret16(found ? 0 : uint16_t(-1));
+      else                     ret16(uint16_t(high));
+      return true;
+   }
 
-      if(fn == "ReadMsgArea")       ret16(found ? 1 : 0);
-      else if(fn == "ReadFileArea") ret16(found ? 0 : uint16_t(-1));
-      else                          ret16(uint16_t(high));
+   /* ---- DOS / BIOS calls ---- */
+   if(fn == "int86" || fn == "int86x" || fn == "intdos" || fn == "intdosx")
+   {
+      if(!callInt86(slot)) return false;
+      if(exited) cpu.stop();
+      return true;
+   }
+
+   /* ---- message bases (ported 2.22 code) ---- */
+   if(messageFunction(fn))
+      return err.empty();
+
+   /* ---- .INI files ---- */
+   if(fn == "GetIniVar")
+   {
+      int max = int16_t(arg16(12));
+      char buf[256] = "";
+      bool ok = max > 0 && get_ini_var(readStr(argPtr(0)).c_str(), readStr(argPtr(4)).c_str(), buf, max < 256 ? max : 256);
+      if(max > 0) writeStr(argPtr(8), buf);
+      ret16(ok ? 1 : 0);
+      return true;
+   }
+   if(fn == "SetIniVar")
+   {
+      ret16(set_ini_var(readStr(argPtr(0)).c_str(), readStr(argPtr(4)).c_str(), readStr(argPtr(8)).c_str()) ? 1 : 0);
       return true;
    }
 

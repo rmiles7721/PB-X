@@ -66,6 +66,9 @@ public:
    std::function<bool(Cpu&, uint8_t n)>        onInterrupt;
    /* Called for a far call to hostSeg:offset.  Return false to stop. */
    std::function<bool(Cpu&, uint16_t offset)>  onHostCall;
+   /* IN / OUT.  Without them, port I/O stops the CPU with an error. */
+   std::function<uint8_t(uint16_t port)>              onPortIn;
+   std::function<void(uint16_t port, uint8_t value)>  onPortOut;
 
    /* --- running ------------------------------------------------- */
    enum Status { RUNNING, HALTED, STOPPED, ERROR };

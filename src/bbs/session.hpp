@@ -31,6 +31,7 @@ struct PbxFatal : std::runtime_error { explicit PbxFatal(const char *s) : std::r
 extern PbxConsole *pbx_session_console;
 
 void pbx_session_start(const char *sysPath);
+void pbx_normalize_config();   /* trailing '\' on paths etc., as 2.22 readconfig() */
 void pbx_session_end();
 
 #endif

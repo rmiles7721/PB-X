@@ -775,9 +775,25 @@ Cpu::step()
          fail("floating-point (x87) instruction");
          return;
 
+      /* port I/O: handed to the host (onPortIn / onPortOut) */
+      case 0xE4: case 0xE5: case 0xEC: case 0xED:
+      {
+         uint16_t port = (op & 8) ? r[DX] : fetchb();
+         if(!onPortIn) { fail("port I/O instruction"); return; }
+         if(op & 1) r[AX] = uint16_t(onPortIn(port) | (onPortIn(uint16_t(port + 1)) << 8));
+         else       setr8(0, onPortIn(port));
+         return;
+      }
+      case 0xE6: case 0xE7: case 0xEE: case 0xEF:
+      {
+         uint16_t port = (op & 8) ? r[DX] : fetchb();
+         if(!onPortOut) { fail("port I/O instruction"); return; }
+         onPortOut(port, uint8_t(r[AX]));
+         if(op & 1) onPortOut(uint16_t(port + 1), uint8_t(r[AX] >> 8));
+         return;
+      }
       case 0x6C: case 0x6D: case 0x6E: case 0x6F:
-      case 0xE4: case 0xE5: case 0xE6: case 0xE7: case 0xEC: case 0xED: case 0xEE: case 0xEF:
-         fail("port I/O instruction");
+         fail("string port I/O instruction (INS/OUTS)");
          return;
    }
 

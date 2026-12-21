@@ -11,13 +11,18 @@
  *   -n N      node number, default 1
  *   -t        trace: print each function call the PEX makes
  *
- * DOS paths the PEX uses are mapped into DIR: "C:\PB\NODES.TXT" (with
- * -s C:\PB\) becomes DIR/NODES.TXT, and any other "C:\X" becomes
- * DIR/../X.  Nothing outside DIR's parent is touched.
+ *   -m X=DIR  map DOS drive X: to DIR (may be repeated)
+ *
+ * DOS paths (in CONFIG.PRO, MESSAGES.PB, and those the PEX uses) go
+ * through PB-X's drive mapping.  By default the drive of -s is mapped so
+ * that -s lands on -d: with -d E:\PB and -s C:\PB\, drive C: becomes
+ * E:\, so "C:\PB\MSGBASE\USERS.BBS" is E:\PB\MSGBASE\USERS.BBS and nothing
+ * on the real C: drive is ever touched.  pexrun works in DIR, as
+ * ProBoard works in its own directory.
  */
 #include <cstdio>
+#include <cctype>
 #include <cstring>
-#include <iostream>
 #include <string>
 #include <vector>
 
@@ -29,6 +34,13 @@
 
 #ifdef _WIN32
 #  include <windows.h>
+#  include <direct.h>
+#  include <conio.h>
+#  include <io.h>
+#  define chdir _chdir
+#else
+#  include <unistd.h>
+#  include <poll.h>
 #endif
 
 using namespace pex;
@@ -61,20 +73,72 @@ public:
    void gotoXY(int x, int y) override { printf("\x1b[%d;%dH", y, x); }
    void clrEol() override             { printf("\x1b[K"); }
 
-   char waitKey() override
+   /* Keys come from stdin, read unbuffered so a PEX can poll for a key
+      without waiting.  When stdin runs out the "caller" has gone: a PEX
+      that then *waits* for a key is ended, so it can't loop forever. */
+   bool inputEnded = false;
+
+   bool available()        /* a key can be read without waiting */
    {
       fflush(stdout);
-      int c = getchar();
-      if(c == '\n') c = '\r';
-      return c == EOF ? 0 : char(c);
+#ifdef _WIN32
+      HANDLE h = GetStdHandle(STD_INPUT_HANDLE);
+      DWORD n = 0;
+      if(GetFileType(h) == FILE_TYPE_CHAR) return _kbhit() != 0;
+      if(GetFileType(h) == FILE_TYPE_PIPE) return PeekNamedPipe(h, NULL, 0, NULL, &n, NULL) ? n > 0 : true;
+      return true;                                   /* a file: never blocks */
+#else
+      struct pollfd p = { 0, POLLIN, 0 };
+      return poll(&p, 1, 0) > 0;
+#endif
    }
+
+   int key()                /* wait for a key; 0 when input has ended */
+   {
+      fflush(stdout);
+      if(inputEnded) return 0;
+#ifdef _WIN32
+      if(GetFileType(GetStdHandle(STD_INPUT_HANDLE)) == FILE_TYPE_CHAR)
+      {
+         int c = _getch();
+         return c == '\n' ? '\r' : c;
+      }
+#endif
+      unsigned char c;
+      if(::read(0, &c, 1) != 1) { inputEnded = true; return 0; }
+      if(c == '\n') c = '\r';
+      return c;
+   }
+
+   /* input ended while the PEX was only polling: give it some polls to
+      finish what it was doing, then end it */
+   bool stopRequested() override { return inputEnded || (eofSeen && polls > 2000); }
+   bool carrier() override       { return !inputEnded; }
+
+   char waitKey() override  { return char(key()); }
+   char peekChar() override
+   {
+      if(eofSeen) { polls++; return 0; }
+      if(inputEnded || !available()) return 0;
+      int c = key();
+      if(c == 0 && inputEnded) { inputEnded = false; eofSeen = true; }  /* end of input while polling: just "no key" */
+      return char(c);
+   }
+   bool eofSeen = false;
+   long polls = 0;
 
    std::string input(int maxLen, int) override
    {
-      fflush(stdout);
       std::string s;
-      std::getline(std::cin, s);
-      if(int(s.size()) > maxLen) s.resize(maxLen);
+      for(;;)
+      {
+         int c = key();
+         if(c == 0 && inputEnded) break;
+         if(c == '\r') break;
+         if(c == 8) { if(!s.empty()) { s.pop_back(); out("\b \b"); } continue; }
+         if(int(s.size()) < maxLen) { s += char(c); out(std::string(1, char(c))); }   /* echo, like ProBoard */
+      }
+      out("\r\n");
       return s;
    }
 
@@ -88,30 +152,24 @@ public:
       fprintf(stderr, "[menu function %d \"%s\"]\n", func, data.c_str());
    }
 
+   /* Paths go through the PB-X drive mapping (set up in main), exactly
+      like the ported ProBoard code's own file access */
    std::string mapPath(const std::string& dosPath) override
    {
-      std::string p = dosPath;
-      std::string root = upper(sysDos);
-      std::string host;
-
-      if(upper(p).compare(0, root.size(), root) == 0)
-         host = sysDir + "/" + p.substr(root.size());
-      else if(p.size() >= 3 && p[1] == ':' && (p[2] == '\\' || p[2] == '/'))
-         host = sysDir + "/../" + p.substr(3);
-      else if(!p.empty() && (p[0] == '\\' || p[0] == '/'))
-         host = sysDir + "/../" + p.substr(1);
-      else
-         host = sysDir + "/" + p;
-
-      for(char& c : host) if(c == '\\') c = '/';
-
       char buf[4096];
-      snprintf(buf, sizeof buf, "%s", host.c_str());
+      pbx_host_path(dosPath.c_str(), buf, sizeof buf);
 #ifndef _WIN32
       pbx_resolve_case(buf, sizeof buf);
 #endif
       return buf;
    }
+
+   bool byteReady() override
+   {
+      if(eofSeen) { polls++; return false; }
+      return !inputEnded && available();
+   }
+   int  readByte() override  { int c = key(); return inputEnded ? -1 : c; }
 
    bool readUser(long recno, uint8_t *rec) override
    {
@@ -134,6 +192,7 @@ main(int argc, char **argv)
    int  node = 1;
    int  i = 1;
    bool trace = false;
+   bool mapped[26] = { false };
 
    for(; i < argc && argv[i][0] == '-' && argv[i][1]; i++)
    {
@@ -143,6 +202,12 @@ main(int argc, char **argv)
       else if(o == "-u" && i + 1 < argc) userRec = atol(argv[++i]);
       else if(o == "-n" && i + 1 < argc) node = atoi(argv[++i]);
       else if(o == "-t")                 trace = true;
+      else if(o == "-m" && i + 1 < argc && argv[i + 1][0] && argv[i + 1][1] == '=')
+      {
+         pbx_map_drive(argv[i + 1][0], argv[i + 1] + 2);
+         mapped[toupper((unsigned char)argv[i + 1][0]) - 'A'] = true;
+         i++;
+      }
       else { fprintf(stderr, "pexrun: unknown option %s\n", o.c_str()); return 2; }
    }
    if(i >= argc)
@@ -151,6 +216,61 @@ main(int argc, char **argv)
       return 2;
    }
    if(sysDos.empty() || sysDos.back() != '\\') sysDos += '\\';
+
+   {
+      char full[4096];
+#ifdef _WIN32
+      if(_fullpath(full, sysDir.c_str(), sizeof full)) sysDir = full;
+#else
+      if(realpath(sysDir.c_str(), full)) sysDir = full;
+#endif
+   }
+
+   /* default drive mapping: the drive of -s so that -s lands on -d */
+   if(sysDos.size() >= 2 && sysDos[1] == ':' && isalpha((unsigned char)sysDos[0]) &&
+      !mapped[toupper((unsigned char)sysDos[0]) - 'A'])
+   {
+      std::string dir = sysDir;
+      for(char& c : dir) if(c == '\\') c = '/';
+      while(dir.size() > 1 && dir.back() == '/') dir.pop_back();
+      std::string tail = sysDos.substr(2);                 /* "\PB\" */
+      for(char& c : tail) if(c == '\\') c = '/';
+      while(!tail.empty() && tail.back() == '/') tail.pop_back();   /* "/PB" */
+
+      std::string root;
+      bool match = !tail.empty() && dir.size() > tail.size() &&
+                   upper(dir.substr(dir.size() - tail.size())) == upper(tail);
+      if(match)
+      {
+         root = dir.substr(0, dir.size() - tail.size());
+         if(root.empty() || root.back() == ':') root += "/";
+      }
+      else
+      {
+         fprintf(stderr, "pexrun: %s doesn't end in %s; use -m to map drive %c:\n",
+                 sysDir.c_str(), sysDos.c_str(), sysDos[0]);
+         return 2;
+      }
+      pbx_map_drive(sysDos[0], root.c_str());
+      fprintf(stderr, "pexrun: drive %c: is %s\n", toupper((unsigned char)sysDos[0]), root.c_str());
+   }
+
+   /* the PEX file name is relative to where we were started */
+   std::string pexPath = argv[i];
+   {
+      char full[4096];
+#ifdef _WIN32
+      if(_fullpath(full, pexPath.c_str(), sizeof full)) pexPath = full;
+#else
+      if(realpath(pexPath.c_str(), full)) pexPath = full;
+#endif
+   }
+
+   if(chdir(sysDir.c_str()) != 0)
+   {
+      fprintf(stderr, "pexrun: can't change to %s\n", sysDir.c_str());
+      return 2;
+   }
 
 #ifdef _WIN32
    /* ANSI colours and the CP437 line-drawing characters */
@@ -206,9 +326,9 @@ main(int argc, char **argv)
       host.firstName = n.substr(0, n.find(' '));
    }
 
-   if(!host.load(argv[i]))
+   if(!host.load(pexPath))
    {
-      fprintf(stderr, "pexrun: %s: %s\n", argv[i], host.error().c_str());
+      fprintf(stderr, "pexrun: %s: %s\n", pexPath.c_str(), host.error().c_str());
       return 3;
    }
 

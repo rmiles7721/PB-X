@@ -25,6 +25,8 @@
 
 #include "cpu86.h"
 
+struct pbx_dirent;
+
 namespace pex {
 
 /* What the BBS provides to a running PEX.  Defaults do the least
@@ -46,6 +48,13 @@ public:
    virtual std::string input(int maxLen, int method) = 0;
    virtual bool        ask(bool def)                { return def; }
    virtual bool        carrier()                    { return true; }
+   /* true = end the PEX now (caller gone, input ended ...) */
+   virtual bool        stopRequested()              { return false; }
+   virtual bool        byteReady()                  { return false; }   /* remote input waiting */
+   virtual int         readByte()                   { return -1; }      /* -1 = nothing */
+   /* the sysop's local keyboard (BIOS INT 16h); none by default */
+   virtual bool        localKeyReady()              { return false; }
+   virtual uint16_t    localKey()                   { return 0; }
 
    /* --- session ----------------------------------------------------- */
    virtual void        log(int level, const std::string& text) { (void)level; (void)text; }
@@ -61,6 +70,21 @@ public:
    /* --- user file: 1331-byte ProBoard user records ------------------ */
    virtual bool        readUser(long recno, uint8_t *rec1331)  { (void)recno; (void)rec1331; return false; }
    virtual void        writeUser(const uint8_t *rec1331)       { (void)rec1331; }
+};
+
+/* Registers for INT n emulation (int86/intdos and raw INT instructions) */
+struct DosRegs
+{
+   uint16_t ax = 0, bx = 0, cx = 0, dx = 0, si = 0, di = 0;
+   uint16_t ds = 0, es = 0;
+   bool     cf = false, zf = false;
+   uint8_t  al() const { return uint8_t(ax); }
+   uint8_t  ah() const { return uint8_t(ax >> 8); }
+   uint8_t  bl() const { return uint8_t(bx); }
+   uint8_t  dl() const { return uint8_t(dx); }
+   uint8_t  dh() const { return uint8_t(dx >> 8); }
+   void     setAL(uint8_t v) { ax = uint16_t((ax & 0xFF00) | v); }
+   void     setAH(uint8_t v) { ax = uint16_t((ax & 0x00FF) | (v << 8)); }
 };
 
 class PexHost
@@ -132,6 +156,13 @@ private:
    std::map<uint32_t, uint32_t> blocks; /* linear address -> size        */
    uint32_t heapTop;
 
+   /* DOS emulation state */
+   FarPtr   dta;                       /* INT 21h/1Ah                   */
+   int      curX = 1, curY = 1;        /* BIOS cursor (1-based)         */
+   uint32_t vectors[256] = {0};        /* INT 21h/25h, 35h              */
+   int      exitCode = 0;
+   bool     exited = false;
+
    /* misc state */
    uint32_t strtokNext = 0;
    int      formIndex  = 0;
@@ -145,6 +176,21 @@ private:
    bool     hostCall(uint16_t slot);
    bool     dispatch(int slot);
    bool     unimplemented(int slot);
+
+   /* pex_dos.cpp: BIOS/DOS services for int86(), intdos() and INT n */
+   bool     interrupt(uint8_t n, DosRegs& r);
+   bool     int21(DosRegs& r);
+   bool     dosFind(DosRegs& r, bool first);
+   bool     callInt86(int slot);       /* int86, int86x, intdos, intdosx */
+   uint8_t  portIn(uint16_t port);     /* IN / OUT: a colour VGA's ports */
+   void     portOut(uint16_t port, uint8_t v);
+   uint8_t  crtcIndex = 0, crtc[32] = {0}, attrToggle = 0;
+
+   /* pex_msg.cpp: message base functions (ported 2.22 code) */
+   bool     messageFunction(const std::string& fn);
+   void     startSession();            /* 2.22 globals, message bases   */
+   void     toSession();               /* CurUser/Config -> 2.22 globals */
+   void     fromSession();
 
    /* argument access: args start after the stub return (4 bytes) and
       the dummy 'long' ProBoard puts first (4 bytes) */
@@ -178,6 +224,8 @@ private:
    FILE    *getFile(FarPtr p) const;
    int      fileIndex(FarPtr p) const;
    std::string hostPath(FarPtr dosPath);
+   std::string hostPathStr(const std::string& dosPath);
+   void        putFindData(uint32_t a, const struct pbx_dirent& ff);
 
    /* struct tm */
    void     putTm(FarPtr dst, const struct tm& t);

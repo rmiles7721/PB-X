@@ -78,6 +78,32 @@ PbxConsole *pbx_session_console = NULL;
 
 static bool msgbasesOpen = false;
 
+/* What 2.22 readconfig() does to CONFIG.PRO after reading it (the
+   language overrides and the first-use date stamp aside) */
+void
+pbx_normalize_config()
+{
+   if(!cfg.defaultLanguage[0])
+      strcpy(cfg.defaultLanguage, "ENGLISH");
+
+   append_backspace(cfg.txtpath);
+   append_backspace(cfg.RIPpath);
+   append_backspace(cfg.iconspath);
+   append_backspace(cfg.mnupath);
+   append_backspace(cfg.msgpath);
+   append_backspace(cfg.uploadpath);
+   append_backspace(cfg.pexpath);
+   append_backspace(cfg.pvtuploadpath);
+   append_backspace(cfg.nodelistdir);
+
+   if(cfg.pwdchar == '\0') cfg.pwdchar = '#';
+
+   if(cfg.numnodes > 1) cfg.multiline = TRUE;
+
+   if(cfg.IObuffersize < 1 || cfg.IObuffersize > 9999)
+      cfg.IObuffersize = 1;
+}
+
 void
 pbx_session_start(const char *sysPath)
 {
@@ -90,7 +116,14 @@ pbx_session_start(const char *sysPath)
    FN_MSGAREAS_PRO(syspath, "MESSAGES.PB" );
    FN_PVTFILES_PB (syspath, "PVTFILES.PB" );
 
+   pbx_normalize_config();
    _User::setDir(cfg.msgpath);
+   if(pbx_session_console)
+   {
+      char s[200];
+      snprintf(s, sizeof s, "PB-X session: system %s, message base %s", syspath, cfg.msgpath);
+      pbx_session_console->log(5, s);
+   }
 
    if(!msgbasesOpen)
    {
