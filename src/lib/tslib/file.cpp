@@ -702,7 +702,10 @@ QFile::operator<<(char c)
 QFile&
 QFile::operator<<(int i)
 {
-   write(&i,sizeof(i));
+   // PB-X: data files store int as 16 bits (DOS size), which is also what
+   // operator>>(int&) reads.  This used to write sizeof(int) = 4 bytes.
+   int16_t v = int16_t(i);
+   write(&v,2);
 
    return *this;
 }
@@ -718,7 +721,9 @@ QFile::operator<<(WORD w)
 QFile&
 QFile::operator<<(long l)
 {
-   write(&l,sizeof(l));
+   // PB-X: long is stored as 32 bits (it is 64 bits on 64-bit Linux)
+   int32_t v = int32_t(l);
+   write(&v,4);
 
    return *this;
 }
@@ -750,7 +755,11 @@ QFile::operator>>(char& c)
 QFile&
 QFile::operator>>(int& i)
 {
-   read(&i,2);
+   // PB-X: read the 16-bit value into the whole int (sign-extended); this
+   // used to fill only the low 2 bytes and leave the rest uninitialized
+   int16_t v = 0;
+   read(&v,2);
+   i = v;
 
    return *this;
 }
@@ -766,7 +775,9 @@ QFile::operator>>(WORD& i)
 QFile&
 QFile::operator>>(long& i)
 {
-   read(&i,4);
+   int32_t v = 0;     // PB-X: fill the whole long, which may be 64 bits
+   read(&v,4);
+   i = v;
 
    return *this;
 }

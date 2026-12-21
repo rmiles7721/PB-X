@@ -1,0 +1,703 @@
+/*
+ * pb_lib.cpp - ProBoard 2.x library functions (PB-X compatibility layer)
+ *
+ * The ProBoard 2.x PB_LIB source was lost; only its header survived (see
+ * docs/recovered/).  The helper classes below follow ProBoard 3.0's
+ * PBLIB, which kept them unchanged.  _User's conversion to and from the
+ * RemoteAccess user files was rebuilt from real ProBoard 2.30 data:
+ *
+ *   - User flags that RemoteAccess has a bit for (ANSI, pause, clear
+ *     screen, hotkeys ...) live in the USERS.BBS attribute bytes; only
+ *     ProBoard-only flags go in USERSPB.BBS uFlags.
+ *   - USERS.BBS strings are Pascal strings, its dates "MM-DD-YY" text.
+ *   - USERSIDX.BBS holds RemoteAccess-style CRCs (see pb2_users.h).
+ *
+ * Writing a user changes only fields whose value changed; everything
+ * ProBoard doesn't use (RemoteAccess-only bits, spare bytes) is kept as
+ * it was in the file.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+
+#include "pb_lib.hpp"
+#include "pb2_users.h"
+
+/* ================================================================== */
+/* AccessFlags: flag A = bit 31 ... flag 6 = bit 0                     */
+/* ================================================================== */
+
+bool AccessFlags::getflag(int n)   { return (v >> (32 - n)) & 1; }
+void AccessFlags::setflag(int n)   { v |=  (uint32_t(1) << (32 - n)); }
+void AccessFlags::clearflag(int n) { v &= ~(uint32_t(1) << (32 - n)); }
+
+void
+AccessFlags::flagstostr(char *str)
+{
+   for(int i = 1; i <= 32; i++)
+      *str++ = getflag(i) ? char(i > 26 ? i - 27 + '1' : i - 1 + 'A') : '-';
+
+   *str = '\0';
+}
+
+/* ================================================================== */
+/* CombinedType: bitmap of message areas 1-1000                        */
+/* ================================================================== */
+
+CombinedType::CombinedType() { memset(bits, 0xFF, sizeof(bits)); }
+
+bool
+CombinedType::connected(int n)
+{
+   if(n < 1 || n > 1000) return false;
+   n--;
+   return (bits[n / 8] >> (n % 8)) & 1;
+}
+
+void CombinedType::connect(int n)    { if(n >= 1 && n <= 1000) { n--; bits[n / 8] |=  uint8_t(1 << (n % 8)); } }
+void CombinedType::disconnect(int n) { if(n >= 1 && n <= 1000) { n--; bits[n / 8] &= uint8_t(~(1 << (n % 8))); } }
+void CombinedType::toggle(int n)     { if(connected(n)) disconnect(n); else connect(n); }
+
+/* ================================================================== */
+/* TimeFrame: 7 days x 48 half-hour periods                            */
+/* ================================================================== */
+
+TimeFrame::TimeFrame() { clear(); }
+
+void TimeFrame::clear()  { memset(periods, 0x00, sizeof(periods)); }
+void TimeFrame::setAll() { memset(periods, 0xFF, sizeof(periods)); }
+
+static int period_of(Time& t) { return (t[0] * 60 + t[1]) / 30; }
+
+bool
+TimeFrame::enabled() const
+{
+   Date d(TODAY);
+   Time t(NOW);
+   return enabled(d, t);
+}
+
+bool TimeFrame::enabled(Time& t) const          { Date d(TODAY); return enabled(d, t); }
+bool TimeFrame::enabled(Date& d, Time& t) const { return enabled(d.weekDay(), t); }
+bool TimeFrame::enabled(int dow, Time& t) const { return enabled(dow, period_of(t)); }
+
+bool
+TimeFrame::enabled(int dow, int period) const
+{
+   return (periods[dow][period / 8] >> (period % 8)) & 1;
+}
+
+void TimeFrame::enable(int dow, Time& t)       { enable(dow, period_of(t)); }
+void TimeFrame::enable(int dow, int period)    { periods[dow][period / 8] |=  uint8_t(1 << (period % 8)); }
+void TimeFrame::disable(int dow, Time& t)      { disable(dow, period_of(t)); }
+void TimeFrame::disable(int dow, int period)   { periods[dow][period / 8] &= uint8_t(~(1 << (period % 8))); }
+
+/* ================================================================== */
+/* _LanguageString: 8-byte header + text + hotkeys in .PBL files       */
+/* ================================================================== */
+
+static char *dupstr(const char *s, size_t n)
+{
+   char *p = new char[n + 1];
+   if(n) memcpy(p, s, n);
+   p[n] = '\0';
+   return p;
+}
+
+_LanguageString::_LanguageString()
+{
+   len = numHotkeys = 0;
+   color = highlight = promptcolor = flags = 0;
+   s = dupstr("", 0);
+   hotkeys = dupstr("", 0);
+}
+
+_LanguageString::_LanguageString(const _LanguageString& o)
+{
+   s = hotkeys = NULL;
+   *this = o;
+}
+
+_LanguageString::_LanguageString(char *str, char *hk, byte c, byte h, byte f, byte pc)
+{
+   len        = uint16_t(strlen(str));
+   numHotkeys = uint16_t(strlen(hk));
+   color = c; highlight = h; flags = f; promptcolor = pc;
+   s       = dupstr(str, len);
+   hotkeys = dupstr(hk, numHotkeys);
+}
+
+_LanguageString::~_LanguageString()
+{
+   delete [] s;
+   delete [] hotkeys;
+}
+
+void
+_LanguageString::operator=(const _LanguageString& o)
+{
+   if(this == &o) return;
+   delete [] s;
+   delete [] hotkeys;
+   len = o.len; numHotkeys = o.numHotkeys;
+   color = o.color; highlight = o.highlight; promptcolor = o.promptcolor; flags = o.flags;
+   s       = dupstr(o.s ? o.s : "", len);
+   hotkeys = dupstr(o.hotkeys ? o.hotkeys : "", numHotkeys);
+}
+
+void
+_LanguageString::clear()
+{
+   delete [] s;
+   delete [] hotkeys;
+   len = numHotkeys = 0;
+   s = dupstr("", 0);
+   hotkeys = dupstr("", 0);
+}
+
+bool
+_LanguageString::read(File& f)
+{
+   uint8_t hdr[8];
+
+   if(f.read(hdr, 8) != 8) return false;
+
+   delete [] s;
+   delete [] hotkeys;
+
+   len         = uint16_t(hdr[0] | (hdr[1] << 8));
+   numHotkeys  = uint16_t(hdr[2] | (hdr[3] << 8));
+   color       = hdr[4];
+   highlight   = hdr[5];
+   promptcolor = hdr[6];
+   flags       = hdr[7];
+
+   s = new char[len + 1];
+   if(len && f.read(s, len) != len) { s[0] = '\0'; return false; }
+   s[len] = '\0';
+
+   hotkeys = new char[numHotkeys + 1];
+   if(numHotkeys && f.read(hotkeys, numHotkeys) != numHotkeys) { hotkeys[0] = '\0'; return false; }
+   hotkeys[numHotkeys] = '\0';
+
+   return true;
+}
+
+bool
+_LanguageString::write(File& f)
+{
+   uint8_t hdr[8] = { uint8_t(len), uint8_t(len >> 8), uint8_t(numHotkeys), uint8_t(numHotkeys >> 8),
+                      color, highlight, promptcolor, flags };
+
+   return f.write(hdr, 8) == 8
+       && (!len        || f.write(s, len) == len)
+       && (!numHotkeys || f.write(hotkeys, numHotkeys) == numHotkeys);
+}
+
+/* ================================================================== */
+/* _User                                                               */
+/* ================================================================== */
+
+String _User::sysDir;
+String _User::lastSearchSpec;
+bool   _User::lastSearchAlias;
+bool   _User::lastSearchExact;
+bool   _User::lastSearchFuzzy;
+long   _User::lastSearchRecord = -1;
+
+/* --- USERS.BBS attribute bits <-> ProBoard user flags --------------- */
+
+struct AttrMap { int byte_no; uint8_t bit; uint32_t uflag; };
+
+static const AttrMap attr_map[] =
+   {
+      { 1, 0x01, UFLAG_DELETED  },
+      { 1, 0x02, UFLAG_CLEAR    },
+      { 1, 0x04, UFLAG_PAUSE    },
+      { 1, 0x08, UFLAG_ANSI     },
+      { 1, 0x10, UFLAG_NOKILL   },
+      { 1, 0x40, UFLAG_FSED     },
+      { 1, 0x80, UFLAG_QUIET    },
+      { 2, 0x01, UFLAG_HOTKEYS  },
+      { 2, 0x02, UFLAG_AVATAR   },
+      { 2, 0x08, UFLAG_HIDDEN   },
+      { 2, 0x10, UFLAG_PAGEPRI  },
+      { 2, 0x40, UFLAG_GUEST    },
+   };
+
+static uint32_t ra_mapped_uflags()
+{
+   uint32_t m = 0;
+   for(const AttrMap& a : attr_map) m |= a.uflag;
+   return m;
+}
+
+/* --- "MM-DD-YY" / "HH:MM" text dates in USERS.BBS ------------------- */
+
+/* 2-digit years: dates that can't be in the future (birth, first and
+   last call) count as 20YY up to this year and 19YY above it.  Expiry
+   dates may be in the future, so they count as 20YY below 80. */
+enum { PAST_DATE, ANY_DATE };
+
+static Date parse_ra_date(const char *pas, int kind)
+{
+   char t[10];
+   int  m, d, y;
+
+   pb2_pas2c(pas, t, 9);
+
+   if(sscanf(t, "%d-%d-%d", &m, &d, &y) != 3 || !m || !d)
+      return Date();                          /* empty date */
+
+   if(y < 100)
+   {
+      int pivot = (kind == PAST_DATE) ? Date(TODAY).year() % 100 : 79;
+      y += (y <= pivot) ? 2000 : 1900;
+   }
+
+   return Date(d, m, y);
+}
+
+static void put_ra_date(char *pas, const Date& dt, int kind)
+{
+   if(parse_ra_date(pas, kind) == dt) return; /* unchanged: keep the stored text */
+
+   char t[12];
+   if(dt.day() == 0)
+      strcpy(t, "00-00-00");
+   else
+      snprintf(t, sizeof t, "%02d-%02d-%02d", dt.month(), dt.day(), dt.year() % 100);
+   pb2_c2pas(t, pas, 9);
+}
+
+static Time parse_ra_time(const char *pas)
+{
+   char t[8];
+   int  h, m;
+
+   pb2_pas2c(pas, t, 6);
+   if(sscanf(t, "%d:%d", &h, &m) != 2) return Time();
+   return Time(h, m, 0);
+}
+
+static void put_ra_time(char *pas, const Time& tm)
+{
+   Time old = parse_ra_time(pas);
+   if(old.hour() == tm.hour() && old.minute() == tm.minute()) return;
+
+   char t[8];
+   snprintf(t, sizeof t, "%02d:%02d", tm.hour(), tm.minute());
+   pb2_c2pas(t, pas, 6);
+}
+
+/* Pascal string fields: rewrite only if the text changed */
+static void put_pas(char *pas, size_t size, const char *s)
+{
+   char old[128];
+   if(strcmp(pb2_pas2c(pas, old, size < sizeof old ? size : sizeof old), s) == 0) return;
+   pb2_c2pas(s, pas, size);
+}
+
+/* RemoteAccess CombinedInfo is a list of 200 area numbers; ProBoard keeps a bitmap */
+static void combined_from_ra(const uint8_t *info, CombinedType& ct)
+{
+   memset(&ct, 0, sizeof ct);
+   for(int i = 0; i < 200; i++)
+   {
+      int area = info[i * 2] | (info[i * 2 + 1] << 8);
+      if(area) ct.connect(area);
+   }
+}
+
+static void combined_to_ra(const CombinedType& ct, uint8_t *info)
+{
+   CombinedType old;
+   combined_from_ra(info, old);
+   if(memcmp(&old, &ct, sizeof ct) == 0) return;   /* unchanged */
+
+   memset(info, 0, 400);
+   int n = 0;
+   CombinedType tmp = ct;
+   for(int area = 1; area <= 1000 && n < 200; area++)
+      if(tmp.connected(area))
+      {
+         info[n * 2]     = uint8_t(area);
+         info[n * 2 + 1] = uint8_t(area >> 8);
+         n++;
+      }
+}
+
+static void copy_date(Date& d, const uint8_t *raw) { memcpy(&d, raw, 3); }
+static void store_date(uint8_t *raw, const Date& d) { memcpy(raw, &d, 3); }
+
+void
+_User::fromRa(RA2_UsersBBS& ra_, RA2_UsersXiBBS&, RA2_UsersPbBBS& pb_)
+{
+   const PB2_RA2_USERS&   ra = reinterpret_cast<const PB2_RA2_USERS&>(ra_);
+   const PB2_RA2_USERSPB& pb = reinterpret_cast<const PB2_RA2_USERSPB&>(pb_);
+   long rec = record;
+
+   memset(this, 0, sizeof(*this));
+   record = int32_t(rec);
+
+   pb2_pas2c(ra.Name,         name,      sizeof name);
+   pb2_pas2c(ra.Handle,       alias,     sizeof alias);
+   pb2_pas2c(ra.Location,     city,      sizeof city);
+   pb2_pas2c(ra.Organisation, company,   sizeof company);
+   pb2_pas2c(ra.Address1,     address1,  sizeof address1);
+   pb2_pas2c(ra.Address2,     address2,  sizeof address2);
+   pb2_pas2c(ra.Address3,     address3,  sizeof address3);
+   pb2_pas2c(ra.Comment,      comment,   sizeof comment);
+   pb2_pas2c(ra.ForwardTo,    forwardTo, sizeof forwardTo);
+   pb2_pas2c(ra.VoicePhone,   voicePhone,sizeof voicePhone);
+   pb2_pas2c(ra.DataPhone,    dataPhone, sizeof dataPhone);
+
+   strncpy(country,  pb.country,  sizeof country  - 1);
+   strncpy(state,    pb.state,    sizeof state    - 1);
+   strncpy(faxPhone, pb.faxPhone, sizeof faxPhone - 1);
+   strncpy(passWord, pb.passWord, sizeof passWord - 1);
+   strncpy(language, pb.language, sizeof language - 1);
+
+   passWordCRC     = ra.PasswordCRC;
+   level           = ra.Security;
+   sex             = ra.Sex;
+   dateFormat      = ra.DateFormat;
+   defaultProtocol = ra.DefaultProtocol;
+   screenWidth     = ra.ScreenWidth;
+   screenLength    = ra.ScreenLength;
+   timeUsed        = ra.Elapsed;
+   timesCalled     = uint32_t(ra.NoCalls);
+   numDownloads    = uint32_t(ra.Downloads);
+   kbDownloaded    = uint32_t(ra.DownloadsK);
+   numUploads      = uint32_t(ra.Uploads);
+   kbUploaded      = uint32_t(ra.UploadsK);
+   msgsPosted      = ra.MsgsPosted;
+   kbToday         = ra.TodayK;
+   credit          = ra.Credit;
+   pending         = ra.Pending;
+   fileArea        = ra.FileArea;
+   msgArea         = ra.MsgArea;
+   fileGroup       = ra.FileGroup;
+   msgGroup        = ra.MsgGroup;
+   highMsgRead     = uint32_t(ra.LastRead);
+   aFlags          = ra.Flags;
+
+   birthDate = parse_ra_date(ra.BirthDate, PAST_DATE);
+   lastDate  = parse_ra_date(ra.LastDate,  PAST_DATE);
+   firstDate = parse_ra_date(ra.FirstDate, PAST_DATE);
+   expDate   = parse_ra_date(ra.SubDate,   ANY_DATE);
+   lastTime  = parse_ra_time(ra.LastTime);
+
+   combined_from_ra(ra.CombinedInfo, combinedBoards);
+
+   /* flags: RemoteAccess attribute bits + ProBoard-only bits */
+   uFlags = pb.uFlags & ~ra_mapped_uflags();
+   for(const AttrMap& a : attr_map)
+      if(((a.byte_no == 1 ? ra.Attribute : ra.Attribute2) & a.bit))
+         uFlags |= a.uflag;
+
+   copy_date(lastPwdChange,     pb.lastPwdChange);
+   copy_date(lastNewFilesCheck, pb.lastNewFilesCheck);
+   copy_date(tbTimePayback,     pb.tbTimePayback);
+   copy_date(tbKbPayback,       pb.tbKbPayback);
+   copy_date(tbLastUsed,        pb.tbLastUsed);
+
+   logLevel          = uint16_t(pb.logLevel);
+   tbTimeBalance     = pb.tbTimeBalance;
+   tbKbBalance       = pb.tbKbBalance;
+   tbTimeWithdrawn   = pb.tbTimeWithdrawn;
+   tbKbWithdrawn     = pb.tbKbWithdrawn;
+   tbTimeDeposited   = pb.tbTimeDeposited;
+   tbKbDeposited     = pb.tbKbDeposited;
+   tbTimeLoaned      = pb.tbTimeLoaned;
+   tbKbLoaned        = pb.tbKbLoaned;
+   expLevel          = pb.expLevel;
+   expFlagsOn        = pb.expFlagsOn;
+   expFlagsOff       = pb.expFlagsOff;
+   memcpy(&mailCheckBoards, pb.mailCheckBoards, sizeof mailCheckBoards);
+   totalTimeUsed     = pb.totalTimeUsed;
+   qwkMaxMsgsPerArea = pb.qwkMaxMsgsPerArea;
+   qwkMaxMsgs        = pb.qwkMaxMsgs;
+   qwkArchiver       = pb.qwkArchiver;
+   ripFont           = pb.ripFont;
+   checkMail         = pb.checkMail;
+   checkNewFiles     = pb.checkNewFiles;
+}
+
+void
+_User::toRa(RA2_UsersBBS& ra_, RA2_UsersXiBBS&, RA2_UsersPbBBS& pb_)
+{
+   PB2_RA2_USERS&   ra = reinterpret_cast<PB2_RA2_USERS&>(ra_);
+   PB2_RA2_USERSPB& pb = reinterpret_cast<PB2_RA2_USERSPB&>(pb_);
+
+   put_pas(ra.Name,         sizeof ra.Name,         name);
+   put_pas(ra.Handle,       sizeof ra.Handle,       alias);
+   put_pas(ra.Location,     sizeof ra.Location,     city);
+   put_pas(ra.Organisation, sizeof ra.Organisation, company);
+   put_pas(ra.Address1,     sizeof ra.Address1,     address1);
+   put_pas(ra.Address2,     sizeof ra.Address2,     address2);
+   put_pas(ra.Address3,     sizeof ra.Address3,     address3);
+   put_pas(ra.Comment,      sizeof ra.Comment,      comment);
+   put_pas(ra.ForwardTo,    sizeof ra.ForwardTo,    forwardTo);
+   put_pas(ra.VoicePhone,   sizeof ra.VoicePhone,   voicePhone);
+   put_pas(ra.DataPhone,    sizeof ra.DataPhone,    dataPhone);
+
+   ra.PasswordCRC     = passWordCRC;
+   ra.Security        = level;
+   ra.Sex             = sex;
+   ra.DateFormat      = dateFormat;
+   ra.DefaultProtocol = defaultProtocol;
+   ra.ScreenWidth     = uint8_t(screenWidth);
+   ra.ScreenLength    = screenLength;
+   ra.Elapsed         = int16_t(timeUsed);
+   ra.NoCalls         = int32_t(timesCalled);
+   ra.Downloads       = int32_t(numDownloads);
+   ra.DownloadsK      = int32_t(kbDownloaded);
+   ra.Uploads         = int32_t(numUploads);
+   ra.UploadsK        = int32_t(kbUploaded);
+   ra.MsgsPosted      = uint16_t(msgsPosted);
+   ra.TodayK          = kbToday;
+   ra.Credit          = credit;
+   ra.Pending         = pending;
+   ra.FileArea        = fileArea;
+   ra.MsgArea         = msgArea;
+   ra.FileGroup       = fileGroup;
+   ra.MsgGroup        = msgGroup;
+   ra.LastRead        = int32_t(highMsgRead);
+   ra.Flags           = aFlags;
+   ra.XIrecord        = record;
+
+   put_ra_date(ra.BirthDate, birthDate, PAST_DATE);
+   put_ra_date(ra.LastDate,  lastDate,  PAST_DATE);
+   put_ra_date(ra.FirstDate, firstDate, PAST_DATE);
+   put_ra_date(ra.SubDate,   expDate,   ANY_DATE);
+   put_ra_time(ra.LastTime,  lastTime);
+
+   combined_to_ra(combinedBoards, ra.CombinedInfo);
+
+   for(const AttrMap& a : attr_map)
+   {
+      uint8_t& b = (a.byte_no == 1) ? ra.Attribute : ra.Attribute2;
+      if(uFlags & a.uflag) b |= a.bit; else b &= uint8_t(~a.bit);
+   }
+
+   strncpy(pb.name, name, sizeof pb.name - 1);
+   pb.name[sizeof pb.name - 1] = '\0';
+   if(strcmp(pb.country,  country))  strncpy(pb.country,  country,  sizeof pb.country);
+   if(strcmp(pb.state,    state))    strncpy(pb.state,    state,    sizeof pb.state);
+   if(strcmp(pb.faxPhone, faxPhone)) strncpy(pb.faxPhone, faxPhone, sizeof pb.faxPhone);
+   if(strcmp(pb.passWord, passWord)) strncpy(pb.passWord, passWord, sizeof pb.passWord);
+   if(strcmp(pb.language, language)) strncpy(pb.language, language, sizeof pb.language);
+
+   store_date(pb.lastPwdChange,     lastPwdChange);
+   store_date(pb.lastNewFilesCheck, lastNewFilesCheck);
+   store_date(pb.tbTimePayback,     tbTimePayback);
+   store_date(pb.tbKbPayback,       tbKbPayback);
+   store_date(pb.tbLastUsed,        tbLastUsed);
+
+   pb.logLevel          = int16_t(logLevel);
+   pb.tbTimeBalance     = tbTimeBalance;
+   pb.tbKbBalance       = tbKbBalance;
+   pb.tbTimeWithdrawn   = tbTimeWithdrawn;
+   pb.tbKbWithdrawn     = tbKbWithdrawn;
+   pb.tbTimeDeposited   = tbTimeDeposited;
+   pb.tbKbDeposited     = tbKbDeposited;
+   pb.tbTimeLoaned      = tbTimeLoaned;
+   pb.tbKbLoaned        = tbKbLoaned;
+   pb.expLevel          = expLevel;
+   pb.expFlagsOn        = expFlagsOn;
+   pb.expFlagsOff       = expFlagsOff;
+   /* ProBoard-only flags go here; flags with a RemoteAccess bit live in
+      USERS.BBS (any such bits already in this field are left alone) */
+   pb.uFlags = (pb.uFlags & ra_mapped_uflags()) | (uFlags & ~ra_mapped_uflags());
+   memcpy(pb.mailCheckBoards, &mailCheckBoards, sizeof pb.mailCheckBoards);
+   pb.totalTimeUsed     = totalTimeUsed;
+   pb.qwkMaxMsgsPerArea = qwkMaxMsgsPerArea;
+   pb.qwkMaxMsgs        = qwkMaxMsgs;
+   pb.qwkArchiver       = qwkArchiver;
+   pb.ripFont           = ripFont;
+   pb.checkMail         = checkMail;
+   pb.checkNewFiles     = checkNewFiles;
+}
+
+_User::_User()
+{
+   memset(this, 0, sizeof(*this));
+}
+
+long
+_User::numUsers()
+{
+   File f;
+
+   if(!f.open(FileName(sysDir, "USERS.BBS")))
+      return 0;
+
+   return f.len() / long(sizeof(RA2_UsersBBS));
+}
+
+/* Read record 'rec' of one of the user files into 'buf' (zero-filled if missing) */
+static bool read_rec(const char *dir, const char *fname, long rec, void *buf, unsigned size)
+{
+   File f;
+
+   memset(buf, 0, size);
+   if(!f.open(FileName(dir, fname)))
+      return false;
+   f.seek(rec * long(size));
+   return f.read(buf, size) == size;
+}
+
+static bool write_rec(const char *dir, const char *fname, long rec, const void *buf, unsigned size)
+{
+   File f;
+
+   if(!f.open(FileName(dir, fname), fmode_rw | fmode_copen))
+      return false;
+   f.seek(rec * long(size));
+   return f.write(buf, size) == size;
+}
+
+bool
+_User::read(long recno)
+{
+   RA2_UsersBBS   ra;
+   RA2_UsersXiBBS xi;
+   RA2_UsersPbBBS pb;
+
+   if(!read_rec(sysDir, "USERS.BBS", recno, &ra, sizeof ra))
+      return false;
+
+   read_rec(sysDir, "USERSXI.BBS", recno, &xi, sizeof xi);
+   read_rec(sysDir, "USERSPB.BBS", recno, &pb, sizeof pb);
+
+   record = int32_t(recno);
+   fromRa(ra, xi, pb);
+   return true;
+}
+
+bool
+_User::write(bool append)
+{
+   if(append)
+      record = int32_t(numUsers());
+
+   /* Start from what is on disk so fields ProBoard doesn't use survive */
+   RA2_UsersBBS   ra;
+   RA2_UsersXiBBS xi;
+   RA2_UsersPbBBS pb;
+
+   read_rec(sysDir, "USERS.BBS",   record, &ra, sizeof ra);
+   read_rec(sysDir, "USERSXI.BBS", record, &xi, sizeof xi);
+   read_rec(sysDir, "USERSPB.BBS", record, &pb, sizeof pb);
+
+   toRa(ra, xi, pb);
+
+   PB2_RA2_USERSIDX idx;
+   idx.NameCRC   = pb2_ra_namecrc(name);
+   idx.HandleCRC = pb2_ra_namecrc(alias);
+
+   return write_rec(sysDir, "USERS.BBS",    record, &ra,  sizeof ra)
+       && write_rec(sysDir, "USERSXI.BBS",  record, &xi,  sizeof xi)
+       && write_rec(sysDir, "USERSPB.BBS",  record, &pb,  sizeof pb)
+       && write_rec(sysDir, "USERSIDX.BBS", record, &idx, sizeof idx);
+}
+
+bool
+_User::search(char *spec, bool exact, bool fuzzy, bool findalias)
+{
+   lastSearchSpec   = spec;
+   lastSearchExact  = exact;
+   lastSearchFuzzy  = fuzzy;
+   lastSearchAlias  = findalias;
+   lastSearchRecord = -1;
+
+   return search();
+}
+
+bool
+_User::searchNext()
+{
+   return search();
+}
+
+bool
+_User::search()
+{
+   long n = numUsers();
+
+   if(lastSearchExact)
+   {
+      uint32_t crc = pb2_ra_namecrc(lastSearchSpec);
+      File f;
+
+      if(!f.open(FileName(sysDir, "USERSIDX.BBS")))
+         return false;
+
+      PB2_RA2_USERSIDX idx;
+      f.seek((lastSearchRecord + 1) * long(sizeof idx));
+
+      while(f.read(&idx, sizeof idx) == sizeof idx)
+      {
+         lastSearchRecord++;
+         if((lastSearchAlias ? idx.HandleCRC : idx.NameCRC) == crc && read(lastSearchRecord))
+            return true;
+      }
+      return false;
+   }
+
+   while(++lastSearchRecord < n)
+   {
+      if(!read(lastSearchRecord))
+         return false;
+
+      String text = lastSearchAlias ? alias : name;
+
+      if(lastSearchFuzzy ? text.fuzzySearch(lastSearchSpec, 75) >= 0
+                         : stricmp(text, lastSearchSpec) == 0)
+         return true;
+   }
+   return false;
+}
+
+String
+_User::findAlias(char *spec)
+{
+   _User u;
+
+   if(u.search(spec, true, false, true))
+      return String(u.name);
+
+   return String("");
+}
+
+void
+_User::newUser()
+{
+   memset(this, 0, sizeof(*this));
+
+   defaultProtocol   = 'Z';
+   strcpy(language, "ENGLISH");
+   screenWidth       = 80;
+   screenLength      = 24;
+   logLevel          = 1;
+   qwkMaxMsgsPerArea = 100;
+   qwkMaxMsgs        = 500;
+   fileArea          = 1;
+   msgArea           = 1;
+   memset(&mailCheckBoards, 0xFF, sizeof mailCheckBoards);
+   memset(&combinedBoards,  0xFF, sizeof combinedBoards);
+}
+
+String
+_User::firstName()
+{
+   char s[36];
+
+   strcpy(s, name);
+   if(strchr(s, ' '))
+      *strchr(s, ' ') = '\0';
+
+   return String(s);
+}

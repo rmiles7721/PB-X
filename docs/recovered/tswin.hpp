@@ -679,8 +679,3 @@ ScreenRestore(int mode=0);
 
 extern Window SCREEN; 
 extern KeyBoard KB;   
-
-
-
-
-

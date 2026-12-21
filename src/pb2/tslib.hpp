@@ -16,6 +16,13 @@
 
 #include "../lib/tslib/tslib.hpp"   /* ProBoard 3.0 TSLIB (Q* classes) */
 
+/* 2.x basic types (16-bit DOS sizes made explicit) */
+typedef uint8_t   byte;
+typedef uint16_t  word;
+typedef int16_t   sword;
+typedef uint32_t  dword;
+typedef int32_t   sdword;
+
 typedef QString    String;
 typedef QFileName  FileName;
 typedef QFile      File;

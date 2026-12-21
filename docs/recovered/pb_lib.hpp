@@ -1081,5 +1081,3 @@ void getsyspath(char *syspath,char *argv0);
 dword RA_CRC(char *s);
 dword RaCrc(char *s);
 dword JamCrc(char *s);
-
-
