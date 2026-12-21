@@ -1,7 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <alloc.h>
+// PB-X: <alloc.h> (farcoreleft) is not needed
 #include <ctype.h>
 #include <tswin.hpp>
 #include "procfg.hpp"
@@ -94,10 +94,13 @@ ask_save()
    int choice = menu.process();
 
 
+   // PB-X: was "return 2-choice", which gave 1 for "Save Changes" and 0
+   //       for "Cancel Changes" - but main() writes the files when it
+   //       gets 0.  Now Save = 0 (write), Cancel = 1 (leave the files).
    if(choice<1)
       return -1;
    else
-      return 2-choice;
+      return choice-1;
 }
 
 int
@@ -700,13 +703,28 @@ edit_color(int mode,Window& ww,int x,int y,char attr,void *data)
    return 0;
 }
 
+int
 main(int argc,char *argv[])
 {
-   if(farcoreleft() < 200000L)
+   // PB-X: the DOS free-memory check (farcoreleft() < 200000) is gone
+
+   // PB-X: DOS drive letters in ProBoard's files can be pointed at a
+   //       directory: PBX_DRIVE_C=/home/bbs maps C:\ there (Linux, or a
+   //       copy of a BBS kept somewhere else)
+   for(char d = 'A'; d <= 'Z'; d++)
    {
-      printf("\nInsufficient memory! (%ld Kb extra needed)\n",(200000L-farcoreleft())/1024L);
+      char var[] = "PBX_DRIVE_X";
+      var[10] = d;
+      if(getenv(var)) pbx_map_drive(d, getenv(var));
+   }
+
+   // PB-X: TSWIN draws into memory; show it on this console
+   if(!tsw_console_open())
+   {
+      fprintf(stderr, "ProCFG needs a console window or terminal\n");
       return 1;
    }
+   atexit(tsw_console_close);
 
    char *modes[] =
    {

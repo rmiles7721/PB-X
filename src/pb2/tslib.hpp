@@ -190,4 +190,7 @@ class Time
 static_assert(sizeof(Date) == 3, "2.x Date must be 3 bytes");
 static_assert(sizeof(Time) == 3, "2.x Time must be 3 bytes");
 
+/* TSLIB 2.x included DynamicArrayFile after the rest */
+#include "dynafile.hpp"
+
 #endif /* PB2_TSLIB_HPP */

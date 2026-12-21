@@ -184,9 +184,9 @@ FormWindow::FormWindow() : f(NULL), numFields(0), dispAttr(0), selAttr(0x70), ho
 
 FormWindow::FormWindow(int xa, int ya, int xb, int yb, ATTR a, int type, const char *border,
                        ATTR battr, const char *title, ATTR tattr)
-   : f(NULL), numFields(0), dispAttr(0), selAttr(0x70), hotkeys(NULL), helpFunc(NULL), cur_field(0)
+   : Window(xa, ya, xb, yb, a, type, border, battr, title, tattr),
+     f(NULL), numFields(0), dispAttr(0), selAttr(0x70), hotkeys(NULL), helpFunc(NULL), cur_field(0)
 {
-   open(xa, ya, xb, yb, a, type, border, battr, title, tattr);
 }
 
 FormWindow::FormWindow(Field *fl, int n, ATTR da, ATTR sa, KEY *hot, void (*func)(int))
@@ -277,7 +277,13 @@ FormWindow::editField(int i)
          if(k == KEY_ESC) return k;
          switch(fd.type)                     /* any other key keeps the edit */
          {
-            case FRM_STRING:   strncpy((char *)fd.value, s.c_str(), size_t(fd.len)); ((char *)fd.value)[fd.len] = '\0'; break;
+            case FRM_STRING:   /* only the text and its NUL: bytes after it stay as they were */
+            {
+               size_t n = s.size() < size_t(fd.len) ? s.size() : size_t(fd.len);
+               char *dst = (char *)fd.value;
+               if(strncmp(dst, s.c_str(), n + 1) != 0) { memcpy(dst, s.c_str(), n); dst[n] = '\0'; }
+               break;
+            }
             case FRM_INT:      *(int16_t *)fd.value  = int16_t(atoi(s.c_str())); break;
             case FRM_UNSIGNED: *(uint16_t *)fd.value = uint16_t(strtoul(s.c_str(), NULL, 10)); break;
             case FRM_LONG:     *(int32_t *)fd.value  = int32_t(atol(s.c_str())); break;
@@ -565,7 +571,11 @@ PopMenu::process()
       KEY k = KB.get();
 
       for(int i = 0; i < num_entries; i++)
-         if(items[i].hotkey && items[i].hotkey == k) { current = i; refresh(); return i + 1; }
+      {
+         KEY h = items[i].hotkey;
+         bool match = h && (h == k || (h < 256 && k < 256 && toupper(h) == toupper(k)));
+         if(match) { current = i; refresh(); return i + 1; }
+      }
       if(isHot(hotkeys, k)) { hotkey = k; return SL_HOTKEY; }
 
       switch(k)

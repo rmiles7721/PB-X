@@ -20,7 +20,7 @@ struct AreaGroup : _AreaGroup
      AreaGroup();
      ~AreaGroup();
 
-     static void setFname(char *n)
+     static void setFname(const char *n)      // PB-X: const
           {
           fName = n;
           }

@@ -237,10 +237,20 @@ void tsw_recessbox(int x1, int y1, int x2, int y2, const char *b, ATTR a1, ATTR 
    if(fill) tsw_fillrect(x1 + 1, y1 + 1, x2 - 1, y2 - 1, ' ', fill);
 }
 
-void tsw_showfooter(const char *s, ATTR attr, ATTR)
+/* the bottom line; \x01 switches between attr and the highlight colour */
+void tsw_showfooter(const char *s, ATTR attr, ATTR high)
 {
+   if(!high) high = ATTR((attr & 0xF0) | 0x0F);
    tsw_fillrect(1, tsw_vsize, tsw_hsize, tsw_vsize, ' ', attr);
-   tsw_centerline(tsw_vsize, s, attr);
+   int n = 0;
+   for(const char *p = s; *p; p++) if(*p != 1) n++;
+   int x = (tsw_hsize - n) / 2 + 1;
+   ATTR a = attr;
+   for(; *s; s++)
+   {
+      if(*s == 1) { a = (a == attr) ? high : attr; continue; }
+      putCell(x++, tsw_vsize, a, *s);
+   }
 }
 
 void tsw_clearfooter(ATTR attr)
@@ -323,7 +333,13 @@ Window::Window(int xa, int ya, int xb, int yb, ATTR a, int type, const char *bor
                ATTR battr, const char *title, ATTR tattr, ATTR, ATTR ttattr)
 {
    _init();
-   open(xa, ya, xb, yb, a, type, border, battr, title, tattr, ttattr);
+   /* TSWIN's constructors only set the window up; open() shows it */
+   x1 = xa; y1 = ya; x2 = xb; y2 = yb;
+   attr = a; mode = type; borderType = border;
+   b_attr = battr ? battr : a;
+   t_attr = tattr ? tattr : b_attr;
+   tt_attr = ttattr;
+   if(title) { strncpy(titleStr, title, sizeof titleStr - 1); titleStr[sizeof titleStr - 1] = '\0'; }
 }
 
 void
@@ -585,7 +601,7 @@ Window::operator<<(char c)
       case 25: terminal.status = T_REPEAT; terminal.par = 0; break;
       case 12: clear(); break;
       case '\r': curX = 1; break;
-      case '\n': newline(); break;
+      case '\n': curX = 1; newline(); break;   /* TSWIN: a line feed also returns */
       case '\b': if(curX > 1) curX--; break;
       case '\t': do put(' '); while((curX - 1) % 8); break;
       case 7: break;

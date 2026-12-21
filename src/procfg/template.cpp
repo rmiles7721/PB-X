@@ -25,7 +25,7 @@
 #include <string.h>
 
 #define Uses_MultiRecIO
-#include <proboard.hpp>
+#include "procfg.hpp"             // PB-X: was <proboard.hpp> (the BBS header)
 #include "template.hpp"
 
 /*--] Code [-------------------------------------] TemplateIO class [------*/

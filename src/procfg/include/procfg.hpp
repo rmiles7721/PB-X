@@ -26,6 +26,7 @@
 #include <tslib.hpp>
 #include <tswin.hpp>
 #include <pb_lib.hpp>
+#include "thtypes.hpp"           // PB-X: TheHouse types and classes
 
 /*--] Defines [------------------------------------------------------------*/
 

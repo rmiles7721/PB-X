@@ -53,3 +53,28 @@ dos_getdiskfreespace(int drive)
 
    return bytes > 0x7FFFFFFFULL ? 0x7FFFFFFFL : long(bytes);
 }
+
+/* ------------------------------------------------------------------ */
+/* TSLIB's 16-bit crc() is declared in tslib.hpp but its code (likely  */
+/* assembler) is not in the 3.0 source.  CRC-16/XMODEM.  PROCFG only   */
+/* uses it to see whether a record changed.                            */
+/* ------------------------------------------------------------------ */
+
+WORD
+crc(const void *p, unsigned len)
+{
+   const unsigned char *b = (const unsigned char *)p;
+   WORD c = 0;
+   while(len--)
+   {
+      c ^= WORD(*b++) << 8;
+      for(int i = 0; i < 8; i++) c = (c & 0x8000) ? WORD((c << 1) ^ 0x1021) : WORD(c << 1);
+   }
+   return c;
+}
+
+WORD
+crc(const char *s)
+{
+   return crc(s, unsigned(strlen(s)));
+}

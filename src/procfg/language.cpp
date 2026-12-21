@@ -425,7 +425,7 @@ edit_language_string( LanguageString& l )
 
    char *s = l.s;
 
-   int i;   // PB-X: was declared in for()
+   int i, j;   // PB-X: were declared in for()
    for(i = 0 , j = 0; *s && i < 8 ; s++)
    {
       if(*s == '\n')

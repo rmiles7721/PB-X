@@ -753,7 +753,8 @@ void editTemplate(ChrP sysPath)
 
 
    ShrtT lastUsed = -1;                // search last used record
-   for(cnt = maxRec - 1; cnt >= 0 && lastUsed == -1; cnt--)
+   for(ShrtT cnt = maxRec - 1;   // PB-X: was the for() variable above
+       cnt >= 0 && lastUsed == -1; cnt--)
       if(tpl->read(cnt) == TRUE)
          if(tpl->inUse() == TRUE)
             lastUsed = cnt;

@@ -22,6 +22,8 @@
 
 /*--] Classes [----------------------------------] TemplateIO [------------*/
 
+#include "thtypes.hpp"           // PB-X
+
 const ShrtT maxTemplates = 256;
 
 _StructType(template_data)
@@ -36,7 +38,7 @@ struct template_data
    WrdT     tbTime;                    // time to add on the timebank
    WrdT     tbKbyte;                   // kbyte to add on the timebank
    WrdT     netCredit;                 // netmail credit
-   IntT     logLevel;                  // his/her loglevel
+   int16_t  logLevel;                  // his/her loglevel (PB-X: was IntT, a 16-bit int)
    FlgT     hidden;                    // some UFLAGS_xxx booleans
    FlgT     noTops;
    FlgT     atten;

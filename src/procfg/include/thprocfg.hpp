@@ -22,7 +22,7 @@
 
 /*-------------------------------------------------------------------------*/
 
-#include <proboard.hpp>
+// PB-X: proboard.hpp (the BBS header) defines the same structs as procfg.hpp
 #include "procfg.hpp"
 
 /*-------------------------------------------------------------------------*/
@@ -36,7 +36,7 @@ const BytT  nMagenta  = 5; const BytT  hMagenta  = 13;
 const BytT  nYellow   = 6; const BytT  hYellow   = 14;
 const BytT  nWhite    = 7; const BytT  hWhite    = 15;
 
-inline   setFBColor(BytT fg, BytT bg)
+inline int setFBColor(BytT fg, BytT bg)      // PB-X: implicit int
 {
    return((bg << 4) + fg);
 }

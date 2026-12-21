@@ -4,7 +4,15 @@ class ExtSelectWindow : public Window
           end,
           previous;
       KEY *hotKeys;
-      int  (*func)(ExtSelectWindow&,int n,int y=0,int maxheight=0);
+      // PB-X: a function pointer can't have default arguments in standard
+      //       C++; this keeps the (*func)(w,n) calls working
+      struct LineFunc
+      {
+         int (*f)(ExtSelectWindow&,int,int,int);
+         LineFunc& operator*() { return *this; }
+         int operator()(ExtSelectWindow& w,int n,int y=0,int maxheight=0) { return f(w,n,y,maxheight); }
+         LineFunc& operator=(int (*p)(ExtSelectWindow&,int,int,int)) { f = p; return *this; }
+      } func;
       void (*action)(int);
       ATTR barAttr;
       int numEntries;
