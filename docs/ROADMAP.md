@@ -1,0 +1,142 @@
+# PB-X roadmap
+
+The sysop's wishlist (21 Dec 2026), sorted into phases.  Each phase
+builds on the ones before it.  Numbers in brackets are the wishlist
+items.  Status: **done**, **started**, or blank (not started).
+
+## Where PB-X is now
+
+* Builds for Linux, Win32 and Win64 (CMake, GCC/MinGW) - libraries,
+  tools and tests; no runnable BBS yet.
+* ProBoard 2.x data files read and written exactly (users, config,
+  areas, menus, languages), Hudson/JAM/Squish/*.MSG message bases.
+* 16-bit PEX files run on PB-X's own x86 emulator, with ProBoard's own
+  I/O, language and message code underneath (all 22 Shadowscope PEX
+  files run) [5 - **started**, most done].
+* About 40 of the 82 ProBoard 2.22 source files ported (`src/bbs`).
+
+## Reference systems [1]
+
+| System | Language / licence | Most useful for |
+|--------|--------------------|-----------------|
+| ENiGMA½ (github.com/NuSkooler/enigma-bbs) | Node.js, BSD 2-clause | Art/theme system, DOS doors in an embedded x86 emulator (v86), BinkP mailer, file bases with full-text search and #tags, PBKDF2 + 2FA, Z-Machine, NNTP/Gopher, IMAP/SMTP |
+| ANetBBS (github.com/anetonline/ANetBBS, docs at denialbbs.duckdns.org) | Python (Flask, asyncio), SQLite | MRC bridge + web/terminal MRC, ten door back-ends incl. a Synchronet JS API shim and a bundled Mystic runtime, RSS, Telegram/IRC bridges, BinkP/QWK/TIC pollers, NodeSpy, service on/off from the web |
+| Synchronet (synchro.net) | C/C++ + JavaScript | Door I/O (FOSSIL, virtual UART, DOS console), JS module API that many modern doors target, QWK networking (DOVE-Net), mail/NNTP/FTP servers, MSP/SYSTAT, PETSCII |
+
+Code can only be copied where the licences fit PB-X's own (see
+"Decisions needed"); otherwise they are design references.
+
+## Phase 0 - a ProBoard that runs (Win32, Win64, Linux)
+
+| | Item | Notes |
+|-|------|-------|
+| [2] | Win32 and Win64 builds that run | finish porting the other ~40 2.22 files: login, menus, users, file areas, chat, timers |
+| [7] | Classic text menus | ProBoard already has them (.PBM menus, ANSI/ASCII/RIP screens) - keep, port MENU.CPP |
+| [9] [12] | Telnet server, servers switchable on/off | first server: telnet; each server can be turned off so an external one can be used instead |
+| [33] | Node manager / monitor | a `pbxd` service that runs the servers and nodes, plus a monitor program like Mystic's MIS: node status, start/stop servers, local logon |
+| [3] | All date bugs | audit every date in the code and files (2- vs 4-digit years, 3-byte dates, RA text dates, Hudson, JAM, timestamps, 2038); several already fixed |
+| [13] [16] | Upgrade / import from ProBoard 2.16, 2.22, 2.30 | 2.22/2.30 data is read natively already; 2.16 record differences to check |
+| [15] | All drop files | DOOR32.SYS, DOORDROP.INI, DOOR.SYS, DORINFOx.DEF, CHAIN.TXT, CALLINFO.BBS, PCBOARD.SYS (+USERS.SYS), SFDOORS.DAT, TRIBBS.SYS, GTUSER.BBS |
+
+## Phase 1 - display
+
+| | Item | Notes |
+|-|------|-------|
+| [4] | Every prompt and screen sysop-editable, ANSI or RIP, per terminal size | ProBoard already looks for `NAME.ANS/.AVT/.RIP/.ASC`; add size variants (e.g. `MSGREADPMT.80x25.ANS`, `.132x50`) and screens for prompts |
+| [11] | Mystic, Renegade pipe/RG, RemoteAccess codes | in the display code alongside ProBoard's own |
+| [17] [38] | UTF-8, PETSCII, ASCII, ANSI, Avatar, RIP, any terminal size on the fly | CP437 to UTF-8 translation, size detection (ANSI cursor report / NAWS) |
+| [35] [36] [37] | ANSI music, Sixel, TAPS+, RIP, DDO/FX | |
+| [39] [47] | Text/ANSI viewer, full ANSI message editor with TheDraw fonts | could be add-ons [40] |
+| [52] | CP437 + ANSI in message bodies on the web | |
+
+## Phase 2 - doors
+
+| | Item | Notes |
+|-|------|-------|
+| [6] | 16-bit DOS doors in a built-in emulator | grow the PEX CPU core into a DOS machine: 386 instructions, BIOS, timer, FOSSIL (INT 14h) and a virtual UART, EMS/XMS, text-screen capture for non-FOSSIL doors.  ENiGMA½ does this with v86 |
+| [10] | Telnet out, plus a MUD-friendly telnet out | the MUD door already written for Mystic is the model |
+| [25] | DoorParty, BBSLink (outbound) | rlogin/telnet out |
+| [45] | Menu, program and door usage tracking | |
+
+## Phase 3 - servers
+
+| | Item | Notes |
+|-|------|-------|
+| [9] | SSH, rlogin, telnet over TLS, WebSockets | |
+| [14] [20] | Web server: pages, web terminal login (like ssweb), fTelnet proxy, HTTPS temporary download URLs, file browsing | |
+| [46] | PBKDF2 passwords, 2FA (one-time passwords / email), structured logging | password change needs a migration path for 2.x users |
+| [48] | Docker | |
+
+## Phase 4 - add-ons and scripting
+
+| | Item | Notes |
+|-|------|-------|
+| [22] | DLL or PEX for new add-ons | see "Add-on formats" below |
+| [8] | JavaScript and Python 3 built in | embedded engines with a BBS API |
+| [18] | Run Mystic MPL/MPY, Synchronet JS, Renegade, WWIV, PCBoard PPE, MajorBBS modules, node.js/Python doors | each is its own compatibility layer; ANetBBS's Synchronet shim and bundled Mystic runtime show one way.  Do the most-used first (Synchronet JS, Mystic MPY/MPL) |
+| [41] | Install add-ons from GitHub (and custom repositories) from PROCFG | |
+| [43] | Z-Machine (Infocom) | |
+| [40] | Many items here can be add-ons rather than core | |
+
+## Phase 5 - networks and mail
+
+| | Item | Notes |
+|-|------|-------|
+| [23] [59] | FidoNet mailer (BinkP) and tosser, file requests, fileboxes, TIC in and out | |
+| [49] [50] | QWK node and hub (HTTP endpoints, per-node conferences), DOVE-Net | |
+| [21] | NNTP/Usenet gateway and import | |
+| [24] | Email: SMTP, IMAP | |
+| [51] | Inter-BBS instant messages (MSP, TCP/18), SYSTAT (UDP/11), sbbsimsg.lst | |
+
+## Phase 6 - community
+
+| | Item | Notes |
+|-|------|-------|
+| [27] [28] [29] | MRC: one BBS-wide hub connection, web chat at /mrc/, terminal chat with status bar, slash commands, tab completion, colours, mentions, word wrap | |
+| [30] | Live "X logged in/out" alerts on every node, terminal and web | |
+| [19] | Telegram relay | |
+| [26] | MQTT in and out | |
+| [54]-[57] | RSS reader: web /rss/, terminal, shared poller, per-user unread, X-News seeded | |
+| [31] | Watch It Live public page (off by default) | |
+| [32] | Social posting queue for Bluesky/Mastodon (drafts only, sysop approves) | |
+| [53] | Browser game centre | |
+
+## Phase 7 - file bases
+
+| | Item | Notes |
+|-|------|-------|
+| [42] [44] | Indexed file bases, full-text search, #tags, X/Y/Z modem | |
+| [58] | Per-area upload permission: users / sysop / none | ProBoard has most of this |
+| [60] | Descriptions from FILE_ID.DIZ, README, DESCRIPT.ION, NFO inside zip/tar/7z/rar/lha | |
+| [61] | Optional ClamAV scan on upload | |
+
+## Add-on formats [22]
+
+* **Keep 16-bit PEX working** (done, in the emulator) so every old PEX
+  still runs.  But a PEX can't be the format for new work: it is a
+  16-bit DOS program with 640 KB, no sockets and no threads.
+* **New native add-ons: shared libraries** (`.dll` on Windows, `.so` on
+  Linux) with a small, stable C interface.  C gives a fixed binary
+  interface that C, C++, Pascal, Rust and others can all use, and that
+  doesn't break when PB-X is rebuilt.  The interface would start with
+  the PEX functions (so porting a PEX is mostly a recompile) and add
+  the modern pieces: sockets, threads, events (user logged in, message
+  posted), web routes.
+* **Scripts (JavaScript, Python)** on the same interface, for add-ons
+  that should run anywhere without compiling, and as the base for the
+  Synchronet/Mystic compatibility layers [8] [18].
+* If ProBoard v4's DLL add-on interface is documented, PB-X could load
+  those DLLs too.
+
+## Decisions needed
+
+1. **Storage.** Keep ProBoard's own data files as the master copy (2.x
+   tools and PROCFG keep working), or move to SQLite [46] with import
+   from 2.x [13] [16]?  Or both: SQLite master with 2.x files kept in
+   step?
+2. **Licence.** Which licence PB-X is released under decides what can
+   be copied from other projects (ENiGMA½ is BSD, Synchronet and
+   DOSBox are GPL) and what PB-X can ship (MSGAPI 2.00 has its own
+   terms).  What does the ProBoard source release allow?
+3. **Order.** Phase 0 first (a BBS that runs and takes telnet callers)
+   is the suggestion; everything else plugs into it.
