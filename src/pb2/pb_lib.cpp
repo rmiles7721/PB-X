@@ -7,8 +7,9 @@
  * RemoteAccess user files was rebuilt from real ProBoard 2.30 data:
  *
  *   - User flags that RemoteAccess has a bit for (ANSI, pause, clear
- *     screen, hotkeys ...) live in the USERS.BBS attribute bytes; only
- *     ProBoard-only flags go in USERSPB.BBS uFlags.
+ *     screen, hotkeys ...) live in the USERS.BBS attribute bytes, mapped
+ *     as ProBoard's own SHELL.CPP does; ProBoard-only flags go in
+ *     USERSPB.BBS uFlags (the full-screen editor flag in both).
  *   - USERS.BBS strings are Pascal strings, its dates "MM-DD-YY" text.
  *   - USERSIDX.BBS holds RemoteAccess-style CRCs (see pb2_users.h).
  *
@@ -210,6 +211,9 @@ long   _User::lastSearchRecord = -1;
 
 struct AttrMap { int byte_no; uint8_t bit; uint32_t uflag; };
 
+/* ProBoard's own mapping (SHELL.CPP, writing RemoteAccess user records
+   for doors).  Quiet, page priority and guest have no RemoteAccess bit
+   in ProBoard and live only in USERSPB.BBS. */
 static const AttrMap attr_map[] =
    {
       { 1, 0x01, UFLAG_DELETED  },
@@ -217,13 +221,11 @@ static const AttrMap attr_map[] =
       { 1, 0x04, UFLAG_PAUSE    },
       { 1, 0x08, UFLAG_ANSI     },
       { 1, 0x10, UFLAG_NOKILL   },
+      { 1, 0x20, UFLAG_IGNORE   },      /* RA "transfer priority" */
       { 1, 0x40, UFLAG_FSED     },
-      { 1, 0x80, UFLAG_QUIET    },
       { 2, 0x01, UFLAG_HOTKEYS  },
       { 2, 0x02, UFLAG_AVATAR   },
       { 2, 0x08, UFLAG_HIDDEN   },
-      { 2, 0x10, UFLAG_PAGEPRI  },
-      { 2, 0x40, UFLAG_GUEST    },
    };
 
 static uint32_t ra_mapped_uflags()
@@ -391,8 +393,9 @@ _User::fromRa(RA2_UsersBBS& ra_, RA2_UsersXiBBS&, RA2_UsersPbBBS& pb_)
 
    combined_from_ra(ra.CombinedInfo, combinedBoards);
 
-   /* flags: RemoteAccess attribute bits + ProBoard-only bits */
-   uFlags = pb.uFlags & ~ra_mapped_uflags();
+   /* flags: RemoteAccess attribute bits + whatever USERSPB.BBS holds
+      (ProBoard 2.30 keeps e.g. the full-screen editor flag in both) */
+   uFlags = pb.uFlags;
    for(const AttrMap& a : attr_map)
       if(((a.byte_no == 1 ? ra.Attribute : ra.Attribute2) & a.bit))
          uFlags |= a.uflag;
@@ -476,11 +479,21 @@ _User::toRa(RA2_UsersBBS& ra_, RA2_UsersXiBBS&, RA2_UsersPbBBS& pb_)
 
    combined_to_ra(combinedBoards, ra.CombinedInfo);
 
+   /* Flags: only rewrite them if they changed, so records ProBoard (or
+      an import tool) wrote stay exactly as they are */
+   uint32_t oldFlags = pb.uFlags;
    for(const AttrMap& a : attr_map)
-   {
-      uint8_t& b = (a.byte_no == 1) ? ra.Attribute : ra.Attribute2;
-      if(uFlags & a.uflag) b |= a.bit; else b &= uint8_t(~a.bit);
-   }
+      if(((a.byte_no == 1 ? ra.Attribute : ra.Attribute2) & a.bit))
+         oldFlags |= a.uflag;
+
+   bool flagsChanged = (oldFlags != uFlags);
+
+   if(flagsChanged)
+      for(const AttrMap& a : attr_map)
+      {
+         uint8_t& b = (a.byte_no == 1) ? ra.Attribute : ra.Attribute2;
+         if(uFlags & a.uflag) b |= a.bit; else b &= uint8_t(~a.bit);
+      }
 
    strncpy(pb.name, name, sizeof pb.name - 1);
    pb.name[sizeof pb.name - 1] = '\0';
@@ -508,9 +521,10 @@ _User::toRa(RA2_UsersBBS& ra_, RA2_UsersXiBBS&, RA2_UsersPbBBS& pb_)
    pb.expLevel          = expLevel;
    pb.expFlagsOn        = expFlagsOn;
    pb.expFlagsOff       = expFlagsOff;
-   /* ProBoard-only flags go here; flags with a RemoteAccess bit live in
-      USERS.BBS (any such bits already in this field are left alone) */
-   pb.uFlags = (pb.uFlags & ra_mapped_uflags()) | (uFlags & ~ra_mapped_uflags());
+   /* ProBoard-only flags go here; the full-screen editor flag is kept in
+      both files, as ProBoard 2.30 does */
+   if(flagsChanged)
+      pb.uFlags = (uFlags & ~ra_mapped_uflags()) | (uFlags & UFLAG_FSED);
    memcpy(pb.mailCheckBoards, &mailCheckBoards, sizeof pb.mailCheckBoards);
    pb.totalTimeUsed     = totalTimeUsed;
    pb.qwkMaxMsgsPerArea = qwkMaxMsgsPerArea;

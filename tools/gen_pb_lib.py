@@ -80,6 +80,18 @@ header = '''/*
    1-byte layout and accept any stored value; code can still use bool. */
 typedef uint8_t pbbool;
 
+/* Message area types and kinds (#defines lost in recovery; values from
+   the 2.x SDK and ProBoard 3.0) */
+#define MSG_LOCAL   0
+#define MSG_NET     1
+#define MSG_ECHO    2
+#define MSG_PVTECHO 3
+
+#define MSG_BOTH  0
+#define MSG_PVT   1
+#define MSG_PUB   2
+#define MSG_TOALL 3
+
 #pragma pack(push,1)
 
 '''

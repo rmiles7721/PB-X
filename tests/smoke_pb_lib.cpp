@@ -70,6 +70,7 @@ int main(int argc, char **argv)
         CHECK(f.open(FileName(dir, "USERSPB.BBS")) && f.read(&pb, sizeof pb) == sizeof pb);
         f.close();
         CHECK(pb.uFlags == UFLAG_ATTEN);                               // only the non-RA flag
+        CHECK((ra.Attribute & 0x80) == 0);                             // quiet has no RA bit in ProBoard
         PB2_RA2_USERSIDX idx;
         CHECK(f.open(FileName(dir, "USERSIDX.BBS")) && f.read(&idx, sizeof idx) == sizeof idx);
         CHECK(idx.NameCRC == pb2_ra_namecrc("SYSOP ONE") && idx.HandleCRC == pb2_ra_namecrc("shadow"));

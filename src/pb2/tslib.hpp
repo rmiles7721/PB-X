@@ -31,6 +31,41 @@ typedef QDirScan   DirScan;
 typedef QBitArray  BitArray;
 typedef QKeyStack  KeyStack;
 
+template <class T> using LinkedList       = QLinkedList<T>;
+template <class T> using LinkedListObject = QLinkedListObject<T>;
+
+#ifndef min
+template <class A, class B> inline A min(A a, B b) { return (a < A(b)) ? a : A(b); }
+template <class A, class B> inline A max(A a, B b) { return (a > A(b)) ? a : A(b); }
+#endif
+
+/* ---- 2.x TSLIB functions and macros lost in recovery ---------------- */
+
+/* Indices into a Date's bytes (d[DATE_DAY] ...) */
+#define DATE_DAY   0
+#define DATE_MONTH 1
+#define DATE_YEAR  2
+
+/* Turn a typed year (2 or 4 digits) into a 2.x year byte (years since
+   1900).  2-digit years up to this year mean 20YY, later ones 19YY. */
+int  NormalizeYear(int iYearVal);
+
+/* PC speaker: no speaker in modern systems; kept as no-ops */
+void sound(unsigned freq);
+void nosound();
+void stopsound();
+void soundclick();
+
+/* BIOS timer ticks (18.2 per second), as 2.x read them from 0040:006C */
+dword clockticks();
+inline dword clockdiff(dword prev) { return clockticks() - prev; }
+
+/* Free bytes on a drive (1 = A:, 3 = C: ...; on Linux: current directory) */
+long dos_getdiskfreespace(int drive);
+
+/* DOS real-mode pointer helpers: pointers are already flat */
+inline void *normalize_ptr(void *p) { return p; }
+
 class Time;
 
 #pragma pack(push,1)

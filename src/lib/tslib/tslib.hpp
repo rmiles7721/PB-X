@@ -598,6 +598,7 @@ class QFile
       long pos();
       long len();
       void cut();
+      void rewind() { seek(0); }          // PB-X: from the 2.x TSLIB
       
 	  bool opened() const
          {
