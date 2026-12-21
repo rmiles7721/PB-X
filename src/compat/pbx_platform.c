@@ -107,6 +107,8 @@ int pbx_mkdir(const char *path)
 
 void pbx_delay(unsigned ms) { Sleep(ms); }
 
+unsigned sleep(unsigned seconds) { Sleep(seconds * 1000); return 0; }
+
 /* sopen() with the drive mapping applied (pbx_platform.h maps sopen here) */
 #undef sopen
 #undef _sopen

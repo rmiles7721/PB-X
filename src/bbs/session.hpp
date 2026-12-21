@@ -11,16 +11,19 @@
 #include <stdexcept>
 #include <string>
 
+/* The caller's connection.  The 2.22 I/O code (io.cpp) talks to it
+   through the FOSSIL functions (fossil.cpp): every byte ProBoard sends,
+   with its ANSI/Avatar codes already made, goes to out(); keys come from
+   keyReady()/readKey(). */
 class PbxConsole
 {
 public:
    virtual ~PbxConsole() {}
    virtual void out(const std::string& s)   = 0;
    virtual void flush()                     {}
-   virtual char waitKey()                   { return '\r'; }
-   virtual void fullColor(unsigned char)    {}
-   virtual void clrEol()                    {}
-   virtual void gotoXY(int, int)            {}
+   virtual bool keyReady()                  { return false; }
+   virtual int  readKey()                   { return -1; }   /* waits; -1 = gone */
+   virtual bool carrier()                   { return true; }
    virtual void log(int level, const char *text) { (void)level; (void)text; }
 };
 
@@ -30,7 +33,10 @@ struct PbxFatal : std::runtime_error { explicit PbxFatal(const char *s) : std::r
 
 extern PbxConsole *pbx_session_console;
 
-void pbx_session_start(const char *sysPath);
+/* sysPath: ProBoard's directory (DOS or native, trailing '\\').
+   baud: 0 = local session (output only to the local screen), otherwise
+   output goes to pbx_session_console as well. */
+void pbx_session_start(const char *sysPath, long baud = 38400L);
 void pbx_normalize_config();   /* trailing '\' on paths etc., as 2.22 readconfig() */
 void pbx_session_end();
 

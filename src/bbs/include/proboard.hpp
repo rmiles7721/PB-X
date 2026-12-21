@@ -201,7 +201,7 @@ class usertimer
   time_t started;
   time_t suspend_start;
   int suspendedtime;
-  bool suspended;
+  byte suspended;   // PB-X: a nesting counter (++/--), not a flag
   int fixedtime;
   time_t inactivity_start;
  public:
@@ -603,7 +603,7 @@ long  post_message(char *from,char *to,char *subj,int area,int pvt);
 long  post_netmail_message(char *from,char *to,char *subj,int area,int zone,int net,int node,int point,bool crash,bool attach,bool kill);
 void  write_msgtmp(char *s);
 void  edit_message();
-void  write_msginf( char *from , char *to , char *subj , long num , char *area , char *pvt);
+void  write_msginf( char *from , char *to , char *subj , long num , char *area , const char *pvt);   // PB-X: const pvt
 String replace_stringvars(char *s);
 void  show_intro();
 void  check_exe(char *);

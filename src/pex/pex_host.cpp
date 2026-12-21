@@ -53,22 +53,6 @@ PexHost::functionName(int slot)
 /* PexBBS defaults                                                     */
 /* ------------------------------------------------------------------ */
 
-char
-PexBBS::waitKeys(const std::string& allowed)
-{
-   for(;;)
-   {
-      char c = waitKey();
-      if(c == 0 || c == '\r')
-      {
-         if(allowed.find('\r') != std::string::npos) return '\r';
-         if(c == 0) return 0;
-      }
-      for(char a : allowed)
-         if(toupper((unsigned char)a) == toupper((unsigned char)c))
-            return a;
-   }
-}
 
 void
 PexBBS::menuFunction(int func, const std::string& data)
@@ -104,6 +88,7 @@ PexHost::PexHost(PexBBS& b) : bbs(b), cpu(mem), heapTop(linear(HEAP_SEG, 0))
 
 PexHost::~PexHost()
 {
+   releaseSession();
    for(FILE *f : files) if(f) fclose(f);
    for(auto& fd : fds)  ::close(fd.second);
 }
@@ -764,14 +749,6 @@ PexHost::dispatch(int slot)
       ret16(uint16_t(n));
       return true;
    }
-   if(fn == "printf" || fn == "vprintf")
-   {
-      uint32_t args = (fn == "printf") ? linear(cpu.s[Cpu::SS], uint16_t(argBase() + 4)) : lin(argPtr(4));
-      std::string s = format(readStr(argPtr(0)), args);
-      bbs.out(s);
-      ret16(uint16_t(s.size()));
-      return true;
-   }
    if(fn == "fprintf" || fn == "vfprintf")
    {
       FILE *f = getFile(argPtr(0));
@@ -799,16 +776,6 @@ PexHost::dispatch(int slot)
       writeStr(p, s);
       formIndex += int(s.size()) + 1;
       retPtr(p);
-      return true;
-   }
-   if(fn == "putchar") { bbs.out(std::string(1, char(arg16(0)))); ret16(uint8_t(arg16(0))); return true; }
-   if(fn == "puts")    { bbs.out(readStr(argPtr(0)) + "\n"); ret16(0); return true; }
-   if(fn == "getchar") { ret16(uint8_t(bbs.waitKey())); return true; }
-   if(fn == "gets")
-   {
-      std::string s = bbs.input(80, 0);
-      writeStr(argPtr(0), s);
-      retPtr(argPtr(0));
       return true;
    }
    if(fn == "rename")
@@ -1231,73 +1198,8 @@ PexHost::dispatch(int slot)
       return true;
    }
 
-   /* ---- BBS: screen and keyboard ---- */
-   if(fn == "SetColor")     { bbs.out(std::string(1, char(arg16(0)))); return true; }
-   if(fn == "SetFullColor") { bbs.fullColor(uint8_t(arg16(0))); return true; }
-   if(fn == "GotoXY")       { bbs.gotoXY(int16_t(arg16(0)), int16_t(arg16(2))); return true; }
-   if(fn == "ClrEol")       { bbs.clrEol(); return true; }
-   if(fn == "WaitKey")      { ret16(uint8_t(bbs.waitKey())); return true; }
-   if(fn == "WaitKeys")     { ret16(uint8_t(bbs.waitKeys(readStr(argPtr(0), 256)))); return true; }
-   if(fn == "PeekChar")     { ret16(uint8_t(bbs.peekChar())); return true; }
-   if(fn == "ScanKey")      { ret16(bbs.scanKey()); return true; }
-   if(fn == "Ask")          { ret16(bbs.ask(arg16(0) & 0xFF) ? 1 : 0); return true; }
-   if(fn == "Input")
-   {
-      int len = int16_t(arg16(4));
-      std::string s = bbs.input(len, int16_t(arg16(6)));
-      if(int(s.size()) > len) s.resize(len);
-      writeStr(argPtr(0), s);
-      return true;
-   }
-   if(fn == "IO_Carrier")   { ret16(bbs.carrier() ? 1 : 0); return true; }
-   if(fn == "IO_ByteReady") { ret16(bbs.byteReady() ? 1 : 0); return true; }
-   if(fn == "IO_ReadByte")  { ret16(uint16_t(bbs.readByte())); return true; }
-   if(fn == "IO_SendBlock")
-   {
-      unsigned n = arg16(4);
-      std::string t(n, '\0');
-      readBytes(argPtr(0), &t[0], n);
-      bbs.out(t);
-      ret16(uint16_t(n));
-      return true;
-   }
-   if(fn == "IO_ReadBlock")
-   {
-      unsigned n = arg16(4), got = 0;
-      while(got < n && bbs.byteReady())
-      {
-         int c = bbs.readByte();
-         if(c < 0) break;
-         mem.setb(lin(argPtr(0)) + got++, uint8_t(c));
-      }
-      ret16(uint16_t(got));
-      return true;
-   }
-   if(fn == "IO_StartBreak" || fn == "IO_StopBreak" || fn == "IO_DTR") return true;
-   if(fn == "IO_SendByte")  { bbs.out(std::string(1, char(arg16(0)))); ret16(1); return true; }
-   if(fn == "IO_BufEmpty")  { ret16(1); return true; }
-   if(fn == "ExternalInput"){ ret16(0); return true; }
-   if(fn == "LocalDisplay" || fn == "RemoteDisplay") { ret16(1); return true; }
-   if(fn == "RIP" || fn == "ShowRIPscrip") { ret16(0); return true; }
-   if(fn == "EnableStop" || fn == "DisableStop" || fn == "InitLineCounter" ||
-      fn == "ResetInactivity" || fn == "AdjustTime" || fn == "SuspendTimer" || fn == "RestartTimer")
-      return true;
-   if(fn == "Stopped" || fn == "LineCounter") { ret16(fn == "LineCounter" ? 1 : 0); return true; }
-
    /* ---- BBS: session ---- */
-   if(fn == "Log")
-   {
-      std::string s = format(readStr(argPtr(2)), linear(cpu.s[Cpu::SS], uint16_t(argBase() + 6)));
-      bbs.log(int16_t(arg16(0)), s);
-      return true;
-   }
-   if(fn == "HangUp")       { bbs.hangUp(); cpu.stop(); err = "PEX hung up"; return false; }
    if(fn == "MenuFunction") { bbs.menuFunction(int16_t(arg16(0)), readStr(argPtr(2), 256)); return true; }
-   if(fn == "TimeLeft")     { ret16(uint16_t(bbs.timeLeft())); return true; }
-   if(fn == "TimeOnline")   { ret16(uint16_t(bbs.timeOnline())); return true; }
-   if(fn == "AddTime")      { bbs.addTime(int16_t(arg16(0))); return true; }
-   if(fn == "TimeUntilEvent") { ret16(0x7FFF); return true; }
-   if(fn == "ErrorLevel")   { ret16(0); return true; }
    if(fn == "InstallHandler")
    {
       int h = int16_t(arg16(0));
@@ -1386,6 +1288,10 @@ PexHost::dispatch(int slot)
       if(exited) cpu.stop();
       return true;
    }
+
+   /* ---- screen, keyboard, timer, message screens (ported 2.22 I/O) ---- */
+   if(ioFunction(fn))
+      return err.empty();
 
    /* ---- message bases (ported 2.22 code) ---- */
    if(messageFunction(fn))

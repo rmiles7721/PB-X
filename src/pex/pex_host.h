@@ -36,33 +36,24 @@ class PexBBS
 public:
    virtual ~PexBBS() {}
 
-   /* --- screen / keyboard ------------------------------------------ */
-   virtual void        out(const std::string& text) = 0;  /* raw PB text */
-   virtual void        fullColor(uint8_t attr)      { (void)attr; }
-   virtual void        gotoXY(int x, int y)         { (void)x; (void)y; }
-   virtual void        clrEol()                     {}
-   virtual char        waitKey()                    = 0;
-   virtual char        waitKeys(const std::string& allowed);
-   virtual char        peekChar()                   { return 0; }
-   virtual uint16_t    scanKey()                    { return 0; }
-   virtual std::string input(int maxLen, int method) = 0;
-   virtual bool        ask(bool def)                { return def; }
+   /* --- the caller's connection ------------------------------------ */
+   /* Everything for the caller goes through ProBoard's own I/O code,
+      which hands out() the finished bytes (ANSI/Avatar codes included) */
+   virtual void        out(const std::string& bytes) = 0;
+   virtual void        flush()                      {}
+   virtual bool        keyReady()                   = 0;   /* a key is waiting */
+   virtual int         readKey()                    = 0;   /* wait for one; -1 = caller gone */
    virtual bool        carrier()                    { return true; }
    /* true = end the PEX now (caller gone, input ended ...) */
    virtual bool        stopRequested()              { return false; }
-   virtual bool        byteReady()                  { return false; }   /* remote input waiting */
-   virtual int         readByte()                   { return -1; }      /* -1 = nothing */
+
    /* the sysop's local keyboard (BIOS INT 16h); none by default */
    virtual bool        localKeyReady()              { return false; }
    virtual uint16_t    localKey()                   { return 0; }
 
    /* --- session ----------------------------------------------------- */
    virtual void        log(int level, const std::string& text) { (void)level; (void)text; }
-   virtual void        hangUp()                     {}
    virtual void        menuFunction(int func, const std::string& data);
-   virtual int         timeLeft()                   { return 60; }
-   virtual int         timeOnline()                 { return 0; }
-   virtual void        addTime(int minutes)         { (void)minutes; }
 
    /* --- files: map a DOS path ("C:\PB\USERS.BBS") to a host path ---- */
    virtual std::string mapPath(const std::string& dosPath) = 0;
@@ -116,7 +107,7 @@ public:
    int          baud         = 0;      /* 0 = local                     */
    std::string  curMenu      = "TOP";
    std::string  firstName, lastCaller;
-   std::string  myPath;               /* DOS path of the PEX, "C:\PB\PEX\" */
+   std::string  myPath;               /* ProBoard's own directory, "C:\PB\"   */
    std::string  sysPath;              /* DOS path of ProBoard, "C:\PB\"     */
    std::string  pageReason;
    uint16_t     version      = 0x0222;
@@ -135,6 +126,13 @@ public:
    const std::string& error() const { return err; }
    const Pex&         info()  const { return pexInfo; }
    uint64_t           instructions() const { return cpu.executed; }
+
+   /* Run another PEX from inside this one, as ProBoard's run_sdkfile()
+      does (the message editor runs _FSED.PEX this way).  -2 if it can't
+      be loaded. */
+   int          runChild(const char *pexFile, int argc, char *argv[]);
+
+   bool         sessionEnded = false;  /* the caller hung up / ProBoard exited */
 
    /* Slot -> function name (for messages) */
    static const char* functionName(int slot);
@@ -186,9 +184,14 @@ private:
    void     portOut(uint16_t port, uint8_t v);
    uint8_t  crtcIndex = 0, crtc[32] = {0}, attrToggle = 0;
 
+   /* pex_io.cpp: screen/keyboard functions and the message reader and
+      editor screens (ported 2.22 I/O code) */
+   bool     ioFunction(const std::string& fn);
+
    /* pex_msg.cpp: message base functions (ported 2.22 code) */
    bool     messageFunction(const std::string& fn);
    void     startSession();            /* 2.22 globals, message bases   */
+   void     releaseSession();          /* stop routing output to our bbs */
    void     toSession();               /* CurUser/Config -> 2.22 globals */
    void     fromSession();
 

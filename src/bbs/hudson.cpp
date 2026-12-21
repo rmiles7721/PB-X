@@ -277,7 +277,10 @@ void Message::operator=( HudsonMsgHdr& mh )
      postDate[ 1 ]  =  atoi( strtok( mh.postDate, "-" ) );
      postDate[ 0 ]  =  atoi( strtok( NULL,        "-" ) );
   // postDate[ 2 ]  =  atoi( strtok( NULL,        "-" ) );       // Y2K BUG!
-     postDate[ 2 ]  =  atoi( strtok( NULL,        "-" ) ) % 100; // JDR: Y2K FIX!
+  // postDate[ 2 ]  =  atoi( strtok( NULL,        "-" ) ) % 100; // JDR: Y2K FIX!
+     // PB-X: Date's year byte is years since 1900, so "26" must become
+     //       126 (2026), not 26 (1926); NormalizeYear() pivots on today
+     postDate[ 2 ]  =  NormalizeYear( atoi( strtok( NULL, "-" ) ) );
 
 
      mh.to[ 0 ]  =  min( (byte) mh.to[ 0 ],  35 );

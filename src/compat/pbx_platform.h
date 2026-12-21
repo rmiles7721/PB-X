@@ -270,6 +270,8 @@ inline int _mkdir(const char *path) { return ::mkdir(path, 0777); }
     #define _sopen pbx_sopen
   #endif
   void delay(unsigned ms);
+  /* Borland/POSIX sleep(seconds); MinGW has no sleep() */
+  unsigned sleep(unsigned seconds);
   #ifdef __cplusplus
   }
   #endif

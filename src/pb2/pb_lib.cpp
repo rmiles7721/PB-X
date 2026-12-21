@@ -17,6 +17,7 @@
  * ProBoard doesn't use (RemoteAccess-only bits, spare bytes) is kept as
  * it was in the file.
  */
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -755,4 +756,99 @@ JamCrc(char *s)
          crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1u)));
    }
    return crc;
+}
+
+
+/* ------------------------------------------------------------------ */
+/* Language prompts                                                    */
+/* ------------------------------------------------------------------ */
+
+/* Fill in a language prompt's parameters: "%a" .. "%z" (with optional
+   printf width/precision, "%-10a") are the 1st .. 26th string argument.
+   Not in the 2.22 archive (it was in the 2.x PBLIB); this is the same
+   function from the ProBoard 3.0 PBLIB (src/lib/pblib/language.cpp). */
+String
+parse_lang(char *fmt , ...)
+{
+   const char *valid_chars = "-1234567890.";
+   String result;
+
+   if(!strchr(fmt,'%'))
+   {
+      result = fmt;
+   }
+   else
+   {
+      char *s;
+      int param_count;
+      bool in_par;
+
+      for( s=fmt , param_count=0 , in_par = false; *s ; s++ )
+      {
+         if(in_par)
+         {
+            if(islower(*s))
+            {
+               param_count = *s - 'a' + 1;
+            }
+
+            if(!strchr(valid_chars,*s))
+            {
+               in_par = false;
+            }
+         }
+
+         if(*s == '%') in_par = true;
+      }
+
+      static char *param[26];
+      String fmt_str;
+
+      va_list arglist;
+      va_start(arglist,fmt);
+
+      for(int i=0; i <param_count ; i++)
+         param[i] = va_arg(arglist,char *);
+
+      va_end(arglist);   /* PB-X: missing in the 3.0 code */
+
+      for(s = fmt , in_par = false; *s ; s++)
+      {
+         if(in_par)
+         {
+            if(strchr(valid_chars,*s))
+            {
+               fmt_str << *s;
+            }
+            else
+            {
+               if(islower(*s))
+               {
+                  fmt_str << 's';
+                  result  << form(fmt_str , param[*s - 'a']);
+                  in_par = false;
+               }
+               else
+               {
+                  result << fmt_str << *s;
+                  in_par = false;
+               }
+            }
+         }
+         else
+         {
+            if(*s == '%')
+            {
+               in_par = true;
+               fmt_str = '%';
+            }
+            else
+            {
+               result << *s;
+            }
+         }
+      }
+   }
+
+   return result;
 }

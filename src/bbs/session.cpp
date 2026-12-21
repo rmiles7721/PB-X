@@ -29,9 +29,52 @@ char *days_full[]         = { (char *)"Monday",(char *)"Tuesday",(char *)"Wednes
 char *date_formats[]      = { (char *)"MM/DD/YY",   (char *)"YY/MM/DD",   (char *)"DD/MM/YY",   NULL };
 char *date_formats_long[] = { (char *)"MM/DD/YYYY", (char *)"YYYY/MM/DD", (char *)"DD/MM/YYYY", NULL };
 
-/* declared static in struct Message; its definition isn't in the 2.22
-   archive */
 long Message::lastIndex = 0;
+
+bool chatflag       = FALSE;
+bool noyell_flag    = FALSE;
+bool password_ok    = FALSE;
+bool desqview       = FALSE;
+bool stopped        = FALSE;
+bool quiet          = FALSE;
+word max_node_count = 255;
+bool menuchanged    = TRUE;
+bool updatemenu     = TRUE;
+bool reliable       = TRUE;
+bool ignore_carrier = FALSE;
+bool fatal          = FALSE;
+bool no_hangup      = FALSE;
+bool rip_detected   = FALSE;
+bool sysop_next     = FALSE;
+
+int  num_yells      = 0;
+long totalcalls     = 0;
+int  time_limit     = 0;
+int  time_removed   = 0;
+int  num_limits     = 0;
+int  returnvalue    = 0;
+int  display_mode   = 1;
+int  event_due      = 10080;
+byte org_videomode  = 0;
+word org_numlines   = 0;
+word min_level      = 0;
+int  rip_screenlines= 0;
+bool newFilesChecked = FALSE;
+
+int  download_limit = 0;
+int  download_delay = 0;
+word free_download  = 0;
+word upload_needed  = 0;
+
+byte current_color;
+BinLog lastcaller;
+usertimer     timer;
+limits        limit[50];
+event         nextevent;
+command_stack comstack;
+
+Date login_date;
+Time login_time;
 
 bool echo_entered   = FALSE;
 bool net_entered    = FALSE;
@@ -41,7 +84,6 @@ int  node_number    = 1;
 int  pastFirstUse   = 31;
 
 String S_PRESS_ENTER_TO_CONTINUE;
-LanguageString *pb_lang = NULL;
 
 fossilio io;
 
@@ -105,7 +147,7 @@ pbx_normalize_config()
 }
 
 void
-pbx_session_start(const char *sysPath)
+pbx_session_start(const char *sysPath, long baud)
 {
    strncpy(syspath, sysPath, sizeof syspath - 1);
    syspath[sizeof syspath - 1] = '\0';
@@ -125,6 +167,10 @@ pbx_session_start(const char *sysPath)
       pbx_session_console->log(5, s);
    }
 
+   io.init(0, baud);
+   if(!ReadLanguage(user.language[0] ? user.language : cfg.defaultLanguage))
+      ReadLanguage(cfg.defaultLanguage);
+
    if(!msgbasesOpen)
    {
       msgbase.add( squishMsgBase = new SquishMsgBase );
@@ -142,123 +188,18 @@ pbx_session_end()
       MsgArea::close();
       msgbase.close();
    }
+   io.cooldown();
 }
 
-/* ---- logging and errors (not in the 2.22 archive) ------------------ */
+/* ---- logging and errors --------------------------------------------- */
 
-static void
-vlog(int level, const char *fmt, va_list v)
-{
-   char s[512];
-   vsnprintf(s, sizeof s, fmt, v);
-   if(pbx_session_console) pbx_session_console->log(level, s);
-}
-
-void LOG(char *fmt ...)            { va_list v; va_start(v, fmt); vlog(0, fmt, v); va_end(v); }   /* 2.22: level 0 */
-void LOG(int level, char *fmt ...) { va_list v; va_start(v, fmt); vlog(level, fmt, v); va_end(v); }
-
-char *
-dos_error_message(int err)
-{
-   return strerror(err);
-}
-
-void
-fatalerror(char *s)
-{
-   LOG((char *)"FATAL ERROR: %s", s);
-   throw PbxFatal(s);
-}
-
-void
-file_error(char *fn, int err)
-{
-   char s[300];
-   snprintf(s, sizeof s, "Error accessing %s (%s)", fn, err ? strerror(err) : "not found");
-   LOG((char *)"%s", s);
-   throw PbxFatal(s);
-}
-
-void
-file_error(int fn, int err)
-{
-   char s[64];
-   snprintf(s, sizeof s, "file #%d", fn);
-   file_error(s, err);
-}
+/* LOG, fatalerror, file_error, check_access ... are 2.22's own, in
+   misc.cpp.  exit_proboard() lives in 2.22 CLEANUP.CPP, which logs the
+   caller off and exits the program; in PB-X it throws, so whoever runs
+   the code (the PEX host, later the BBS) decides what happens. */
 
 void
 exit_proboard(int level)
 {
    throw PbxExit(level);
 }
-
-/* ---- from 2.22 MISC.CPP --------------------------------------------- */
-
-char *
-strstrl(char *s, char *f)
-{
-   int lf = int(strlen(f));
-   int l  = int(strlen(s)) - lf + 1;
-
-   for(int i = 0; i < l; i++)
-      if(!memicmp(&s[i], f, lf))
-         return &s[i];
-
-   return NULL;
-}
-
-/* ---- access checks --------------------------------------------------- */
-
-/* Same rule as 2.22 MISC.CPP: the user's level must be at least 'level', the user must have every
-   flag in 'flags' and none of the flags in 'flagsNot'. */
-int
-check_access(unsigned level, AccessFlags flags, AccessFlags flagsNot)
-{
-   dword have = dword(user.aFlags);
-
-   if(user.level < level)                     return 0;
-   if((have & dword(flags)) != dword(flags))  return 0;
-   if(have & dword(flagsNot))                 return 0;
-
-   return 1;
-}
-
-int
-check_access(unsigned level, AccessFlags flags)
-{
-   AccessFlags none;
-   none = 0;
-   return check_access(level, flags, none);
-}
-
-/* ---- fossilio: the 2.22 I/O object, routed to the PB-X console ------- */
-
-fossilio::~fossilio() {}
-
-void fossilio::flush() { if(pbx_session_console) pbx_session_console->flush(); }
-
-fossilio&
-fossilio::operator<<(char c)
-{
-   /* char(0xFF) is ProBoard's "flush now" marker */
-   if(pbx_session_console && byte(c) != 0xFF) pbx_session_console->out(std::string(1, c));
-   return *this;
-}
-
-fossilio&
-fossilio::operator<<(char *s)
-{
-   if(pbx_session_console && s) pbx_session_console->out(s);
-   return *this;
-}
-
-byte
-fossilio::wait()
-{
-   return pbx_session_console ? byte(pbx_session_console->waitKey()) : 0;
-}
-
-void fossilio::fullcolor(byte c) { if(pbx_session_console) pbx_session_console->fullColor(c); }
-void fossilio::clreol()          { if(pbx_session_console) pbx_session_console->clrEol(); }
-void fossilio::move(int x, int y){ if(pbx_session_console) pbx_session_console->gotoXY(x, y); }

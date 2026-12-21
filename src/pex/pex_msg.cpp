@@ -22,6 +22,8 @@
 #include "session.hpp"
 #include "../pb2/pb2_sdk.h"
 
+extern int (*pbx_run_pex)(const char *pexFile, int argc, char *argv[]);
+
 long post_message(char *from, char *to, char *subj, int area, int pvt);
 long post_netmail_message(char *from, char *to, char *subj, int area, int zone, int net,
                           int node, int point, bool crash, bool attach, bool kill);
@@ -34,21 +36,95 @@ class BbsConsole : public PbxConsole
 public:
    explicit BbsConsole(PexBBS& b) : bbs(b) {}
    void out(const std::string& s) override             { bbs.out(s); }
-   char waitKey() override                             { return bbs.waitKey(); }
-   void fullColor(unsigned char c) override            { bbs.fullColor(c); }
-   void clrEol() override                              { bbs.clrEol(); }
-   void gotoXY(int x, int y) override                  { bbs.gotoXY(x, y); }
+   void flush() override                               { bbs.flush(); }
+   bool keyReady() override                            { return bbs.keyReady(); }
+   int  readKey() override                             { return bbs.readKey(); }
+   bool carrier() override                             { return bbs.carrier() && !bbs.stopRequested(); }
    void log(int level, const char *text) override      { bbs.log(level, text); }
 private:
    PexBBS& bbs;
 };
 
+/* The host whose PEX is running now; run_sdkfile() starts the next one
+   from it */
+static PexHost *currentHost = nullptr;
+
+static int
+runNestedPex(const char *pexFile, int argc, char *argv[])
+{
+   return currentHost ? currentHost->runChild(pexFile, argc, argv) : -2;
+}
+
+int
+PexHost::runChild(const char *pexFile, int argc, char *argv[])
+{
+   PexHost inner(bbs);
+
+   memcpy(inner.user,   static_cast<_User *>(&::user),   sizeof inner.user);
+   memcpy(inner.config, static_cast<_Config *>(&::cfg),  sizeof inner.config);
+   inner.limits     = limits;
+   inner.userRecNr  = ::user_recnr;
+   inner.numUsers   = numUsers;
+   inner.nodeNumber = nodeNumber;
+   inner.baud       = baud;
+   inner.curMenu    = curMenu;
+   inner.firstName  = firstName;
+   inner.lastCaller = lastCaller;
+   inner.sysPath    = sysPath;
+   inner.pageReason = pageReason;
+   inner.trace      = trace;
+   inner.myPath     = myPath;
+
+   if(!inner.load(bbs.mapPath(pexFile)))
+   {
+      LOG((char *)"PEX file <%s> : %s", (char *)pexFile, (char *)inner.error().c_str());
+      return -2;
+   }
+
+   std::vector<std::string> args;
+   for(int i = 0; i < argc && i < 10; i++) args.push_back(argv[i] ? argv[i] : "");
+
+   PexHost *outer = currentHost;
+   int r = inner.run(args);
+   inner.unload();
+   currentHost = outer;
+
+   /* what the inner PEX did to CurUser is ProBoard's user now */
+   memcpy(static_cast<_User *>(&::user), inner.user, sizeof inner.user);
+
+   if(trace) fprintf(stderr, "[pex] %s returned %d%s%s\n", pexFile, r,
+                     inner.error().empty() ? "" : ": ", inner.error().c_str());
+
+   if(inner.sessionEnded) throw PbxExit(0);   /* it hung up: so does this one */
+   if(!inner.error().empty())
+      LOG((char *)"PEX %s stopped: %s", (char *)pexFile, (char *)inner.error().c_str());
+
+   return r;
+}
+
+static BbsConsole *console = nullptr;
+
+void
+PexHost::releaseSession()
+{
+   if(currentHost == this)
+   {
+      try { io.flush(); } catch(...) {}
+      pbx_session_console = nullptr;
+      delete console;
+      console = nullptr;
+      currentHost = nullptr;
+   }
+}
+
 /* Set up the 2.22 globals once, from this host's Config and paths */
 void
 PexHost::startSession()
 {
-   static BbsConsole *console = nullptr;
    static bool started = false;
+
+   currentHost = this;
+   pbx_run_pex = runNestedPex;
 
    toSession();
    delete console;
@@ -92,9 +168,10 @@ PexHost::fromSession()
 }
 
 /* PEX Message record <-> 2.22 Message */
-static void
-fromPex(Message& m, const PB2_MESSAGE& p)
+void
+messageFromPex(Message& m, const void *pp)
 {
+   const PB2_MESSAGE& p = *static_cast<const PB2_MESSAGE *>(pp);
    m.num  = p.num;
    m.id   = dword(p.id);
    memcpy(m.from, p.from, sizeof m.from);
@@ -201,6 +278,7 @@ PexHost::messageFunction(const std::string& fn)
       {
          MsgArea ma;
          if(ma.read(int16_t(arg16(0)))) markedmsglist.add(MessageIndex(int16_t(arg16(0)), int32_t(arg32(2))));
+         if(trace) fprintf(stderr, "[pex]    MarkMessage(area %d, %ld)\n", int16_t(arg16(0)), long(int32_t(arg32(2))));
          return true;
       }
       if(fn == "UnMarkAllMessages") { markedmsglist.clear(); return true; }
@@ -227,7 +305,7 @@ PexHost::messageFunction(const std::string& fn)
       readBytes(mp, &pm, sizeof pm);
 
       Message m;
-      fromPex(m, pm);
+      messageFromPex(m, &pm);
       int area = pm.area;
       bool r = false;
 
@@ -294,7 +372,8 @@ PexHost::messageFunction(const std::string& fn)
    }
    catch(const PbxExit&)
    {
-      err = "ProBoard message code asked to exit";
+      sessionEnded = true;
+      err = "the caller hung up or the session ended";
       return true;
    }
 }

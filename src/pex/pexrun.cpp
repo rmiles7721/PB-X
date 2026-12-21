@@ -58,34 +58,31 @@ upper(std::string s)
 class ConsoleBBS : public PexBBS
 {
 public:
+   /* ProBoard's I/O code sends finished bytes: ANSI colours etc. */
    void out(const std::string& text) override
    {
       fwrite(text.data(), 1, text.size(), stdout);
-      fflush(stdout);
    }
+   void flush() override { fflush(stdout); }
 
-   void fullColor(uint8_t a) override
-   {
-      static const int ansi[8] = { 0, 4, 2, 6, 1, 5, 3, 7 };
-      printf("\x1b[0;%s3%d;4%dm", (a & 8) ? "1;" : "", ansi[a & 7], ansi[(a >> 4) & 7]);
-   }
-
-   void gotoXY(int x, int y) override { printf("\x1b[%d;%dH", y, x); }
-   void clrEol() override             { printf("\x1b[K"); }
-
-   /* Keys come from stdin, read unbuffered so a PEX can poll for a key
-      without waiting.  When stdin runs out the "caller" has gone: a PEX
-      that then *waits* for a key is ended, so it can't loop forever. */
+   /* Keys come from stdin, read unbuffered so ProBoard can poll for a
+      key without waiting.  When stdin runs out the "caller" has gone
+      (carrier lost), so a PEX can't wait for input forever. */
    bool inputEnded = false;
 
-   bool available()        /* a key can be read without waiting */
+   bool keyReady() override
    {
+      if(inputEnded) return false;
       fflush(stdout);
 #ifdef _WIN32
       HANDLE h = GetStdHandle(STD_INPUT_HANDLE);
       DWORD n = 0;
       if(GetFileType(h) == FILE_TYPE_CHAR) return _kbhit() != 0;
-      if(GetFileType(h) == FILE_TYPE_PIPE) return PeekNamedPipe(h, NULL, 0, NULL, &n, NULL) ? n > 0 : true;
+      if(GetFileType(h) == FILE_TYPE_PIPE)
+      {
+         if(!PeekNamedPipe(h, NULL, 0, NULL, &n, NULL)) { inputEnded = true; return false; }
+         return n > 0;
+      }
       return true;                                   /* a file: never blocks */
 #else
       struct pollfd p = { 0, POLLIN, 0 };
@@ -93,54 +90,21 @@ public:
 #endif
    }
 
-   int key()                /* wait for a key; 0 when input has ended */
+   int readKey() override
    {
       fflush(stdout);
-      if(inputEnded) return 0;
+      if(inputEnded) return -1;
 #ifdef _WIN32
       if(GetFileType(GetStdHandle(STD_INPUT_HANDLE)) == FILE_TYPE_CHAR)
-      {
-         int c = _getch();
-         return c == '\n' ? '\r' : c;
-      }
+         return _getch();
 #endif
       unsigned char c;
-      if(::read(0, &c, 1) != 1) { inputEnded = true; return 0; }
-      if(c == '\n') c = '\r';
-      return c;
+      if(::read(0, &c, 1) != 1) { inputEnded = true; return -1; }
+      return c == '\n' ? '\r' : c;
    }
 
-   /* input ended while the PEX was only polling: give it some polls to
-      finish what it was doing, then end it */
-   bool stopRequested() override { return inputEnded || (eofSeen && polls > 2000); }
    bool carrier() override       { return !inputEnded; }
-
-   char waitKey() override  { return char(key()); }
-   char peekChar() override
-   {
-      if(eofSeen) { polls++; return 0; }
-      if(inputEnded || !available()) return 0;
-      int c = key();
-      if(c == 0 && inputEnded) { inputEnded = false; eofSeen = true; }  /* end of input while polling: just "no key" */
-      return char(c);
-   }
-   bool eofSeen = false;
-   long polls = 0;
-
-   std::string input(int maxLen, int) override
-   {
-      std::string s;
-      for(;;)
-      {
-         int c = key();
-         if(c == 0 && inputEnded) break;
-         if(c == '\r') break;
-         if(c == 8) { if(!s.empty()) { s.pop_back(); out("\b \b"); } continue; }
-         if(int(s.size()) < maxLen) { s += char(c); out(std::string(1, char(c))); }   /* echo, like ProBoard */
-      }
-      out("\r\n");
-      return s;
-   }
+   bool stopRequested() override { return inputEnded; }
 
    void log(int level, const std::string& text) override
    {
@@ -163,13 +127,6 @@ public:
 #endif
       return buf;
    }
-
-   bool byteReady() override
-   {
-      if(eofSeen) { polls++; return false; }
-      return !inputEnded && available();
-   }
-   int  readByte() override  { int c = key(); return inputEnded ? -1 : c; }
 
    bool readUser(long recno, uint8_t *rec) override
    {
@@ -320,7 +277,7 @@ main(int argc, char **argv)
    host.userRecNr  = userRec;
    host.nodeNumber = node;
    host.sysPath    = sysDos;
-   host.myPath     = sysDos + "PEX\\";
+   host.myPath     = sysDos;        /* ProBoard's mypath: where PROBOARD.EXE is */
    {
       std::string n((char *)host.user + offsetof(PB2_USER_REC, name));
       host.firstName = n.substr(0, n.find(' '));
