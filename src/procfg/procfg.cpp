@@ -3,6 +3,13 @@
 #include <string.h>
 // PB-X: <alloc.h> (farcoreleft) is not needed
 #include <ctype.h>
+#include <string>
+#ifdef _WIN32
+#include <direct.h>
+#define getcwd _getcwd
+#else
+#include <unistd.h>
+#endif
 #include <tswin.hpp>
 #include "procfg.hpp"
 
@@ -716,6 +723,23 @@ main(int argc,char *argv[])
       char var[] = "PBX_DRIVE_X";
       var[10] = d;
       if(getenv(var)) pbx_map_drive(d, getenv(var));
+   }
+
+   // PB-X: a copy of the BBS in a folder not called PB (C:\PBX, C:\PBX64)
+   //       still has C:\PB\ in its files: send C:\PB there (as pbx does).
+   //       PBX_DOS=C:\OTHER\ names a different DOS path.
+   {
+      char cwd[1024];
+      if(getcwd(cwd, sizeof cwd))
+      {
+         std::string here = cwd, dos = getenv("PBX_DOS") ? getenv("PBX_DOS") : "C:\\PB";
+         while(!dos.empty() && (dos.back() == '\\' || dos.back() == '/')) dos.pop_back();
+         std::string tail = dos.size() > 2 ? dos.substr(2) : "", h = here;
+         for(char& c : h)    { if(c == '/') c = '\\'; c = char(toupper((unsigned char)c)); }
+         for(char& c : tail) { if(c == '/') c = '\\'; c = char(toupper((unsigned char)c)); }
+         if(!tail.empty() && (h.size() < tail.size() || h.compare(h.size() - tail.size(), tail.size(), tail) != 0))
+            pbx_map_dir(dos.c_str(), here.c_str());
+      }
    }
 
    // PB-X: TSWIN draws into memory; show it on this console
