@@ -113,8 +113,11 @@ shell(char *data)
          case 'J': door32 = TRUE;                                 break;   // PB-X
          case 'K': {                                           // PB-X: socket handle
                      intptr_t h = pbx_session_console ? pbx_session_console->socketHandle() : -1;
-                     if(h != -1) commandline << (long)h; else commandline << '0';
-                     door32 = TRUE;                            // keep it inheritable, not bridged
+                     if(h != -1)                               // a caller on a socket:
+                     {
+                        commandline << (long)h;
+                        door32 = TRUE;                         // keep it inheritable, not bridged
+                     }                                         // local: nothing (stdio)
                    }                                            break;
          case 'L': {
                     String s(user.name);
@@ -122,7 +125,10 @@ shell(char *data)
                     for(i=0;i<s.len();i++) if(s[i]==' ') break;
                     commandline << (char *)(&s[i+1]);
                    }                                              break;
-         case 'M': commandline << mypath;                         break;
+         case 'M': {                                           // PB-X: host path
+                     char b[1024]; pbx_host_path(mypath, b, sizeof b);
+                     commandline << b;
+                   }                                            break;
          case 'N': log = FALSE;                                   break;
          case 'O': {
                     FileArea fa;
@@ -136,7 +142,10 @@ shell(char *data)
          case 'P': commandline << (io.port+1);                    break;
          case 'Q': message = FALSE;                               break;
          case 'R': commandline << user_recnr;                     break;
-         case 'S': commandline << syspath;                        break;
+         case 'S': {                                           // PB-X: host path
+                     char b[1024]; pbx_host_path(syspath, b, sizeof b);
+                     commandline << b;
+                   }                                            break;
          case 'T': commandline << timer.left();                   break;
          case 'U': commandline << (char *)pbx_node_dir_native().c_str(); break;   // PB-X
          case 'V': write_avatar = FALSE;                          break;

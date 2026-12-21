@@ -18,7 +18,16 @@ void process_uploads(protocol& p , char *dir , LinkedList<String>& uploads , boo
 
 static char oldpath[70]="";
 
-static char env_buf[80];
+static char env_buf[1100];            // PB-X: was 80, host paths are longer
+
+// PB-X: a path as this system names it, for what external protocols see
+static String
+host(const char *dos)
+{
+   char b[1024];
+   pbx_host_path(dos, b, sizeof b);
+   return String(b);
+}
 
 static void
 pushdir(char *p)
@@ -147,9 +156,11 @@ upload(char *data)
       }
       else
       {
-         command << uploadpath;
+         String up = (char *)uploadpath;                // PB-X: host path
 
-         if(!(p.flags&PROT_BATCH)) command << filename;
+         if(!(p.flags&PROT_BATCH)) up << filename;
+
+         command << (char *)host(up);
       }
 
    if(!quiet_download)
@@ -163,7 +174,7 @@ upload(char *data)
       io << "\n\n" << S_READY_TO_UPLOAD_FILES << '\xFF';
    }
 
-   sprintf(env_buf,"DSZLOG=%s%s",mypath,p.logfile);
+   sprintf(env_buf,"DSZLOG=%s",(char *)host(form("%s%s",mypath,p.logfile)));   // PB-X: host path
 
    putenv(env_buf);
 
@@ -576,13 +587,13 @@ create_dszctl(protocol& p , LinkedList<DownloadFile>& files)
    {
       if(p.flags&PROT_BIM)
       {
-         tf << form("U       %-80s%-160s",(char *) files.get().name,EMPTY_STRING);
+         tf << form("U       %-80s%-160s",(char *) host(files.get().name),EMPTY_STRING);
       }
       else
       {
          for(int j=0;j<strlen(p.dlstring);j++)
             if(p.dlstring[j]=='#')
-               tf << (char *)files.get().name;
+               tf << (char *)host(files.get().name);       // PB-X: host path
             else
                tf << p.dlstring[j];
 
@@ -612,9 +623,9 @@ send_files( protocol& p , LinkedList<DownloadFile>& files , LinkedList<String>& 
       if(p.dlcom[i] != '#')
          command << p.dlcom[i];
       else
-         command << files.get().name;
+         command << (char *)host(files.get().name);       // PB-X: host path
 
-   sprintf(env_buf,"DSZLOG=%s%s",mypath,p.logfile);
+   sprintf(env_buf,"DSZLOG=%s",(char *)host(form("%s%s",mypath,p.logfile)));   // PB-X: host path
 
    putenv(env_buf);
 
