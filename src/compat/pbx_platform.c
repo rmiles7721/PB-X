@@ -20,6 +20,53 @@
 
 static char *drive_map[26];
 
+/* directory maps: a DOS directory (C:\PB) to a host directory */
+#define PBX_MAX_DIRMAPS 16
+static struct { char *dos; size_t len; char *host; } dir_map[PBX_MAX_DIRMAPS];
+static int dir_maps;
+
+void pbx_map_dir(const char *dosDir, const char *hostDir)
+{
+    size_t l;
+    char *d, *h;
+    if (!dosDir || !hostDir || dir_maps >= PBX_MAX_DIRMAPS)
+        return;
+    d = strdup(dosDir);
+    h = strdup(hostDir);
+    if (!d || !h) { free(d); free(h); return; }
+    for (l = strlen(d); l > 3 && (d[l-1] == '\\' || d[l-1] == '/'); )
+        d[--l] = '\0';
+    for (l = strlen(h); l > 1 && (h[l-1] == '\\' || h[l-1] == '/'); )
+        h[--l] = '\0';
+    dir_map[dir_maps].dos  = d;
+    dir_map[dir_maps].len  = strlen(d);
+    dir_map[dir_maps].host = h;
+    dir_maps++;
+}
+
+/* the longest directory map that 'in' starts with (whole path parts) */
+static int find_dir_map(const char *in)
+{
+    int i, best = -1;
+    for (i = 0; i < dir_maps; i++) {
+        size_t n = dir_map[i].len, k;
+        for (k = 0; k < n; k++) {
+            char a = in[k], b = dir_map[i].dos[k];
+            if (a == '/') a = '\\';
+            if (b == '/') b = '\\';
+            if (toupper((unsigned char)a) != toupper((unsigned char)b))
+                break;
+        }
+        if (k < n)
+            continue;
+        if (in[n] != '\0' && in[n] != '\\' && in[n] != '/')
+            continue;                       /* C:\PB must not match C:\PBX */
+        if (best < 0 || n > dir_map[best].len)
+            best = i;
+    }
+    return best;
+}
+
 void pbx_map_drive(char drive, const char *hostDir)
 {
     int i = toupper((unsigned char)drive) - 'A';
@@ -47,6 +94,14 @@ char *pbx_host_path(const char *in, char *out, size_t size)
     if (!size)
         return out;
 
+    if (in && dir_maps) {
+        int m = find_dir_map(in);
+        if (m >= 0) {
+            snprintf(out, size, "%s%s", dir_map[m].host, in + dir_map[m].len);
+            goto native;
+        }
+    }
+
     if (in && isalpha((unsigned char)in[0]) && in[1] == ':') {
         root = drive_map[toupper((unsigned char)in[0]) - 'A'];
         if (root)
@@ -60,6 +115,7 @@ char *pbx_host_path(const char *in, char *out, size_t size)
     } else
         snprintf(out, size, "%s", in ? in : "");
 
+native:
 #if !defined(PBX_WINDOWS)
     pbx_native_path(out);
 #else

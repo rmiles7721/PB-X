@@ -121,6 +121,12 @@ uint32_t pbx_ticks(void);
    hostDir NULL removes the mapping.  No mappings = paths unchanged. */
 void pbx_map_drive(char drive, const char *hostDir);
 
+/* Map one DOS directory (and everything under it) to a host directory:
+   pbx_map_dir("C:\\PB", "C:\\PBX") puts C:\PB\MSGBASE\ in C:\PBX\MSGBASE\
+   and leaves the rest of C: alone.  Checked before drive maps; the
+   longest matching directory wins. */
+void pbx_map_dir(const char *dosDir, const char *hostDir);
+
 /* Apply the drive mapping and (on POSIX) turn '\' into '/'.
    Writes at most 'size' bytes to 'out'; returns out. */
 char *pbx_host_path(const char *in, char *out, size_t size);

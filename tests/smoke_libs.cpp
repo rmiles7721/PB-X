@@ -4,6 +4,8 @@
 
 #include <stdio.h>
 #include "pblib.hpp"
+#include "pbx_platform.h"
+#include <string.h>
 
 static int failures = 0;
 
@@ -20,6 +22,19 @@ int main(int argc, char **argv)
     // --- QString ---
     QString s("  Hello World  ");
     s.trim();
+    /* directory maps (pbx -DC:\\PBX with -SC:\\PB\\) */
+    {
+        char o[256];
+        pbx_map_dir("C:\\PB\\", "/srv/pbx");
+        pbx_host_path("c:\\pb\\MSGBASE\\USERS.BBS", o, sizeof o);
+        CHECK(strcmp(o, "/srv/pbx/MSGBASE/USERS.BBS") == 0);
+        pbx_host_path("C:\\PB", o, sizeof o);
+        CHECK(strcmp(o, "/srv/pbx") == 0);
+        pbx_host_path("C:\\PBX\\X", o, sizeof o);      /* not under C:\PB */
+        CHECK(strcmp(o, "C:/PBX/X") == 0);
+        pbx_host_path("C:\\MYSTIC\\TEMP1\\", o, sizeof o);
+        CHECK(strcmp(o, "C:/MYSTIC/TEMP1/") == 0);
+    }
     CHECK(s == "Hello World");
     s.upperCase();
     CHECK(s == "HELLO WORLD");

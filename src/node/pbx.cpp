@@ -12,6 +12,10 @@
  *               -D: with -DE:\PB, C: becomes E:\ - the real C: is
  *               never touched)
  *   -M<X>=<dir> map DOS drive X: to <dir> yourself (may be repeated)
+ *   -M<X>:\<dosdir>=<dir>  map one DOS directory to <dir> (may be repeated)
+ *               When -D's name doesn't end in -S's path (-DC:\PBX with the
+ *               default -SC:\PB\), C:\PB is mapped to -D this way and the
+ *               rest of C: is left alone.
  *   -H<n>       the caller is on socket <n> (telnet); without it the
  *               caller is this console window (a local logon)
  *   -U<path>    DOS path of the node's door drop file directory, '#' =
@@ -81,9 +85,10 @@ mapSystemDrive(const std::string& dir, const std::string& dos)
 
    if(tail.empty() || d.size() <= tail.size() || upper(d.substr(d.size() - tail.size())) != upper(tail))
    {
-      fprintf(stderr, "pbx: %s doesn't end in %s; use -M%c=<dir> to map drive %c:\n",
-              dir.c_str(), dos.c_str(), dos[0], dos[0]);
-      return false;
+      /* a differently named directory (C:\PBX for C:\PB\): map just that
+         directory, the rest of the drive stays as it is */
+      pbx_map_dir(dos.c_str(), dir.c_str());
+      return true;
    }
    std::string root = d.substr(0, d.size() - tail.size());
    if(root.empty() || root.back() == ':') root += "/";
@@ -112,6 +117,13 @@ main(int argc, char **argv)
             case 'H': sock = atol(a + 2); continue;
             case 'U': pbx_drop_template = a + 2; continue;    /* drop file dir, # = node */
             case 'M':
+               if(a[2] && a[3] == ':' && strchr(a + 4, '='))    /* -MC:\DOS\DIR=host dir */
+               {
+                  std::string m = a + 2;
+                  size_t eq = m.find('=');
+                  pbx_map_dir(m.substr(0, eq).c_str(), m.substr(eq + 1).c_str());
+                  continue;
+               }
                if(a[2] && a[3] == '=')
                {
                   pbx_map_drive(a[2], a + 4);
