@@ -80,6 +80,9 @@ Code can only be copied where the licences fit PB-X's own (see
 
 ## Phase 5 - networks and mail
 
+The detailed FidoNet plan (standards, reference software, order of work,
+testing) is in [FTN.md](FTN.md).
+
 | | Item | Notes |
 |-|------|-------|
 | [23] [59] | FidoNet mailer (BinkP) and tosser, file requests, fileboxes, TIC in and out | |
