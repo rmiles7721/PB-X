@@ -11,10 +11,10 @@
  * Field names are unchanged from the SDK.  Type names have a PB2_ prefix
  * so they don't clash with the ProBoard 3.0 (PBLIB) or Windows names.
  *
- * Sizes are checked at compile time (see the end of this file).  The
- * record sizes ProBoard designed with padding to round numbers come out
- * exact (CONFIG 2000, MSGAREA 500, BINLOG 200), which confirms the
- * 16-bit layout was translated correctly.
+ * Sizes are checked at compile time (see the end of this file).  They
+ * were verified by compiling the original PB_SDK.H with Open Watcom's
+ * 16-bit DOS compiler (large model, byte alignment, as Borland built
+ * ProBoard): all nine records match.
  */
 #ifndef PB2_SDK_H
 #define PB2_SDK_H
