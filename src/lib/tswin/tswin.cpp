@@ -1,6 +1,7 @@
 /*
- * tswin.cpp - PB-X: the parts of the TSWIN text-window library that the
- *             ported ProBoard 2.22 code uses
+ * tswin.cpp - PB-X: TSWIN text-window library, screen and Window core
+ *             (widgets.cpp has forms, lists and menus; console.cpp shows
+ *             the screen on a real console for PROCFG)
  *
  * TSWIN (not in the 2.22 archive; its interface was recovered, see
  * src/pb2/tswin.hpp) drew ProBoard's local sysop screen straight into
@@ -34,6 +35,7 @@ bool  tsw_cursorstate = TRUE;
 byte  tsw_videocard = 3;      /* VGA */
 byte  tsw_scrmode   = 3;      /* 80x25 colour */
 char *tsw_videobase = NULL;
+int   tsw_cursor_x = 1, tsw_cursor_y = 1;   /* PB-X: where a console shows the cursor */
 
 static word cells[MAXROWS][MAXCOLS];     /* attr << 8 | char, 0-based */
 static bool screenInit = false;
@@ -59,6 +61,14 @@ putCell(int x, int y, ATTR a, char c)
 {
    initScreen();
    if(onScreen(x, y)) cells[y - 1][x - 1] = word((a << 8) | byte(c));
+}
+
+/* PB-X: a row of cells for a console to draw */
+const word *
+tsw_cells(int y)
+{
+   initScreen();
+   return cells[(y >= 1 && y <= tsw_vsize) ? y - 1 : 0];
 }
 
 /* PB-X: the local screen as text, one line per row (for a sysop view
@@ -96,12 +106,12 @@ void tsw_mputc(int x, int y, char c)
 
 void tsw_maputc(int x, int y, ATTR attr, char c) { putCell(x, y, attr, c); }
 
-void tsw_maputs(int x, int y, ATTR attr, char *s)
+void tsw_maputs(int x, int y, ATTR attr, const char *s)
 {
    for(; s && *s; s++, x++) putCell(x, y, attr, *s);
 }
 
-void tsw_mputs(int x, int y, char *s)
+void tsw_mputs(int x, int y, const char *s)
 {
    for(; s && *s; s++, x++) tsw_mputc(x, y, *s);
 }
@@ -165,7 +175,7 @@ void tsw_puttext(word *buf, int x1, int y1, int x2, int y2)
          if(onScreen(x, y)) cells[y - 1][x - 1] = *buf;
 }
 
-void tsw_gotoxy(int, int)    {}
+void tsw_gotoxy(int x, int y) { tsw_cursor_x = x; tsw_cursor_y = y; }
 void tsw_wait20ms()          {}
 int  tsw_printerstat(int)    { return 0; }
 int  check_key()             { return 0; }
@@ -181,7 +191,7 @@ void tsw_clearrect(int x1, int y1, int x2, int y2, ATTR attr)
    tsw_fillrect(x1, y1, x2, y2, ' ', attr);
 }
 
-void tsw_centerline(int line, char *str, ATTR attr)
+void tsw_centerline(int line, const char *str, ATTR attr)
 {
    int x = (tsw_hsize - int(strlen(str))) / 2 + 1;
    if(attr) tsw_maputs(x, line, attr, str);
@@ -209,10 +219,28 @@ void tsw_drawbox(int x1, int y1, int x2, int y2, const char *b, ATTR attr)
    for(int y = y1 + 1; y < y2; y++) { putCell(x1, y, attr, b[3]); putCell(x2, y, attr, b[4]); }
 }
 
-void tsw_showfooter(char *s, ATTR attr, ATTR)
+/* two-tone box: top and left in a1, bottom and right in a2 */
+void tsw_chiselbox(int x1, int y1, int x2, int y2, const char *b, ATTR a1, ATTR a2)
+{
+   if(!b || strlen(b) < 8) b = SINGLE_BORDER;
+   putCell(x1, y1, a1, b[0]);
+   putCell(x2, y1, a2, b[2]);
+   putCell(x1, y2, a1, b[5]);
+   putCell(x2, y2, a2, b[7]);
+   for(int x = x1 + 1; x < x2; x++) { putCell(x, y1, a1, b[1]); putCell(x, y2, a2, b[6]); }
+   for(int y = y1 + 1; y < y2; y++) { putCell(x1, y, a1, b[3]); putCell(x2, y, a2, b[4]); }
+}
+
+void tsw_recessbox(int x1, int y1, int x2, int y2, const char *b, ATTR a1, ATTR a2, ATTR fill, ATTR)
+{
+   tsw_chiselbox(x1, y1, x2, y2, b, a2, a1);
+   if(fill) tsw_fillrect(x1 + 1, y1 + 1, x2 - 1, y2 - 1, ' ', fill);
+}
+
+void tsw_showfooter(const char *s, ATTR attr, ATTR)
 {
    tsw_fillrect(1, tsw_vsize, tsw_hsize, tsw_vsize, ' ', attr);
-   tsw_maputs(1, tsw_vsize, attr, s);
+   tsw_centerline(tsw_vsize, s, attr);
 }
 
 void tsw_clearfooter(ATTR attr)
@@ -292,7 +320,7 @@ Window::Window()
 }
 
 Window::Window(int xa, int ya, int xb, int yb, ATTR a, int type, const char *border,
-               ATTR battr, char *title, ATTR tattr, ATTR, ATTR ttattr)
+               ATTR battr, const char *title, ATTR tattr, ATTR, ATTR ttattr)
 {
    _init();
    open(xa, ya, xb, yb, a, type, border, battr, title, tattr, ttattr);
@@ -300,7 +328,7 @@ Window::Window(int xa, int ya, int xb, int yb, ATTR a, int type, const char *bor
 
 void
 Window::open(int xa, int ya, int xb, int yb, ATTR a, int type, const char *border,
-             ATTR battr, char *title, ATTR tattr, ATTR ttattr)
+             ATTR battr, const char *title, ATTR tattr, ATTR ttattr)
 {
    x1 = xa; y1 = ya; x2 = xb; y2 = yb;
    attr = a; mode = type; borderType = border;
@@ -319,7 +347,9 @@ Window::open()
    if(mode & CENTERED_X) { int w = x2 - x1; x1 = (tsw_hsize - w) / 2 + 1; x2 = x1 + w; }
    if(mode & CENTERED_Y) { int h = y2 - y1; y1 = (tsw_vsize - h) / 2 + 1; y2 = y1 + h; }
 
-   if(!(mode & NOSAVE)) buf.copy(x1, y1, x2 - x1 + 1, y2 - y1 + 1);
+   /* the shadow falls 2 columns right and 1 row down */
+   int sx = (mode & SHADOW) ? 2 : 0, sy = (mode & SHADOW) ? 1 : 0;
+   if(!(mode & NOSAVE)) buf.copy(x1, y1, x2 - x1 + 1 + sx, y2 - y1 + 1 + sy);
 
    if(mode & NOBORDER)
    {
@@ -327,13 +357,50 @@ Window::open()
    }
    else
    {
-      tsw_drawbox(x1, y1, x2, y2, borderType, b_attr);
-      if(titleStr[0])
-         tsw_maputs(x1 + (x2 - x1 + 1 - int(strlen(titleStr))) / 2, y1, t_attr, titleStr);
       minX = x1 + 1; minY = y1 + 1; maxX = x2 - 1; maxY = y2 - 1;
    }
    clear();
+   frame();
+   if(mode & SHADOW) putShadow(x1, y1, x2, y2);
    if(initFunc) (*initFunc)();
+}
+
+/* border and title */
+void
+Window::frame()
+{
+   if(mode & NOBORDER) return;
+   if(borderType == CHISEL_BORDER || borderType == RECESS_BORDER)
+      tsw_chiselbox(x1, y1, x2, y2, borderType, b_attr, t_attr ? t_attr : b_attr);
+   else
+      tsw_drawbox(x1, y1, x2, y2, borderType, b_attr);
+   if(titleStr[0])
+   {
+      char t[90];
+      if(mode & BRACKETS) snprintf(t, sizeof t, "\xB4 %s \xC3", titleStr);
+      else                snprintf(t, sizeof t, " %s ", titleStr);
+      int x = x1 + (x2 - x1 + 1 - int(strlen(t))) / 2;
+      ATTR a = tt_attr ? tt_attr : (t_attr ? t_attr : b_attr);
+      if(mode & BRACKETS)
+      {
+         size_t n = strlen(t);
+         putCell(x, y1, b_attr, t[0]);
+         for(size_t i = 1; i + 1 < n; i++) putCell(x + int(i), y1, a, t[i]);
+         putCell(x + int(n) - 1, y1, b_attr, t[n - 1]);
+      }
+      else tsw_maputs(x, y1, a, t);
+   }
+}
+
+void
+Window::putShadow(int xa, int ya, int xb, int yb)
+{
+   initScreen();
+   for(int y = ya + 1; y <= yb + 1; y++)
+      for(int x = xb + 1; x <= xb + 2; x++)
+         if(onScreen(x, y)) cells[y - 1][x - 1] = word((iShadowColor << 8) | (cells[y - 1][x - 1] & 0xFF));
+   for(int x = xa + 2; x <= xb; x++)
+      if(onScreen(x, yb + 1)) cells[yb][x - 1] = word((iShadowColor << 8) | (cells[yb][x - 1] & 0xFF));
 }
 
 void
@@ -344,16 +411,22 @@ Window::close()
 }
 
 void
+Window::RecessBox(int xa, int ya, int xb, int yb, const char *b, ATTR a1, ATTR a2, ATTR a3, ATTR a4)
+{
+   tsw_recessbox(minX + xa - 1, minY + ya - 1, minX + xb - 1, minY + yb - 1, b, a1, a2, a3, a4);
+}
+
+void
 Window::clear()
 {
    tsw_fillrect(minX, minY, maxX, maxY, ' ', attr);
    curX = curY = 1;
 }
 
-void Window::border(const char *type, ATTR a) { borderType = type; if(a) b_attr = a; if(!(mode & NOBORDER)) tsw_drawbox(x1, y1, x2, y2, borderType, b_attr); }
+void Window::border(const char *type, ATTR a) { borderType = type; if(a) b_attr = a; frame(); }
 void Window::border(ATTR a)                   { border(borderType, a); }
-void Window::title(char *s, ATTR a)           { strncpy(titleStr, s, sizeof titleStr - 1); if(a) t_attr = a; }
-void Window::title(ATTR a)                    { t_attr = a; }
+void Window::title(const char *s, ATTR a)           { strncpy(titleStr, s ? s : "", sizeof titleStr - 1); titleStr[sizeof titleStr - 1] = '\0'; if(a) tt_attr = a; frame(); }
+void Window::title(ATTR a)                    { tt_attr = a; frame(); }
 
 void Window::change(int xa, int ya, int xb, int yb)
 {
@@ -379,20 +452,20 @@ void Window::cursorRight(int n) { moveCursor( n, 0); }
 
 void Window::saveCursor()    { if(sp < 5) { oldX[sp] = curX; oldY[sp] = curY; sp++; } }
 void Window::restoreCursor() { if(sp > 0) { sp--; curX = oldX[sp]; curY = oldY[sp]; } }
-void Window::updateCursor()  {}
-void Window::placeCursor()   {}
+void Window::updateCursor()  { if(!noCursorUpdate) tsw_gotoxy(minX + curX - 1, minY + curY - 1); }
+void Window::placeCursor()   { tsw_gotoxy(minX + curX - 1, minY + curY - 1); }
 
 void Window::scroll(byte direction, word n)
 {
    tsw_scroll(char(direction), char(minX), char(minY), char(maxX), char(maxY), char(n), attr);
 }
 
-void Window::direct(int x, int y, ATTR a, char *s) { tsw_maputs(minX + x - 1, minY + y - 1, a, s); }
-void Window::direct(int x, int y, char *s)         { direct(x, y, attr, s); }
+void Window::direct(int x, int y, ATTR a, const char *s) { tsw_maputs(minX + x - 1, minY + y - 1, a, s); }
+void Window::direct(int x, int y, const char *s)         { direct(x, y, attr, s); }
 void Window::direct(int x, int y, char c)          { putCell(minX + x - 1, minY + y - 1, attr, c); }
 void Window::direct(int x, int y, ATTR a, char c)  { putCell(minX + x - 1, minY + y - 1, a, c); }
 
-void Window::centerLine(int y, char *s, ATTR a)
+void Window::centerLine(int y, const char *s, ATTR a)
 {
    int w = maxX - minX + 1;
    direct((w - int(strlen(s))) / 2 + 1, y, a ? a : attr, s);
@@ -522,7 +595,7 @@ Window::operator<<(char c)
 }
 
 Window&
-Window::operator<<(char *s)
+Window::operator<<(const char *s)
 {
    for(; s && *s; s++) (*this) << *s;
    return *this;
@@ -532,21 +605,36 @@ Window::operator<<(char *s)
 /* The sysop's keyboard                                                */
 /* ------------------------------------------------------------------ */
 
-/* A host that has a local console can set these */
+/* A host that has a local console can set these.  With
+   tsw_keys_block set (PROCFG), KB.get() waits for a key and calls
+   tsw_refresh first so the console shows the screen. */
 bool (*pbx_local_key_ready)() = NULL;
 KEY  (*pbx_local_key_get)()   = NULL;
+void (*tsw_refresh)()         = NULL;
+bool tsw_keys_block           = FALSE;
 
 KeyBoard::KeyBoard() : last(0), pushed(0), help(NULL) {}
 
 bool KeyBoard::hit()
 {
    if(pushed) return TRUE;
+   if(tsw_refresh) tsw_refresh();
    return pbx_local_key_ready ? pbx_local_key_ready() : FALSE;
 }
 
 KEY KeyBoard::get()
 {
    if(pushed) { last = pushed; pushed = 0; return last; }
+   if(tsw_refresh) tsw_refresh();
+   if(tsw_keys_block && pbx_local_key_get)
+   {
+      for(;;)
+      {
+         last = pbx_local_key_get();
+         if(last == KEY_F1 && help) { help(); if(tsw_refresh) tsw_refresh(); continue; }
+         return last;
+      }
+   }
    last = (pbx_local_key_get && hit()) ? pbx_local_key_get() : 0;
    return last;
 }

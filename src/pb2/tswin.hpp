@@ -21,6 +21,32 @@
 #define CENTERED_Y  0x0080
 #define BRACKETS    0x0100
 
+/* Form field types and flags, scan modes and return codes (values
+   recovered from the preprocessed PROCFG sources) */
+#define FRM_STRING    1
+#define FRM_INT       4
+#define FRM_UNSIGNED  5
+#define FRM_LONG      6
+#define FRM_CHAR      8
+#define FRM_SHORT     9          /* a byte value 0..255 */
+#define FRM_YESNO    10
+#define FRM_CHOICE   11
+#define FRM_FUNCTION 12
+#define FRM_DATE     13
+
+#define FRM_UPPER     1          /* Field.flags */
+#define SCAN_UPPER    0x01       /* Window::scan() mode */
+
+#define SF_ESC        1          /* Window::scan() result: Esc pressed */
+#define SF_HOT        2          /*                        a scan hotkey */
+#define ED_ESC        1          /* FormWindow::process() results */
+#define ED_HOT        2
+#define SL_ESC      (-1)         /* SelectWindow/PopMenu::process() */
+#define SL_HOTKEY   (-2)
+
+#define UP            6          /* Window::scroll() directions */
+#define DOWN          7
+
 typedef byte ATTR;
 typedef word KEY;
 const KEY KEY_NONE = 0x0000U;
@@ -185,8 +211,8 @@ char     tsw_whaton     (int,int);
 void     tsw_changeatt  (ATTR attr,int x1,int y1,int x2,int y2);
 void     tsw_scroll     (char mode,char x1,char y1,char x2,char y2,char lines,ATTR attr);
 void     tsw_fillrect   (int x1,int y1,int x2,int y2,char c,ATTR attr);
-void     tsw_maputs     (int x,int y,ATTR attr,char *s);
-void     tsw_mputs      (int x,int y,char *s);
+void     tsw_maputs     (int x,int y,ATTR attr,const char *s);
+void     tsw_mputs      (int x,int y,const char *s);
 void     tsw_gettext    (word *,int x1,int y1,int x2,int y2);
 void     tsw_puttext    (word *,int x1,int y1,int x2,int y2);
 int      tsw_printerstat(int printer=0);
@@ -197,22 +223,22 @@ void     slide(void __far *);
 void     tsw_cursoron   ();
 void     tsw_cursoroff  ();
 void tsw_beep           (word freq=1000,word dur=100);
-char tsw_choice         (char *list);
+char tsw_choice         (const char *list);
 void tsw_errorattr      (ATTR,ATTR);
-void tsw_fatalerror     (char *string,ATTR attr = 0,ATTR tattr = 0);
-void tsw_nonfatalerror  (char *string,ATTR attr = 0,ATTR tattr = 0);
+void tsw_fatalerror     (const char *string,ATTR attr = 0,ATTR tattr = 0);
+void tsw_nonfatalerror  (const char *string,ATTR attr = 0,ATTR tattr = 0);
 void tsw_prependbs      (char *string);
 int  tsw_checkdisk      (int);
-void tsw_centerline     (int line,char *str,ATTR attr = 0);
+void tsw_centerline     (int line,const char *str,ATTR attr = 0);
 void tsw_drawbox        (int x1,int y1,int x2,int y2,const char *border,ATTR);
 void tsw_chiselbox      (int x1,int y1,int x2,int y2,const char *border,ATTR,ATTR);
 void tsw_recessbox      (int x1,int y1,int x2,int y2,const char *border,ATTR,ATTR,ATTR,ATTR);
-void tsw_showfooter     (char *string,ATTR attr=0x70, ATTR high=0);
+void tsw_showfooter     (const char *string,ATTR attr=0x70, ATTR high=0);
 void tsw_clearfooter    ( ATTR attr=0x07 );
 void tsw_clearrect      (int x1,int y1,int x2,int y2,ATTR attr);
 void tsw_selbar         (int line,int x1,int x2,ATTR attr,int height=1);
 void tsw_fillscreen     (char c,ATTR attr);
-void tsw_msgbox(byte attr, char *title , ... );
+void tsw_msgbox(byte attr, const char *title , ... );
 int  tsw_selbox( int    x,
 int    y,
 int    maxh,
@@ -222,7 +248,7 @@ int    mode,
 int    defChoice = 0,
 const char *border = DOUBLE_BORDER,
 ATTR  b_attr = 0,
-char *title  = 0,
+const char *title  = 0,
 ATTR  t_attr = 0 );
 class CursorState
 {
@@ -293,7 +319,7 @@ KEY scanHotKey;
 int minX,minY,maxX,maxY;
 void RecessBox( int x1,int y1,int x2,int y2,const char *border,ATTR,ATTR,ATTR,ATTR);
 Window();
-Window(int x1,int y1,int x2,int y2,ATTR attr,int type=2,const char *border=DOUBLE_BORDER,ATTR b_attr=0,char *title=0,ATTR t_attr=0,ATTR o_attr=0, ATTR tt_attr=0);
+Window(int x1,int y1,int x2,int y2,ATTR attr,int type=2,const char *border=DOUBLE_BORDER,ATTR b_attr=0,const char *title=0,ATTR t_attr=0,ATTR o_attr=0, ATTR tt_attr=0);
 ~Window()  { close(); }
 void ShadowColor( ATTR iColor ) { iShadowColor = iColor; }
 void open( int x1,
@@ -304,7 +330,7 @@ ATTR attr,
 int type = 2,
 const char *border = DOUBLE_BORDER,
 ATTR b_attr  = 0,
-char *title  = 0,
+const char *title  = 0,
 ATTR t_attr  = 0, 
 ATTR tt_attr = 0);
 void open();
@@ -340,21 +366,21 @@ void restoreCursor();
 void attrib(ATTR a) { attr=a; }
 ATTR attrib() { return attr; }
 void scroll(byte direction=6,word numlines=1);
-void title(char *string,ATTR attr=0);
+void title(const char *string,ATTR attr=0);
 void title(ATTR a);
-Window& operator<<(char *);
+Window& operator<<(const char *);
 Window& operator<<(char);
-void direct(int x,int y,ATTR a,char *str);
-void direct(int x,int y,char *str);
+void direct(int x,int y,ATTR a,const char *str);
+void direct(int x,int y,const char *str);
 void direct(int x,int y,char c);
 void direct(int x,int y,ATTR a,char c);
-void centerLine(int y,char *s,ATTR a=0);
+void centerLine(int y,const char *s,ATTR a=0);
 char whaton(int x,int y);
 int  scan(char *s,unsigned len,unsigned w=0,byte mode=0);
 int  scan(int& s,unsigned len,unsigned w=0,byte mode=0);
 int  scan(unsigned& s,unsigned len,unsigned w=0,byte mode=0);
 int  scan(long& s,unsigned len,unsigned w=0,byte mode=0);
-int  scan(Date& d,char *fmt);
+int  scan(Date& d,const char *fmt);
 void setScanHotKeys(KEY *h = 0)
 {
 scanHotKeys = h;
@@ -404,7 +430,7 @@ int  editField(int);
 public:
 void showField(int);
 FormWindow();
-FormWindow(int x1,int y1,int x2,int y2,ATTR attr,int type=2,const char *border=DOUBLE_BORDER,ATTR b_attr=0,char *title=0,ATTR t_attr=0);
+FormWindow(int x1,int y1,int x2,int y2,ATTR attr,int type=2,const char *border=DOUBLE_BORDER,ATTR b_attr=0,const char *title=0,ATTR t_attr=0);
 FormWindow(Field *,int num_forms,ATTR disp_attr=0,ATTR sel_attr=0x70,KEY *hotkeys=0,void(*func)(int)=0);
 void define(Field *,int num_forms,ATTR disp_attr=0,ATTR sel_attr=0x70,KEY *hotkeys=0,void(*func)(int)=0);
 int process();
@@ -571,5 +597,16 @@ ScreenRestore(int mode=0);
 };
 extern Window SCREEN; 
 extern KeyBoard KB;   
+
+/* PB-X: a host with a real console (PROCFG) sets these */
+extern bool (*pbx_local_key_ready)();
+extern KEY  (*pbx_local_key_get)();
+extern void (*tsw_refresh)();            /* show the screen */
+extern bool tsw_keys_block;              /* KB.get() waits for a key */
+extern int  tsw_cursor_x, tsw_cursor_y;  /* where the cursor is shown */
+void pbx_screen_row(int y, char *text, ATTR *attrs);
+const word *tsw_cells(int y);            /* row y (1-based), tsw_hsize cells */
+bool tsw_console_open();                 /* tswin_console: use the real console */
+void tsw_console_close();
 
 #endif /* PB2_TSWIN_HPP */
