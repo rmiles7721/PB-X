@@ -38,10 +38,13 @@ and build with `cmake -S . -B build -G "MSYS Makefiles"` and `cmake --build buil
 | `tslib`      | `src/lib/tslib`   | General library: strings, dates, files, directory scans |
 | `msgapi`     | `src/lib/msgapi`  | Squish MSGAPI 2.00: Squish and *.MSG message bases     |
 | `pblib`      | `src/lib/pblib`   | ProBoard records: users, config, areas, languages      |
+| `pb2`        | `src/pb2`         | ProBoard 2.x compatibility: 2.x SDK records as PEX files see them, 2.x TSLIB names with 3-byte Date/Time |
 
 The libraries come from the ProBoard 3.0 source in `pb30/` (kept unchanged
 for reference). The ported copies in `src/` were changed only where needed
 to build with modern compilers; changes are marked `PB-X`.
+
+Windows builds are linked statically, so the .exe files need no extra DLLs.
 
 ## Data file compatibility
 
@@ -60,3 +63,8 @@ packed (no padding) and use fixed 16/32-bit integers. Two checks guard this:
 * DOS-style paths with backslashes are accepted and converted.
 * DOS file-sharing modes are emulated with advisory locks between PB-X
   processes.
+
+## PEX files
+
+See `docs/PEX-HOST.md` for how PB-X will run 16-bit PEX files with a
+built-in x86 emulator.

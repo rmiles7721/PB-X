@@ -19,3 +19,7 @@ add_test(NAME smoke_libs   COMMAND smoke_libs   ${PBX_TEST_DIR}/libs)
 add_test(NAME smoke_squish COMMAND smoke_squish ${PBX_TEST_DIR}/squish)
 set_tests_properties(prepare2 PROPERTIES DEPENDS prepare)
 set_tests_properties(smoke_libs smoke_squish PROPERTIES DEPENDS prepare2)
+
+add_executable(smoke_pb2 smoke_pb2.cpp)
+target_link_libraries(smoke_pb2 PRIVATE pb2)
+add_test(NAME smoke_pb2 COMMAND smoke_pb2)

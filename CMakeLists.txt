@@ -9,10 +9,17 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
+# Windows: link the GCC runtime statically so the .exe files run on any PC
+# without extra DLLs (libgcc_s, libstdc++, libwinpthread)
+if(MINGW)
+  add_link_options(-static -static-libgcc -static-libstdc++)
+endif()
+
 add_subdirectory(src/compat)
 add_subdirectory(src/lib/tslib)
 add_subdirectory(src/lib/msgapi)
 add_subdirectory(src/lib/pblib)
+add_subdirectory(src/pb2)
 
 option(PBX_BUILD_TESTS "Build the PB-X test programs" ON)
 if(PBX_BUILD_TESTS)
