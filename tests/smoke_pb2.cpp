@@ -4,6 +4,7 @@
 #include <string.h>
 #include "tslib.hpp"     // the 2.x TSLIB names (src/pb2)
 #include "pb2_sdk.h"
+#include "pb2_users.h"
 
 static int failures = 0;
 
@@ -52,6 +53,17 @@ int main()
     pb2_accessflags f = 0;
     pb2_setflag(&f, 1);  pb2_setflag(&f, 32);
     CHECK(f == 0x80000001UL && pb2_getflag(f, 1) && pb2_getflag(f, 32) && !pb2_getflag(f, 2));
+
+    // User files: Pascal strings and the RemoteAccess index CRC
+    PB2_RA2_USERS ra;
+    memset(&ra, 0, sizeof ra);
+    pb2_c2pas("Captain Obvious", ra.Name, sizeof ra.Name);
+    CHECK(ra.Name[0] == 15 && memcmp(ra.Name + 1, "Captain Obvious", 15) == 0);
+    char back[40];
+    CHECK(strcmp(pb2_pas2c(ra.Name, back, sizeof ra.Name), "Captain Obvious") == 0);
+    CHECK(pb2_ra_namecrc("Captain Obvious") == 0x6C501D96UL);   // value from a real USERSIDX.BBS
+    CHECK(pb2_ra_namecrc("captain obvious") == 0x6C501D96UL);   // case-insensitive
+    CHECK(pb2_ra_namecrc("") == 0);
 
     // The old names are the same classes as the 3.0 ones
     String s("hello");
