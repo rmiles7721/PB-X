@@ -12,7 +12,10 @@ append_backspace(char *s)
     strip_linefeed(s);
     strip_trailing(s);
 
-    if(s[strlen(s)-1] != '\\') strcat(s,"\\");
+    /* PB-X: a path already ending in '/' (POSIX) counts too; and don't
+       look before the start of an empty string */
+    size_t l = strlen(s);
+    if(!l || (s[l-1] != '\\' && s[l-1] != '/')) strcat(s,"\\");
 }
 
 void

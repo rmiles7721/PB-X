@@ -1,0 +1,156 @@
+/*
+ * smoke_msgbase - post and read back messages in Hudson, JAM, Squish and
+ *                 *.MSG areas with the ported ProBoard 2.22 code
+ *
+ *   smoke_msgbase SCRATCHDIR      (the directory is created/emptied by ctest)
+ */
+#define Use_MsgBase
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <unistd.h>
+
+#include "proboard.hpp"
+#include "session.hpp"
+
+long post_message(char *from, char *to, char *subj, int area, int pvt);
+
+static int failures = 0;
+
+#define CHECK(cond) do { if(!(cond)) { printf("FAIL line %d: %s\n", __LINE__, #cond); failures++; } } while(0)
+
+class TestConsole : public PbxConsole
+{
+public:
+   void out(const std::string&) override {}
+   void log(int level, const char *text) override { printf("  [log %d] %s\n", level, text); }
+};
+
+static void
+writeArea(FILE *f, int num, uint8_t baseType, const char *path, const char *name)
+{
+   _MsgArea a;
+   memset(&a, 0, sizeof a);
+   a.areaNum     = num;
+   a.hudsonBase  = num;
+   strcpy(a.name, name);
+   a.msgType     = MSG_LOCAL;
+   a.msgKind     = 0;
+   a.msgBaseType = baseType;
+   strcpy(a.path, path);
+   fwrite(&a, sizeof a, 1, f);
+}
+
+static void
+writeText(const char *text)
+{
+   FILE *f = fopen("MSGTMP", "wb");
+   fputs(text, f);
+   fclose(f);
+}
+
+int
+main(int argc, char **argv)
+{
+   if(argc < 2) { printf("usage: smoke_msgbase SCRATCHDIR\n"); return 2; }
+
+   std::string dir = argv[1];
+   if(chdir(dir.c_str())) { perror(dir.c_str()); return 2; }
+
+   /* Use DOS paths, as a real 2.x CONFIG.PRO / MESSAGES.PB has them, with
+      drive X: mapped to the scratch directory */
+   pbx_map_drive('X', dir.c_str());
+   std::string sys = "X:\\";
+   std::string jam = sys + "JAM\\";      /* JAM:    path + base name */
+   std::string sq  = sys + "SQUISH\\";
+   std::string sdm = sys + "SDM\\";
+   for(const std::string& d : { jam, sq, sdm }) CHECK(pbx_mkdir(d.c_str()) == 0);
+
+   /* system: config + 4 areas (1 Hudson, 2 JAM, 3 Squish, 4 *.MSG) */
+   memset((void *)&cfg, 0, sizeof cfg);
+   strcpy(cfg.msgpath, sys.c_str());
+   strcpy(cfg.sysopname, "Joe Sysop");
+
+   FILE *f = fopen("MESSAGES.PB", "wb");
+   writeArea(f, 1, MSGBASE_HUDSON, "",                          "Hudson area");
+   writeArea(f, 2, MSGBASE_JAM,    (jam + "GENERAL").c_str(),   "JAM area");
+   writeArea(f, 3, MSGBASE_SQUISH, (sq  + "GENERAL").c_str(),   "Squish area");
+   writeArea(f, 4, MSGBASE_SDM,    sdm.c_str(),                 "MSG area");
+   fclose(f);
+
+   /* the Hudson base files must exist */
+   for(const char *n : { "MSGHDR.BBS", "MSGTXT.BBS", "MSGTOIDX.BBS", "MSGIDX.BBS", "MSGINFO.BBS" })
+      fclose(fopen((dir + "/" + n).c_str(), "wb"));
+
+   TestConsole console;
+   pbx_session_console = &console;
+   pbx_session_start(sys.c_str());
+
+   strcpy(user.name, "Test User");
+   user_recnr = 0;
+
+   for(int area = 1; area <= 4; area++)
+   {
+      printf("area %d\n", area);
+      for(int i = 1; i <= 3; i++)
+      {
+         char subj[40], text[100];
+         snprintf(subj, sizeof subj, "Subject %d/%d", area, i);
+         snprintf(text, sizeof text, "Line one of message %d\nLine two\n", i);
+         writeText(text);
+         long n = post_message((char *)"Test User", (char *)"All", subj, area, FALSE);
+         CHECK(n > 0);
+      }
+
+      MsgArea ma;
+      CHECK(ma.read(area));
+      CHECK(ma.numMsgs() == 3);
+      printf("  numMsgs=%ld low=%ld high=%ld\n", ma.numMsgs(), ma.lowMsg(), ma.highMsg());
+
+      Message msg;
+      msg.setArea(area);
+      int count = 0;
+      bool ok = msg.readFirst(READMSG_ALL, 1, 1, (char *)"");
+      while(ok)
+      {
+         count++;
+         char want[40];
+         snprintf(want, sizeof want, "Subject %d/%d", area, count);
+         CHECK(!strcmp(msg.subj, want));
+         CHECK(!strcmp(msg.from, "Test User"));
+         CHECK(!strcmp(msg.to, "All"));
+
+         char text[1000];
+         msg.createMsgTextString(text, sizeof text);
+         CHECK(strstr(text, "Line one of message") != NULL);
+         CHECK(strstr(text, "Line two") != NULL);
+         if(count == 1) printf("  first: %s / %s -> %s, text %zu bytes\n", msg.subj, msg.from, msg.to, strlen(text));
+
+         ok = msg.readNext(READMSG_ALL, 1, (char *)"");
+      }
+      CHECK(count == 3);
+
+      ma.setLastRead(0, ma.highMsg());
+      CHECK(ma.lastRead(0) == ma.highMsg());
+   }
+
+   pbx_session_end();
+
+   /* everything must have landed in the scratch directory */
+   for(const char *n : { "/JAM/GENERAL.JHR", "/SQUISH/GENERAL.SQD", "/MSGTXT.BBS" })
+   {
+      char path[4096];
+      snprintf(path, sizeof path, "%s%s", dir.c_str(), n);
+#ifndef _WIN32
+      pbx_resolve_case(path, sizeof path);   /* MSGAPI writes ".sqd" */
+#endif
+      FILE *t = fopen(path, "rb");
+      CHECK(t != NULL);
+      if(t) fclose(t);
+   }
+
+   printf(failures ? "smoke_msgbase: %d FAILED\n" : "smoke_msgbase: PASSED\n", failures);
+   return failures ? 1 : 0;
+}

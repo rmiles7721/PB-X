@@ -32,7 +32,9 @@
 #ifndef __TYPEDEFS_H_DEFINED
 #define __TYPEDEFS_H_DEFINED
 
-#if defined(__386__) || defined(__FLAT__)
+/* PB-X: modern compilers are flat 32/64-bit even when this header is
+   included before compiler.h has defined __FLAT__ (as msgapi.h does) */
+#if defined(__386__) || defined(__FLAT__) || defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)
   typedef unsigned      bit;
 
   typedef unsigned char byte;

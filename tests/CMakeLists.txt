@@ -39,3 +39,13 @@ foreach(n 0 1 2)
                     -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/cpu86/expected.txt
                     -P ${CMAKE_CURRENT_SOURCE_DIR}/cpu86/check.cmake)
 endforeach()
+
+# Ported 2.22 message bases: post and read back in all four base types
+add_executable(smoke_msgbase smoke_msgbase.cpp)
+target_link_libraries(smoke_msgbase PRIVATE pbbs)
+add_test(NAME prepare_msgbase COMMAND ${CMAKE_COMMAND} -E rm -rf ${PBX_TEST_DIR}/msgbase)
+add_test(NAME prepare_msgbase2 COMMAND ${CMAKE_COMMAND} -E make_directory ${PBX_TEST_DIR}/msgbase)
+add_test(NAME smoke_msgbase COMMAND smoke_msgbase ${PBX_TEST_DIR}/msgbase)
+set_tests_properties(prepare_msgbase PROPERTIES DEPENDS prepare)
+set_tests_properties(prepare_msgbase2 PROPERTIES DEPENDS prepare_msgbase)
+set_tests_properties(smoke_msgbase PROPERTIES DEPENDS prepare_msgbase2)

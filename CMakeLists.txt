@@ -20,6 +20,7 @@ add_subdirectory(src/lib/tslib)
 add_subdirectory(src/lib/msgapi)
 add_subdirectory(src/lib/pblib)
 add_subdirectory(src/pb2)
+add_subdirectory(src/bbs)
 add_subdirectory(src/pex)
 
 option(PBX_BUILD_TESTS "Build the PB-X test programs" ON)

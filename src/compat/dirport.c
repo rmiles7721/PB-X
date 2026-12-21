@@ -96,7 +96,11 @@ int FIND_FIRST(const char *spec, unsigned attr, DOSFileData *ff)
     WIN32_FIND_DATAA fd;
 
     ff->want_attr = attr;
-    ff->handle    = FindFirstFileA(spec, &fd);
+    {
+        char mapped[4096];   /* PB-X drive mapping */
+        pbx_host_path(spec, mapped, sizeof mapped);
+        ff->handle    = FindFirstFileA(mapped, &fd);
+    }
 
     if (ff->handle == INVALID_HANDLE_VALUE)
         return 1;
@@ -197,8 +201,7 @@ int FIND_FIRST(const char *spec, unsigned attr, DOSFileData *ff)
     ff->dir       = NULL;
     ff->want_attr = attr;
 
-    snprintf(buf, sizeof buf, "%s", spec);
-    pbx_native_path(buf);
+    pbx_host_path(spec, buf, sizeof buf);
 
     slash = strrchr(buf, '/');
     if (slash) {

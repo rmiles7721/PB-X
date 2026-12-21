@@ -81,7 +81,35 @@ long _fast fsize(char *filename)
   return ret;
 }
 
-#if defined(__MSDOS__) || defined(__PBX_MODERN__)
+#if defined(__PBX_MODERN__)
+/* PB-X: ask the OS.  Accepts '\\' or '/' separators and a trailing
+   separator ("C:\\MSGS\\", "/bbs/msgs/"), which the FindOpen() version
+   below did not handle on POSIX. */
+#include <sys/stat.h>
+int _fast direxist(char *directory)
+{
+  char tempstr[1024];
+  size_t l;
+  struct stat st;
+
+  pbx_host_path(directory, tempstr, sizeof tempstr);
+
+  l = strlen(tempstr);
+  while (l > 1 && (tempstr[l-1] == '/' || tempstr[l-1] == '\\') &&
+         !(l == 3 && tempstr[1] == ':'))
+    tempstr[--l] = '\0';
+
+  if (stat(tempstr, &st) != 0)
+  {
+#ifndef _WIN32
+    if (!pbx_resolve_case(tempstr, sizeof tempstr) || stat(tempstr, &st) != 0)
+#endif
+      return FALSE;
+  }
+  return (st.st_mode & S_IFDIR) != 0;
+}
+
+#elif defined(__MSDOS__)
 int _fast direxist(char *directory)
 {
   FFIND *ff;

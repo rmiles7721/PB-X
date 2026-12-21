@@ -11,6 +11,64 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+
+/* ---- drive mapping ------------------------------------------------ */
+
+static char *drive_map[26];
+
+void pbx_map_drive(char drive, const char *hostDir)
+{
+    int i = toupper((unsigned char)drive) - 'A';
+    if (i < 0 || i >= 26)
+        return;
+    free(drive_map[i]);
+    drive_map[i] = NULL;
+    if (hostDir && *hostDir) {
+        size_t l = strlen(hostDir);
+        drive_map[i] = (char *)malloc(l + 1);
+        if (!drive_map[i])
+            return;
+        strcpy(drive_map[i], hostDir);
+        /* no trailing separator: the rest of the path brings its own */
+        while (l > 1 && (drive_map[i][l-1] == '/' || drive_map[i][l-1] == '\\'))
+            drive_map[i][--l] = '\0';
+    }
+}
+
+char *pbx_host_path(const char *in, char *out, size_t size)
+{
+    const char *rest = in;
+    const char *root = NULL;
+
+    if (!size)
+        return out;
+
+    if (in && isalpha((unsigned char)in[0]) && in[1] == ':') {
+        root = drive_map[toupper((unsigned char)in[0]) - 'A'];
+        if (root)
+            rest = in + 2;
+    }
+
+    if (root) {
+        /* "C:FOO" (drive-relative) is treated like "C:\FOO" */
+        int sep = (rest[0] == '\\' || rest[0] == '/');
+        snprintf(out, size, "%s%s%s", root, sep ? "" : "/", rest);
+    } else
+        snprintf(out, size, "%s", in ? in : "");
+
+#if !defined(PBX_WINDOWS)
+    pbx_native_path(out);
+#else
+    {
+        char *p;
+        for (p = out; *p; p++)
+            if (*p == '/')
+                *p = '\\';
+    }
+#endif
+    return out;
+}
 
 int pbx_copy_file_time(const char *src, const char *dst)
 {
@@ -18,12 +76,8 @@ int pbx_copy_file_time(const char *src, const char *dst)
     struct stat st;
     struct utimbuf ut;
 
-    snprintf(s, sizeof s, "%s", src);
-    snprintf(d, sizeof d, "%s", dst);
-#if !defined(_WIN32)
-    pbx_native_path(s);
-    pbx_native_path(d);
-#endif
+    pbx_host_path(src, s, sizeof s);
+    pbx_host_path(dst, d, sizeof d);
     if (stat(s, &st) < 0)
         return 0;
     ut.actime  = st.st_atime;
@@ -37,12 +91,11 @@ int pbx_copy_file_time(const char *src, const char *dst)
 
 int pbx_mkdir(const char *path)
 {
-#if defined(PBX_WINDOWS)
-    return _mkdir(path);
-#else
     char native[4096];
-    snprintf(native, sizeof native, "%s", path);
-    pbx_native_path(native);
+    pbx_host_path(path, native, sizeof native);
+#if defined(PBX_WINDOWS)
+    return _mkdir(native);
+#else
     return mkdir(native, 0777);
 #endif
 }
@@ -53,6 +106,24 @@ int pbx_mkdir(const char *path)
 #include <io.h>
 
 void pbx_delay(unsigned ms) { Sleep(ms); }
+
+/* sopen() with the drive mapping applied (pbx_platform.h maps sopen here) */
+#undef sopen
+#undef _sopen
+int pbx_sopen(const char *path, int oflag, int shflag, ...)
+{
+    char native[4096];
+    int  mode = _S_IREAD | _S_IWRITE;
+
+    if (oflag & _O_CREAT) {
+        va_list ap;
+        va_start(ap, shflag);
+        mode = va_arg(ap, int);
+        va_end(ap);
+    }
+    pbx_host_path(path, native, sizeof native);
+    return _sopen(native, oflag, shflag, mode);
+}
 
 int pbx_lock(int fd, long offset, long length)
 {
@@ -195,8 +266,7 @@ int sopen(const char *path, int oflag, int shflag, ...)
         mode |= S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH;
     }
 
-    snprintf(native, sizeof native, "%s", path);
-    pbx_native_path(native);
+    pbx_host_path(path, native, sizeof native);
 
     fd = open(native, oflag, mode);
     if (fd < 0 && errno == ENOENT) {

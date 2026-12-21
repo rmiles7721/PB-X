@@ -727,3 +727,32 @@ _User::firstName()
 
    return String(s);
 }
+
+/* ------------------------------------------------------------------ */
+/* Name CRCs                                                           */
+/* ------------------------------------------------------------------ */
+
+/* RemoteAccess index CRC: CRC-32 of the upper-cased name, no final
+   inversion, empty name = 0 */
+dword
+RaCrc(char *s)
+{
+   return pb2_ra_namecrc(s);
+}
+
+/* JAM: CRC-32 of the lower-cased name, starting at FFFFFFFF, no final
+   inversion (JAM specification, "CRC-32 of the lowercase name") */
+dword
+JamCrc(char *s)
+{
+   uint32_t crc = 0xFFFFFFFFu;
+   for(; *s; s++)
+   {
+      unsigned char c = (unsigned char)*s;
+      if(c >= 'A' && c <= 'Z') c = (unsigned char)(c + 32);
+      crc ^= c;
+      for(int k = 0; k < 8; k++)
+         crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1u)));
+   }
+   return crc;
+}

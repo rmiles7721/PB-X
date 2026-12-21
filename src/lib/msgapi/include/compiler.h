@@ -178,8 +178,11 @@
   #define _loadds
   #define NW(var)   (void)var
   /* Borland region locking */
+  #ifndef __cplusplus   /* PB-X: only inside MSGAPI's own C code; in C++
+                           these names are class members (QFile, MsgBase) */
   #define lock(fd,ofs,len)   pbx_lock(fd,ofs,len)
   #define unlock(fd,ofs,len) pbx_unlock(fd,ofs,len)
+  #endif
 #elif defined(__TURBOC__)
 
   #define _stdc     cdecl

@@ -110,6 +110,17 @@ int pbx_copy_file_time(const char *src, const char *dst);
 /* Milliseconds since an arbitrary fixed point (monotonic) */
 uint32_t pbx_ticks(void);
 
+/* Drive mapping.  ProBoard's data files hold DOS paths ("C:\PB\MSGBASE\").
+   pbx_map_drive('C', "/srv/bbs") makes every file PB-X opens through the
+   compatibility layer (sopen, mkdir, directory searches) use
+   /srv/bbs\PB\MSGBASE\ instead.  Works on Windows too (C: -> E:\DOSBOX).
+   hostDir NULL removes the mapping.  No mappings = paths unchanged. */
+void pbx_map_drive(char drive, const char *hostDir);
+
+/* Apply the drive mapping and (on POSIX) turn '\' into '/'.
+   Writes at most 'size' bytes to 'out'; returns out. */
+char *pbx_host_path(const char *in, char *out, size_t size);
+
 #ifdef __cplusplus
 }
 #endif
@@ -246,8 +257,17 @@ inline int _mkdir(const char *path) { return ::mkdir(path, 0777); }
 /* ================================================================== */
 
 #if defined(PBX_WINDOWS)
+  #include <io.h>
+  #include <share.h>
+  #include <fcntl.h>
   #ifdef __cplusplus
   extern "C" {
+  #endif
+  /* sopen() that honours pbx_map_drive() */
+  int pbx_sopen(const char *path, int oflag, int shflag, ...);
+  #ifndef PBX_NO_SOPEN_MAP
+    #define sopen  pbx_sopen
+    #define _sopen pbx_sopen
   #endif
   void delay(unsigned ms);
   #ifdef __cplusplus
