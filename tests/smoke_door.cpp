@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <algorithm>
 #include <deque>
 #include <unistd.h>
 #include <sys/stat.h>
@@ -95,7 +96,7 @@ main(int argc, char **argv)
               "k=$(dd bs=1 count=1 2>/dev/null)\n"
               "echo \"got [$k]\"\n"
               "[ -f \"${1}DOOR32.SYS\" ] && echo found > \"%s/seen.txt\"\n"
-              "cp \"${1}DOOR32.SYS\" \"${1}DOORDROP.INI\" \"${1}CHAIN.TXT\" \"%s/\"\n"
+              "cp \"${1}DOOR32.SYS\" \"${1}DOORDROP.INI\" \"${1}CHAIN.TXT\" \"${1}GTUSER.BBS\" \"%s/\"\n"
               "exit 3\n", dir.c_str(), dir.c_str());
    fclose(f);
    chmod(door.c_str(), 0755);
@@ -121,6 +122,12 @@ main(int argc, char **argv)
 
    std::string chain = slurp(dir + "/CHAIN.TXT");
    CHECK(chain.compare(0, 3, "5\r\n") == 0);            /* record number, from 1 */
+
+   std::string gt = slurp(dir + "/GTUSER.BBS");
+   printf("GTUSER.BBS: %s", gt.c_str());
+   CHECK(gt.compare(0, 37, "A Test User UP,DN,PR,MS,DR 38400 ANSI") == 0);
+   CHECK(gt.size() > 2 && gt.compare(gt.size() - 2, 2, "\r\n") == 0);
+   CHECK(std::count(gt.begin(), gt.end(), ' ') == 9);  /* ten fields */
 
    /* a DOOR32 door (*J) gets the caller's socket and writes to it itself */
    int sv[2];

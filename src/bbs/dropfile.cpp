@@ -15,6 +15,7 @@
  *   SFDOORS.DAT   Spitfire
  *   DOORFILE.SR   Solar Realms
  *   TRIBBS.SYS    TriBBS
+ *   GTUSER.BBS    GT Power (one line; GT19HOST.DOC, "GTUSER.BBS")
  *   DOORDROP.INI  named-value drop file (Synchronet's DOORDROP.INI 1.0)
  *
  * Field orders follow each format's documentation, with Synchronet's
@@ -277,6 +278,61 @@ void tribbs(const std::string& dir, const Caller& c)
    line(f, c.voice); line(f, c.city); line(f, mdy(c.birth)); line(f, c.node);
    line(f, c.local ? 0 : 1); line(f, c.local ? 0 : c.baud); line(f, c.baud);
    line(f, "Y"); line(f, "Y"); line(f, c.bbs); line(f, c.sysop); line(f, c.alias);
+   fclose(f);
+}
+
+/* GTUSER.BBS - GT Power.  One line, fields separated by spaces
+ * (GT19HOST.DOC, GT Power 19.00):
+ *
+ *   L 1st-Name Last-Name auth baud ANSI-opt last-on limit event time
+ *
+ * L        access level, one of 0-9 A-Z a-z, "0" highest.  ProBoard levels
+ *          don't map onto GT's; the sysop gets "0" and everyone else "A".
+ * Last     ";" when the caller has one name.  Spaces inside a name would
+ *          shift every later field, so they become "_".
+ * auth     GTPASSWD.BBS authorisations, comma separated.
+ * baud     LOCAL for a local logon.  GT 19 writes DTE:DCE, older GT one
+ *          number; a single number is read correctly by both kinds of door
+ *          (Ted Harper's GTUSER unit splits on "," and falls back to one
+ *          value), so that is what is written.
+ * ANSI-opt ANSI, NOANSI or RIPSCRIP.
+ * last-on  GT's own date form, e.g. 4-03-94.
+ * limit    minutes left this call; event: minutes to the next event.
+ * time     current time, HH:MM.
+ */
+std::string gtword(std::string s)
+{
+   for(char& ch : s) if(ch == ' ') ch = '_';
+   return s;
+}
+
+void gtuser(const std::string& dir, const Caller& c)
+{
+   FILE *f = create(dir, "GTUSER.BBS", false);
+   if(!f) return;
+
+   std::string last = c.last.empty() ? ";" : gtword(c.last);
+   std::string auth = c.sysopUser ? "UP,DN,PR,KL,MS,DR,SY,SH" : "UP,DN,PR,MS,DR";
+   char baud[16];
+   if(c.local) strcpy(baud, "LOCAL");
+   else        snprintf(baud, sizeof baud, "%d", c.baud);
+   const char *ansi = c.rip ? "RIPSCRIP" : c.ansi ? "ANSI" : "NOANSI";
+
+   char last_on[16];
+   if(c.lastOn.ok())
+      snprintf(last_on, sizeof last_on, "%d-%02d-%02d", c.lastOn.month(), c.lastOn.day(), c.lastOn.year() % 100);
+   else
+      strcpy(last_on, "1-01-80");
+
+   int event = nextevent.enabled ? nextevent.minutesleft() : 1440;
+   if(event < 0) event = 1440;
+
+   time_t now = time(NULL);
+   struct tm *t = localtime(&now);
+
+   fprintf(f, "%c %s %s %s %s %s %s %d %d %02d:%02d\r\n",
+           c.sysopUser ? '0' : 'A', gtword(c.first.empty() ? c.name : c.first).c_str(), last.c_str(),
+           auth.c_str(), baud, ansi, last_on, c.minutesLeft, event, t->tm_hour, t->tm_min);
    fclose(f);
 }
 
@@ -562,6 +618,7 @@ pbx_write_dropfiles(const std::string& dir, int mode)
    sfdoors(dir, c);
    doorfilesr(dir, c);
    tribbs(dir, c);
+   gtuser(dir, c);
    doordrop(dir, c, mode);
 }
 
@@ -570,7 +627,7 @@ pbx_remove_dropfiles(const std::string& dir)
 {
    static const char *names[] = { "DOOR.SYS", "DOOR32.SYS", "DORINFO1.DEF", "CHAIN.TXT",
                                   "CALLINFO.BBS", "PCBOARD.SYS", "USERS.SYS", "SFDOORS.DAT",
-                                  "DOORFILE.SR", "TRIBBS.SYS", "DOORDROP.INI" };
+                                  "DOORFILE.SR", "TRIBBS.SYS", "GTUSER.BBS", "DOORDROP.INI" };
    for(const char *n : names)
    {
       char native[1024];
