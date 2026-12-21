@@ -1,0 +1,21 @@
+# PB-X library tests
+#   ctest --test-dir build/linux        (Linux)
+# Windows test programs are built too; run them on a Windows machine.
+
+# Compile-time check of the Squish on-disk structure sizes
+add_library(pbx_squish_layout OBJECT layout_sizes_sq.c)
+target_link_libraries(pbx_squish_layout PRIVATE msgapi)
+
+add_executable(smoke_libs smoke_libs.cpp)
+target_link_libraries(smoke_libs PRIVATE pblib)
+
+add_executable(smoke_squish smoke_squish.c)
+target_link_libraries(smoke_squish PRIVATE msgapi)
+
+set(PBX_TEST_DIR ${CMAKE_CURRENT_BINARY_DIR}/scratch)
+add_test(NAME prepare COMMAND ${CMAKE_COMMAND} -E rm -rf ${PBX_TEST_DIR})
+add_test(NAME prepare2 COMMAND ${CMAKE_COMMAND} -E make_directory ${PBX_TEST_DIR}/libs ${PBX_TEST_DIR}/squish)
+add_test(NAME smoke_libs   COMMAND smoke_libs   ${PBX_TEST_DIR}/libs)
+add_test(NAME smoke_squish COMMAND smoke_squish ${PBX_TEST_DIR}/squish)
+set_tests_properties(prepare2 PROPERTIES DEPENDS prepare)
+set_tests_properties(smoke_libs smoke_squish PROPERTIES DEPENDS prepare2)
