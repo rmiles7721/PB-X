@@ -14,7 +14,14 @@
  * Sizes are checked at compile time (see the end of this file).  They
  * were verified by compiling the original PB_SDK.H with Open Watcom's
  * 16-bit DOS compiler (large model, byte alignment, as Borland built
- * ProBoard): all nine records match.
+ * ProBoard): all nine records match.  They were also checked against
+ * real ProBoard 2.30 data files (CONFIG.PRO, MESSAGES.PB, FILECFG.PRO,
+ * LIMITS.PRO, BINLOG.PB), which read back correctly field by field.
+ *
+ * The 2.20 SDK has the same record sizes; it marks CONFIG's page_start/
+ * page_end and dl_start/dl_end (replaced by pagingHours/downloadHours)
+ * and the fields after spare3 as unused.  The 2.15 names are kept here
+ * because the ProBoard 2.22 source still uses them.
  */
 #ifndef PB2_SDK_H
 #define PB2_SDK_H
