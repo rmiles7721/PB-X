@@ -128,15 +128,20 @@ Code can only be copied where the licences fit PB-X's own (see
 * If ProBoard v4's DLL add-on interface is documented, PB-X could load
   those DLLs too.
 
-## Decisions needed
+## Decisions (settled 21 Dec 2026)
 
-1. **Storage.** Keep ProBoard's own data files as the master copy (2.x
-   tools and PROCFG keep working), or move to SQLite [46] with import
-   from 2.x [13] [16]?  Or both: SQLite master with 2.x files kept in
-   step?
-2. **Licence.** Which licence PB-X is released under decides what can
-   be copied from other projects (ENiGMA½ is BSD, Synchronet and
-   DOSBox are GPL) and what PB-X can ship (MSGAPI 2.00 has its own
-   terms).  What does the ProBoard source release allow?
-3. **Order.** Phase 0 first (a BBS that runs and takes telnet callers)
-   is the suggestion; everything else plugs into it.
+1. **Storage.** ProBoard's 2.x files stay the master copy of everything
+   they hold (users, config, areas, menus, languages, message bases), so
+   PROCFG, PEX files and 2.x tools keep working on the same data.
+   SQLite holds only data 2.x has no place for (2FA secrets, PBKDF2
+   hashes, MRC/RSS state, web sessions).  All access goes through
+   classes, so a full move to SQLite stays possible later.
+2. **Licence.** PB-X is GPLv3, as the ProBoard source release is.  Code
+   may be taken from ENiGMA½ (BSD-2), ANetBBS (MIT; its bundled
+   third-party parts under their own terms) and Synchronet
+   (GPLv2-or-later; LGPL libraries), keeping their notices and checking
+   each file's header.  GPLv2-only code can't be used; Mystic is closed
+   (behaviour only).  MSGAPI 2.00's "not to be sold" terms aren't
+   GPL-compatible, so it is to be replaced with the GPL'd Maximus
+   MsgAPI.
+3. **Order.** Phase 0 first.
