@@ -27,6 +27,10 @@
 #include "../pb2/pb_lib.hpp"
 #include "../pb2/pb2_sdk.h"
 
+#ifdef _WIN32
+#  include <windows.h>
+#endif
+
 using namespace pex;
 
 static std::string sysDir = ".";
@@ -147,6 +151,14 @@ main(int argc, char **argv)
       return 2;
    }
    if(sysDos.empty() || sysDos.back() != '\\') sysDos += '\\';
+
+#ifdef _WIN32
+   /* ANSI colours and the CP437 line-drawing characters */
+   HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
+   DWORD mode;
+   if(GetConsoleMode(h, &mode)) SetConsoleMode(h, mode | 0x0004 /* ENABLE_VIRTUAL_TERMINAL_PROCESSING */);
+   SetConsoleOutputCP(437);
+#endif
 
    ConsoleBBS bbs;
    PexHost host(bbs);
