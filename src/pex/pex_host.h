@@ -133,6 +133,11 @@ public:
    int          runChild(const char *pexFile, int argc, char *argv[]);
 
    bool         sessionEnded = false;  /* the caller hung up / ProBoard exited */
+   bool         ownsSession  = false;  /* we set up ProBoard's session (pexrun) */
+
+   /* the buffer behind PBX_PEX_SHARED_FARPTR (6000:5800) */
+   void         sharedIn(const char *buf, int size)  { for(int i = 0; i < size; i++) mem.setb(linear(DATA_SEG, 0x5800) + i, uint8_t(buf[i])); }
+   void         sharedOut(char *buf, int size) const { for(int i = 0; i < size; i++) buf[i] = char(mem.b(linear(DATA_SEG, 0x5800) + i)); }
 
    /* Slot -> function name (for messages) */
    static const char* functionName(int slot);
@@ -236,5 +241,8 @@ private:
 };
 
 } // namespace pex
+
+/* run_sdkfile() -> PEX host (install as pbx_run_pex) */
+int pbx_pex_run(const char *pexFile, int argc, char *argv[]);
 
 #endif

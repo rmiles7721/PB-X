@@ -1,0 +1,89 @@
+/*
+ * connection.h - the caller's connection for a PB-X node
+ *
+ *   TerminalConnection  this console / terminal window (a local logon)
+ *   TelnetConnection    a TCP socket speaking telnet (handed over by
+ *                       pbxd, or any server that passes a socket handle
+ *                       the way DOOR32.SYS does)
+ *
+ * Both are PbxConsole objects: ProBoard's I/O code (io.cpp, through the
+ * FOSSIL layer in fossil.cpp) writes finished bytes to out() and reads
+ * keys with keyReady()/readKey().
+ */
+#ifndef PBX_CONNECTION_H
+#define PBX_CONNECTION_H
+
+#include <cstdint>
+#include <deque>
+#include <string>
+
+#include "session.hpp"
+
+class TerminalConnection : public PbxConsole
+{
+public:
+   TerminalConnection();
+   ~TerminalConnection() override;
+
+   void out(const std::string& s) override;
+   void flush() override;
+   bool keyReady() override;
+   int  readKey() override;
+   bool carrier() override { return !closed; }
+   void log(int level, const char *text) override;
+
+private:
+   bool closed = false;
+   std::deque<int> pending;
+   bool poll(int timeoutMs);
+#ifndef _WIN32
+   bool rawMode = false;
+   char saved[256];          /* struct termios, kept opaque here */
+#endif
+};
+
+class TelnetConnection : public PbxConsole
+{
+public:
+   /* 'sock' is a connected socket (SOCKET on Windows, fd elsewhere) */
+   explicit TelnetConnection(intptr_t sock);
+   ~TelnetConnection() override;
+
+   void out(const std::string& s) override;
+   void flush() override;
+   bool keyReady() override;
+   int  readKey() override;
+   bool carrier() override { return !closed; }
+   void log(int level, const char *text) override;
+
+   void hangUp();
+   const std::string& peer() const { return peerName; }
+   int  width()  const { return cols; }
+   int  height() const { return rows; }
+
+   /* the telnet negotiation PB-X opens with (echo, binary, NAWS ...) */
+   void negotiate();
+
+private:
+   intptr_t    sock;
+   bool        closed = false;
+   std::string obuf;
+   std::deque<int> keys;
+   std::string peerName;
+   int         cols = 80, rows = 25;
+
+   /* telnet input parser */
+   enum { T_DATA, T_IAC, T_OPT, T_SB, T_SBIAC } tstate = T_DATA;
+   int         tcmd = 0;
+   std::string sb;
+   bool        lastCR = false;
+
+   bool fill(int timeoutMs);          /* read from the socket */
+   void feed(unsigned char c);        /* telnet protocol, keys -> 'keys' */
+   void send(const char *p, size_t n);
+};
+
+/* Socket library set-up (WSAStartup on Windows) */
+bool pbx_sockets_init();
+
+#endif

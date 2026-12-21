@@ -103,6 +103,10 @@ int pbx_unlock(int fd, long offset, long length);
 /* Create a directory (DOS-style path accepted). 0 on success, -1 on error */
 int pbx_mkdir(const char *path);
 
+/* Change the current directory - and on Windows the current drive -
+   to a DOS-style path (drive mapping applied). 0 on success */
+int pbx_chdir(const char *path);
+
 /* Copy the modification time of file 'src' to file 'dst'.
    Returns non-zero on success. */
 int pbx_copy_file_time(const char *src, const char *dst);

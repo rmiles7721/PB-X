@@ -33,10 +33,28 @@ struct PbxFatal : std::runtime_error { explicit PbxFatal(const char *s) : std::r
 
 extern PbxConsole *pbx_session_console;
 
+/* A buffer ProBoard hands to a PEX by address (LOGIN.CPP gives _LOGIN.PEX
+   its user-name buffer).  Returns the 16-bit far pointer the PEX should
+   use; the PEX host copies the buffer in before the PEX runs and back
+   after.  Without a PEX host it returns 0. */
+const unsigned long PBX_PEX_SHARED_FARPTR = 0x60005800UL;   /* 6000:5800 */
+const int           PBX_PEX_SHARED_MAX    = 0x0800;
+unsigned long pbx_share_with_pex(char *buf, int size);
+extern char *pbx_shared_buf;
+extern int   pbx_shared_size;
+
 /* sysPath: ProBoard's directory (DOS or native, trailing '\\').
    baud: 0 = local session (output only to the local screen), otherwise
    output goes to pbx_session_console as well. */
 void pbx_session_start(const char *sysPath, long baud = 38400L);
+
+/* true once a session is set up - by pbx_session_start() or by the node
+   program (pbxmain.cpp), which does ProBoard's own start-up */
+extern bool pbx_session_active;
+
+/* Run a PEX in the current session (the PEX host installs this as
+   run_sdkfile()'s pbx_run_pex) */
+extern int (*pbx_run_pex)(const char *pexFile, int argc, char *argv[]);
 void pbx_normalize_config();   /* trailing '\' on paths etc., as 2.22 readconfig() */
 void pbx_session_end();
 

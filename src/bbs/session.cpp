@@ -37,6 +37,8 @@ bool password_ok    = FALSE;
 bool desqview       = FALSE;
 bool stopped        = FALSE;
 bool quiet          = FALSE;
+bool use_ems        = TRUE;
+bool use_xms        = FALSE;
 word max_node_count = 255;
 bool menuchanged    = TRUE;
 bool updatemenu     = TRUE;
@@ -119,6 +121,7 @@ char *EMPTY_STRING = (char *)"";
 PbxConsole *pbx_session_console = NULL;
 
 static bool msgbasesOpen = false;
+bool pbx_session_active = false;
 
 /* What 2.22 readconfig() does to CONFIG.PRO after reading it (the
    language overrides and the first-use date stamp aside) */
@@ -149,6 +152,9 @@ pbx_normalize_config()
 void
 pbx_session_start(const char *sysPath, long baud)
 {
+   if(pbx_session_active) return;
+   pbx_session_active = true;
+
    strncpy(syspath, sysPath, sizeof syspath - 1);
    syspath[sizeof syspath - 1] = '\0';
 
@@ -189,17 +195,4 @@ pbx_session_end()
       msgbase.close();
    }
    io.cooldown();
-}
-
-/* ---- logging and errors --------------------------------------------- */
-
-/* LOG, fatalerror, file_error, check_access ... are 2.22's own, in
-   misc.cpp.  exit_proboard() lives in 2.22 CLEANUP.CPP, which logs the
-   caller off and exits the program; in PB-X it throws, so whoever runs
-   the code (the PEX host, later the BBS) decides what happens. */
-
-void
-exit_proboard(int level)
-{
-   throw PbxExit(level);
 }

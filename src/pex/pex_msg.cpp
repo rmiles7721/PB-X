@@ -49,10 +49,62 @@ private:
    from it */
 static PexHost *currentHost = nullptr;
 
-static int
-runNestedPex(const char *pexFile, int argc, char *argv[])
+/* PexBBS for a PEX the BBS itself starts (no PEX running yet): the
+   caller's connection is ProBoard's, so this only supplies the rest */
+class SessionBBS : public PexBBS
 {
-   return currentHost ? currentHost->runChild(pexFile, argc, argv) : -2;
+public:
+   void out(const std::string& s) override  { if(pbx_session_console) pbx_session_console->out(s); }
+   void flush() override                    { if(pbx_session_console) pbx_session_console->flush(); }
+   bool keyReady() override                 { return pbx_session_console && pbx_session_console->keyReady(); }
+   int  readKey() override                  { return pbx_session_console ? pbx_session_console->readKey() : -1; }
+   bool carrier() override                  { return pbx_session_console && pbx_session_console->carrier(); }
+   void log(int level, const std::string& t) override { LOG(level, (char *)"%s", (char *)t.c_str()); }
+   std::string mapPath(const std::string& dos) override
+   {
+      char buf[4096];
+      pbx_host_path(dos.c_str(), buf, sizeof buf);
+#ifndef _WIN32
+      pbx_resolve_case(buf, sizeof buf);
+#endif
+      return buf;
+   }
+   bool readUser(long recno, uint8_t *rec) override
+   {
+      _User u;
+      if(!u.read(recno)) return false;
+      memcpy(rec, static_cast<_User *>(&u), 1331);
+      return true;
+   }
+   void writeUser(const uint8_t *rec) override
+   {
+      _User u;
+      memcpy(static_cast<_User *>(&u), rec, 1331);
+      u.write(u.record < 0);
+   }
+};
+
+/* run_sdkfile() -> here: run the PEX inside the one that's running, or
+   as the BBS's own */
+int
+runInSession(const char *pexFile, int argc, char *argv[])
+{
+   if(currentHost) return currentHost->runChild(pexFile, argc, argv);
+
+   static SessionBBS sessionBBS;
+   PexHost root(sessionBBS);
+   root.sysPath    = syspath;
+   root.myPath     = mypath;
+   root.nodeNumber = node_number;
+   root.baud       = int(io.baud);
+   root.numUsers   = num_users;
+   root.curMenu    = curmenu;
+   root.firstName  = user_firstname;
+   root.lastCaller = lastcaller.name;
+   root.pageReason = page_reason;
+   for(int i = 0; i < num_limits; i++)
+      root.limits.insert(root.limits.end(), (uint8_t *)&limit[i], (uint8_t *)&limit[i] + sizeof(limits));
+   return root.runChild(pexFile, argc, argv);
 }
 
 int
@@ -84,8 +136,17 @@ PexHost::runChild(const char *pexFile, int argc, char *argv[])
    std::vector<std::string> args;
    for(int i = 0; i < argc && i < 10; i++) args.push_back(argv[i] ? argv[i] : "");
 
+   /* a buffer ProBoard passed by address (see pbx_share_with_pex) */
+   static_assert(PBX_PEX_SHARED_FARPTR == ((unsigned long)DATA_SEG << 16 | 0x5800), "shared buffer address");
+   char *shared = pbx_shared_buf;
+   int   sharedSize = pbx_shared_size;
+   pbx_shared_buf = nullptr;
+   pbx_shared_size = 0;
+   if(shared) inner.sharedIn(shared, sharedSize);
+
    PexHost *outer = currentHost;
    int r = inner.run(args);
+   if(shared) inner.sharedOut(shared, sharedSize);
    inner.unload();
    currentHost = outer;
 
@@ -107,13 +168,14 @@ static BbsConsole *console = nullptr;
 void
 PexHost::releaseSession()
 {
-   if(currentHost == this)
+   if(currentHost == this) currentHost = nullptr;
+   if(ownsSession)
    {
       try { io.flush(); } catch(...) {}
       pbx_session_console = nullptr;
       delete console;
       console = nullptr;
-      currentHost = nullptr;
+      ownsSession = false;
    }
 }
 
@@ -121,19 +183,19 @@ PexHost::releaseSession()
 void
 PexHost::startSession()
 {
-   static bool started = false;
-
    currentHost = this;
-   pbx_run_pex = runNestedPex;
 
    toSession();
-   delete console;
-   console = new BbsConsole(bbs);
-   pbx_session_console = console;
-   if(!started)
+   if(!pbx_session_active)
    {
+      /* no BBS around us (pexrun): set up ProBoard's session ourselves,
+         with the caller's connection being our PexBBS */
+      pbx_run_pex = ::pbx_pex_run;
+      delete console;
+      console = new BbsConsole(bbs);
+      pbx_session_console = console;
+      ownsSession = true;
       pbx_session_start(sysPath.c_str());
-      started = true;
    }
    else
       pbx_normalize_config();
@@ -379,3 +441,9 @@ PexHost::messageFunction(const std::string& fn)
 }
 
 } // namespace pex
+
+int
+pbx_pex_run(const char *pexFile, int argc, char *argv[])
+{
+   return pex::runInSession(pexFile, argc, argv);
+}

@@ -10,7 +10,7 @@ class QLinkedListObject
       QLinkedListObject *next,
                         *prev;
    public:
-      QLinkedListObject(T& d) : data(d)
+      QLinkedListObject(const T& d) : data(d)
          {
             next = prev = NULL;
          }
@@ -31,12 +31,12 @@ class QLinkedList
 
       void kill();
 
-      void  add(T& , int append = 1);
+      void  add(const T& , int append = 1);   /* PB-X: const (temporaries) */
 
-      void  append(T& data) { add(data,1); }
-      void  insert(T& data) { add(data,0); }
+      void  append(const T& data) { add(data,1); }
+      void  insert(const T& data) { add(data,0); }
 
-      void  insertHere(T& data);
+      void  insertHere(const T& data);
 
       void  remove();
 
@@ -122,7 +122,7 @@ QLinkedList<T>::count()
 
 template <class T>
 void
-QLinkedList<T>::add(T& data , int append )
+QLinkedList<T>::add(const T& data , int append )
 {
    if(last == NULL)
    {
@@ -146,7 +146,7 @@ QLinkedList<T>::add(T& data , int append )
 
 template <class T>
 void
-QLinkedList<T>::insertHere(T& data)
+QLinkedList<T>::insertHere(const T& data)
 {
    if(current == NULL)
    {

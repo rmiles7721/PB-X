@@ -1,5 +1,5 @@
 # Ported ProBoard 2.22 BBS sources (originals at the repository root).
-# So far: the message bases (Hudson, JAM, Squish, *.MSG) and messages.
+# Everything but the DOS-only parts (SHELL, LOADPEX, REGIS, proboard.cpp main).
 add_library(pbbs STATIC
   hudson.cpp jam.cpp squish.cpp msgbase.cpp msg.cpp msgarea.cpp mark.cpp postmsg.cpp
   aka.cpp msgexprt.cpp msgfind.cpp wordwrap.cpp msgdel.cpp
@@ -7,9 +7,16 @@ add_library(pbbs STATIC
   replymsg.cpp writemsg.cpp forward.cpp msgmove.cpp showans.cpp stacking.cpp
   timer.cpp rip.cpp event.cpp online.cpp filearea.cpp
   terminal.cpp binlog.cpp strvars.cpp setarea.cpp nodelist.cpp
-  session.cpp fossil.cpp tswin.cpp pbx_glue.cpp)
+  bulletin.cpp cdrom.cpp chat.cpp cleanup.cpp combined.cpp deckey.cpp dl.cpp
+  gif.cpp handler.cpp help.cpp image.cpp inpdate.cpp lastcall.cpp
+  fuzzy.cpp listfile.cpp login.cpp mailchk.cpp mchat.cpp menu.cpp music.cpp pbuser.cpp
+  rawdir.cpp scanmsg.cpp sellang.cpp sysopkey.cpp tag.cpp tag_rw.cpp
+  timelog.cpp timestat.cpp tops.cpp ul.cpp usage.cpp usered.cpp userset.cpp
+  userwin.cpp version.cpp viewfile.cpp zip.cpp question.cpp execheck.cpp
+  modem.cpp protocol.cpp
+  session.cpp fossil.cpp tswin.cpp pbx_glue.cpp pbxmain.cpp)
 target_include_directories(pbbs PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(pbbs PUBLIC pb2 msgapi)
+target_link_libraries(pbbs PUBLIC pb2 msgapi tslib)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   target_compile_options(pbbs PRIVATE -fno-strict-aliasing -Wno-write-strings)
 endif()

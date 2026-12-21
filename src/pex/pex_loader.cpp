@@ -90,15 +90,15 @@ load(Memory& mem, const std::string& path, uint16_t loadSeg)
       return p;
    }
 
-   p.entry      = mem.far(p.hdrAddr + 2);
-   p.funcTable  = mem.far(p.hdrAddr + 6);
-   p.dataTable  = mem.far(p.hdrAddr + 10);
+   p.entry      = mem.farPtr(p.hdrAddr + 2);
+   p.funcTable  = mem.farPtr(p.hdrAddr + 6);
+   p.dataTable  = mem.farPtr(p.hdrAddr + 10);
    p.sdkVersion = mem.w(p.hdrAddr + 14);
 
    if(p.sdkVersion >= 129)
    {
-      p.constructor = mem.far(p.hdrAddr - 4);
-      p.destructor  = mem.far(p.hdrAddr - 8);
+      p.constructor = mem.farPtr(p.hdrAddr - 4);
+      p.destructor  = mem.farPtr(p.hdrAddr - 8);
    }
 
    if(p.sdkVersion < 200)

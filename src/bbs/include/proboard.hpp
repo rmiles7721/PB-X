@@ -264,6 +264,7 @@ struct fossilio
   void wait(char);
   fossilio& operator<<(char);
   fossilio& operator<<(char*);
+  fossilio& operator<<(const char *s) { return *this << (char *)s; }   // PB-X: literals are const
   byte send(char *str,char *hotkeys=NULL);
   byte sendfile(char *filename,char *hotkeys=NULL);
   void drawfield(int len);

@@ -1,13 +1,13 @@
 /*
  * pbx_glue.cpp - PB-X: 2.22 functions whose files aren't ported yet
  *
- * run_sdkfile() and logoff() are 2.22's own code (LOADPEX.CPP and
- * MENU.CPP), copied here because the rest of those files isn't needed
- * yet.  Running the PEX itself is handed to whoever installed
+ * run_sdkfile() is 2.22's own code (LOADPEX.CPP), copied here because
+ * the PEX loader itself is replaced by PB-X's PEX host.  Running the PEX itself is handed to whoever installed
  * pbx_run_pex (the PEX host).  The others are stand-ins, each saying
  * what is missing.
  */
 #define Use_MsgBase
+#define Use_Handlers
 
 #include <string.h>
 
@@ -16,6 +16,18 @@
 #include "session.hpp"
 
 int (*pbx_run_pex)(const char *pexFile, int argc, char *argv[]) = NULL;
+
+char *pbx_shared_buf  = NULL;
+int   pbx_shared_size = 0;
+
+unsigned long
+pbx_share_with_pex(char *buf, int size)
+{
+   if(!pbx_run_pex) return 0;
+   pbx_shared_buf  = buf;
+   pbx_shared_size = size < PBX_PEX_SHARED_MAX ? size : PBX_PEX_SHARED_MAX;
+   return PBX_PEX_SHARED_FARPTR;
+}
 
 /* ---- 2.22 LOADPEX.CPP run_sdkfile() ------------------------------------
    "/I" = internal: no log entry when the PEX isn't there.  Returns -1 if
@@ -83,53 +95,65 @@ run_sdkfile(char *data)
    return retval == -2 ? -1 : 0;    /* -2: the host couldn't load it */
 }
 
-/* ---- 2.22 MENU.CPP logoff() -------------------------------------------- */
-void
-logoff(char *data)
-{
-   if(data == NULL || data[0] != '/') io.cls();
-
-   run_sdkfile("/I GOODBYE");
-   showansascrip("GOODBYE");
-   run_sdkfile("/I GOODBYE2");
-
-   LOG("User logged off");
-
-   if(io.baud) sleep(2);
-
-   exit_proboard();
-}
-
 /* ---- stand-ins --------------------------------------------------------- */
-
-/* Sysop keys (Alt-C chat, Alt-J shell ...) on the local keyboard: PB-X
-   has no local console yet */
-void sysopkey(word) {}
-
-/* The local status line with the caller's details */
-void update_user_window() {}
 
 /* DESQview time slice: nothing to give up */
 void DV_timeslice() {}
 
-/* File download (2.22 DL.CPP, not ported yet); RIP uses it to send icons */
-void
-download(char *data)
-{
-   LOG("PB-X: download \"%s\" requested - downloads are not ported yet", data ? data : "");
-}
-
-/* Multi-node chat (2.22 MCHAT.CPP, not ported yet) */
-void
-multilinechat(int node)
-{
-   LOG("PB-X: multi-node chat with node %d requested - not ported yet", node);
-}
-
 /* Run an external program (2.22 SHELL.CPP/EXEC.ASM: DOS only, not
-   ported yet).  Used for an external message editor. */
+   ported yet).  Used for doors and an external message editor. */
 void
 shell(char *data)
 {
    LOG("PB-X: shell \"%s\" requested - running external programs is not ported yet", data ? data : "");
+}
+
+/* Registration (2.22 REGIS.CPP, keys): PB-X is free software, always
+   registered */
+void  CHECK_REG() {}
+char *software_serial_number() { return (char *)"PB-X"; }
+char *registered_user_name()   { return (char *)""; }   /* the intro says "Freeware" */
+
+/* Local video modes (2.22 EGA.ASM): no local DOS screen */
+void set43() {}
+void setvideomode(unsigned) {}
+unsigned getvideomode() { return 3; }   /* 80x25 colour */
+
+/* Calling a PEX's hang-up / sysop-key handler (2.22 PEXCALL.ASM).
+   PEX handlers are not wired to PB-X's PEX host yet. */
+extern "C" int
+CallPEX(PEXhandle *, ...)
+{
+   return 0;
+}
+
+/* ---- 2.22 proboard.cpp readconfig() ------------------------------------
+   (the date-stamp "first use" bookkeeping left out) */
+void
+readconfig()
+{
+   File f;
+   FileName fn(syspath, "CONFIG.PRO");
+
+   if(!f.open(fn))
+   {
+      file_error(fn, f.error());
+   }
+   else
+   {
+      if(f.len() != sizeof(cfg) || f.read(&cfg, sizeof(cfg)) != sizeof(cfg))
+         fatalerror(form("File <%s> is invalid.", (char *)fn));
+   }
+
+   f.close();
+
+   if(pb_curlang.menuPath[0])
+      strcpy(cfg.mnupath, pb_curlang.menuPath);
+
+   if(pb_curlang.txtPath[0])
+      strcpy(cfg.txtpath, pb_curlang.txtPath);
+
+   pbx_normalize_config();
+
+   User::setDir(cfg.msgpath);
 }

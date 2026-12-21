@@ -2,6 +2,9 @@
  * pbx_platform.c - PB-X portability layer implementation
  */
 #include "pbx_platform.h"
+#if defined(PBX_WINDOWS)
+  #include <windows.h>
+#endif
 
 #include <ctype.h>
 #include <errno.h>
@@ -68,6 +71,18 @@ char *pbx_host_path(const char *in, char *out, size_t size)
     }
 #endif
     return out;
+}
+
+int pbx_chdir(const char *path)
+{
+    char native[4096];
+    pbx_host_path(path, native, sizeof native);
+#if defined(PBX_WINDOWS)
+    return SetCurrentDirectoryA(native) ? 0 : -1;
+#else
+    pbx_resolve_case(native, sizeof native);
+    return chdir(native);
+#endif
 }
 
 int pbx_copy_file_time(const char *src, const char *dst)

@@ -48,7 +48,7 @@ public:
    uint8_t   b(uint32_t a) const         { return m[a % SIZE]; }
    uint16_t  w(uint32_t a) const         { return uint16_t(b(a) | (b(a + 1) << 8)); }
    uint32_t  d(uint32_t a) const         { return w(a) | (uint32_t(w(a + 2)) << 16); }
-   FarPtr    far(uint32_t a) const       { FarPtr p; p.off = w(a); p.seg = w(a + 2); return p; }
+   FarPtr    farPtr(uint32_t a) const       { FarPtr p; p.off = w(a); p.seg = w(a + 2); return p; }
    void      setb(uint32_t a, uint8_t v) { m[a % SIZE] = v; }
    void      setw(uint32_t a, uint16_t v){ setb(a, uint8_t(v)); setb(a + 1, uint8_t(v >> 8)); }
 
