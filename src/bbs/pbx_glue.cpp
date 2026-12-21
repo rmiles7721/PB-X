@@ -100,14 +100,6 @@ run_sdkfile(char *data)
 /* DESQview time slice: nothing to give up */
 void DV_timeslice() {}
 
-/* Run an external program (2.22 SHELL.CPP/EXEC.ASM: DOS only, not
-   ported yet).  Used for doors and an external message editor. */
-void
-shell(char *data)
-{
-   LOG("PB-X: shell \"%s\" requested - running external programs is not ported yet", data ? data : "");
-}
-
 /* Registration (2.22 REGIS.CPP, keys): PB-X is free software, always
    registered */
 void  CHECK_REG() {}

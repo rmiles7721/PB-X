@@ -10,6 +10,7 @@
 
 #include <stdexcept>
 #include <string>
+#include <cstdint>
 
 /* The caller's connection.  The 2.22 I/O code (io.cpp) talks to it
    through the FOSSIL functions (fossil.cpp): every byte ProBoard sends,
@@ -25,6 +26,14 @@ public:
    virtual int  readKey()                   { return -1; }   /* waits; -1 = gone */
    virtual bool carrier()                   { return true; }
    virtual void log(int level, const char *text) { (void)level; (void)text; }
+
+   /* PB-X: for doors - the caller's socket (-1: none, e.g. local), how
+      the caller connected, and the terminal size the caller reported */
+   virtual intptr_t    socketHandle()   { return -1; }
+   virtual const char *protocol()       { return "local"; }
+   virtual std::string peerAddress()    { return ""; }
+   virtual int         termCols()       { return 80; }
+   virtual int         termRows()       { return 24; }
 };
 
 /* ProBoard called exit() / fatalerror(); PB-X throws instead */

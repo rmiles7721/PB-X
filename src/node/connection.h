@@ -58,6 +58,12 @@ public:
 
    void hangUp();
    const std::string& peer() const { return peerName; }
+
+   intptr_t    socketHandle() override { return sock; }
+   const char *protocol()     override { return "telnet"; }
+   std::string peerAddress()  override { return peerName; }
+   int         termCols()     override { return cols; }
+   int         termRows()     override { return rows; }
    int  width()  const { return cols; }
    int  height() const { return rows; }
 

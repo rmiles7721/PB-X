@@ -1,0 +1,234 @@
+/*
+ * extprog.cpp - PB-X: running doors and other external programs
+ *
+ * ProBoard 2.22 ran them under DOS with swapshell() and left the caller
+ * on the FOSSIL for the door to use.  PB-X starts a native program and
+ * connects it to the caller one of three ways:
+ *
+ *   PBX_RUN_STDIO   the program's standard input/output carry the
+ *                   caller's terminal: PB-X passes the bytes both ways
+ *                   (telnet already handled) until it ends.  Linux
+ *                   doors, Windows console doors, scripts.
+ *   PBX_RUN_SOCKET  a DOOR32 door: it gets the caller's socket (its
+ *                   number is in DOOR32.SYS / DOORDROP.INI) and talks
+ *                   to the caller itself; PB-X waits.
+ *   PBX_RUN_LOCAL   nothing is connected (sysop shell on the local
+ *                   console, utilities run by menus or events).
+ *
+ * The command runs through the system's shell (cmd.exe /C or /bin/sh -c),
+ * so batch files and redirection work as they did under DOS.  The result
+ * is the program's exit code (DOS errorlevel), or -1 if it didn't start.
+ */
+#include <cstdio>
+#include <cstring>
+#include <cstdlib>
+#include <string>
+
+#include "session.hpp"
+#include "extprog.hpp"
+
+#ifdef _WIN32
+#  include <winsock2.h>
+#  include <windows.h>
+#else
+#  include <unistd.h>
+#  include <fcntl.h>
+#  include <poll.h>
+#  include <signal.h>
+#  include <sys/wait.h>
+#endif
+
+/* pass the caller's keys to the program and its output to the caller */
+static bool
+pumpKeys(std::string& toChild)
+{
+   PbxConsole *c = pbx_session_console;
+   if(!c) return true;
+   while(c->keyReady())
+   {
+      int k = c->readKey();
+      if(k < 0) return false;
+      toChild += char(k);
+   }
+   return c->carrier();
+}
+
+static void
+toCaller(const char *buf, size_t n)
+{
+   if(pbx_session_console && n)
+   {
+      pbx_session_console->out(std::string(buf, n));
+      pbx_session_console->flush();
+   }
+}
+
+#ifdef _WIN32
+/* ================================================================== */
+
+int
+pbx_run_program(const char *cmd, int mode, const char *dir)
+{
+   std::string line = std::string("cmd.exe /C ") + cmd;
+
+   STARTUPINFOA si;
+   PROCESS_INFORMATION pi;
+   memset(&si, 0, sizeof si);
+   si.cb = sizeof si;
+
+   HANDLE inR = NULL, inW = NULL, outR = NULL, outW = NULL;
+   SECURITY_ATTRIBUTES sa = { sizeof sa, NULL, TRUE };
+
+   if(mode == PBX_RUN_STDIO)
+   {
+      if(!CreatePipe(&inR, &inW, &sa, 0) || !CreatePipe(&outR, &outW, &sa, 0)) return -1;
+      SetHandleInformation(inW,  HANDLE_FLAG_INHERIT, 0);    /* our ends stay ours */
+      SetHandleInformation(outR, HANDLE_FLAG_INHERIT, 0);
+      si.dwFlags    = STARTF_USESTDHANDLES;
+      si.hStdInput  = inR;
+      si.hStdOutput = outW;
+      si.hStdError  = GetStdHandle(STD_ERROR_HANDLE);
+   }
+   if(mode == PBX_RUN_SOCKET && pbx_session_console)
+   {
+      intptr_t s = pbx_session_console->socketHandle();
+      if(s != -1) SetHandleInformation((HANDLE)s, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
+   }
+
+   BOOL ok = CreateProcessA(NULL, &line[0], NULL, NULL, TRUE, 0, NULL,
+                            (dir && *dir) ? dir : NULL, &si, &pi);
+   if(inR)  CloseHandle(inR);
+   if(outW) CloseHandle(outW);
+   if(!ok)
+   {
+      if(inW)  CloseHandle(inW);
+      if(outR) CloseHandle(outR);
+      return -1;
+   }
+   CloseHandle(pi.hThread);
+
+   std::string pending;
+   for(;;)
+   {
+      DWORD w = WaitForSingleObject(pi.hProcess, mode == PBX_RUN_STDIO ? 10 : 200);
+
+      if(mode == PBX_RUN_STDIO)
+      {
+         DWORD avail = 0;
+         while(PeekNamedPipe(outR, NULL, 0, NULL, &avail, NULL) && avail)
+         {
+            char buf[4096]; DWORD got = 0;
+            if(!ReadFile(outR, buf, avail < sizeof buf ? avail : sizeof buf, &got, NULL) || !got) break;
+            toCaller(buf, got);
+         }
+         if(!pumpKeys(pending))
+         {
+            TerminateProcess(pi.hProcess, 1);         /* the caller hung up */
+            break;
+         }
+         if(!pending.empty())
+         {
+            DWORD put = 0;
+            WriteFile(inW, pending.data(), DWORD(pending.size()), &put, NULL);
+            pending.erase(0, put);
+         }
+      }
+      /* PBX_RUN_SOCKET: the door has the socket; just wait for it */
+
+      if(w == WAIT_OBJECT_0) break;
+   }
+
+   WaitForSingleObject(pi.hProcess, 5000);
+   DWORD code = 0;
+   GetExitCodeProcess(pi.hProcess, &code);
+   CloseHandle(pi.hProcess);
+   if(inW)  CloseHandle(inW);
+   if(outR) CloseHandle(outR);
+   return int(code);
+}
+
+#else
+/* ================================================================== */
+
+int
+pbx_run_program(const char *cmd, int mode, const char *dir)
+{
+   int in[2] = { -1, -1 }, out[2] = { -1, -1 };
+   if(mode == PBX_RUN_STDIO && (pipe(in) || pipe(out))) return -1;
+
+   pid_t pid = fork();
+   if(pid < 0) return -1;
+   if(pid == 0)
+   {
+      if(mode == PBX_RUN_STDIO)
+      {
+         dup2(in[0], 0);
+         dup2(out[1], 1);
+         close(in[0]); close(in[1]); close(out[0]); close(out[1]);
+      }
+      if(dir && *dir && chdir(dir) != 0) _exit(127);
+      signal(SIGPIPE, SIG_DFL);
+      execl("/bin/sh", "sh", "-c", cmd, (char *)NULL);
+      _exit(127);
+   }
+
+   if(mode == PBX_RUN_STDIO)
+   {
+      close(in[0]); close(out[1]);
+      fcntl(out[0], F_SETFL, O_NONBLOCK);
+      fcntl(in[1],  F_SETFL, O_NONBLOCK);
+   }
+
+   void (*oldPipe)(int) = signal(SIGPIPE, SIG_IGN);
+   std::string pending;
+   int status = 0;
+   bool outOpen = mode == PBX_RUN_STDIO;
+
+   for(;;)
+   {
+      if(mode == PBX_RUN_STDIO)
+      {
+         struct pollfd p = { out[0], POLLIN, 0 };
+         if(outOpen && poll(&p, 1, 10) > 0)
+         {
+            char buf[4096];
+            ssize_t n = read(out[0], buf, sizeof buf);
+            if(n > 0) toCaller(buf, size_t(n));
+            else if(n == 0) outOpen = false;
+         }
+         else if(!outOpen) usleep(10000);
+
+         if(!pumpKeys(pending))
+         {
+            kill(pid, SIGHUP);                        /* the caller hung up */
+            usleep(200000);
+            kill(pid, SIGKILL);
+         }
+         if(!pending.empty())
+         {
+            ssize_t n = write(in[1], pending.data(), pending.size());
+            if(n > 0) pending.erase(0, size_t(n));
+         }
+      }
+      else
+         usleep(100000);
+
+      pid_t r = waitpid(pid, &status, WNOHANG);
+      if(r == pid) break;
+      if(r < 0) { status = 0; break; }
+   }
+
+   if(mode == PBX_RUN_STDIO)
+   {
+      /* whatever the program wrote last */
+      char buf[4096];
+      ssize_t n;
+      while(outOpen && (n = read(out[0], buf, sizeof buf)) > 0) toCaller(buf, size_t(n));
+      close(in[1]); close(out[0]);
+   }
+   signal(SIGPIPE, oldPipe);
+
+   if(WIFEXITED(status)) return WEXITSTATUS(status) == 127 ? -1 : WEXITSTATUS(status);
+   return 255;
+}
+#endif
