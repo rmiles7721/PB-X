@@ -63,14 +63,17 @@ struct filearea     : _FileArea      {};
 struct Config       : _Config        {};
 struct pbconfig     : _ModemConfig   {};
 
+// PB-X: ProBoard 2.x file records: 16-bit ints, byte aligned
+#pragma pack(push, 1)
+
 /*--] Structures [-------------------------------] aka [-------------------*/
 
 struct aka
 {
-   int zone;
-   int net;
-   int node;
-   int point;
+   int16_t zone;
+   int16_t net;
+   int16_t node;
+   int16_t point;
 };
 
 /*--] Structures [-------------------------------] protocol [--------------*/
@@ -83,29 +86,29 @@ struct protocol
    char logfile[60];                   // Logfile from protocol
    char ctlfile[60];                   // Control file (redirection file)
    char dlcom[126];                    // Download command line
-   unsigned eff;
+   uint16_t eff;
    char ulcom[128];                    // Upload command line
    char dlstring[80];                  // String to place in download control file
    char ulstring[80];                  // String to place in upload control file
    char dlkeyword[40];                 // Download keyword to search for in logfile
    char ulkeyword[40];                 // Upload keyword to search for in logfile
-   int wordnr;                         // File name word nr after keyword (1-..)
+   int16_t wordnr;                         // File name word nr after keyword (1-..)
 };
 
 /*--] Structures [-------------------------------] limits [----------------*/
 
 struct limits
 {
-   unsigned level;
-   int timelimit;
-   int daily_klimit;
-   int pre_download;
+   uint16_t level;
+   int16_t timelimit;
+   int16_t daily_klimit;
+   int16_t pre_download;
    char id[6];
-   unsigned      free;                 // Free upload in Kb.
-   unsigned char factor;               // Percentage upload required
-   unsigned      max_download;         // Max download for this level
-   int           fallto;               // Fall to level x when max. reached
-   int           msgfactor;            // # Kbytes granted per message written
+   uint16_t      free;                 // Free upload in Kb.
+   byte factor;               // Percentage upload required
+   uint16_t      max_download;         // Max download for this level
+   int16_t           fallto;               // Fall to level x when max. reached
+   int16_t           msgfactor;            // # Kbytes granted per message written
    byte extra[5];
 };
 
@@ -122,11 +125,11 @@ struct topentry
 
 struct event
 {
-   int type;             // Errorlevel or DOS command
-   int errorlevel;       // Errorlevel to use (>5)
+   int16_t type;             // Errorlevel or DOS command
+   int16_t errorlevel;       // Errorlevel to use (>5)
    char command[80];     // DOS Command to execute
    Time start;           // Start time for event
-   int duration;         // Duration (min)
+   int16_t duration;         // Duration (min)
    byte empty;
    byte days;            // Bits 0-6 -> days of the week
    byte node;            // Node number to execute the event on
@@ -142,6 +145,14 @@ struct pvt_file
    char username[36];
    char from[36];
 };
+
+#pragma pack(pop)
+
+static_assert(sizeof(aka)      ==   8, "AKA.PRO record");
+static_assert(sizeof(protocol) == 670, "PROTOCOL.PRO record");
+static_assert(sizeof(limits)   ==  28, "LIMITS.PRO record");
+static_assert(sizeof(event)    ==  93, "EVENTS.PRO record");
+static_assert(sizeof(pvt_file) ==  88, "PVTFILES.PB record");
 
 /*--] Structures [-------------------------------] User [------------------*/
 

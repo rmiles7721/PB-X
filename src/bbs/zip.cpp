@@ -1,6 +1,9 @@
 #include <string.h>
 #include "proboard.hpp"
 
+// PB-X: archive headers are byte packed with 16-bit ints (DOS layout)
+#pragma pack(1)
+
 static void near zip(File&);
 static void near arc(File&);
 static void near arj(File&);
@@ -95,10 +98,10 @@ zip(File &f)
 {
 struct zipfile
     {
-    unsigned long signature;
-    unsigned version,gp,method,time,date;
-    long crc,comsize,uncomsize;
-    unsigned length,extra;
+    uint32_t signature;
+    uint16_t version,gp,method,time,date;
+    int32_t crc,comsize,uncomsize;
+    uint16_t length,extra;
     } zip_record;
 
 char name[80];
@@ -123,9 +126,9 @@ arc(File &f)
 struct arcfile
     {
     char name[13];
-    long size;
-    unsigned date,time,crc;
-    long length;
+    int32_t size;
+    uint16_t date,time,crc;
+    int32_t length;
     } arc_record;
 
 for(;;)
@@ -168,12 +171,12 @@ lzh(File &f)
 {
 struct lzhfile
    {
-   unsigned char headsiz,headchk;
+   byte headsiz,headchk;
    char headid[3];
-   int method;
-   unsigned long pacsiz,orgsiz;
-   unsigned int time,date,attr;
-   unsigned char fnlen;
+   int16_t method;
+   uint32_t pacsiz,orgsiz;
+   uint16_t time,date,attr;
+   byte fnlen;
    char Fname[80];
    } lzh_record;
 
@@ -197,21 +200,21 @@ zoo(File &f)
 struct zoo_header
    {
    char text[20];
-   unsigned long zoo_tag;
-   long zoo_start;
+   uint32_t zoo_tag;
+   int32_t zoo_start;
    // De rest moeme nie-Šn!
    } zoo_record;
 
 struct direntry
    {
-   long zoo_tag;
+   int32_t zoo_tag;
    char type,packing_method;
-   long next,offset;
-   unsigned date,time,file_crc;
-   long org_size,size_now;
-   unsigned char major_ver,minor_ver,deleted,struc;
-   long comment;
-   unsigned int cmt_size;
+   int32_t next,offset;
+   uint16_t date,time,file_crc;
+   int32_t org_size,size_now;
+   byte major_ver,minor_ver,deleted,struc;
+   int32_t comment;
+   uint16_t cmt_size;
    char fname[13];
    } zoo_head;
 
@@ -234,8 +237,8 @@ static void near
 arj(File &f)
 {
 struct {
-   unsigned id;
-   unsigned hdrsize;
+   uint16_t id;
+   uint16_t hdrsize;
    byte first_hdrsize;
    byte version;
    byte version_needed;
@@ -244,13 +247,13 @@ struct {
    byte method;
    byte filetype;
    byte reserved1;
-   unsigned time;
-   unsigned date;
-   long comsize;
-   long uncomsize;
-   long crc;
-   unsigned filespecpos;
-   unsigned accessmode;
+   uint16_t time;
+   uint16_t date;
+   int32_t comsize;
+   int32_t uncomsize;
+   int32_t crc;
+   uint16_t filespecpos;
+   uint16_t accessmode;
   } arj_record;
 
 char name[80];
@@ -298,8 +301,8 @@ rar(File &f)
          byte  type;
          word  flags;
          word  blockSize;
-         long  packSize;
-         long  unpackSize;
+         int32_t packSize;
+         int32_t unpackSize;
          byte  hostOs;
          dword fileCrc;
          word  fileTime;

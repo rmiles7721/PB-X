@@ -1142,7 +1142,7 @@ bool newuser( char *username )
      showansascrip( "NEWUSER2" );
      questionnaire( "NEWUSER"  );
 
-     //user.lastDate.today();
+     user.lastDate.today();                    // PB-X: was commented out (3.0 sets it)
      user.lastTime.now();
      user.firstDate.today();
      user.lastNewFilesCheck.today();

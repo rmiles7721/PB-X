@@ -104,6 +104,10 @@ struct FileArea : _FileArea
    static int  highAreaNum();
   };
 
+// PB-X: the structs below are ProBoard 2.x file records (16-bit ints,
+//       byte aligned); sizes checked after struct protocol
+#pragma pack(push, 1)
+
 struct timelog : _TimeLog
   {
    void read();
@@ -112,8 +116,8 @@ struct timelog : _TimeLog
 
 struct dl_today
   {
-  int files;
-  int kb;
+  int16_t files;
+  int16_t kb;
   };
 
 struct BinLog
@@ -124,10 +128,10 @@ struct BinLog
     char name[36];     // 36
     char city[26];     // 26
     char country[26];  // 26
-    long baud;         // 4
+    int32_t baud;         // 4
     word node;         // 2
-    long kbDown;       // 4
-    long kbUp;         // 4
+    int32_t kbDown;       // 4
+    int32_t kbUp;         // 4
     word yells;        // 2
     word level;        // 2
     dword uflags;      // 4
@@ -144,8 +148,8 @@ struct user_online
   {
   char name[36];
   char city[16];
-  unsigned baud;
-  int status;
+  uint16_t baud;
+  int16_t status;
   byte extra[8];
 
   void read(int = 0);
@@ -165,17 +169,17 @@ struct user_online
 
 struct limits
   {
-   unsigned      level;
-   int           timelimit;
-   int           daily_klimit;
-   int           pre_download;
+   uint16_t      level;
+   int16_t           timelimit;
+   int16_t           daily_klimit;
+   int16_t           pre_download;
    char          id[6];
-   unsigned      free;              // Free upload in Kb.
-   unsigned char factor;            // Percentage upload required
-   unsigned      max_download;      // Max download for this level
-   unsigned      fallto;            // Fall to level x when max. reached
-   int           msgfactor;         // # Kbytes granted per message written
-   int           sessionlimit;      // Time limit per session
+   uint16_t      free;              // Free upload in Kb.
+   byte factor;            // Percentage upload required
+   uint16_t      max_download;      // Max download for this level
+   uint16_t      fallto;            // Fall to level x when max. reached
+   int16_t           msgfactor;         // # Kbytes granted per message written
+   int16_t           sessionlimit;      // Time limit per session
    byte extra[3];
   };
 
@@ -187,14 +191,16 @@ struct topentry
 
 struct aka
   {
-  int zone;
-  int net;
-  int node;
-  int point;
+  int16_t zone;
+  int16_t net;
+  int16_t node;
+  int16_t point;
 
   int read(int n);
   };
 
+
+#pragma pack(pop)
 
 class usertimer
   {
@@ -321,13 +327,15 @@ struct KeyData
 #define NODE_HOST 3
 #define NODE_HUB 4
 
+#pragma pack(push, 1)
+
 struct event
   {
-  int type;             // Errorlevel or DOS command
-  int errorlevel;       // Errorlevel to use (>5)
+  int16_t type;             // Errorlevel or DOS command
+  int16_t errorlevel;   // Errorlevel to use (>5)
   char command[80];     // DOS Command to execute
   Time start;           // Time of the event
-  int duration;         // Duration of the event (min).
+  int16_t duration;     // Duration of the event (min).
   byte empty;
   byte days;            // Bits 0-6 -> days of the week
   byte node;            // Node number to execute the event on
@@ -346,11 +354,15 @@ struct pvt_file
   };
 
 
+#pragma pack(pop)
+
 struct modem_response
   {
    long baud;
    int  port;
   };
+
+#pragma pack(push, 1)
 
 struct protocol
   {
@@ -360,16 +372,26 @@ struct protocol
    char logfile[60];       // Logfile from protocol
    char ctlfile[60];       // Control file (redirection file)
    char dlcom[126];        // Download command line
-   unsigned efficiency;    // Throughput efficiency
+   uint16_t efficiency;    // Throughput efficiency
    char ulcom[128];        // Upload command line
    char dlstring[80];      // String to place in download control file
    char ulstring[80];      // String to place in upload control file
    char dlkeyword[40];     // Download keyword to search for in logfile
    char ulkeyword[40];     // Upload keyword to search for in logfile
-   int wordnr;             // File name word nr after keyword (1-..)
+   int16_t wordnr;         // File name word nr after keyword (1-..)
 
    bool read(int n);
   };
+
+#pragma pack(pop)
+
+static_assert(sizeof(limits)      ==  28, "LIMITS.PRO record");
+static_assert(sizeof(BinLog)      == 200, "BINLOG.PB record");
+static_assert(sizeof(user_online) ==  64, "ONLINE.PRO record");
+static_assert(sizeof(aka)         ==   8, "AKA.PRO record");
+static_assert(sizeof(event)       ==  93, "EVENTS.PRO record");
+static_assert(sizeof(pvt_file)    ==  88, "PVTFILES.PB record");
+static_assert(sizeof(protocol)    == 670, "PROTOCOL.PRO record");
 
 #define PROT_BATCH   1
 #define PROT_ENABLED 2

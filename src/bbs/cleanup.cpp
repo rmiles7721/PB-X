@@ -70,7 +70,9 @@ cleanup()
       user_online uo;
       uo.clear();
 
-      //user.lastDate       = login_date;
+      user.lastDate       = login_date;   // PB-X: 2.22 had this commented out, so LastDate
+                                          //       never changed and the daily time used
+                                          //       was reset at every call (login.cpp)
       user.lastTime       = login_time;
       user.timeUsed      += timer.used();
       user.totalTimeUsed += timer.online();
