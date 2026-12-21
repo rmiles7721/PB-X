@@ -1,0 +1,16 @@
+arith16=A2275007
+arith32x=D1AEC4CF
+arith32y=5E38621E
+arith32u=32843178
+dec_neg=-2147483648
+dec_div=-13871
+dec_mod=-48
+bytes=EEE9FA5A
+fib20=6765
+crc_big=B023F5B7
+crc_msg=414FA339
+count_o=4
+sort=8E5814C6
+switch=80007A8C
+compare=08338000
+done

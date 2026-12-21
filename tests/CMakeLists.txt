@@ -30,3 +30,12 @@ add_test(NAME prepare_pb_lib COMMAND ${CMAKE_COMMAND} -E make_directory ${PBX_TE
 add_test(NAME smoke_pb_lib COMMAND smoke_pb_lib ${PBX_TEST_DIR}/pb_lib)
 set_tests_properties(prepare_pb_lib PROPERTIES DEPENDS prepare)
 set_tests_properties(smoke_pb_lib PROPERTIES DEPENDS prepare_pb_lib)
+
+# 16-bit CPU core: run Watcom-built DOS programs, compare with native output
+foreach(n 0 1 2)
+   add_test(NAME cpu86_${n}
+            COMMAND ${CMAKE_COMMAND} -DRUN86=$<TARGET_FILE:run86>
+                    -DPROG=${CMAKE_CURRENT_SOURCE_DIR}/cpu86/CPUTEST${n}.EXE
+                    -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/cpu86/expected.txt
+                    -P ${CMAKE_CURRENT_SOURCE_DIR}/cpu86/check.cmake)
+endforeach()

@@ -39,7 +39,44 @@ loads the PEX (`LOADPEX.CPP`, 229 entries): the C runtime (`fopen`,
   `Config` (a `CONFIG`), `Limits` ... These must be real memory inside
   the emulated 1 MB, in the exact 2.x layout - see `src/pb2/pb2_sdk.h`.
 
-## Plan
+## Status (21 Dec 2026)
+
+| Step | Piece | Status |
+|------|-------|--------|
+| 1 | 2.x records (`src/pb2/pb2_sdk.h`) | **done** - sizes checked against Open Watcom 16-bit and real 2.30 files |
+| 2 | 2.x TSLIB names and 3-byte Date/Time (`src/pb2/tslib.hpp`) | **done** |
+| 3 | x86 CPU core (`src/pex/cpu86.*`) | **done** - our own, 8086 + 80186/286 real-mode instructions; no x87 or port I/O. Tested with `tests/cpu86` (Watcom-built DOS programs give output identical to the native build) |
+| 4 | PEX loader (`src/pex/pex_loader.*`, `pexinfo`) | **done** - all 22 Shadowscope PEX files load (SDK 2.01-2.15) |
+| 5 | Trap mechanism | **done**, simpler than planned: slot *n* of the function table is set to the far pointer `F000:n`, and the CPU hands any far call into segment F000 to the host |
+| 6 | Function table (`src/pex/pex_host.*`) | **most of it** - C library (stdio, string, ctype, stdlib, time, handles, find_t), console, users, message/file area records, logging. Not yet: message base (`FirstMessage`, `PostMessage`...), tagged files, `GetIniVar`, `int86`/`intdosx`, `bsearch`/`qsort` |
+| 7 | Data table | **done** - CurUser, LoginDate/Time, Limits, Config, NodeNumber, paths ... copied in before `main()` and back after |
+| 8 | Tests | `pexrun` runs a PEX on the console against a ProBoard directory |
+
+### Results with the Shadowscope PEX files (`pexrun`, against a copy of E:\PB)
+
+Run to completion: ANTIBOT, BIRTHDAY, DOES, FASTLOG, GOODBYE, LOC_PROT,
+NEWS, NODES, ONELINER, PAUSE, QOTD, RUMORS, TOPS (shows the real top
+callers from USERS.BBS), USERLIST (lists real users), _GRAPH, _LC, _LOGIN.
+
+Stop on a missing piece: ENTERZ (`GetIniVar`), TEXTSRCH
+(`UnMarkAllMessages`), CURSORYX (`int86`), QWK (`intdosx`), _FSED (calls
+the BIOS keyboard, `INT 16h`, directly).
+
+## Calling convention (as found in the PEX stubs)
+
+The SDK library has one stub per function: `mov al,slot` then a common
+tail that loads `DS` from the PEX header, and does `call far [cs:table +
+slot*4]`.  So when the host is entered:
+
+    SS:SP+0   return into the stub (4 bytes)
+    SS:SP+4   return into the PEX caller (4 bytes) - ProBoard's hooks
+              receive this as their first, unused "long" parameter
+    SS:SP+8   the real arguments, Borland large model cdecl
+              (int 2 bytes, long and far pointers 4 bytes)
+
+Results go back in AX, or DX:AX for longs and far pointers.
+
+## Original plan
 
 | Step | Piece | Notes |
 |------|-------|-------|
