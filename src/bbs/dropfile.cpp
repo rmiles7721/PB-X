@@ -583,12 +583,24 @@ void doordrop(const std::string& dir, const Caller& c, int mode)
 } /* namespace */
 
 /* PB-X: the node's drop file directory as a DOS path, <syspath>NODE<n>\
-   (created); pbx_node_dir_native() is the same as this system names it */
+   (created), or pbx -T<dir>; pbx_node_dir_native() is the same as this
+   system names it */
+std::string pbx_drop_template;
+
 std::string
 pbx_node_dir()
 {
    char d[300];
-   snprintf(d, sizeof d, "%sNODE%d\\", syspath, node_number);
+   if(!pbx_drop_template.empty())             /* e.g. C:\MYSTIC\TEMP# for doors set up for Mystic */
+   {
+      std::string t;
+      for(char ch : pbx_drop_template)
+         if(ch == '#') t += std::to_string(node_number); else t += ch;
+      if(t.back() != '\\') t += '\\';
+      snprintf(d, sizeof d, "%s", t.c_str());
+   }
+   else
+      snprintf(d, sizeof d, "%sNODE%d\\", syspath, node_number);
    pbx_mkdir(d);
    return d;
 }

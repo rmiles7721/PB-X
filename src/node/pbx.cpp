@@ -14,6 +14,10 @@
  *   -M<X>=<dir> map DOS drive X: to <dir> yourself (may be repeated)
  *   -H<n>       the caller is on socket <n> (telnet); without it the
  *               caller is this console window (a local logon)
+ *   -U<path>    DOS path of the node's door drop file directory, '#' =
+ *               node number (default <syspath>NODE#\).  -UC:\MYSTIC\TEMP#
+ *               suits doors already set up for Mystic.  *U on a door's
+ *               command line gives this directory.
  *
  * ProBoard options (as PROBOARD.EXE): -N<node>  -B<baud>  -L<level>
  *   -T<min>  -I (ignore carrier)  -Q (quiet) ...
@@ -39,6 +43,8 @@
 #else
 #  include <unistd.h>
 #endif
+
+#include "dropfile.hpp"
 
 int pbx_node_main(int argc, char *argv[]);
 
@@ -104,6 +110,7 @@ main(int argc, char **argv)
             case 'D': sysDir = a + 2; continue;
             case 'S': sysDos = a + 2; continue;
             case 'H': sock = atol(a + 2); continue;
+            case 'U': pbx_drop_template = a + 2; continue;    /* drop file dir, # = node */
             case 'M':
                if(a[2] && a[3] == '=')
                {

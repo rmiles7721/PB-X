@@ -19,6 +19,7 @@
 
 #include "proboard.hpp"
 #include "session.hpp"
+#include "dropfile.hpp"
 
 static int failures = 0;
 
@@ -148,6 +149,27 @@ main(int argc, char **argv)
    if(n > 0) got[n] = '\0';
    printf("socket door wrote: %s", got);
    CHECK(strstr(got, "socket door, type 2") != NULL);
+
+   /* Mystic-style: *K = socket handle on the command line (Mystic %0, as
+      NetFoss and DOSBox -socket want it), drop files in -U's directory */
+   pbx_drop_template = "X:\\TEMP#";
+   std::string kdoor = dir + "/kdoor.sh";
+   f = fopen(kdoor.c_str(), "w");
+   fprintf(f, "#!/bin/sh\n"
+              "[ -f \"%s/TEMP1/DOOR32.SYS\" ] && echo \"handle door on $2\" >&$2\n"
+              "exit 0\n", dir.c_str());
+   fclose(f);
+   chmod(kdoor.c_str(), 0755);
+   shell((char *)(kdoor + " *# *K*Q").c_str());
+   got[0] = '\0';
+   n = recv(sv[1], got, sizeof got - 1, MSG_DONTWAIT);
+   if(n > 0) got[n] = '\0';
+   printf("*K door wrote: %s", got);
+   char want[64];
+   snprintf(want, sizeof want, "handle door on %d", sv[0]);
+   CHECK(strstr(got, want) != NULL);
+   CHECK(access((dir + "/TEMP1/DOOR32.SYS").c_str(), F_OK) != 0);
+   pbx_drop_template.clear();
    console.sock = -1;
 
    /* the node directory is emptied afterwards */

@@ -90,7 +90,7 @@ shell(char *data)
        }
 
      if(flag)
-       {                                       // free: J,K,U
+       {                                       // free: (none; J,K,U used by PB-X)
        switch(toupper(*data))
          {
          case '*': commandline << '*';                            break;
@@ -111,7 +111,11 @@ shell(char *data)
          case 'H': hotfossil = TRUE;                              break;
          case 'I': commandline << cfg.inactivity_time;            break;
          case 'J': door32 = TRUE;                                 break;   // PB-X
-    //   case 'K': break;
+         case 'K': {                                           // PB-X: socket handle
+                     intptr_t h = pbx_session_console ? pbx_session_console->socketHandle() : -1;
+                     if(h != -1) commandline << (long)h; else commandline << '0';
+                     door32 = TRUE;                            // keep it inheritable, not bridged
+                   }                                            break;
          case 'L': {
                     String s(user.name);
                     int i;   // PB-X: was declared in for()
