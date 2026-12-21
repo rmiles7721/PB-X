@@ -33,6 +33,18 @@ bool AccessFlags::getflag(int n)   { return (v >> (32 - n)) & 1; }
 void AccessFlags::setflag(int n)   { v |=  (uint32_t(1) << (32 - n)); }
 void AccessFlags::clearflag(int n) { v &= ~(uint32_t(1) << (32 - n)); }
 
+/* USERS.BBS (RemoteAccess) keeps the access flags the other way round:
+   flag A = bit 0 ... flag 6 = bit 31.  ProBoard converts with swapbits()
+   (SHELL.CPP).  Confirmed on the Shadowscope data: only flag 1 set on a
+   user = 0x04000000 in USERS.BBS (bit 26 = 27th flag). */
+static uint32_t
+swap_flag_bits(uint32_t x)
+{
+   uint32_t y = 0;
+   for(int i = 0; i < 32; i++) if(x & (uint32_t(1) << i)) y |= uint32_t(1) << (31 - i);
+   return y;
+}
+
 void
 AccessFlags::flagstostr(char *str)
 {
@@ -383,7 +395,7 @@ _User::fromRa(RA2_UsersBBS& ra_, RA2_UsersXiBBS&, RA2_UsersPbBBS& pb_)
    fileGroup       = ra.FileGroup;
    msgGroup        = ra.MsgGroup;
    highMsgRead     = uint32_t(ra.LastRead);
-   aFlags          = ra.Flags;
+   aFlags          = swap_flag_bits(ra.Flags);   /* RA: flag A = bit 0 */
 
    birthDate = parse_ra_date(ra.BirthDate, PAST_DATE);
    lastDate  = parse_ra_date(ra.LastDate,  PAST_DATE);
@@ -468,7 +480,7 @@ _User::toRa(RA2_UsersBBS& ra_, RA2_UsersXiBBS&, RA2_UsersPbBBS& pb_)
    ra.FileGroup       = fileGroup;
    ra.MsgGroup        = msgGroup;
    ra.LastRead        = int32_t(highMsgRead);
-   ra.Flags           = aFlags;
+   ra.Flags           = swap_flag_bits(uint32_t(aFlags));
    ra.XIrecord        = record;
 
    put_ra_date(ra.BirthDate, birthDate, PAST_DATE);
