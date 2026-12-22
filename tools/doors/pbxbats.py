@@ -303,10 +303,45 @@ rem C: in DOS = {dosc} (BBS = the BBS's C:\\BBS, MYSTIC\\TEMPn = drop files),
 rem D: = {bats}\\DOS (the door's own batch file, copied there by pbxbats.py).
 rem   %1 = node  %2 = socket  %3 = batch file in {bats}\\DOS  %4... = its arguments
 set PBXARGS=%4 %5 %6 %7 %8 %9
+rem doors listed in DOSBOX.LST go straight to DOSBox-X (they need a real
+rem FPU, or misbehave under pbxdos without stopping)
+findstr /i /x /c:"%3" "{bats}\\DOSBOX.LST" >nul 2>nul && goto dosbox
 "{pb}\\pbxdos.exe" -H%2 -MC={dosc} -MC:\\BBS={bbs}\\ -MC:\\MYSTIC=C:\\MYSTIC -MC:\\MYSTIC\\DOORS={bbs}\\doors -MD={bats}\\DOS -DC:\\ D:\\%3 %PBXARGS%
 if not errorlevel 255 goto end
+:dosbox
 "{box}" -conf "{bats}\\DOORBOX.CONF" -c "mount c {dosc}" -c "mount d {bats}\\DOS" -c "c:" -c "c:\\apps\\bnu.com /f" -c "call d:\\%3 %PBXARGS%" -c "exit" -securemode -socket %2
 :end
+''',
+'DOSBOX.LST': '''; PB-X: door batch files (in BATS\\DOS) that PBXNF.BAT / PBXDX.BAT run in
+; DOSBox-X straight away instead of trying pbxdos first.  One name per line.
+; TW2002: needs a real maths coprocessor (exits with a message under pbxdos).
+TW2002.BAT
+; D.D.O. F/X (Locatha) doors: under pbxdos they rewrite their .KEY file wrongly
+; and quit without a word (22 Dec 2026).
+BJACK2.BAT
+BQUEST.BAT
+CONC.BAT
+DHARVEST.BAT
+DLORDS.BAT
+FOB.BAT
+GFLEET.BAT
+GLOCK.BAT
+GOLEM.BAT
+GSHIP.BAT
+HANGMAN.BAT
+JOUST.BAT
+MILO.BAT
+MWORLD.BAT
+NMARE.BAT
+PEYES.BAT
+POKER2.BAT
+SLAYER.BAT
+SLOTRIS.BAT
+SYND.BAT
+TOAG.BAT
+VWARS.BAT
+WITCH.BAT
+YAHTZEE2.BAT
 ''',
 'PBXMPL.BAT': f'''@echo off
 rem PB-X: a Mystic MPL script (.mpx).  Only Mystic itself runs MPL, so this
@@ -328,8 +363,12 @@ rem (x87, a DOS extender) it stops with errorlevel 255 and the door runs in
 rem DOSBox-X with the caller's socket as COM1.  C: = {dosc}, D: = {bats}\\DOS.
 rem   %1 = node  %2 = socket  %3 = batch file in {bats}\\DOS  %4... = its arguments
 set PBXARGS=%4 %5 %6 %7 %8 %9
+rem doors listed in DOSBOX.LST go straight to DOSBox-X (they need a real
+rem FPU, or misbehave under pbxdos without stopping)
+findstr /i /x /c:"%3" "{bats}\\DOSBOX.LST" >nul 2>nul && goto dosbox
 "{pb}\\pbxdos.exe" -H%2 -MC={dosc} -MC:\\BBS={bbs}\\ -MC:\\MYSTIC=C:\\MYSTIC -MC:\\MYSTIC\\DOORS={bbs}\\doors -MD={bats}\\DOS -DC:\\ D:\\%3 %PBXARGS%
 if not errorlevel 255 goto end
+:dosbox
 "{box}" -conf "{bats}\\DOORBOX.CONF" -c "mount c {dosc}" -c "mount d {bats}\\DOS" -c "c:" -c "call d:\\%3 %PBXARGS%" -c "exit" -securemode -socket %2
 :end
 ''',
