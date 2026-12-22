@@ -6,6 +6,31 @@ const int MAX_LANGUAGES = 20;
 void
 select_language(char *data)
 {
+   // PB-X: "/NAME" picks language NAME.PBL directly (Mystic's "GE 14 /theme");
+   //       "/NAME /ASK" asks first (the screen before it shows the theme)
+   if(data && data[0] == '/' && data[1] && data[1] != ' ')
+   {
+      char name[9];
+      int n = 0;
+      for(char *p = data + 1; *p && *p != ' ' && n < 8; p++) name[n++] = *p;
+      name[n] = '\0';
+      if(strstr(data, "/ASK") || strstr(data, "/ask"))
+      {
+         io << "\n\n\7Switch to this theme? ";
+         if(io.ask(1) != TRUE) return;
+      }
+      if(!ReadLanguage(name))
+      {
+         LOG(1, "Language %s not found", name);
+         if(!ReadLanguage(user.language[0] ? user.language : cfg.defaultLanguage))
+            fatalerror("Error reading default language file");
+         return;
+      }
+      strcpy(user.language, name);
+      readconfig();
+      return;
+   }
+
    if(data != NULL)
       io << "\n\f\n";
 

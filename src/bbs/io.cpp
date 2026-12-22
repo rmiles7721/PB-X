@@ -470,6 +470,14 @@ byte avt_compr_char = '\0';
 File f(fn,fmode_read,1024);
 if(!f.opened()) return 2;
 
+// PB-X: ANSI/ASCII screens end at Ctrl-Z; what follows is the SAUCE record
+//       (title, author ...), which DOS terminals never showed
+bool eof_at_ctrlz = FALSE;
+{
+   const char *dot = strrchr(fn, '.');
+   if(dot && (!stricmp(dot, ".ANS") || !stricmp(dot, ".ASC"))) eof_at_ctrlz = TRUE;
+}
+
 char hk[256];                         // PB-X: upper-case a copy (literals)
 if(hotkeys)
 {
@@ -497,6 +505,7 @@ for(;;)
 
    int x=f.readByte();
    if(x<0) break;
+   if(x==0x1A && eof_at_ctrlz && !avt_compr && !fflag && !kflag) break;   // PB-X
 
    byte input=(byte)x;
 

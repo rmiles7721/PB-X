@@ -553,7 +553,8 @@ void shell              (char * = NULL),    combined_clear     (char * = NULL),
      change_dateformat  (char * = NULL),    change_faxphone    (char * = NULL),
      change_address     (char * = NULL),    change_country     (char * = NULL),
      change_default_protocol(char * = NULL),
-     select_msggroup    (char * = NULL),    select_filegroup   (char * = NULL);
+     select_msggroup    (char * = NULL),    select_filegroup   (char * = NULL),
+     telnet_out         (char *       ),    rlogin_out         (char *       );   // PB-X 77, 78
 
 int  run_sdkfile        (char * = NULL);
 char showansascrip      (char *);

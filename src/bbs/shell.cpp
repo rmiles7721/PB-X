@@ -90,7 +90,7 @@ shell(char *data)
        }
 
      if(flag)
-       {                                       // free: (none; J,K,U used by PB-X)
+       {                                       // PB-X uses J K U $ &
        switch(toupper(*data))
          {
          case '*': commandline << '*';                            break;
@@ -160,6 +160,16 @@ shell(char *data)
          case '\\': sysop = TRUE;                                 break;
          case '=': no_io = TRUE;                                  break;
          case '_': use_underscore = FALSE;                        break;
+         case '$': {                                           // PB-X: handle, '_' for ' ' (Mystic %U)
+                     String h = user.alias[0] ? user.alias : user.name;
+                     for(int i = 0; i < h.len(); i++) if(h[i] == ' ') h[i] = '_';
+                     commandline << h;
+                   }                                              break;
+         case '&': if(pbx_session_console)                     // PB-X: caller's IP address (Mystic %4)
+                     commandline << pbx_session_console->peerAddress().c_str();
+                   else
+                     commandline << "127.0.0.1";
+                   break;
          }
 
         flag = FALSE;

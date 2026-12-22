@@ -356,7 +356,9 @@ void (*menufunctions[])(char *) =
      (void (*)(char *)) change_country,   // function 73 -> Change country
      (void (*)(char *)) change_default_protocol, // function 74 -> Change default protocol
      (void (*)(char *)) select_msggroup,  // function 75 -> Select message area group
-     (void (*)(char *)) select_filegroup  // function 76 -> Select file area group
+     (void (*)(char *)) select_filegroup, // function 76 -> Select file area group
+     (void (*)(char *)) telnet_out,       // function 77 -> PB-X: telnet to another system
+     (void (*)(char *)) rlogin_out        // function 78 -> PB-X: rlogin to another system
     };
 
 // PB-X: the table size, for callers outside menus (PEX MenuFunction)

@@ -412,7 +412,9 @@ char *menufunctions[]=
           "73 - Change country",
           "74 - Change default protocol",
           "75 - Select message area group",
-          "76 - Select file area group"
+          "76 - Select file area group",
+          "77 - Telnet to another BBS",        // PB-X
+          "78 - RLogin to another BBS"         // PB-X
           };
 
 static void simulate();
@@ -447,7 +449,7 @@ func_select(int mode,Window& w,int x,int y,char attr,void *data)
       w.direct(x,y,attr,form("%-30.30s",menufunctions[*func]));
    else
    {
-      SelectWindow sw( 77,
+      SelectWindow sw( int(sizeof menufunctions / sizeof menufunctions[0]),   // PB-X: was 77
                        0x70,
                        menufunc_select_func );
 
