@@ -70,6 +70,14 @@ public:
    /* the telnet negotiation PB-X opens with (echo, binary, NAWS ...) */
    void negotiate();
 
+   /* PB-X: character set.  ProBoard works in CP437; a UTF-8 terminal
+      gets each byte 128-255 as its UTF-8 character and its UTF-8 typing
+      back as CP437.  mode: 0 = CP437, 1 = UTF-8, 2 = find out (a cursor
+      position test: one UTF-8 character moves the cursor 1 column on a
+      UTF-8 terminal and 3 on a CP437 one) */
+   void setCharset(int mode);
+   bool isUtf8() const { return utf8; }
+
 private:
    intptr_t    sock;
    bool        closed = false;
@@ -77,6 +85,9 @@ private:
    std::deque<int> keys;
    std::string peerName;
    int         cols = 80, rows = 25;
+   bool        utf8 = false;
+   int         u8need = 0;        /* UTF-8 typing: bytes still to come */
+   unsigned    u8cp = 0;
 
    /* telnet input parser */
    enum { T_DATA, T_IAC, T_OPT, T_SB, T_SBIAC } tstate = T_DATA;
@@ -87,6 +98,7 @@ private:
    bool fill(int timeoutMs);          /* read from the socket */
    void feed(unsigned char c);        /* telnet protocol, keys -> 'keys' */
    void send(const char *p, size_t n);
+   void key(int c);                   /* one typed character (UTF-8 aware) */
 };
 
 /* Socket library set-up (WSAStartup on Windows) */

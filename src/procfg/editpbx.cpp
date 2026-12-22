@@ -16,6 +16,8 @@ edit_pbx_settings()
 
    bool    telnet  = s.telnetEnabled;
    int16_t tport   = int16_t(s.telnetPort);
+   byte    cset    = byte(s.charset == 0 ? 1 : s.charset == 1 ? 2 : 0);
+   static const char *csets[] = { "Auto", "CP437", "UTF-8", NULL };
    bool    rlogin  = s.rloginEnabled;
    int16_t rport   = int16_t(s.rloginPort);
    int16_t first   = int16_t(s.firstNode);
@@ -38,6 +40,7 @@ edit_pbx_settings()
    {
       { FRM_YESNO  , &telnet , 0,0 , 0 , 3  , 3  , 24,2  },
       { FRM_INT    , &tport  , 0,0 , 0 , 5  , 5  , 24,3  },
+      { FRM_CHOICE , &cset   , (void *)csets,0 , 0 , 5 , 5 , 47,3 },
       { FRM_YESNO  , &rlogin , 0,0 , 0 , 3  , 3  , 24,5  },
       { FRM_INT    , &rport  , 0,0 , 0 , 5  , 5  , 24,6  },
       { FRM_INT    , &first  , 0,0 , 0 , 3  , 3  , 24,8  },
@@ -49,13 +52,13 @@ edit_pbx_settings()
    };
 
    FormWindow w( 5, 5, 72, 21, 0x3F, SHADOW | BRACKETS | CENTERED_X, CHISEL_BORDER, 0x3B, NULL, 0x31 );
-   w.define( frm, 10, 0x3E, 0x4E );
+   w.define( frm, 11, 0x3E, 0x4E );
    w.open();
    w.attrib( 0x3F );
    w.title( "PB-X Settings (PBX.INI)", 0x3E );
    w << "\n"
         "   Telnet server   :\n"
-        "            Port   :\n"
+        "            Port   :              Charset :\n"
         "\n"
         "   RLogin server   :\n"
         "            Port   :\n"
@@ -74,6 +77,7 @@ edit_pbx_settings()
    tsw_cursoroff();
 
    s.telnetEnabled = telnet;  s.telnetPort = tport;
+   s.charset       = cset == 1 ? 0 : cset == 2 ? 1 : 2;
    s.rloginEnabled = rlogin;  s.rloginPort = rport;
    s.firstNode     = first;   s.numNodes   = count;
    s.themeAsk      = ask;

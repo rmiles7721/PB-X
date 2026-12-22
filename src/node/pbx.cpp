@@ -37,6 +37,7 @@
 #include <vector>
 
 #include "connection.h"
+#include "pbx_settings.hpp"
 #include "pbx_platform.h"
 #include "pex_host.h"
 
@@ -161,6 +162,13 @@ main(int argc, char **argv)
    {
       auto *t = new TelnetConnection(sock);
       t->negotiate();
+      {
+         /* PB-X: character set from PBX.INI (Auto unless set) */
+         pbx_set_data_dir(sysDir.c_str());
+         PbxSettings st;
+         st.load(sysDir.c_str());
+         t->setCharset(st.charset);
+      }
       conn.reset(t);
       pbArgs.push_back((char *)"-B38400");
    }

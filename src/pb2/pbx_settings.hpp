@@ -6,7 +6,7 @@
  * edits it, pbxd and pbx read it.  Unknown sections and keys are kept
  * when the file is saved, so hand-made additions survive.
  *
- *   [Telnet]  Enabled, Port
+ *   [Telnet]  Enabled, Port, Charset (Auto / UTF-8 / CP437)
  *   [RLogin]  Enabled, Port          (server not written yet)
  *   [Nodes]   First, Count
  *   [Themes]  Theme = NAME (one line per language the login picker shows,
@@ -21,6 +21,7 @@ struct PbxSettings
 {
    bool        telnetEnabled = true;
    int         telnetPort    = 23;
+   int         charset       = 2;         // 0 CP437, 1 UTF-8, 2 Auto (find out)
    bool        rloginEnabled = false;
    int         rloginPort    = 513;
    int         firstNode     = 1;

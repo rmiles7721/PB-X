@@ -214,6 +214,66 @@ TelnetConnection::negotiate()
    while(fill(50)) {}
 }
 
+static const unsigned short cp437_hi[128] = {
+   0x00C7, 0x00FC, 0x00E9, 0x00E2, 0x00E4, 0x00E0, 0x00E5, 0x00E7,
+   0x00EA, 0x00EB, 0x00E8, 0x00EF, 0x00EE, 0x00EC, 0x00C4, 0x00C5,
+   0x00C9, 0x00E6, 0x00C6, 0x00F4, 0x00F6, 0x00F2, 0x00FB, 0x00F9,
+   0x00FF, 0x00D6, 0x00DC, 0x00A2, 0x00A3, 0x00A5, 0x20A7, 0x0192,
+   0x00E1, 0x00ED, 0x00F3, 0x00FA, 0x00F1, 0x00D1, 0x00AA, 0x00BA,
+   0x00BF, 0x2310, 0x00AC, 0x00BD, 0x00BC, 0x00A1, 0x00AB, 0x00BB,
+   0x2591, 0x2592, 0x2593, 0x2502, 0x2524, 0x2561, 0x2562, 0x2556,
+   0x2555, 0x2563, 0x2551, 0x2557, 0x255D, 0x255C, 0x255B, 0x2510,
+   0x2514, 0x2534, 0x252C, 0x251C, 0x2500, 0x253C, 0x255E, 0x255F,
+   0x255A, 0x2554, 0x2569, 0x2566, 0x2560, 0x2550, 0x256C, 0x2567,
+   0x2568, 0x2564, 0x2565, 0x2559, 0x2558, 0x2552, 0x2553, 0x256B,
+   0x256A, 0x2518, 0x250C, 0x2588, 0x2584, 0x258C, 0x2590, 0x2580,
+   0x03B1, 0x00DF, 0x0393, 0x03C0, 0x03A3, 0x03C3, 0x00B5, 0x03C4,
+   0x03A6, 0x0398, 0x03A9, 0x03B4, 0x221E, 0x03C6, 0x03B5, 0x2229,
+   0x2261, 0x00B1, 0x2265, 0x2264, 0x2320, 0x2321, 0x00F7, 0x2248,
+   0x00B0, 0x2219, 0x00B7, 0x221A, 0x207F, 0x00B2, 0x25A0, 0x00A0
+
+};
+
+void
+TelnetConnection::setCharset(int mode)
+{
+   if(mode != 2) { utf8 = (mode == 1); return; }
+
+   /* the test: home the cursor on this line, one UTF-8 character (a box
+      line, 3 bytes), then ask where the cursor is */
+   const char probe[] = "\r\xE2\x94\x80\x1B[6n";
+   send(probe, sizeof probe - 1);
+
+   for(int tries = 0; tries < 20; tries++)          /* up to about 1 s */
+   {
+      /* look for ESC [ row ; col R in what came in */
+      for(size_t i = 0; i < keys.size(); i++)
+      {
+         if(keys[i] != 27 || i + 1 >= keys.size() || keys[i+1] != '[') continue;
+         size_t j = i + 2; int row = 0, col = 0; bool semi = false;
+         for(; j < keys.size(); j++)
+         {
+            int c = keys[j];
+            if(c >= '0' && c <= '9') { if(semi) col = col*10 + c-'0'; else row = row*10 + c-'0'; }
+            else if(c == ';' && !semi) semi = true;
+            else break;
+         }
+         if(j < keys.size() && keys[j] == 'R' && semi)
+         {
+            keys.erase(keys.begin() + i, keys.begin() + j + 1);
+            utf8 = (col == 2);
+            const char wipe[] = "\r\x1B[K";
+            send(wipe, sizeof wipe - 1);
+            return;
+         }
+      }
+      if(!fill(50) && closed) return;
+   }
+   /* no answer: not an ANSI terminal, so CP437 (wipe the 3 characters) */
+   const char wipe[] = "\r   \r";
+   send(wipe, sizeof wipe - 1);
+}
+
 void
 TelnetConnection::send(const char *p, size_t n)
 {
@@ -230,8 +290,17 @@ TelnetConnection::out(const std::string& s)
 {
    for(char c : s)
    {
+      unsigned char u = (unsigned char)c;
+      if(utf8 && u >= 128)                                 /* PB-X: CP437 -> UTF-8 */
+      {
+         unsigned cp = cp437_hi[u - 128];
+         if(cp < 0x800) { obuf += char(0xC0 | (cp >> 6)); }
+         else { obuf += char(0xE0 | (cp >> 12)); obuf += char(0x80 | ((cp >> 6) & 0x3F)); }
+         obuf += char(0x80 | (cp & 0x3F));
+         continue;
+      }
       obuf += c;
-      if((unsigned char)c == IAC) obuf += char(IAC);       /* escape 255 */
+      if(u == IAC) obuf += char(IAC);                      /* escape 255 */
    }
    if(obuf.size() > 4096) flush();
 }
@@ -276,7 +345,7 @@ TelnetConnection::feed(unsigned char c)
          /* CR LF and CR NUL are one Enter */
          if(lastCR && (c == '\n' || c == 0)) { lastCR = false; return; }
          lastCR = (c == '\r');
-         keys.push_back(c == '\n' ? '\r' : c);
+         key(c == '\n' ? '\r' : c);
          return;
 
       case T_IAC:
@@ -324,6 +393,28 @@ TelnetConnection::feed(unsigned char c)
          tstate = T_SB;
          return;
    }
+}
+
+/* PB-X: typed characters.  On a UTF-8 terminal a character from the
+   CP437 set comes back as its CP437 byte, anything else as '?' */
+void
+TelnetConnection::key(int c)
+{
+   if(!utf8 || c < 128) { u8need = 0; keys.push_back(c); return; }
+   if(u8need)
+   {
+      if((c & 0xC0) != 0x80) { u8need = 0; keys.push_back('?'); key(c); return; }
+      u8cp = (u8cp << 6) | (c & 0x3F);
+      if(--u8need) return;
+      int out = '?';
+      for(int i = 0; i < 128; i++) if(cp437_hi[i] == u8cp) { out = 128 + i; break; }
+      keys.push_back(out);
+      return;
+   }
+   if((c & 0xE0) == 0xC0)      { u8need = 1; u8cp = c & 0x1F; }
+   else if((c & 0xF0) == 0xE0) { u8need = 2; u8cp = c & 0x0F; }
+   else if((c & 0xF8) == 0xF0) { u8need = 3; u8cp = c & 0x07; }
+   else keys.push_back('?');
 }
 
 bool

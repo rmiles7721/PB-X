@@ -1,6 +1,7 @@
 /*
  * pbx_settings.cpp - PBX.INI (see pbx_settings.hpp)
  */
+#include <ctype.h>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -91,6 +92,11 @@ PbxSettings::load(const char *sysPath)
    std::string v;
    if(!(v = get("Telnet", "Enabled")).empty()) telnetEnabled = yes(v);
    if(!(v = get("Telnet", "Port")).empty())    telnetPort    = atoi(v.c_str());
+   if(!(v = get("Telnet", "Charset")).empty())
+   {
+      std::string u; for(char c : v) if(isalnum((unsigned char)c)) u += char(toupper((unsigned char)c));
+      charset = (u == "UTF8") ? 1 : (u == "CP437" || u == "IBM" || u == "DOS") ? 0 : 2;
+   }
    if(!(v = get("RLogin", "Enabled")).empty()) rloginEnabled = yes(v);
    if(!(v = get("RLogin", "Port")).empty())    rloginPort    = atoi(v.c_str());
    if(!(v = get("Nodes", "First")).empty())    firstNode     = atoi(v.c_str());
@@ -114,7 +120,9 @@ PbxSettings::save() const
 
    fprintf(f, "; PBX.INI - PB-X settings that CONFIG.PRO has no room for.\n"
               "; Edited by pbxcfg (Shift-F7 PB-X Settings); read by pbxd and pbx.\n\n");
-   fprintf(f, "[Telnet]\nEnabled = %s\nPort    = %d\n\n", telnetEnabled ? "Yes" : "No", telnetPort);
+   fprintf(f, "[Telnet]\nEnabled = %s\nPort    = %d\n", telnetEnabled ? "Yes" : "No", telnetPort);
+   fprintf(f, "; Charset: Auto (test each caller), UTF-8 or CP437\nCharset = %s\n\n",
+           charset == 1 ? "UTF-8" : charset == 0 ? "CP437" : "Auto");
    fprintf(f, "[RLogin]\n; (the rlogin server isn't written yet)\nEnabled = %s\nPort    = %d\n\n",
            rloginEnabled ? "Yes" : "No", rloginPort);
    fprintf(f, "[Nodes]\nFirst = %d\nCount = %d\n\n", firstNode, numNodes);
