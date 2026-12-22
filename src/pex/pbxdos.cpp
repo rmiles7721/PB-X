@@ -1091,6 +1091,7 @@ static bool int21()
       case 0x37: if(AL() == 0) cpu.setr8(2, '/'); return true;
       case 0x38: for(int i = 0; i < 34; i++) cpu.wb(ds, uint16_t(dx + i), 0); cpu.r[C::BX] = 1; return true;
       case 0x39: { std::string h = hostPath(readStr(ds, dx));
+                   if(exists(h)) { dosErr(5); return true; }   /* already there: DOS says "access denied" (BRE checks its folders this way) */
 #ifdef _WIN32
                    if(_mkdir(h.c_str()) && !isDir(h)) dosErr(3);
 #else
