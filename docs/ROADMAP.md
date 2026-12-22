@@ -33,7 +33,10 @@ Code can only be copied where the licences fit PB-X's own (see
 | [2] | Win32 and Win64 builds that run | finish porting the other ~40 2.22 files: login, menus, users, file areas, chat, timers |
 | [7] | Classic text menus | ProBoard already has them (.PBM menus, ANSI/ASCII/RIP screens) - keep, port MENU.CPP |
 | [9] [12] | Telnet server, servers switchable on/off | first server: telnet; each server can be turned off so an external one can be used instead |
-| [33] | Node manager / monitor | a `pbxd` service that runs the servers and nodes, plus a monitor program like Mystic's MIS: node status, start/stop servers, local logon |
+| [33] | Node manager / monitor | **done** (pbxd 0.2): one program runs the telnet server and the nodes and shows the monitor (node status, log, local logon, kick, pbxcfg); rlogin/SSH slots ready |
+| | Mystic themes and menus converted | **done** (tools/mystic2pbx, all 7 themes); MPL/Python items still NOTPORT |
+| | Language (theme) fallback | like Mystic's theme.ini [Fallback]: a language names a parent; a menu, screen or prompt missing from it comes from the parent, then the default language - so themes no longer need full copies |
+| | Configurable login theme picker | the theme list at login comes from configuration (which languages, order, names), not hard-coded in _LOGIN.PEX |
 | [3] | All date bugs | audit every date in the code and files (2- vs 4-digit years, 3-byte dates, RA text dates, Hudson, JAM, timestamps, 2038); several already fixed |
 | [13] [16] | Upgrade / import from ProBoard 2.16, 2.22, 2.30 | 2.22/2.30 data is read natively already; 2.16 record differences to check |
 | [15] | All drop files | DOOR32.SYS, DOORDROP.INI, DOOR.SYS, DORINFOx.DEF, CHAIN.TXT, CALLINFO.BBS, PCBOARD.SYS (+USERS.SYS), SFDOORS.DAT, TRIBBS.SYS, GTUSER.BBS |
@@ -44,6 +47,7 @@ Code can only be copied where the licences fit PB-X's own (see
 |-|------|-------|
 | [4] | Every prompt and screen sysop-editable, ANSI or RIP, per terminal size | ProBoard already looks for `NAME.ANS/.AVT/.RIP/.ASC`; add size variants (e.g. `MSGREADPMT.80x25.ANS`, `.132x50`) and screens for prompts |
 | [11] | Mystic, Renegade pipe/RG, RemoteAccess codes | in the display code alongside ProBoard's own |
+| | Display speed code | a code in an ANS/ASC file (like Mystic's `|DI##`) that sends the rest of the file at a set baud rate, so animations and "typing" screens don't flash by |
 | [17] [38] | UTF-8, PETSCII, ASCII, ANSI, Avatar, RIP, any terminal size on the fly | CP437 to UTF-8 translation, size detection (ANSI cursor report / NAWS) |
 | [35] [36] [37] | ANSI music, Sixel, TAPS+, RIP, DDO/FX | |
 | [39] [47] | Text/ANSI viewer, full ANSI message editor with TheDraw fonts | could be add-ons [40] |
@@ -54,7 +58,8 @@ Code can only be copied where the licences fit PB-X's own (see
 | | Item | Notes |
 |-|------|-------|
 | [6] | 16-bit DOS doors in a built-in emulator | grow the PEX CPU core into a DOS machine: 386 instructions, BIOS, timer, FOSSIL (INT 14h) and a virtual UART, EMS/XMS, text-screen capture for non-FOSSIL doors.  ENiGMA½ does this with v86 |
-| [10] | Telnet out, plus a MUD-friendly telnet out | the MUD door already written for Mystic is the model |
+| [10] | Telnet out, plus a MUD-friendly telnet out | telnet and rlogin out **done** (menu functions 77/78); MUD-friendly version still to do (the MUD door written for Mystic is the model) |
+| | Lightbar door browser | native version of the Mystic doorlist MPL (reads doors.dat: categories, games, descriptions, search) |
 | [25] | DoorParty, BBSLink (outbound) | rlogin/telnet out |
 | [45] | Menu, program and door usage tracking | |
 
