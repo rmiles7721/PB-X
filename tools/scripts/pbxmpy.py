@@ -69,6 +69,18 @@ def main():
 
     mb._stdin_read_key = read_key
     mb._stdin_read_line = read_line
+
+    # |PA in written text = Mystic's "press a key" pause (the compatibility
+    # layer only knows |CL, |CR and colours; RDQ2's welcome screen ends in |PA)
+    plain_write = mb.write
+    def write_with_pause(text):
+        parts = str(text).split('|PA')
+        for i, part in enumerate(parts):
+            if part:
+                plain_write(part)
+            if i < len(parts) - 1:
+                mb.pause()
+    mb.write = write_with_pause
     sys.modules['mystic_bbs'] = mb
 
     sys.argv = [script] + sys.argv[3:]

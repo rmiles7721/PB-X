@@ -141,6 +141,11 @@ class Conv:
                 continue
             if low.startswith(('rem', '@rem', '::')):
                 lines.append(s); continue
+            # %~dp0 = the batch file's own folder: the copy lives in BATS, so
+            # put the door's folder in its place
+            if '%~dp0' in s.lower():
+                srcdir = src.replace('/', '\\').rsplit('\\', 1)[0]
+                s = re.sub(r'(?i)%~dp0', lambda m: srcdir + '\\', s)
             lines.append(self.native(s))
         hdr = [f'@rem PB-X copy of {src} (made by tools/doors/pbxbats.py; the door\'s own files are not changed)',
                f'@rem C:\\ paths -> {self.dosc} (BBS = link to {self.bbs}\\, MYSTIC\\TEMPn = drop files)']
