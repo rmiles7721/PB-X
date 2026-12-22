@@ -1,3 +1,5 @@
+#include <string>
+#include "pbx_platform.h"
 #define Use_MsgBase
 #define INCLUDE_REGIS
 
@@ -375,6 +377,34 @@ void (*menufunctions[])(char *) =
 int num_menufunctions = int(sizeof menufunctions / sizeof menufunctions[0]);
 
 
+// PB-X: usage tracking - one line per menu choice in <DATA>\USAGE.LOG
+//       (tab separated: date, time, node, user, menu, function, data).
+//       tools/pbxusage.py makes a report from it.
+static void
+pbx_usage_log(const char *menu, int function, const char *data)
+{
+   if(function <= 0) return;
+   char path[1100];
+   const char *dd = pbx_data_dir();
+   if(dd) snprintf(path, sizeof path, "%sUSAGE.LOG", dd);
+   else
+   {
+      char host[1024];
+      pbx_host_path(FileName(syspath, "USAGE.LOG"), host, sizeof host);
+      snprintf(path, sizeof path, "%s", host);
+   }
+   FILE *f = fopen(path, "at");
+   if(!f) return;
+   Date d(TODAY);
+   Time t(NOW);
+   std::string dat = data ? data : "";
+   for(char& c : dat) if(c == '\t' || c == '\r' || c == '\n') c = ' ';
+   fprintf(f, "%04d-%02d-%02d\t%02d:%02d:%02d\t%d\t%s\t%s\t%d\t%s\n",
+           d.year(), d.month(), d.day(), t.hour(), t.minute(), t.seconds(),
+           node_number, (char *)user.name, menu, function, dat.c_str());
+   fclose(f);
+}
+
 static void _near
 execute_function(MenuItem *item)
 {
@@ -407,7 +437,10 @@ execute_function(MenuItem *item)
       }
    }
 
-   (*menufunctions[item->function])(replace_stringvars(item->data));
+   String data = replace_stringvars(item->data);
+   if((byte)item->hotKey >= ' ')                  // not the menu's automatic items
+      pbx_usage_log(curmenu, item->function, data);
+   (*menufunctions[item->function])(data);
 }
 
 static char * near

@@ -60,10 +60,10 @@ Code can only be copied where the licences fit PB-X's own (see
 | | Item | Notes |
 |-|------|-------|
 | [6] | 16-bit DOS doors in a built-in emulator | grow the PEX CPU core into a DOS machine: 386 instructions, BIOS, timer, FOSSIL (INT 14h) and a virtual UART, EMS/XMS, text-screen capture for non-FOSSIL doors.  ENiGMA½ does this with v86 |
-| [10] | Telnet out, plus a MUD-friendly telnet out | telnet and rlogin out **done** (menu functions 77/78); MUD-friendly version still to do (the MUD door written for Mystic is the model) |
+| [10] | Telnet out, plus a MUD-friendly telnet out | telnet and rlogin out **done** (menu functions 77/78); MUD-friendly version still to do (the MUD door written for Mystic is the model).  MUDDOOR itself runs as a DOOR32 door (`*J`); a UTF-8 caller sees a DOOR32 door's raw CP437 |
 | | Lightbar door browser | native version of the Mystic doorlist MPL (reads doors.dat: categories, games, descriptions, search) |
 | [25] | DoorParty, BBSLink (outbound) | rlogin/telnet out |
-| [45] | Menu, program and door usage tracking | |
+| [45] | Menu, program and door usage tracking | **done** - every menu choice (not the automatic items) goes in `DATA\USAGE.LOG`; `tools/pbxusage.py USAGE.LOG [--days N]` reports doors, menus, users and hours |
 
 ## Phase 3 - servers
 
