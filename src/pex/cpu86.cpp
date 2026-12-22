@@ -25,6 +25,21 @@ Cpu::fail(const std::string& why)
 }
 
 /* ------------------------------------------------------------------ */
+/* x87 with no coprocessor: the instructions that only look at or set  */
+/* up the FPU do nothing (true of an 8086/286 with no 8087/287 fitted) */
+/* ------------------------------------------------------------------ */
+
+bool
+x87Control(int op, int mod, int reg, int rm)
+{
+   if(op == 0xDB && mod == 3 && rm <= 4 && reg == 4) return true;   /* FNENI FNDISI FNCLEX FNINIT FSETPM */
+   if(op == 0xD9 && mod != 3 && reg >= 4) return true;              /* FLDENV FLDCW FNSTENV FNSTCW */
+   if(op == 0xDD && mod != 3 && (reg == 6 || reg == 7)) return true; /* FNSAVE FNSTSW m16 */
+   if(op == 0xDF && mod == 3 && reg == 4 && rm == 0) return true;   /* FNSTSW AX */
+   return false;
+}
+
+/* ------------------------------------------------------------------ */
 /* ModR/M                                                              */
 /* ------------------------------------------------------------------ */
 
@@ -772,8 +787,19 @@ Cpu::step()
       }
 
       case 0xD8: case 0xD9: case 0xDA: case 0xDB: case 0xDC: case 0xDD: case 0xDE: case 0xDF:
+      {
+         /* PB-X: no coprocessor fitted.  The control instructions a program
+            uses to look for one (FNINIT, FNSTCW, FNSTSW, FLDCW, FNCLEX ...)
+            do nothing, as on an 8086/286 without an 8087/287, so it finds
+            none and uses its software emulator (Borland/Microsoft INT 34h-3Dh).
+            Real arithmetic still stops the CPU (the door goes to DOSBox-X). */
+         uint16_t ipStart = uint16_t(ip - 1);
+         ModRM m = decodeModRM();
+         if(x87Control(op, m.mod, m.reg, m.rm)) return;
+         ip = ipStart;
          fail("floating-point (x87) instruction");
          return;
+      }
 
       /* port I/O: handed to the host (onPortIn / onPortOut) */
       case 0xE4: case 0xE5: case 0xEC: case 0xED:

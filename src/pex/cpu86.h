@@ -124,6 +124,9 @@ private:
    void     fail(const std::string& why);
 };
 
+/* an x87 instruction that does nothing when no coprocessor is fitted */
+bool x87Control(int op, int mod, int reg, int rm);
+
 } // namespace pex
 
 #endif

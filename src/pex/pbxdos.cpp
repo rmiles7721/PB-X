@@ -1808,7 +1808,12 @@ static int emuCodeCheck(x86emu_t *e)
       uint8_t op = mem.b(a + i);
       if(op == 0x26 || op == 0x2E || op == 0x36 || op == 0x3E || op == 0x64 || op == 0x65
          || op == 0x66 || op == 0x67 || op == 0xF0 || op == 0xF2 || op == 0xF3) continue;
-      if(op >= 0xD8 && op <= 0xDF) { g_emuError = "floating-point (x87) instruction"; return 1; }
+      if(op >= 0xD8 && op <= 0xDF)
+      {
+         uint8_t mrm = mem.b(a + i + 1);                    /* FPU probes do nothing: no coprocessor */
+         if(pex::x87Control(op, mrm >> 6, (mrm >> 3) & 7, mrm & 7)) return 0;
+         g_emuError = "floating-point (x87) instruction"; return 1;
+      }
       return 0;
    }
    return 0;
