@@ -1848,9 +1848,9 @@ static void timerTick(std::chrono::steady_clock::time_point& lastTick)
 
 static void cpuFailed(const std::string& why)
 {
-   logf("CPU stopped: %s", why.c_str());
-   std::string m = "\r\n[pbxdos: " + why + " - this door needs DOSBox]\r\n";
-   caller_out(m.data(), m.size());
+   /* only in the log: the door goes on in DOSBox-X (PBXNF/PBXDX.BAT), and
+      the caller shouldn't see why */
+   logf("CPU stopped: %s - the door needs DOSBox", why.c_str());
    g_exitRequested = 255;
    g_cpuFailed = true;
 }
