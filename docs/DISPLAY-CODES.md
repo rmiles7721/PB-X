@@ -1,0 +1,49 @@
+# PB-X display codes
+
+PB-X reads every ProBoard / RemoteAccess control code (^F, ^K, Avatar, ANSI,
+RIP) as before.  It also reads the Mystic / Renegade pipe codes below in
+display files (ANS, ASC, AVT).  A `|` that isn't followed by one of these
+codes is shown as it is.
+
+## Colours
+
+| Code | Meaning |
+|------|---------|
+| `|00`-`|15` | text colour (0 black ... 7 grey, 8 dark grey ... 15 white) |
+| `|16`-`|23` | background colour |
+
+## Speed
+
+`|DI##` sends the rest of the file at a set baud rate (as in Mystic):
+00 = full speed, 01-09 = 300, 10-19 = 1200, 20-29 = 2400, 30-39 = 4800,
+40-49 = 9600, 50-59 = 19200, 60-69 = 28800, 70-79 = 38400, 80-89 = 57600,
+90-99 = 115200.  Each file starts at full speed.
+
+## Information and actions
+
+| Code | | Code | |
+|------|-|------|-|
+| `|UN` user name | | `|UH` alias (name if none) |
+| `|FN` first name | | `|UL` city |
+| `|BN` BBS name | | `|SN` sysop name |
+| `|DA` date (user's format) | | `|TI` time |
+| `|TL` minutes left | | `|TO` minutes online |
+| `|CS` calls | | `|SL` security level |
+| `|LO` last call date | | `|FO` first call date |
+| `|ND` node number | | `|LC` last caller |
+| `|DL` / `|DK` downloads / KB | | `|FU` / `|FK` uploads / KB |
+| `|PS` messages posted | | `|MB` / `|FB` message / file area |
+| `|CL` clear screen | | `|CR` new line |
+| `|PA` "press Enter" pause | | `|PN` wait for Enter, no prompt |
+| `|DE` half-second delay | | `|BE` beep |
+| `|PI` a `|` character | | `|XX` nothing |
+
+`|AA`, `|AO` and `|PO` are accepted and ignored: use ProBoard's ^B / ^C
+(abort off/on) and ^E (more off).
+
+## Screen sizes
+
+For a screen `NAME`, a caller narrower than 80 columns gets `NAME.C40.ANS`
+and a caller 132 columns or wider gets `NAME.C132.ANS` when that file
+exists (Mystic names them the same way); otherwise `NAME.ANS`.  Size
+variants follow the language fallback chain too.

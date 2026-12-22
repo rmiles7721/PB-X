@@ -14,6 +14,59 @@
 #include "pbx_platform.h"
 
 // PB-X: display speed (|DI##): characters per second, 0 = full speed
+
+// PB-X: colour change from a pipe code (ANSI/Avatar callers only)
+static void pipe_color(byte attr)
+{
+   if(ansi_mode || avatar) io.fullcolor(attr);
+}
+
+// PB-X: Mystic information codes in display files.  Returns false for a
+//       code PB-X doesn't know, so the text is shown unchanged.
+static bool pipe_info(int a, int b, String &v)
+{
+   Date dd(TODAY);
+   Time tt(NOW);
+
+   switch(a*256 + b)
+   {
+      case 'U'*256+'N': v = user.name;                             break;
+      case 'U'*256+'H': v = user.alias[0] ? user.alias : user.name; break;
+      case 'U'*256+'L': v = user.city;                             break;
+      case 'F'*256+'N': v = user_firstname;                        break;
+      case 'B'*256+'N': v = cfg.bbsname;                           break;
+      case 'S'*256+'N': v = cfg.sysopname;                         break;
+      case 'D'*256+'A': v = dd.format(date_formats[user.dateFormat]); break;
+      case 'T'*256+'I': v = tt.format("HH:MM");                    break;
+      case 'T'*256+'L': v = form("%d",timer.left());               break;
+      case 'T'*256+'O': v = form("%d",timer.online());             break;
+      case 'C'*256+'S': v = form("%lu",user.timesCalled);          break;
+      case 'L'*256+'O': v = user.lastDate.format(date_formats[user.dateFormat]);  break;
+      case 'F'*256+'O': v = user.firstDate.format(date_formats[user.dateFormat]); break;
+      case 'N'*256+'D': v = form("%d",node_number);                break;
+      case 'S'*256+'L': v = form("%u",user.level);                 break;
+      case 'D'*256+'L': v = form("%lu",user.numDownloads);         break;
+      case 'D'*256+'K': v = form("%lu",user.kbDownloaded);         break;
+      case 'F'*256+'U': v = form("%lu",user.numUploads);           break;
+      case 'F'*256+'K': v = form("%lu",user.kbUploaded);           break;
+      case 'P'*256+'S': v = form("%lu",user.msgsPosted);           break;
+      case 'M'*256+'B': { MsgArea ma;  v = ma.read(user.msgArea)  ? (char *)ma.name : "* None *"; } break;
+      case 'F'*256+'B': { FileArea fa; v = fa.read(user.fileArea) ? (char *)fa.name : "* None *"; } break;
+      case 'L'*256+'C': v = lastcaller.name;                       break;
+      case 'C'*256+'L': io.cls();                                  break;
+      case 'C'*256+'R': v = "\n";                                break;
+      case 'B'*256+'E': v = "\x07";                                break;
+      case 'P'*256+'I': v = "|";                                   break;
+      case 'D'*256+'E': io.flush(); pbx_delay(500);                break;
+      case 'P'*256+'A': io << S_PRESS_ENTER_TO_CONTINUE; io.wait('\r'); io << "\r\n"; break;
+      case 'P'*256+'N': io.wait('\r');                             break;
+      case 'X'*256+'X':                                            break;
+      case 'A'*256+'O': case 'A'*256+'A': case 'P'*256+'O':       break;   // abort/pause control: ProBoard's own ^B/^C/^E do this
+      default: return false;
+   }
+   return true;
+}
+
 static long baud_cps   = 0;
 static unsigned long baud_sent = 0;
 static uint32_t baud_start = 0;
@@ -541,22 +594,46 @@ for(;;)
    if(x<0) break;
    if(x==0x1A && eof_at_ctrlz && !avt_compr && !fflag && !kflag) break;   // PB-X
 
-   // PB-X: |DI## (Mystic's display speed code) - the rest of the file goes
-   //       out at that baud rate, so animations and typed text can be seen
-   if(x=='|' && !avt_compr && !fflag && !kflag)
+   // PB-X: Mystic / Renegade pipe codes (|00-|23 colours, |DI## speed,
+   //       |UN |BN |DA ... information codes).  Only known codes are
+   //       taken; anything else after a '|' is shown as it is.
+   if(x=='|' && !avt_compr && !fflag && !kflag && !SCREEN.inEscape())
    {
       long here = f.pos();
-      int a = f.readByte(), b = f.readByte(), d1 = f.readByte(), d2 = f.readByte();
-      if(a=='D' && b=='I' && d1>='0' && d1<='9' && d2>='0' && d2<='9')
+      int a = f.readByte(), b = f.readByte();
+      bool done = true;
+
+      if(a>='0' && a<='9' && b>='0' && b<='9')
       {
-         static const long rates[] = { 300, 1200, 2400, 4800, 9600, 19200, 28800, 38400, 57600, 115200 };
-         int n = (d1 - '0') * 10 + (d2 - '0');
-         flush();
-         baud_cps    = n ? rates[n / 10] / 10 : 0;     // characters per second
-         baud_sent   = 0;
-         baud_start  = pbx_ticks();
-         continue;
+         int n = (a-'0')*10 + (b-'0');
+         byte cur = SCREEN.attrib();
+         if(n < 16)       pipe_color(byte((cur & 0x70) | n));
+         else if(n < 24)  pipe_color(byte((cur & 0x0F) | ((n-16) << 4)));
+         else             done = false;
       }
+      else if(a=='D' && b=='I')
+      {
+         int d1 = f.readByte(), d2 = f.readByte();
+         if(d1>='0' && d1<='9' && d2>='0' && d2<='9')
+         {
+            static const long rates[] = { 300, 1200, 2400, 4800, 9600, 19200, 28800, 38400, 57600, 115200 };
+            int n = (d1 - '0') * 10 + (d2 - '0');
+            flush();
+            baud_cps    = n ? rates[n / 10] / 10 : 0;     // characters per second
+            baud_sent   = 0;
+            baud_start  = pbx_ticks();
+         }
+         else done = false;
+      }
+      else if(a>='A' && a<='Z' && b>='A' && b<='Z')
+      {
+         String v;
+         if(!pipe_info(a, b, v)) done = false;
+         else (*this) << (char *)v;
+      }
+      else done = false;
+
+      if(done) continue;
       f.seek(here);
    }
 

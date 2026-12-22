@@ -48,7 +48,7 @@ Code can only be copied where the licences fit PB-X's own (see
 | | Item | Notes |
 |-|------|-------|
 | [4] | Every prompt and screen sysop-editable, ANSI or RIP, per terminal size | ProBoard already looks for `NAME.ANS/.AVT/.RIP/.ASC`.  **Size variants done**: `NAME.C40.ANS` for callers under 80 columns, `NAME.C132.ANS` for 132+ (same names as Mystic), falling back to `NAME.ANS`; they follow the language fallback too.  Still to do: screens for prompts |
-| [11] | Mystic, Renegade pipe/RG, RemoteAccess codes | in the display code alongside ProBoard's own |
+| [11] | Mystic, Renegade pipe/RG, RemoteAccess codes | **display files done** - pipe colours and the common Mystic codes, see [DISPLAY-CODES.md](DISPLAY-CODES.md); RA ^F/^K were already there.  Still to do: the same codes in prompts and menu prompts |
 | | Display speed code | **done** - `|DI##` works as in Mystic (00 = full speed, 01-09 = 300 baud ... 90-99 = 115200); the Mystic converter keeps it.  A in an ANS/ASC file (like Mystic's `|DI##`) that sends the rest of the file at a set baud rate, so animations and "typing" screens don't flash by |
 | [17] [38] | UTF-8, PETSCII, ASCII, ANSI, Avatar, RIP, any terminal size on the fly | CP437 to UTF-8 translation, size detection (ANSI cursor report / NAWS) |
 | [35] [36] [37] | ANSI music, Sixel, TAPS+, RIP, DDO/FX | |
