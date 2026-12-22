@@ -1,0 +1,157 @@
+# PB-X email (pbxmail)
+
+`pbxmail` is PB-X's mail server, working the way Synchronet's mail server does. Every BBS user at level `MinLevel` or above has an address, `<name>@<Domain>`. In the address, spaces become dots: "Captain Obvious" is `captain.obvious@shadowscope.com`.
+
+Mail for users goes into the email message area. Users read it on the BBS or in a mail program over POP3 or IMAP. Mail written on the BBS to an Internet address goes out through the relay (your web host).
+
+It also does what the old `emailgw.py` gateway did:
+- fetches the catch-all mailbox at the web host (IMAP),
+- keeps attachments,
+- forwards mail to callers' own email, and sends their replies back to whoever wrote to them.
+
+```
+pbxmail [-D<dir>] server     every server below + the send queue + fetching (pbxd [Services] Run)
+pbxmail [-D<dir>] send       send the queue once
+pbxmail [-D<dir>] fetch      fetch the catch-all mailbox once
+pbxmail [-D<dir>] forward    forward new mail once
+pbxmail [-D<dir>] purge      remove attachments older than AttachKeepDays
+pbxmail [-D<dir>] users      list every user's address
+```
+
+Stop the server by creating `DATA\MAIL\PBXMAIL.STOP`, or with Ctrl+C. The log is `DATA\MAIL\PBXMAIL.LOG`.
+
+## Settings: PBX.INI [Email]
+
+**This section holds passwords. Keep PBX.INI private.**
+
+```
+[Email]
+Domain          = shadowscope.com
+MailArea        = 1            ; the message area that holds email
+MinLevel        = 25           ; users below this level have no address
+
+; servers (0 or missing = off)
+SmtpPort        = 25           ; mail from other servers (STARTTLS)
+SubmissionPort  = 587          ; mail programs send here: STARTTLS, log in first (RFC 6409)
+SmtpsPort       = 465          ; the same with TLS from the start (RFC 8314)
+Pop3Port        = 110          ; STLS
+Pop3sPort       = 995          ; TLS from the start
+ImapServerPort  = 143          ; STARTTLS
+ImapsPort       = 993          ; TLS from the start
+Listen          =              ; one address to listen on (empty = all, IPv4 and IPv6)
+CertFile        = C:\PB\MAIL\cert.pem   ; PEM certificate (with its chain) for TLS
+KeyFile         = C:\PB\MAIL\key.pem    ; its private key
+LoginNeedsTLS   = Yes          ; logins only on encrypted connections
+MaxSizeKB       = 10240
+Pop3Delete      = Yes          ; POP3 DELE deletes (No: only marks it received)
+
+; the relay (smart host) for mail to the Internet
+Relay           = mail.example.com:587
+RelayTLS        = StartTLS     ; StartTLS / TLS (port 465) / No
+RelayUser       = bbs@shadowscope.com
+RelayPassword   = ...
+RetryMinutes    = 15
+GiveUpHours     = 72           ; then the writer gets a "Not delivered" message
+
+; the catch-all mailbox at the web host
+Imap            = mail.example.com:993
+ImapTLS         = Yes
+ImapUser        = catchall@shadowscope.com
+ImapPassword    = ...
+ImapFolder      = INBOX
+ImapDeliveredFolder = BBS-Delivered
+ImapRejectedFolder  = BBS-Rejected
+ImapPollSeconds = 120
+
+; attachments and forwarding
+AttachDir       = C:\PB\MAILATT\   ; default <system>\MAILATT\
+AttachKeepDays  = 30
+ForwardNetmailArea = 0         ; also forward new netmail from this area
+
+; spam and virus filtering (programs you install; mail goes through if they're down)
+SpamFilter      = SpamAssassin ; None / SpamAssassin (spamd) / Rspamd
+SpamHost        = 127.0.0.1:783   ; rspamd: 127.0.0.1:11333
+SpamRejectScore = 0            ; >0: refuse mail scoring this much or more
+SpamSubjectTag  = [SPAM]
+VirusFilter     = ClamAV       ; None / ClamAV (clamd)
+VirusHost       = 127.0.0.1:3310
+```
+
+## Mail coming in
+
+- **SMTP (port 25).** Mail for a user is delivered to the email area. Unknown users get `550`. Mail for other domains is refused (`554`) unless the sender has logged in.
+- **The catch-all mailbox.**
+  - Each message goes to the users it was really sent to. The envelope headers decide: `Envelope-To`, `X-Original-To`, `Delivered-To` and the like. Only when there are none are `To`/`Cc` used. This is `emailgw.py`'s rule.
+  - Delivered mail is moved to `BBS-Delivered`, and mail for nobody here to `BBS-Rejected`. Nothing is deleted.
+- **How a message is stored.**
+  - From/To/Subject are cut to ProBoard's sizes (35/35/65), and the text is converted to CP437.
+  - Mail with only an HTML part is turned into plain text.
+  - The original sender's address is kept in a `REPLYADDR` kludge and the Message-ID in `RFCID`.
+- **Attachments.**
+  - Files become ProBoard **personal files** (PVTFILES.PB) for the user, so they can download them with ProBoard's "download personal files" function.
+  - The message text gives each file's name and size.
+  - Files are kept `AttachKeepDays`, then removed.
+  - POP3 and IMAP clients get them back as normal attachments.
+- **Spam and viruses.**
+  - **ClamAV:** a message with a virus is refused (`554`), or moved to `BBS-Rejected` when it comes from the catch-all mailbox.
+  - **SpamAssassin / Rspamd:** a message above `SpamRejectScore` is refused (Rspamd's own "reject" counts too). Other spam is delivered with `X-Spam-Flag: YES`, `X-Spam-Status` and `[SPAM]` added to the subject. Rspamd's "soft reject" or "greylist" answer gets a `451` (try again later).
+  - Mail sent by your own logged-in users is checked for viruses but not for spam.
+
+## Mail going out
+
+- **From the BBS.** A message in the email area that was written on the BBS and not yet sent goes out through the relay. It is addressed by one of these, in this order:
+  - an address typed as the To name (`joe@example.com`),
+  - a `TO-ADDR` kludge,
+  - a reply to an Internet message: it goes to that message's `REPLYADDR`, with `In-Reply-To`.
+
+  Mail between BBS users stays local.
+- **From mail programs.** Users log in on port 587 or 465 and send. Mail for BBS users is delivered here. Other mail is queued and sent exactly as the program wrote it, attachments included. A copy also shows in the email area as sent mail.
+- **Failures.** A permanent refusal, or `GiveUpHours` of failures, sends the writer a "Not delivered" message on the BBS.
+
+## Reading mail in a mail program
+
+- **POP3:** `USER`/`PASS` or `AUTH PLAIN`/`LOGIN`, with `UIDL`, `TOP` and `DELE`. A deleted message is removed from the email area.
+- **IMAP:**
+  - The folders are `INBOX`, `Sent` (what the user wrote, read only) and `Trash`. Moving a message to Trash deletes it.
+  - `\Seen` is ProBoard's "received" flag, so reading in a mail program also marks it read on the BBS. `\Answered` and `\Flagged` are kept in `DATA\MAIL\IMAP\<user>.FLG`.
+  - IMAP IDLE tells the program about new mail right away.
+  - Folders can't be created. A copy saved to Sent is accepted and dropped, because the BBS already has it.
+- **Logging in.** The user name can be the BBS name, the alias, the address, or the part of the address before the @. The password is the BBS password. With `LoginNeedsTLS = Yes`, logins only work on encrypted connections (STARTTLS/STLS, or ports 465, 993 and 995).
+
+## Forwarding to callers' own email
+
+`DATA\MAIL\FORWARD.TXT`, one line per user:
+
+```
+Captain Obvious = captain@gmail.com
+```
+
+- **What's forwarded.** New mail for that user is sent to their own address, attachments included, from `reply-<token>@<Domain>`. This covers BBS email, Internet email, and netmail when `ForwardNetmailArea` is set. The BBS keeps its copy.
+- **Replies.** A reply to that address is only accepted from the user's own address, and the quoted original is cut off. It goes back the way the message came:
+  - Internet email: from the user's BBS address to the writer.
+  - BBS email: to the writer on the BBS.
+  - Netmail: a netmail that pbxtoss sends.
+- **Tokens.** They're kept 120 days in `DATA\MAIL\TOKENS.TXT`.
+
+## Files (DATA\MAIL\)
+
+| File | Holds |
+|---|---|
+| `PBXMAIL.LOG` | the log |
+| `QUEUE.TXT` | when each unsent message was first tried |
+| `OUT_<n>.EML` | messages from mail programs, sent as they are |
+| `FORWARD.TXT` | who gets forwarding, and where |
+| `FORWARD.PTR` | how far forwarding has got in each area |
+| `TOKENS.TXT` | reply tokens |
+| `IMAP\*.FLG` | IMAP flags |
+
+## Not yet
+
+- **JMAP:** next on the list.
+- **Sending straight to other servers on port 25, with MTA-STS and DANE:** on the list for before release. Until then everything goes through the relay, and the web host does these checks.
+
+## Standards
+
+RFC 5321 (SMTP), 5322 (message format), 2045-2047 (MIME), 3207 (STARTTLS), 4954 (SMTP AUTH), 6409 (submission), 8314 (implicit TLS), 1939 (POP3), 2595 (STLS), 9051/3501 (IMAP4rev1), 2177 (IDLE), 7888 (LITERAL+), 2971 (ID), 2342 (NAMESPACE), 3691 (UNSELECT), 6851 (MOVE).
+
+Tests: ctest `smoke_pbxmail` (tests/mail: mock relay, IMAP mailbox and filters).
