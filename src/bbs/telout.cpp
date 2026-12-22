@@ -24,12 +24,14 @@
 #include <cstring>
 #include <ctime>
 #include <string>
+#include <vector>
 
 #include "proboard.hpp"
 #include "session.hpp"
 
 #include "pbx_net.hpp"
 
+enum { OPT_EOR = 25 };
 enum { IAC = 255, DONT = 254, DO = 253, WONT = 252, WILL = 251, SB = 250, SE = 240,
        OPT_BINARY = 0, OPT_ECHO = 1, OPT_SGA = 3, OPT_TTYPE = 24, OPT_NAWS = 31 };
 
@@ -85,9 +87,12 @@ struct TelnetState
    bool them[256] = {};   /* options the remote does */
    bool refused[256] = {};
    bool nawsSent = false;
+   int  prompts = 0;
 
-   static bool weDo(int o)   { return o == OPT_BINARY || o == OPT_SGA || o == OPT_TTYPE || o == OPT_NAWS; }
-   static bool theyMay(int o) { return o == OPT_ECHO || o == OPT_SGA || o == OPT_BINARY; }
+   bool mud = false;      /* MUD mode: line editing here, GA/EOR prompts kept */
+
+   bool weDo(int o) const   { return o == OPT_BINARY || (o == OPT_SGA && !mud) || o == OPT_TTYPE || o == OPT_NAWS; }
+   bool theyMay(int o) const { return o == OPT_ECHO || (o == OPT_SGA && !mud) || o == OPT_BINARY || (mud && o == OPT_EOR); }
 
    /* answer one option request without ever starting a loop (RFC 1143's
       rule: only reply when the state changes) */
@@ -142,7 +147,7 @@ struct TelnetState
                if(c == IAC) { data += char(IAC); st = 0; }
                else if(c >= WILL && c <= DONT) { verb = c; st = 2; }
                else if(c == SB) { sb.clear(); st = 3; }
-               else st = 0;
+               else { if(c == 249 || c == 239) prompts++; st = 0; }   /* GA, EOR: a prompt ended */
                break;
             case 2:
                option(c, answer);
@@ -206,6 +211,16 @@ link(const char *what, std::string data, bool rlogin)
    TelnetState tn;
    std::string toRemote;
 
+   /* PB-X: /mud = a MUD (or any line-mode server): the caller types a
+      whole line here (with Backspace, and Up/Down for the last lines
+      typed) and it is sent with Enter; while the server says it echoes
+      (password prompts) the keys aren't shown.  SGA is refused, as MUD
+      clients do, so GA/EOR prompt marks keep coming. */
+   tn.mud = data.find("/mud") != std::string::npos || data.find("/MUD") != std::string::npos;
+   std::string line;
+   std::vector<std::string> history;
+   int hpos = 0;
+
    if(rlogin)
    {
       std::string hs;
@@ -218,10 +233,19 @@ link(const char *what, std::string data, bool rlogin)
    else
    {
       /* offer what we can do; the remote usually asks first anyway */
-      unsigned char hello[] = { IAC, WILL, OPT_NAWS, IAC, WILL, OPT_TTYPE, IAC, DO, OPT_SGA, IAC, DO, OPT_ECHO };
-      sendAll(s, std::string((const char *)hello, sizeof hello));
-      tn.us[OPT_NAWS] = tn.us[OPT_TTYPE] = true;      /* offered: a DO back only needs the size */
-      tn.them[OPT_SGA] = tn.them[OPT_ECHO] = true;
+      if(tn.mud)
+      {
+         unsigned char hello[] = { IAC, WILL, OPT_NAWS, IAC, WILL, OPT_TTYPE };
+         sendAll(s, std::string((const char *)hello, sizeof hello));
+         tn.us[OPT_NAWS] = tn.us[OPT_TTYPE] = true;
+      }
+      else
+      {
+         unsigned char hello[] = { IAC, WILL, OPT_NAWS, IAC, WILL, OPT_TTYPE, IAC, DO, OPT_SGA, IAC, DO, OPT_ECHO };
+         sendAll(s, std::string((const char *)hello, sizeof hello));
+         tn.us[OPT_NAWS] = tn.us[OPT_TTYPE] = true;      /* offered: a DO back only needs the size */
+         tn.them[OPT_SGA] = tn.them[OPT_ECHO] = true;
+      }
    }
 
    time_t start = time(nullptr);
@@ -243,6 +267,49 @@ link(const char *what, std::string data, bool rlogin)
                case 0x4700: toRemote += "\x1b[H"; break;
                case 0x4F00: toRemote += "\x1b[K"; break;
             }
+            continue;
+         }
+         if(tn.mud && !rlogin)
+         {
+            bool hidden = tn.them[OPT_ECHO];           /* the server echoes = a password */
+            if(k == '\r' || k == '\n')
+            {
+               if(k == '\n' && line.empty() && !toRemote.empty()) continue;
+               for(char ch : line) { toRemote += ch; if((unsigned char)ch == IAC) toRemote += char(IAC); }
+               toRemote += "\r\n";
+               if(!hidden && !line.empty()) { history.push_back(line); if(history.size() > 50) history.erase(history.begin()); }
+               hpos = int(history.size());
+               line.clear();
+               if(!hidden) c->out("\r\n");
+            }
+            else if(k == 8 || k == 127)
+            {
+               if(!line.empty()) { line.pop_back(); if(!hidden) c->out("\b \b"); }
+            }
+            else if(k == 0x1B)                           /* arrows from the caller: ESC [ A / B */
+            {
+               int k2 = c->readKey(), k3 = k2 == '[' ? c->readKey() : -1;
+               if((k3 == 'A' || k3 == 'B') && !hidden && !history.empty())
+               {
+                  hpos += (k3 == 'A') ? -1 : 1;
+                  if(hpos < 0) hpos = 0;
+                  if(hpos > int(history.size())) hpos = int(history.size());
+                  for(size_t i = 0; i < line.size(); i++) c->out("\b \b");
+                  line = hpos < int(history.size()) ? history[hpos] : "";
+                  c->out(line);
+               }
+            }
+            else if(k == 21)                             /* Ctrl-U: clear the line */
+            {
+               if(!hidden) for(size_t i = 0; i < line.size(); i++) c->out("\b \b");
+               line.clear();
+            }
+            else if(k >= 32 && line.size() < 250)
+            {
+               line += char(k);
+               if(!hidden) c->out(std::string(1, char(k)));
+            }
+            c->flush();
             continue;
          }
          toRemote += char(k);
