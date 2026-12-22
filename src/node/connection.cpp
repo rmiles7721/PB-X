@@ -182,6 +182,10 @@ TelnetConnection::TelnetConnection(intptr_t s) : sock(s)
 
    int one = 1;
    setsockopt((int)sock, IPPROTO_TCP, TCP_NODELAY, (const char *)&one, sizeof one);
+   /* a small send buffer: a long screen goes out about as fast as the caller
+      takes it instead of all at once, so S / the space bar can still stop it */
+   int sndbuf = 16384;
+   setsockopt((int)sock, SOL_SOCKET, SO_SNDBUF, (const char *)&sndbuf, sizeof sndbuf);
 }
 
 TelnetConnection::~TelnetConnection()

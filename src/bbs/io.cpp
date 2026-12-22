@@ -652,6 +652,7 @@ if(hotkeys)
 }
 
 linecounter(0);
+bool stop_asked = false;
 for(;;)
    {
    byte c=toupper(readkey());
@@ -659,9 +660,11 @@ for(;;)
    {
       return c;
    }
-   if(c=='S' && stopok)
+   if((c=='S' || c==' ') && stopok) stop_asked = true;   // PB-X: the space bar stops too
+   if(stop_asked && !SCREEN.inEscape())                // PB-X: not in the middle of an escape sequence
 	 {
 	 stopped=1;
+    if(ansi_mode) (*this) << "\x1b[0m";                // PB-X: don't leave the file's colours behind
     flush();
 	 return 1;
 	 }

@@ -52,7 +52,7 @@ Code can only be copied where the licences fit PB-X's own (see
 | | Display speed code | **done** - `|DI##` works as in Mystic (00 = full speed, 01-09 = 300 baud ... 90-99 = 115200); the Mystic converter keeps it.  A in an ANS/ASC file (like Mystic's `|DI##`) that sends the rest of the file at a set baud rate, so animations and "typing" screens don't flash by |
 | [17] [38] | UTF-8, PETSCII, ASCII, ANSI, Avatar, RIP, any terminal size on the fly | **UTF-8 done** for telnet: PBX.INI [Telnet] Charset = Auto/UTF-8/CP437 (pbxcfg Shift-F7); Auto tests each caller with a cursor position report; output CP437 -> UTF-8, typing UTF-8 -> CP437.  Terminal size from NAWS picks .C40/.C132 screens.  PETSCII still to do |
 | [35] [36] [37] | ANSI music, Sixel, TAPS+, RIP, DDO/FX | |
-| | Space bar stops a long display | asked 22 Dec 2026: pressing the space bar while a long ANSI (or any display file, slow |DI## ones too) is being sent stops it and goes on to the menu/prompt |
+| | Space bar stops a long display | **done** - the space bar (as well as ProBoard's S) stops any display file, slow `|DI##` ones too, never in the middle of an escape sequence, and resets the colours.  The telnet send buffer is kept small (16 KB) so a long screen at full speed can still be stopped on a slow link |
 | [39] [47] | Text/ANSI viewer, full ANSI message editor with TheDraw fonts | could be add-ons [40] |
 | [52] | CP437 + ANSI in message bodies on the web | |
 
