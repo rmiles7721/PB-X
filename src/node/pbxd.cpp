@@ -71,7 +71,8 @@ struct Service
 {
    std::string name;
    int         port = 0;
-   intptr_t    sock = -1;
+   intptr_t    sock = -1;          /* IPv4 */
+   intptr_t    sock6 = -1;         /* IPv6 only */
    long        calls = 0;
    bool        enabled = true;
 };
@@ -353,7 +354,7 @@ draw()
    /* services */
    std::string svc;
    for(auto& s : services)
-      svc += s.name + (s.enabled ? " :" + std::to_string(s.port) + (s.sock >= 0 ? " listening" : " NOT LISTENING")
+      svc += s.name + (s.enabled ? " :" + std::to_string(s.port) + ((s.sock >= 0 || s.sock6 >= 0) ? " listening" : " NOT LISTENING")
                                  : std::string(" off")) + "   ";
    char calls[48];
    snprintf(calls, sizeof calls, "Calls since start: %ld", callsToday);
@@ -473,16 +474,17 @@ handleKey(KEY k)
 /* ------------------------------------------------------------------ */
 /* listening                                                            */
 
+/* PB-X: one listener per address family.  IPv4 callers get real IPv4
+   sockets (not IPv4-mapped IPv6 ones): DOSBox's socket inheritance and
+   other door tools that hand the socket on only understand IPv4 sockets. */
 static intptr_t
-listenOn(int port)
+listenOn(int port, bool v6)
 {
-   intptr_t ls = (intptr_t)socket(AF_INET6, SOCK_STREAM, 0);
-   bool v6 = ls >= 0;
-   if(!v6) ls = (intptr_t)socket(AF_INET, SOCK_STREAM, 0);
+   intptr_t ls = (intptr_t)socket(v6 ? AF_INET6 : AF_INET, SOCK_STREAM, 0);
    if(ls < 0) return -1;
-   int one = 1, zero = 0;
+   int one = 1;
    setsockopt((int)ls, SOL_SOCKET, SO_REUSEADDR, (const char *)&one, sizeof one);
-   if(v6) setsockopt((int)ls, IPPROTO_IPV6, IPV6_V6ONLY, (const char *)&zero, sizeof zero);
+   if(v6) setsockopt((int)ls, IPPROTO_IPV6, IPV6_V6ONLY, (const char *)&one, sizeof one);
 #ifdef _WIN32
    SetHandleInformation((HANDLE)ls, HANDLE_FLAG_INHERIT, 0);
 #endif
@@ -504,11 +506,18 @@ listenOn(int port)
 }
 
 static void
-answer(Service& svc)
+listenService(Service& svc)
+{
+   svc.sock  = listenOn(svc.port, false);
+   svc.sock6 = listenOn(svc.port, true);        /* no IPv6 on this machine: IPv4 only */
+}
+
+static void
+answer(Service& svc, intptr_t ls)
 {
    struct sockaddr_storage peer;
    socklen_t plen = sizeof peer;
-   intptr_t s = (intptr_t)accept((int)svc.sock, (struct sockaddr *)&peer, &plen);
+   intptr_t s = (intptr_t)accept((int)ls, (struct sockaddr *)&peer, &plen);
    if(s < 0) return;
 
    char host[64] = "?";
@@ -735,7 +744,8 @@ main(int argc, char **argv)
    Service telnet;
    telnet.name = "telnet";
    telnet.port = port;
-   telnet.sock = telnetOn ? listenOn(port) : -1;
+   telnet.port = port;
+   if(telnetOn) listenService(telnet);
    telnet.enabled = telnetOn;
    services.push_back(telnet);
 
@@ -745,22 +755,22 @@ main(int argc, char **argv)
       Service rl;
       rl.name = "rlogin";
       rl.port = settings.rloginPort;
-      rl.sock = listenOn(rl.port);
-      rl.enabled = rl.sock >= 0;
+      listenService(rl);
+      rl.enabled = rl.sock >= 0 || rl.sock6 >= 0;
       services.push_back(rl);
    }
 
    screen = !quiet && tsw_console_open();
    tsw_keys_block = true;
 
-   if(telnetOn && services[0].sock < 0)
+   if(telnetOn && services[0].sock < 0 && services[0].sock6 < 0)
    {
       if(screen) tsw_console_close();
       fprintf(stderr, "pbxd: can't listen on port %d (in use, or not allowed)\n", port);
       return 1;
    }
    for(size_t i = 1; i < services.size(); i++)
-      if(services[i].sock < 0) logLine("pbxd: can't listen for %s on port %d", services[i].name.c_str(), services[i].port);
+      if(services[i].sock < 0 && services[i].sock6 < 0) logLine("pbxd: can't listen for %s on port %d", services[i].name.c_str(), services[i].port);
       else logLine("PB-X %s: %s on port %d", PBXD_VERSION, services[i].name.c_str(), services[i].port);
    if(telnetOn)
       logLine("PB-X %s: telnet on port %d, nodes %d-%d, node program %s", PBXD_VERSION, port, first,
@@ -778,13 +788,19 @@ main(int argc, char **argv)
       fd_set rs; FD_ZERO(&rs);
       intptr_t maxfd = 0;
       for(auto& s : services)
-         if(s.sock >= 0) { FD_SET(s.sock, &rs); if(s.sock > maxfd) maxfd = s.sock; }
+      {
+         if(s.sock >= 0)  { FD_SET(s.sock, &rs);  if(s.sock > maxfd) maxfd = s.sock; }
+         if(s.sock6 >= 0) { FD_SET(s.sock6, &rs); if(s.sock6 > maxfd) maxfd = s.sock6; }
+      }
       struct timeval tv = { 0, screen ? 250000 : 1000000 };
       int ready = select(int(maxfd + 1), &rs, NULL, NULL, &tv);
       reap();
       if(ready > 0)
          for(auto& s : services)
-            if(s.sock >= 0 && FD_ISSET(s.sock, &rs)) answer(s);
+         {
+            if(s.sock >= 0 && FD_ISSET(s.sock, &rs)) answer(s, s.sock);
+            if(s.sock6 >= 0 && FD_ISSET(s.sock6, &rs)) answer(s, s.sock6);
+         }
 
       if(screen)
       {
