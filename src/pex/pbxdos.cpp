@@ -622,8 +622,10 @@ static void screenChar(uint8_t c, bool toCaller)
    if(++curX >= 80) { curX = 0; if(++curY > 24) curY = 24; }
 }
 
+static FILE *g_redir = nullptr;          /* batch line with >file or >>file */
 static void stdoutWrite(const uint8_t *p, size_t n)
 {
+   if(g_redir) { fwrite(p, 1, n, g_redir); return; }
    for(size_t i = 0; i < n; i++) screenChar(p[i], false);
    if(g_stdio) caller_out((const char *)p, n);
 }
@@ -1325,6 +1327,14 @@ static std::string envGet(const std::string& key)
       if(g_env.compare(p, k.size(), k) == 0) return g_env.substr(p + k.size(), e - p - k.size());
       p = e + 1;
    }
+   /* as CMD/4DOS: %DATE% and %TIME% when not set */
+   if(k == "DATE=" || k == "TIME=")
+   {
+      time_t t = time(nullptr); struct tm *tm = localtime(&t); char b[40];
+      if(k == "DATE=") strftime(b, sizeof b, "%a %m/%d/%Y", tm);
+      else snprintf(b, sizeof b, "%2d:%02d:%02d.00", tm->tm_hour, tm->tm_min, tm->tm_sec);
+      return b;
+   }
    return "";
 }
 
@@ -1374,6 +1384,28 @@ static int runCommand(std::string line, std::vector<std::string>& args, int dept
       if(p != std::string::npos) line = line.substr(0, p);
    }
    while(!line.empty() && isspace((unsigned char)line.back())) line.pop_back();
+   /* >file / >>file: this line's output goes to the file */
+   if(!g_redir)
+   {
+      size_t gt = line.find('>');
+      if(gt != std::string::npos && upper(line.substr(0, 3)) != "IF ")
+      {
+         bool app = gt + 1 < line.size() && line[gt + 1] == '>';
+         std::string fn = line.substr(gt + (app ? 2 : 1));
+         while(!fn.empty() && fn[0] == ' ') fn.erase(0, 1);
+         fn = fn.substr(0, fn.find_first_of(" \t"));
+         std::string before = line.substr(0, gt);
+         while(!before.empty() && isspace((unsigned char)before.back())) before.pop_back();
+         if(!fn.empty())
+         {
+            g_redir = fopen(hostPath(fn).c_str(), app ? "ab" : "wb");
+            if(!g_redir) logf("cannot open %s for output", fn.c_str());
+            int rc = runCommand(before, args, depth, echo, pc, lines, stop);
+            if(g_redir) { fclose(g_redir); g_redir = nullptr; }
+            return rc;
+         }
+      }
+   }
    std::string cmd = line.substr(0, line.find_first_of(" \t")), rest;
    if(cmd.size() < line.size()) rest = line.substr(cmd.size() + 1);
    while(!rest.empty() && (rest[0] == ' ' || rest[0] == '\t')) rest.erase(0, 1);
@@ -1388,7 +1420,7 @@ static int runCommand(std::string line, std::vector<std::string>& args, int dept
       if(uc == "ECHO." ) { say("\r\n"); return 0; }
       if(u == "OFF") { echo = false; return 0; }
       if(u == "ON") { echo = true; return 0; }
-      say(rest + "\r\n"); return 0;
+      say((line.size() > 5 ? line.substr(5) : rest) + "\r\n"); return 0;
    }
    if(uc == "CLS") { say("\x1b[2J\x1b[H"); return 0; }
    if(uc == "PAUSE") return 0;
