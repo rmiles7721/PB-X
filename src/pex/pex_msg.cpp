@@ -21,6 +21,7 @@
 #include "proboard.hpp"
 #include "session.hpp"
 #include <tswin.hpp>
+#include "pbx_settings.hpp"
 #include "../pb2/pb2_sdk.h"
 
 extern int (*pbx_run_pex)(const char *pexFile, int argc, char *argv[]);
@@ -115,6 +116,24 @@ runInSession(const char *pexFile, int argc, char *argv[])
    root.lastCaller = lastcaller.name;
    root.pageReason = page_reason;
    root.trace      = getenv("PBX_PEX_TRACE") != nullptr;   /* debugging: every PEX call on stderr */
+   {
+      /* or PBX.INI [Debug] PexTrace = <file> (node number added): the trace goes there */
+      static bool opened = false;
+      PbxSettings st;
+      st.load(syspath);
+      std::string tf = st.get("Debug", "PexTrace");
+      if(!tf.empty())
+      {
+         if(!opened)
+         {
+            char host[1024];
+            pbx_host_path((tf + "." + std::to_string(node_number)).c_str(), host, sizeof host);
+            opened = freopen(host, "a", stderr) != nullptr;
+            if(opened) setvbuf(stderr, NULL, _IOLBF, 4096);
+         }
+         root.trace = opened;
+      }
+   }
    for(int i = 0; i < num_limits; i++)
       root.limits.insert(root.limits.end(), (uint8_t *)&limit[i], (uint8_t *)&limit[i] + sizeof(limits));
    return root.runChild(pexFile, argc, argv);
@@ -159,6 +178,8 @@ PexHost::runChild(const char *pexFile, int argc, char *argv[])
 
    PexHost *outer = currentHost;
    int r = inner.run(args);
+   if(trace) fprintf(stderr, "[pex] %s ended: %d (%s) cwd MSGTMP %s\n", pexFile, r, inner.error().c_str(),
+                     access("MSGTMP", 0) == 0 ? "exists" : "missing");
    if(shared) inner.sharedOut(shared, sharedSize);
    inner.unload();
    currentHost = outer;
