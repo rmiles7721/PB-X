@@ -328,6 +328,8 @@ static std::string hostPath(const std::string& dosIn, int *driveOut = nullptr)
    {
       if(i == full.size() || full[i] == '\\')
       {
+         /* "NAME." is NAME with no extension in DOS (c:\mystic\temp9.) */
+         if(cur != "." && cur != "..") while(!cur.empty() && cur.back() == '.') cur.pop_back();
          if(cur == "..") { if(!parts.empty()) parts.pop_back(); }
          else if(!cur.empty() && cur != ".") parts.push_back(cur);
          cur.clear();
@@ -1009,6 +1011,8 @@ static bool int10()
 static bool int21()
 {
    uint16_t ds = cpu.s[C::DS], dx = cpu.r[C::DX];
+   static int trace = getenv("PBXDOS_TRACE") ? 1 : 0;      /* debugging: every DOS call in the log */
+   if(trace) logf("21h AX=%04X BX=%04X CX=%04X DX=%04X DS=%04X ES=%04X", AX(), cpu.r[C::BX], cpu.r[C::CX], dx, ds, cpu.s[C::ES]);
    setCF(false);
    switch(AH())
    {

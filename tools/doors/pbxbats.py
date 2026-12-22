@@ -318,32 +318,6 @@ if not errorlevel 255 goto end
 TW2002.BAT
 ; BRONXNF: "Out of stack space" under pbxdos (22 Dec 2026).
 BRONXNF.BAT
-; D.D.O. F/X (Locatha) doors: under pbxdos they rewrite their .KEY file wrongly
-; and quit without a word (22 Dec 2026).
-BJACK2.BAT
-BQUEST.BAT
-CONC.BAT
-DHARVEST.BAT
-DLORDS.BAT
-FOB.BAT
-GFLEET.BAT
-GLOCK.BAT
-GOLEM.BAT
-GSHIP.BAT
-HANGMAN.BAT
-JOUST.BAT
-MILO.BAT
-MWORLD.BAT
-NMARE.BAT
-PEYES.BAT
-POKER2.BAT
-SLAYER.BAT
-SLOTRIS.BAT
-SYND.BAT
-TOAG.BAT
-VWARS.BAT
-WITCH.BAT
-YAHTZEE2.BAT
 ''',
 'PBXMPL.BAT': f'''@echo off
 rem PB-X: a Mystic MPL script (.mpx).  Only Mystic itself runs MPL, so this
