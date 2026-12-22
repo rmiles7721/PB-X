@@ -2,6 +2,9 @@
 #include <stdio.h>
 #include <string.h>
 #include "proboard.hpp"
+#include <string>
+#include "pbx_platform.h"
+#include "pbx_textfiles.hpp"
 
 LanguageFile    pb_curlang;
 LanguageString *pb_lang;
@@ -30,6 +33,22 @@ ReadLanguage( char *langname )
    }
 
    FileName fn(syspath , langname , ".PBL");
+
+   /* PB-X: LANG\NAME\NAME.TXT is the text copy of NAME.PBL; whichever was
+      changed last is copied into the other one */
+   {
+      char host[1024], sys[1024];
+      pbx_host_path(fn, host, sizeof host);
+      pbx_host_path(syspath, sys, sizeof sys);
+      std::string txt = pbx_lang_text_path(sys, langname), err;
+      FILE *t = fopen(txt.c_str(), "rb"), *b = fopen(host, "rb");
+      bool any = t || b;
+      if(t) fclose(t);
+      if(b) fclose(b);
+      if(any && !pbx_lang_sync(host, txt.c_str(), err))
+         LOG("%s.TXT: %.70s", langname, err.c_str());
+   }
+
    File f;
 
    if(!f.open(fn , fmode_read , 4096))

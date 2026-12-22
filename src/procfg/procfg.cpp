@@ -12,6 +12,9 @@
 #endif
 #include <tswin.hpp>
 #include "procfg.hpp"
+#include <string>
+#include <vector>
+#include "pbx_textfiles.hpp"
 
 // de VERSION define staat nu in PROCFG.HPP
 
@@ -710,6 +713,19 @@ edit_color(int mode,Window& ww,int x,int y,char attr,void *data)
    return 0;
 }
 
+
+static void
+pbx_cfg_text_sync()
+{
+   char host[1024];
+   pbx_host_path(syspath, host, sizeof host);
+   int langs = 0, menus = 0;
+   std::vector<std::string> errs;
+   pbx_text_sync_all(host, langs, menus, errs);
+   FILE *f = errs.empty() ? NULL : fopen((std::string(host) + "PBXTEXT.ERR").c_str(), "wt");
+   if(f) { for(auto& e : errs) fprintf(f, "%s\n", e.c_str()); fclose(f); }
+}
+
 int
 main(int argc,char *argv[])
 {
@@ -849,6 +865,12 @@ main(int argc,char *argv[])
    }
 
    pbx_set_data_dir(syspath);          // PB-X: <system>\DATA\ when it exists
+
+   // PB-X: languages and menus have text copies (LANG\NAME\NAME.TXT,
+   //       MENUS\NAME.MNU).  Bring them in step now (text edited since) and
+   //       again on the way out (so edits made here reach the text files).
+   pbx_cfg_text_sync();
+   atexit(pbx_cfg_text_sync);
 
    tsw_cursoroff();
    tsw_fillscreen( '±', 0x19 );

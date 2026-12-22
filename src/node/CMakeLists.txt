@@ -14,3 +14,6 @@ target_link_libraries(pbxd PRIVATE pbxconn tswin_console)
 
 add_executable(pbxipcheck pbxipcheck.cpp)
 target_link_libraries(pbxipcheck PRIVATE pb2)
+
+add_executable(pbxtext pbxtext.cpp)
+target_link_libraries(pbxtext PRIVATE pb2)

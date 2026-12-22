@@ -22,3 +22,7 @@ void pbx_build_lang_chain(const char *baseMenu, const char *baseText);
    directory that has the same file name.  Returns false if none has it
    (path unchanged). */
 bool pbx_lang_fallback(std::string& path, const std::vector<std::string>& dirs);
+
+/* the menu NAME from the language chain; NAME.MNU (text) and NAME.PBM are
+   brought in step first (the newer one wins).  firstDir = cfg.mnupath. */
+std::string pbx_menu_file(const char *firstDir, const char *name);

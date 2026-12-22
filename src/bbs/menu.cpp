@@ -283,9 +283,9 @@ const byte MNU_RIP_NO_RESET    = 4;
 static String
 menu_path(const char *name)
 {
-   std::string p = (char *)FileName(cfg.mnupath, name, ".PBM");
-   pbx_lang_fallback(p, pbx_menu_dirs);
-   return String(p.c_str());
+   std::string dir = cfg.mnupath;
+   if(!dir.empty() && dir.back() != '\\') dir += '\\';
+   return String(pbx_menu_file(dir.c_str(), name).c_str());
 }
 
 static void nofunction(char *) {}

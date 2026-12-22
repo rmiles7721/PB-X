@@ -6,6 +6,7 @@
 #include "proboard.hpp"
 #include "pbx_lang.hpp"
 #include "pbx_platform.h"
+#include "pbx_textfiles.hpp"
 
 std::vector<std::string> pbx_menu_dirs;
 std::vector<std::string> pbx_text_dirs;
@@ -84,4 +85,38 @@ pbx_lang_fallback(std::string& path, const std::vector<std::string>& dirs)
       if(exists(cand)) { path = cand; return true; }
    }
    return false;
+}
+
+/* PB-X: a menu's text file (NAME.MNU) next to NAME.PBM is the one to edit;
+   bring the two in step, then use the first folder in the chain that has
+   the menu (either file). */
+static std::string
+hostof(const std::string& dos)
+{
+   char host[1024];
+   pbx_host_path(dos.c_str(), host, sizeof host);
+#ifndef _WIN32
+   pbx_resolve_case(host, sizeof host);
+#endif
+   return host;
+}
+
+std::string
+pbx_menu_file(const char *firstDir, const char *name)
+{
+   std::vector<std::string> dirs;
+   if(pbx_menu_dirs.empty() || stricmp(pbx_menu_dirs[0].c_str(), firstDir)) dirs.push_back(firstDir);
+   else dirs = pbx_menu_dirs;
+   for(const std::string& d : dirs)
+   {
+      std::string pbm = d + name + ".PBM", mnu = d + name + ".MNU";
+      bool hp = exists(pbm), hm = exists(mnu);
+      if(!hp && !hm) continue;
+      std::string err;
+      std::string hpbm = hostof(pbm), hmnu = hm ? hostof(mnu) : pbx_menu_text_path(hpbm.c_str());
+      if(!pbx_menu_sync(hpbm.c_str(), hmnu.c_str(), err))
+         LOG(1, "%s.MNU: %.70s", name, err.c_str());
+      return pbm;
+   }
+   return std::string(firstDir) + name + ".PBM";
 }
