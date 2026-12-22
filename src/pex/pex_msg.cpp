@@ -20,6 +20,7 @@
 
 #include "proboard.hpp"
 #include "session.hpp"
+#include <tswin.hpp>
 #include "../pb2/pb2_sdk.h"
 
 extern int (*pbx_run_pex)(const char *pexFile, int argc, char *argv[]);
@@ -61,6 +62,7 @@ public:
    int  readKey() override                  { return pbx_session_console ? pbx_session_console->readKey() : -1; }
    bool carrier() override                  { return pbx_session_console && pbx_session_console->carrier(); }
    void log(int level, const std::string& t) override { LOG(level, (char *)"%s", (char *)t.c_str()); }
+   bool cursorPos(int& x, int& y) override  { SCREEN.getPos(x, y); return x > 0 && y > 0; }
    std::string mapPath(const std::string& dos) override
    {
       char buf[4096];
@@ -112,6 +114,7 @@ runInSession(const char *pexFile, int argc, char *argv[])
    root.firstName  = user_firstname;
    root.lastCaller = lastcaller.name;
    root.pageReason = page_reason;
+   root.trace      = getenv("PBX_PEX_TRACE") != nullptr;   /* debugging: every PEX call on stderr */
    for(int i = 0; i < num_limits; i++)
       root.limits.insert(root.limits.end(), (uint8_t *)&limit[i], (uint8_t *)&limit[i] + sizeof(limits));
    return root.runChild(pexFile, argc, argv);

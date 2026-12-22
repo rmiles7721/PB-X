@@ -101,7 +101,7 @@ set_msgarea(char *data)
       {
          String newmail = " ";
 
-         if(!arealist[i] || !ma.read(i) || !check_access(ma.readLevel,ma.readFlags,ma.readFlagsNot)) continue;
+         if(!arealist[i] || !ma.read(i) || (!check_access(ma.readLevel,ma.readFlags,ma.readFlagsNot) && !ma.sysopAccess())) continue;   // PB-X: list what can be picked (the sysop's areas too)
 
          if(group && !ma.allGroups)
          {

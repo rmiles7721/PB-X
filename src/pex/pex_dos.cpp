@@ -99,7 +99,15 @@ PexHost::interrupt(uint8_t n, DosRegs& r)
             case 0x09: case 0x0A: case 0x0B: case 0x0E: case 0x10:
                return true;
             case 0x02: curX = r.dl() + 1; curY = r.dh() + 1; return true;
-            case 0x03: r.dx = uint16_t(((curY - 1) << 8) | (curX - 1)); r.cx = 0x0607; return true;
+            case 0x03:
+            {
+               /* the real cursor of the screen the caller sees, so programs that
+                  compare it with where they want it (_FSED) move it when needed */
+               int x, y;
+               if(bbs.cursorPos(x, y)) { curX = x; curY = y; }
+               r.dx = uint16_t(((curY - 1) << 8) | (curX - 1)); r.cx = 0x0607;
+               return true;
+            }
             case 0x08: r.ax = 0x0720; return true;                    /* space, grey */
             case 0x0F: r.ax = 0x5003; r.bx &= 0x00FF; return true;    /* 80x25 colour */
             case 0x11: if(r.al() == 0x30) { r.cx = 16; r.dx = 24; } return true;

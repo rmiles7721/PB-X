@@ -601,6 +601,15 @@ PexHost::hostCall(uint16_t slot)
    if(trace)
       fprintf(stderr, "[pex] %04X:%04X %s\n", cpu.rw(cpu.s[Cpu::SS], uint16_t(cpu.r[Cpu::SP] + 6)),
               cpu.rw(cpu.s[Cpu::SS], uint16_t(cpu.r[Cpu::SP] + 4)), fnames[slot]);
+   /* BIOS timer ticks since midnight (0040:006C), which DOS programs read
+      straight from memory to time things (e.g. _FSED's Esc key wait) */
+   {
+      time_t t = time(NULL);
+      struct tm lt = *localtime(&t);
+      double secs = lt.tm_hour * 3600.0 + lt.tm_min * 60 + lt.tm_sec + (pbx_ticks() % 1000) / 1000.0;
+      uint32_t tk = uint32_t(secs * 18.2065);
+      mem.setw(0x46C, uint16_t(tk)); mem.setw(0x46E, uint16_t(tk >> 16));
+   }
    if(!dispatch(slot))
    {
       if(err.empty()) err = std::string("PEX function ") + fnames[slot] + " failed";

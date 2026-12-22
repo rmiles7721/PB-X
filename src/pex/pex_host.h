@@ -50,6 +50,8 @@ public:
    /* the sysop's local keyboard (BIOS INT 16h); none by default */
    virtual bool        localKeyReady()              { return false; }
    virtual uint16_t    localKey()                   { return 0; }
+   /* where the BBS's screen cursor is (1-based); false = not known */
+   virtual bool        cursorPos(int& x, int& y)    { (void)x; (void)y; return false; }
 
    /* --- session ----------------------------------------------------- */
    virtual void        log(int level, const std::string& text) { (void)level; (void)text; }
