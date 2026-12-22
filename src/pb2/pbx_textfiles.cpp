@@ -408,6 +408,7 @@ pbx_menu_to_text(const char *pbm, const char *txt, std::string& err)
    o += ";   settings (only when not the default): attr=n  password=\"..\"\r\n";
    o += ";     level=min-max  flags=ABC  notflags=XYZ  age=min-max  sex=n  timeleft=n\r\n";
    o += ";     timeonline=n  terminals=n  speed=min-max  timeframe=<hex>  nodes=<hex>  extra=<hex>\r\n";
+   o += ";     ok=yes / ok=no: only after a Yes / a No to the last function 79 question\r\n";
    o += ";   \\x## = a character by its hex code (control codes, a quote).\r\n";
    o += "\r\n[Menu]\r\n";
    o += "Prompt    = " + quote(h.prompt) + "\r\n";
@@ -428,7 +429,16 @@ pbx_menu_to_text(const char *pbm, const char *txt, std::string& err)
       if(it.attr) o += " attr=" + std::to_string((unsigned long)it.attr);
       if(it.password[0]) o += " password=" + quote(it.password);
       o += access_str(it.access);
-      if(!allzero(it.extra, sizeof it.extra)) o += " extra=" + hexbytes(it.extra, sizeof it.extra);
+      {
+         /* PB-X: extra[0] = answer condition (ok=yes / ok=no), the rest as hex */
+         uint8_t ex[sizeof it.extra];
+         memcpy(ex, it.extra, sizeof ex);
+         uint8_t okc = ex[0];
+         if(okc == 1 || okc == 2) ex[0] = 0;
+         if(!allzero(ex, sizeof ex)) o += " extra=" + hexbytes(ex, sizeof ex);
+         if(okc == 1) o += " ok=yes";
+         else if(okc == 2) o += " ok=no";
+      }
       o += "\r\n";
    }
    return writeall(txt, o, err);
@@ -499,7 +509,11 @@ pbx_text_to_menu(const char *txt, const char *pbm, std::string& err)
             else getword(p, v);
             if(ieq(k, "attr"))           it.attr = uint32_t(strtoul(v.c_str(), NULL, 10));
             else if(ieq(k, "password"))  put_cstr(it.password, sizeof it.password, v);
-            else if(ieq(k, "extra"))     { if(!unhex(v, it.extra, sizeof it.extra)) { err = where + "extra must be 100 hex digits"; return false; } }
+            else if(ieq(k, "extra"))     { uint8_t keep = it.extra[0];
+                                           if(!unhex(v, it.extra, sizeof it.extra)) { err = where + "extra must be 100 hex digits"; return false; }
+                                           if(keep == 1 || keep == 2) it.extra[0] = keep; }
+            else if(ieq(k, "ok"))        { if(ieq(v, "yes")) it.extra[0] = 1; else if(ieq(v, "no")) it.extra[0] = 2;
+                                           else { err = where + "ok must be yes or no"; return false; } }
             else if(!set_access(it.access, k, v)) { err = where + "bad setting " + k + "=" + v; return false; }
          }
          items.append((const char *)&it, sizeof it);

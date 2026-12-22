@@ -103,7 +103,7 @@ def write_pbm(path, prompt, items, warn, color=7, highlight=15):
     for it in items:
         r = struct.pack('<I', 0) + cfix(it['text'], 160, 'menu text', warn) + cfix(it['data'], 160, 'menu data', warn)
         r += bytes([it.get('color', 7), it['hotkey']]) + struct.pack('<H', it['func']) + b'\0' * 16
-        r += access_record(*it['acc']) + b'\0' * 50
+        r += access_record(*it['acc']) + bytes([it.get('ok', 0)]) + b'\0' * 49   # extra[0]: PB-X ok=yes/no
         assert len(r) == 514
         d += r
     open(path, 'wb').write(d)
@@ -118,17 +118,19 @@ def map_level(v):
     return LEVELS[max(LEVELS)]
 
 def parse_acs(acs, warn):
-    """Return (minlevel, maxlevel, flags, flagsnot, ok) ; ok=False if condition can't be honoured."""
-    mn = mx = fl = fn = 0; ok = True
-    if not acs: return (0, 0, 0, 0, True)
+    """Return (minlevel, maxlevel, flags, flagsnot, ok, okcond) ; ok=False if condition can't be honoured.
+    okcond: 0, or 1/2 = only after a Yes/No to the last yes/no question (Mystic OK / !OK -> PB-X ok=yes/no)."""
+    mn = mx = fl = fn = 0; ok = True; okc = 0; unknown = False
+    if not acs: return (0, 0, 0, 0, True, 0, False)
     if re.search(r'[|()]', acs):
-        warn(f'complex access "{acs}" simplified'); ok = None
+        warn(f'complex access "{acs}" simplified'); ok = None; unknown = True
     for neg, kind, val in re.findall(r'(!?)(\^|%|[a-zA-Z])((?<=[a-zA-Z])(?:[0-9]+|[A-Za-z])|)', acs.replace('&', '')):
         if kind == 's' and val.isdigit():
             v = map_level(int(val))
             if neg: mx = v - 1 if not mx else min(mx, v - 1)
             else: mn = max(mn, v)
-        elif kind == 'f' and len(val) == 1 and val.isalpha():
+        elif kind in 'fd' and len(val) == 1 and val.isalpha():   # Mystic flag sets 1 (F) and 2 (D) -> ProBoard's flags
+                                                                 # (the user's menus use only set-2 D, set 1 not at all)
             bit = 1 << (31 - (ord(val.upper()) - 65))
             if neg: fn |= bit
             else: fl |= bit
@@ -137,10 +139,11 @@ def parse_acs(acs, warn):
             if neg and int(val) <= 80: ok = 'narrow'
         elif kind in 'yY' and val.isdigit(): pass      # screen height
         elif kind in 'Oo' and val.upper() == 'K':
-            ok = False   # depends on result of a Mystic yes/no prompt
+            okc = 2 if neg else 1   # PB-X: the answer to the last yes/no question (function 79)
         else:
             warn(f'access condition "{neg}{kind}{val}" (in "{acs}") has no ProBoard equivalent; ignored')
-    return (mn, mx, fl, fn, ok)
+            unknown = True
+    return (mn, mx, fl, fn, ok, okc, unknown)
 
 def merge_acc(a, b):
     mn = max(a[0], b[0]); mx = min(x for x in (a[1], b[1]) if x) if (a[1] or b[1]) else 0
@@ -351,6 +354,15 @@ class Converter:
         def mref(n): return s.menunames.get(n.strip().lower())
         if code in ('GO', 'GS') and u.lower() == 'personalscan': return [(1, mref('main'))]   # mail check already done
         if code == 'GO': return [(1, mref(u))]
+        # PB-X: Mystic's yes/no questions and flag setting
+        if code == '-Y': return [(79, data.rstrip())]
+        if code == '-N': return [(79, '/N ' + data.rstrip())]
+        if code in ('-D', '-F'):
+            out = []
+            for op, f in re.findall(r'([+!-])([A-Za-z])', u):
+                if op == '!': warn(f'{code} {u}: toggling a flag has no ProBoard equivalent; left out'); continue
+                out.append(f.upper() + op)
+            return [(46, ' '.join(out))] if out else []
         if code == 'GS': return [(2, mref(u))]
         if code == 'GR': return [(3, '')]
         if code == 'GD':
@@ -602,14 +614,24 @@ class Converter:
                 s.stats['items dropped'] += 1; continue
             target = pre if hk.upper() in ('FIRSTCMD', 'EVERY') else post if hk.upper() == 'AFTER' else mid
             got, missing = [], []
+            ask_dropped = False     # a yes/no question left out: what depends on its answer goes too
             for c in it['cmds']:
                 cacc = parse_acs(c['access'], warn)
+                okc = cacc[5] or iacc[5]
+                if c['code'] in ('-Y', '-N'):
+                    if cacc[6] or iacc[6]:
+                        warn(f'[{hk}] {c["code"]} {c["data"][:40]!r} left out: it only shows under a Mystic condition PB-X can\'t check (it would be asked every time)')
+                        s.stats['conditional skipped'] += 1; ask_dropped = True; continue
+                    ask_dropped = False
+                if okc and ask_dropped:
+                    warn(f'[{hk}] {c["code"]} {c["data"][:40]!r} left out: depends on a yes/no question that was left out')
+                    s.stats['conditional skipped'] += 1; continue
                 ge = re.match(r'14\s+/(\S+)', c['data'].strip()) if c['code'] == 'GE' else None
                 if ge:                                     # theme menu: switch to that theme's language
                     lang = THEME_LANG.get(ge.group(1).lower())
                     if lang:
                         acc = merge_acc(merge_acc(acc_menu[:4], iacc[:4]), cacc[:4])
-                        got.append((69, '/' + lang + (' /ASK' if cacc[4] is False else ''), acc)); continue
+                        got.append((69, '/' + lang, acc, okc)); continue
                 doorlist = any(x['code'] == 'GX' and x['data'].strip().lower().startswith('doorlist') for x in it['cmds'])
                 if 'narrow' in (cacc[4], iacc[4]) and not doorlist:   # (doorlist MPL not converted: its 40-column
                                                                      #  fallback, the classic door menus, stays)
@@ -622,17 +644,17 @@ class Converter:
                 if r is None:
                     s.unsupported[c['code']].append(f'{name}.mnu [{hk}] {c["data"][:60]}')
                     missing.append((c, acc)); continue
-                got += [(f, d, acc) for f, d in r]
+                got += [(f, d, acc, okc) for f, d in r]
             for c, acc in missing:
                 if got or key == 1:
                     warn(f'[{hk}] Mystic command {c["code"]} {c["data"][:50]!r} has no ProBoard equivalent; removed')
                     s.stats['unsupported cmds removed'] += 1
             if missing and not got and key != 1:
-                got = [(5, s.notport_file(), missing[0][1])]
+                got = [(5, s.notport_file(), missing[0][1], 0)]
                 warn(f'[{hk}] {", ".join(c["code"] for c, a in missing)} have no ProBoard equivalent -> key now shows NOTPORT screen')
                 s.stats['keys -> NOTPORT'] += 1
-            for func, data, acc in got:
-                d = dict(text=';', data=data, hotkey=key, func=func, acc=acc)
+            for func, data, acc, okc in got:
+                d = dict(text=';', data=data, hotkey=key, func=func, acc=acc, ok=okc)
                 if d not in target or (func == 60 and data.startswith(('PAUSE', 'ENTERZ'))):
                     target.append(d); s.stats['items'] += 1
         if disp:

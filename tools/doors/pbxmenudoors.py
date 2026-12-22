@@ -52,6 +52,7 @@ def main():
     ap.add_argument('--bats', help='the BATS folder pbxbats.py made')
     ap.add_argument('--mystic-drive', default='W:', help='where the BBS PC\'s C:\\MYSTIC is (for screens)')
     ap.add_argument('--bbs-drive', default='Q:', help='where the BBS PC\'s C:\\BBS is')
+    ap.add_argument('--bbs-root', default='Q:', help='as pbxbats.py --bbs-root (the doors\' C:\\BBS)')
     ap.add_argument('dirs', nargs='+')
     a = ap.parse_args()
     conv = None
@@ -60,6 +61,7 @@ def main():
         import pbxbats
         class A: pass
         ca = A(); ca.doors = a.doors; ca.mystic = None; ca.out = a.bats; ca.pb = a.pb
+        ca.bbs_root = a.bbs_root
         ca.dosbox = 'D:\\DOSBox-X\\dosbox-x.exe'; ca.doors_dat = None
         conv = pbxbats.Conv(ca)
         for n in os.listdir(os.path.join(a.bats, 'DOS')):

@@ -12,6 +12,23 @@
 #include "pbx_lang.hpp"
 
 
+/* PB-X: the answer to the last Yes/No question (function 79, like Mystic's
+   -Y/-N); items can depend on it (PBX_ITEM_OK in extra[0]: 1 = only after a
+   Yes, 2 = only after a No) */
+bool pbx_menu_ok = false;
+enum { PBX_ITEM_OK = 0 };
+
+static void ask_yesno(char *data)
+{
+   const char *t = data ? data : "";
+   int def = 1;
+   while(*t == ' ' && t[1] == '/') t++;
+   if(t[0] == '/' && (t[1] == 'N' || t[1] == 'n') && (t[2] == ' ' || !t[2])) { def = 0; t += 2; if(*t) t++; }
+   else if(t[0] == '/' && (t[1] == 'Y' || t[1] == 'y') && (t[2] == ' ' || !t[2])) { t += 2; if(*t) t++; }
+   io << t;
+   pbx_menu_ok = io.ask(def) ? true : false;
+}
+
 struct MenuItem : public _MenuItem
    {
       bool checkAccess() const;
@@ -20,6 +37,9 @@ struct MenuItem : public _MenuItem
 bool
 MenuItem::checkAccess() const
 {
+   if(extra[PBX_ITEM_OK] == 1 && !pbx_menu_ok) return FALSE;     // PB-X: only after a Yes
+   if(extra[PBX_ITEM_OK] == 2 &&  pbx_menu_ok) return FALSE;     // PB-X: only after a No
+
    if(!check_access(access.minLevel , access.flags , access.flagsNot))
       return FALSE;
 
@@ -370,7 +390,8 @@ void (*menufunctions[])(char *) =
      (void (*)(char *)) select_msggroup,  // function 75 -> Select message area group
      (void (*)(char *)) select_filegroup, // function 76 -> Select file area group
      (void (*)(char *)) telnet_out,       // function 77 -> PB-X: telnet to another system
-     (void (*)(char *)) rlogin_out        // function 78 -> PB-X: rlogin to another system
+     (void (*)(char *)) rlogin_out,       // function 78 -> PB-X: rlogin to another system
+     (void (*)(char *)) ask_yesno         // function 79 -> PB-X: Yes/No question (sets OK)
     };
 
 // PB-X: the table size, for callers outside menus (PEX MenuFunction)
@@ -440,6 +461,11 @@ execute_function(MenuItem *item)
    String data = replace_stringvars(item->data);
    if((byte)item->hotKey >= ' ')                  // not the menu's automatic items
       pbx_usage_log(curmenu, item->function, data);
+   if(item->function >= num_menufunctions)        // PB-X: a function this version doesn't have
+   {
+      LOG(1,"Menu <%s>: unknown function %d",(char *)curmenu,int(item->function));
+      return;
+   }
    (*menufunctions[item->function])(data);
 }
 

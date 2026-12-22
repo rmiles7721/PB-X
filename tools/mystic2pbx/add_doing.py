@@ -74,6 +74,8 @@ def patch(path):
     src = (next((i for i in items if i[325] == 1), None) or
            next((i for i in items if struct.unpack('<H', i[344:346])[0] == 0), items[0]))
     auto = make(src, 1, 60, 'DOES ' + act)
+    auto[348:356] = b'\0' * 8      # no flag conditions (flags / not flags) copied from that item
+    auto[464] = 0                  # nor PB-X's ok=yes/no (extra[0])
     out.append(auto)
     n_item = n_who = 0
     for it in items:

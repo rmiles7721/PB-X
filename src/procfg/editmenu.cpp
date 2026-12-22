@@ -414,7 +414,8 @@ char *menufunctions[]=
           "75 - Select message area group",
           "76 - Select file area group",
           "77 - Telnet to another BBS",        // PB-X
-          "78 - RLogin to another BBS"         // PB-X
+          "78 - RLogin to another BBS",        // PB-X
+          "79 - Ask Yes/No (sets OK)"          // PB-X: items with ok=yes / ok=no
           };
 
 static void simulate();

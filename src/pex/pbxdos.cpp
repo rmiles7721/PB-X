@@ -1905,6 +1905,21 @@ static int runProgram(const std::string& dos, const std::string& tail)
       uartIrq();
    }
    int code = g_exitRequested;
+   /* -V: what the program left on its local screen (often why it stopped) */
+   if(g_verbose && g_log)
+   {
+      for(int y = 0; y < 25; y++)
+      {
+         std::string line;
+         for(int x = 0; x < 80; x++)
+         {
+            uint8_t c = mem.b(linear(0xB800, uint16_t((y * 80 + x) * 2)));
+            line += (c >= 32 && c < 127) ? char(c) : (c == 0 ? ' ' : '.');
+         }
+         while(!line.empty() && line.back() == ' ') line.pop_back();
+         if(!line.empty()) logf("screen %2d| %s", y + 1, line.c_str());
+      }
+   }
    /* drop whatever the program left running (TSRs keep their memory) */
    while(!procs.empty()) endProgram(code);
    errorLevel = code & 0xFF;
