@@ -347,6 +347,8 @@ edit_message()
       if(editorcommand[0] == '@')
       {
          editorcommand.del(0,1);
+         returnvalue = 0;   // PB-X: a PEX editor sets no errorlevel; an old one (a door's,
+                            // msgread.bat's 1) read as "aborted" and threw the message away
          run_sdkfile(replace_stringvars(editorcommand));
       }
       else
