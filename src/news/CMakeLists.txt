@@ -1,6 +1,12 @@
-# pbxnews - PB-X NewsLink (Usenet <-> message areas), run from an event
-add_executable(pbxnews pbxnews.cpp nntp.cpp netconn.cpp article.cpp)
-target_link_libraries(pbxnews PRIVATE pbbs mbedtls_pbx)
+# pbxnet: network connection (TCP, TLS) and Internet message (RFC 5322 / MIME)
+# code shared by pbxnews and pbxmail
+add_library(pbxnet STATIC netconn.cpp article.cpp)
+target_include_directories(pbxnet PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(pbxnet PUBLIC mbedtls_pbx)
 if(WIN32)
-  target_link_libraries(pbxnews PRIVATE ws2_32)
+  target_link_libraries(pbxnet PUBLIC ws2_32)
 endif()
+
+# pbxnews - PB-X NewsLink (Usenet <-> message areas), run from an event
+add_executable(pbxnews pbxnews.cpp nntp.cpp)
+target_link_libraries(pbxnews PRIVATE pbbs pbxnet)

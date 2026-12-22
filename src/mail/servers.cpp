@@ -1,0 +1,415 @@
+/*
+ * servers.cpp - pbxmail's SMTP (RFC 5321, AUTH RFC 4954, STARTTLS RFC 3207)
+ * and POP3 (RFC 1939, STLS RFC 2595) servers
+ */
+#include "mailcore.hpp"
+#include "article.hpp"
+#include "netconn.hpp"
+#include <atomic>
+#include <cstdio>
+#include <cstring>
+#include <thread>
+
+#ifdef _WIN32
+#  include <winsock2.h>
+#  include <ws2tcpip.h>
+   typedef int socklen_t;
+#  define CLOSESOCK closesocket
+#else
+#  include <sys/socket.h>
+#  include <netdb.h>
+#  include <unistd.h>
+#  include <netinet/in.h>
+#  include <arpa/inet.h>
+#  define CLOSESOCK ::close
+#endif
+
+std::atomic<bool> g_mailStop(false);
+std::atomic<bool> g_kickQueue(false);
+
+static std::string
+unb64(const std::string& s)
+{
+   std::string o;
+   int val = 0, bits = -8;
+   for(unsigned char c : s)
+   {
+      int d;
+      if(c >= 'A' && c <= 'Z') d = c - 'A';
+      else if(c >= 'a' && c <= 'z') d = c - 'a' + 26;
+      else if(c >= '0' && c <= '9') d = c - '0' + 52;
+      else if(c == '+') d = 62;
+      else if(c == '/') d = 63;
+      else continue;
+      val = (val << 6) | d;
+      bits += 6;
+      if(bits >= 0) { o += char((val >> bits) & 0xFF); bits -= 8; }
+   }
+   return o;
+}
+
+static std::string
+b64e(const std::string& s)
+{
+   static const char *T = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+   std::string o;
+   int val = 0, bits = -6;
+   for(unsigned char c : s) { val = (val << 8) + c; bits += 8; while(bits >= 0) { o += T[(val >> bits) & 63]; bits -= 6; } }
+   if(bits > -6) o += T[((val << 8) >> (bits + 8)) & 63];
+   while(o.size() % 4) o += '=';
+   return o;
+}
+
+static bool
+tlsReady()
+{
+   return !g_mail.certFile.empty() && !g_mail.keyFile.empty();
+}
+
+/* "<a@b>" from "MAIL FROM:<a@b> SIZE=1" */
+static std::string
+pathArg(const std::string& s)
+{
+   size_t l = s.find('<'), r = s.find('>', l);
+   if(l == std::string::npos || r == std::string::npos)
+   {
+      size_t c = s.find(':');
+      std::string v = c == std::string::npos ? "" : trim(s.substr(c + 1));
+      return v.substr(0, v.find(' '));
+   }
+   return trim(s.substr(l + 1, r - l - 1));
+}
+
+/* AUTH PLAIN / LOGIN; returns the BBS user or "" */
+static std::string
+authenticate(NetConn& c, const std::string& args, bool smtp)
+{
+   std::string mech = lower(trim(args.substr(0, args.find(' '))));
+   std::string rest = args.find(' ') == std::string::npos ? "" : trim(args.substr(args.find(' ') + 1));
+   std::string user, pw, l;
+   const char *cont = smtp ? "334 " : "+ ";
+   if(mech == "plain")
+   {
+      if(rest.empty()) { c.writeLine(std::string(cont)); if(!c.readLine(rest)) return ""; }
+      std::string d = unb64(rest);
+      size_t a = d.find('\0'), b = d.find('\0', a + 1);
+      if(a == std::string::npos || b == std::string::npos) return "";
+      user = d.substr(a + 1, b - a - 1); pw = d.substr(b + 1);
+   }
+   else if(mech == "login")
+   {
+      c.writeLine(std::string(cont) + b64e("Username:"));
+      if(!c.readLine(l)) return "";
+      user = unb64(l);
+      c.writeLine(std::string(cont) + b64e("Password:"));
+      if(!c.readLine(l)) return "";
+      pw = unb64(l);
+   }
+   else return "";
+   std::string u = mail_find_user(user);
+   if(u.empty() || !mail_check_password(u, pw))
+   {
+      mail_log("failed login as %s from %s", user.c_str(), c.peer().c_str());
+      std::this_thread::sleep_for(std::chrono::seconds(2));
+      return "";
+   }
+   return u;
+}
+
+static void
+smtpSession(long long sock, std::string peer)
+{
+   NetConn c;
+   c.attach(sock, 300);
+   c.setPeer(peer);
+   std::string l, from, authUser;
+   std::vector<std::pair<std::string, std::string>> rcpt;      // address, local user ("" = relay)
+   bool helo = false;
+   c.writeLine("220 " + g_mail.domain + " ESMTP PB-X pbxmail");
+   while(c.readLine(l))
+   {
+      std::string u = lower(l.substr(0, l.find(' ')));
+      std::string arg = l.find(' ') == std::string::npos ? "" : trim(l.substr(l.find(' ') + 1));
+      if(u == "ehlo" || u == "helo")
+      {
+         helo = true; from.clear(); rcpt.clear();
+         if(u == "helo") { c.writeLine("250 " + g_mail.domain); continue; }
+         c.writeLine("250-" + g_mail.domain + " hello " + peer);
+         c.writeLine("250-SIZE " + std::to_string(g_mail.maxSizeKB * 1024));
+         c.writeLine("250-8BITMIME");
+         if(tlsReady() && !c.isTls()) c.writeLine("250-STARTTLS");
+         c.writeLine("250-AUTH PLAIN LOGIN");
+         c.writeLine("250 ENHANCEDSTATUSCODES");
+      }
+      else if(u == "starttls" && tlsReady() && !c.isTls())
+      {
+         c.writeLine("220 2.0.0 Ready to start TLS");
+         if(!c.startServerTls(g_mail.certFile, g_mail.keyFile)) { mail_log("SMTP %s: %s", peer.c_str(), c.error().c_str()); return; }
+         helo = false; from.clear(); rcpt.clear(); authUser.clear();
+      }
+      else if(u == "auth")
+      {
+         if(!authUser.empty()) { c.writeLine("503 5.5.1 Already authenticated"); continue; }
+         authUser = authenticate(c, arg, true);
+         c.writeLine(authUser.empty() ? "535 5.7.8 Authentication failed" : "235 2.7.0 Authentication successful");
+      }
+      else if(u == "mail")
+      {
+         if(!helo) { c.writeLine("503 5.5.1 EHLO first"); continue; }
+         from = pathArg(arg);
+         rcpt.clear();
+         c.writeLine("250 2.1.0 OK");
+      }
+      else if(u == "rcpt")
+      {
+         if(!helo) { c.writeLine("503 5.5.1 EHLO first"); continue; }
+         std::string to = pathArg(arg);
+         std::string local = mail_find_user(to);
+         if(!local.empty()) { rcpt.push_back({ to, local }); c.writeLine("250 2.1.5 OK"); }
+         else if(!authUser.empty() && to.find('@') != std::string::npos)
+         { rcpt.push_back({ to, "" }); c.writeLine("250 2.1.5 OK, will relay"); }
+         else if(to.find('@') != std::string::npos && lower(to.substr(to.rfind('@') + 1)) == g_mail.domain)
+            c.writeLine("550 5.1.1 No such user here");
+         else c.writeLine("554 5.7.1 Relaying denied (log in first)");
+      }
+      else if(u == "data")
+      {
+         if(rcpt.empty()) { c.writeLine("503 5.5.1 No recipients"); continue; }
+         c.writeLine("354 End data with <CR><LF>.<CR><LF>");
+         std::vector<std::string> lines;
+         size_t bytes = 0;
+         bool tooBig = false, ok = false;
+         while(c.readLine(l))
+         {
+            if(l == ".") { ok = true; break; }
+            if(!l.empty() && l[0] == '.') l.erase(0, 1);
+            bytes += l.size() + 2;
+            if(bytes > size_t(g_mail.maxSizeKB) * 1024) tooBig = true;
+            else lines.push_back(l);
+         }
+         if(!ok) return;
+         if(tooBig) { c.writeLine("552 5.3.4 Message too big"); rcpt.clear(); continue; }
+         /* RFC 5321 4.4: a Received line */
+         time_t now = time(NULL);
+         lines.insert(lines.begin(), "Received: from " + peer + " by " + g_mail.domain + " (PB-X pbxmail); " + format_date(now));
+         std::string err;
+         bool all = true, queued = false;
+         for(auto& r : rcpt)
+         {
+            bool good = r.second.empty() ? mail_queue_outgoing(lines, authUser, r.first, err) : mail_deliver(lines, r.second, err);
+            if(!good) { all = false; mail_log("!SMTP %s: %s", r.first.c_str(), err.c_str()); }
+            if(r.second.empty()) queued = true;
+         }
+         c.writeLine(all ? "250 2.0.0 OK" : "451 4.3.0 Couldn't store the message, try later");
+         if(queued) g_kickQueue = true;
+         rcpt.clear(); from.clear();
+      }
+      else if(u == "rset") { from.clear(); rcpt.clear(); c.writeLine("250 2.0.0 OK"); }
+      else if(u == "noop") c.writeLine("250 2.0.0 OK");
+      else if(u == "vrfy") c.writeLine("252 2.5.2 Cannot VRFY user");
+      else if(u == "quit") { c.writeLine("221 2.0.0 Bye"); return; }
+      else c.writeLine("502 5.5.2 Command not implemented");
+   }
+}
+
+static void
+pop3Session(long long sock, std::string peer)
+{
+   NetConn c;
+   c.attach(sock, 600);
+   c.setPeer(peer);
+   std::string l, user, authed;
+   std::vector<BbsMail> box;
+   std::vector<bool> del;
+   c.writeLine("+OK PB-X pbxmail POP3 ready");
+   auto sizeOf = [&](size_t i) { return mail_to_rfc(box[i], mail_address_of(authed)).size(); };
+   while(c.readLine(l))
+   {
+      std::string u = lower(l.substr(0, l.find(' ')));
+      std::string arg = l.find(' ') == std::string::npos ? "" : trim(l.substr(l.find(' ') + 1));
+      if(u == "capa")
+      {
+         c.writeLine("+OK Capability list follows");
+         c.writeLine("USER"); c.writeLine("UIDL"); c.writeLine("TOP"); c.writeLine("SASL PLAIN LOGIN");
+         if(tlsReady() && !c.isTls()) c.writeLine("STLS");
+         c.writeLine(".");
+         continue;
+      }
+      if(u == "quit")
+      {
+         int n = 0;
+         for(size_t i = 0; i < box.size(); i++) if(del[i] && mail_delete(box[i].num)) n++;
+         if(n) mail_log("POP3 %s: %d message(s) removed", authed.c_str(), n);
+         c.writeLine("+OK Bye");
+         return;
+      }
+      if(authed.empty())
+      {
+         std::string who;
+         if(u == "stls" && tlsReady() && !c.isTls())
+         {
+            c.writeLine("+OK Begin TLS");
+            if(!c.startServerTls(g_mail.certFile, g_mail.keyFile)) return;
+            continue;
+         }
+         if(u == "user") { user = arg; c.writeLine("+OK"); continue; }
+         if(u == "pass")
+         {
+            who = mail_find_user(user);
+            if(who.empty() || !mail_check_password(who, arg))
+            {
+               mail_log("failed POP3 login as %s from %s", user.c_str(), peer.c_str());
+               std::this_thread::sleep_for(std::chrono::seconds(2));
+               c.writeLine("-ERR Invalid login");
+               continue;
+            }
+         }
+         else if(u == "auth")
+         {
+            who = authenticate(c, arg, false);
+            if(who.empty()) { c.writeLine("-ERR Invalid login"); continue; }
+         }
+         else { c.writeLine("-ERR Log in first"); continue; }
+         authed = who;
+         box = mail_list(authed);
+         del.assign(box.size(), false);
+         mail_log("POP3 login %s from %s (%u message(s))", authed.c_str(), peer.c_str(), unsigned(box.size()));
+         c.writeLine("+OK Logged in");
+         continue;
+      }
+      long n = atol(arg.c_str());
+      bool valid = n >= 1 && size_t(n) <= box.size() && !del[n - 1];
+      if(u == "stat")
+      {
+         size_t cnt = 0, bytes = 0;
+         for(size_t i = 0; i < box.size(); i++) if(!del[i]) { cnt++; bytes += sizeOf(i); }
+         c.writeLine("+OK " + std::to_string(cnt) + " " + std::to_string(bytes));
+      }
+      else if(u == "list" || u == "uidl")
+      {
+         auto item = [&](size_t i) { return std::to_string(i + 1) + " " +
+                     (u == "list" ? std::to_string(sizeOf(i)) : std::to_string(g_mail.mailArea) + "." + std::to_string(box[i].num)); };
+         if(!arg.empty()) { if(valid) c.writeLine("+OK " + item(n - 1)); else c.writeLine("-ERR No such message"); continue; }
+         c.writeLine("+OK");
+         for(size_t i = 0; i < box.size(); i++) if(!del[i]) c.writeLine(item(i));
+         c.writeLine(".");
+      }
+      else if(u == "retr" || u == "top")
+      {
+         if(!valid) { c.writeLine("-ERR No such message"); continue; }
+         long top = -1;
+         if(u == "top") { size_t sp = arg.find(' '); top = sp == std::string::npos ? 0 : atol(arg.c_str() + sp + 1); }
+         std::string d = mail_to_rfc(box[n - 1], mail_address_of(authed));
+         c.writeLine("+OK");
+         std::string o;
+         size_t i = 0;
+         bool body = false;
+         long bl = 0;
+         while(i < d.size())
+         {
+            size_t e = d.find("\r\n", i);
+            std::string x = d.substr(i, e == std::string::npos ? std::string::npos : e - i);
+            if(body && top >= 0 && bl++ >= top) break;
+            if(x.empty()) body = true;
+            if(!x.empty() && x[0] == '.') x = "." + x;
+            o += x + "\r\n";
+            if(e == std::string::npos) break;
+            i = e + 2;
+         }
+         o += ".\r\n";
+         c.writeAll(o);
+      }
+      else if(u == "dele")
+      {
+         if(!valid) { c.writeLine("-ERR No such message"); continue; }
+         del[n - 1] = true;
+         c.writeLine("+OK Marked");
+      }
+      else if(u == "rset") { del.assign(box.size(), false); c.writeLine("+OK"); }
+      else if(u == "noop") c.writeLine("+OK");
+      else c.writeLine("-ERR Unknown command");
+   }
+}
+
+/* listen on port (all addresses, IPv6 + IPv4, or the [Email] Listen one) */
+static std::vector<long long>
+listenOn(int port)
+{
+   std::vector<long long> socks;
+   struct addrinfo hints, *res = nullptr;
+   memset(&hints, 0, sizeof hints);
+   hints.ai_family = AF_UNSPEC;
+   hints.ai_socktype = SOCK_STREAM;
+   hints.ai_flags = AI_PASSIVE;
+   char ps[16];
+   snprintf(ps, sizeof ps, "%d", port);
+   if(getaddrinfo(g_mail.listen.empty() ? NULL : g_mail.listen.c_str(), ps, &hints, &res) != 0) return socks;
+   for(struct addrinfo *a = res; a; a = a->ai_next)
+   {
+      long long s = (long long)socket(a->ai_family, a->ai_socktype, a->ai_protocol);
+      if(s < 0) continue;
+      int one = 1;
+      setsockopt((int)s, SOL_SOCKET, SO_REUSEADDR, (const char *)&one, sizeof one);
+#ifdef IPV6_V6ONLY
+      if(a->ai_family == AF_INET6) setsockopt((int)s, IPPROTO_IPV6, IPV6_V6ONLY, (const char *)&one, sizeof one);
+#endif
+      if(bind((int)s, a->ai_addr, (socklen_t)a->ai_addrlen) != 0 || ::listen((int)s, 16) != 0) { CLOSESOCK((int)s); continue; }
+      socks.push_back(s);
+   }
+   freeaddrinfo(res);
+   return socks;
+}
+
+static std::string
+peerOf(struct sockaddr_storage& sa)
+{
+   char h[64] = "?";
+   if(sa.ss_family == AF_INET) inet_ntop(AF_INET, &((struct sockaddr_in *)&sa)->sin_addr, h, sizeof h);
+   else if(sa.ss_family == AF_INET6) inet_ntop(AF_INET6, &((struct sockaddr_in6 *)&sa)->sin6_addr, h, sizeof h);
+   return h;
+}
+
+/* run the servers until g_mailStop; tick() is called about every second */
+bool
+mail_serve(const std::function<void()>& tick)
+{
+   netconn_startup();
+   struct L { long long s; bool smtp; };
+   std::vector<L> ls;
+   if(g_mail.smtpPort > 0)
+   {
+      for(long long s : listenOn(g_mail.smtpPort)) ls.push_back({ s, true });
+      mail_log("SMTP server on port %d%s", g_mail.smtpPort, tlsReady() ? " (STARTTLS)" : "");
+   }
+   if(g_mail.pop3Port > 0)
+   {
+      for(long long s : listenOn(g_mail.pop3Port)) ls.push_back({ s, false });
+      mail_log("POP3 server on port %d%s", g_mail.pop3Port, tlsReady() ? " (STLS)" : "");
+   }
+   if(ls.empty() && (g_mail.smtpPort > 0 || g_mail.pop3Port > 0)) { mail_log("!can't listen on the mail ports"); return false; }
+   while(!g_mailStop)
+   {
+      fd_set rs;
+      FD_ZERO(&rs);
+      long long mx = 0;
+      for(auto& x : ls) { FD_SET((unsigned)x.s, &rs); if(x.s > mx) mx = x.s; }
+      struct timeval tv = { 1, 0 };
+      int r = ls.empty() ? 0 : select(int(mx + 1), &rs, NULL, NULL, &tv);
+      if(ls.empty()) std::this_thread::sleep_for(std::chrono::seconds(1));
+      if(r > 0)
+         for(auto& x : ls)
+         {
+            if(!FD_ISSET((unsigned)x.s, &rs)) continue;
+            struct sockaddr_storage sa;
+            socklen_t sl = sizeof sa;
+            long long c = (long long)accept((int)x.s, (struct sockaddr *)&sa, &sl);
+            if(c < 0) continue;
+            std::string peer = peerOf(sa);
+            if(x.smtp) std::thread(smtpSession, c, peer).detach();
+            else std::thread(pop3Session, c, peer).detach();
+         }
+      tick();
+   }
+   for(auto& x : ls) CLOSESOCK((int)x.s);
+   return true;
+}

@@ -1,0 +1,84 @@
+/*
+ * mailcore.hpp - PB-X email: settings, BBS users as mailboxes, the email
+ * message area, Internet message <-> BBS message, the SMTP client (relay)
+ *
+ * RFC 5321 (SMTP), RFC 5322 (message format), RFC 2045-2047 (MIME),
+ * RFC 4954 (SMTP AUTH), RFC 3207 (STARTTLS), RFC 1939 (POP3), RFC 2595 (STLS).
+ */
+#pragma once
+#include <functional>
+#include <map>
+#include <mutex>
+#include <string>
+#include <vector>
+#include "pbx_settings.hpp"
+
+struct MailCfg
+{
+   std::string domain;                  // user.name@<domain>
+   int         mailArea = 0;            // PB-X message area that holds email
+   int         minLevel = 0;            // users below this level have no address
+   int         smtpPort = 0, pop3Port = 0;
+   std::string listen;                  // address to listen on (empty = all)
+   std::string certFile, keyFile;       // STARTTLS / STLS when both are set
+   long        maxSizeKB = 10240;
+   bool        pop3Delete = true;       // DELE really deletes (else: marked received)
+   /* the relay (smarthost) for mail to the Internet */
+   std::string relayHost;
+   int         relayPort = 587;
+   std::string relayTls = "StartTLS";   // StartTLS / TLS / No
+   std::string relayUser, relayPass;
+   int         retryMinutes = 15, giveUpHours = 72;
+   /* fetching from a mailbox at the web host (IMAP) - Email 2 */
+   std::string imapHost, imapUser, imapPass, imapFolder = "INBOX", imapDone = "BBS-Delivered", imapRejected = "BBS-Rejected";
+   int         imapPort = 993, imapPoll = 120;
+   bool        imapTls = true;
+   std::string attachDir;               // received attachments (host path)
+   int         attachKeepDays = 30;
+   std::string forwardFile;             // FORWARD.TXT: <user name> = <address>
+   std::string workDir;                 // DATA\MAIL (host)
+   std::string logFile;
+   bool        load(const PbxSettings& st, const std::string& dataDir, std::string& err);
+};
+
+extern MailCfg g_mail;
+extern std::mutex g_pbLock;              // the PB-X message base code is not thread safe
+void mail_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+
+/* ---- users ---------------------------------------------------------- */
+std::string mail_local_part(const std::string& name);         // "Captain Obvious" -> "captain.obvious"
+/* the BBS user an address or name stands for (exact name, alias or local part); "" if none */
+std::string mail_find_user(const std::string& who);
+bool        mail_check_password(const std::string& user, const std::string& pw);
+std::string mail_address_of(const std::string& userName);     // "captain.obvious@domain"
+
+/* ---- the message area ----------------------------------------------- */
+struct BbsMail
+{
+   long num = 0;
+   std::string from, to, subj;          // CP437, as the BBS keeps them
+   time_t when = 0;
+   uint32_t attr = 0;
+   long prev = 0;
+   std::vector<std::string> kludges;    // "REPLYADDR: x" ...
+   std::vector<std::string> text;       // CP437 lines
+   std::string kludge(const char *name) const;
+};
+
+/* a received Internet message into the mail area for user (lines as received) */
+bool mail_deliver(const std::vector<std::string>& rfc, const std::string& user, std::string& err);
+/* a message written by user (authenticated SMTP) to an Internet address: queued in the area */
+bool mail_queue_outgoing(const std::vector<std::string>& rfc, const std::string& user, const std::string& to, std::string& err);
+/* the messages in the mail area for user (POP3) */
+std::vector<BbsMail> mail_list(const std::string& user);
+bool mail_read(long num, BbsMail& m);
+bool mail_delete(long num);
+/* RFC 5322 form of a BBS message, CRLF lines, no final dot */
+std::string mail_to_rfc(const BbsMail& m, const std::string& toAddr);
+
+/* ---- sending -------------------------------------------------------- */
+/* send through the relay; false + err (permanent: a 5xx answer) */
+bool smtp_send(const std::string& from, const std::vector<std::string>& to, const std::string& data,
+               std::string& err, bool& permanent);
+/* every unsent message written on the BBS to an Internet address: send it */
+int  mail_send_queue();

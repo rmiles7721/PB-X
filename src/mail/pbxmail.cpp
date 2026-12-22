@@ -1,0 +1,130 @@
+/*
+ * pbxmail.cpp - PB-X's mail server (as Synchronet's mail server does it):
+ * every BBS user (level MinLevel and up) is <name>@<Domain>; mail for them
+ * goes into the email message area; they read it on the BBS or with a mail
+ * program (POP3); mail written on the BBS to Internet addresses goes out
+ * through the relay.
+ *
+ *   pbxmail [-D<dir>] server     SMTP + POP3, the send queue (run from pbxd [Services])
+ *   pbxmail [-D<dir>] send       send the queue once
+ *   pbxmail [-D<dir>] users      list the users' addresses
+ *
+ * Settings: PBX.INI [Email]; see docs/EMAIL.md.  GPLv3, part of PB-X.
+ */
+#include <atomic>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <csignal>
+#include <ctime>
+#include <string>
+#include <unistd.h>
+#include "mailcore.hpp"
+#include "proboard.hpp"
+#include "session.hpp"
+#include "pbx_platform.h"
+
+extern std::atomic<bool> g_mailStop;
+extern std::atomic<bool> g_kickQueue;
+bool mail_serve(const std::function<void()>& tick);
+int  mail_fetch();                        /* imap.cpp */
+void mail_purge_attachments();            /* imap.cpp */
+
+#ifdef _WIN32
+static const char SEP = '\\';
+#else
+static const char SEP = '/';
+#endif
+
+class QuietConsole : public PbxConsole
+{
+public:
+   void out(const std::string&) override {}
+   void log(int, const char *) override {}
+};
+
+static void
+onSignal(int)
+{
+   g_mailStop = true;
+}
+
+int
+main(int argc, char **argv)
+{
+   std::string sysDir, sysDos, command;
+   for(int i = 1; i < argc; i++)
+   {
+      std::string a = argv[i];
+      if(a.size() > 2 && (a[0] == '-' || a[0] == '/') && toupper((unsigned char)a[1]) == 'D') sysDir = a.substr(2);
+      else if(a.size() > 2 && a[0] == '-' && a[1] == 'S') sysDos = a.substr(2);
+      else if(a == "-h" || a == "-?" || a == "/?")
+      {
+         printf("pbxmail - PB-X mail server\nusage: pbxmail [-D<dir>] server | send | fetch | users\n"
+                "settings: PBX.INI [Email]; see docs/EMAIL.md\n");
+         return 0;
+      }
+      else if(command.empty()) command = a;
+   }
+   if(command.empty()) command = "server";
+   if(sysDir.empty()) { char cwd[1024]; if(getcwd(cwd, sizeof cwd)) sysDir = cwd; }
+   if(!sysDir.empty() && sysDir.back() != '/' && sysDir.back() != '\\') sysDir += SEP;
+   if(chdir(sysDir.c_str()) != 0) { fprintf(stderr, "pbxmail: can't change to %s\n", sysDir.c_str()); return 2; }
+#ifdef _WIN32
+   if(sysDos.empty()) sysDos = sysDir;
+#else
+   if(sysDos.empty()) { sysDos = "C:\\PB\\"; pbx_map_dir("C:\\PB", sysDir.c_str()); }
+#endif
+   if(sysDos.back() != '\\') sysDos += '\\';
+   pbx_set_data_dir(sysDos.c_str());
+   PbxSettings st;
+   st.load(sysDos.c_str());
+   std::string data = pbx_data_dir() ? pbx_data_dir() : sysDir;
+   if(data.back() != '/' && data.back() != '\\') data += SEP;
+   std::string err;
+   if(!g_mail.load(st, data, err)) { fprintf(stderr, "pbxmail: %s\n", err.c_str()); return 2; }
+
+   static QuietConsole console;
+   pbx_session_console = &console;
+   strcpy(syspath, sysDos.c_str());
+   readconfig();
+   pbx_session_start(sysDos.c_str());
+   User::setDir(syspath);
+
+   if(command == "users")
+   {
+      long n = User::numUsers();
+      User u;
+      for(long r = 0; r < n; r++)
+      {
+         if(!u.read(r) || (u.uFlags & UFLAG_DELETED) || !u.name[0]) continue;
+         printf("%-36s %s%s\n", u.name, mail_address_of(u.name).c_str(), u.level < g_mail.minLevel ? "  (level too low: no mail)" : "");
+      }
+      return 0;
+   }
+   if(command == "send") { int n = mail_send_queue(); mail_log("%d message(s) sent", n); return 0; }
+   if(command == "fetch") { int n = mail_fetch(); mail_log("%d message(s) fetched", n); return n < 0 ? 1 : 0; }
+   if(command != "server") { fprintf(stderr, "pbxmail: unknown command %s\n", command.c_str()); return 2; }
+
+   signal(SIGINT, onSignal);
+   signal(SIGTERM, onSignal);
+   std::string stop = g_mail.workDir + SEP + "PBXMAIL.STOP";
+   remove(stop.c_str());
+   mail_log("PB-X pbxmail: %s, mail area %d", g_mail.domain.c_str(), g_mail.mailArea);
+   time_t lastQueue = 0, lastFetch = 0, lastPurge = 0;
+   bool ok = mail_serve([&]
+   {
+      time_t now = time(NULL);
+      if(g_kickQueue || now - lastQueue >= g_mail.retryMinutes * 60L || lastQueue == 0)
+      {
+         g_kickQueue = false;
+         lastQueue = now;
+         mail_send_queue();
+      }
+      if(!g_mail.imapHost.empty() && now - lastFetch >= g_mail.imapPoll) { lastFetch = now; mail_fetch(); }
+      if(now - lastPurge >= 3600) { lastPurge = now; mail_purge_attachments(); }
+      if(access(stop.c_str(), 0) == 0) { remove(stop.c_str()); g_mailStop = true; }
+   });
+   mail_log("pbxmail stopped");
+   return ok ? 0 : 1;
+}

@@ -26,6 +26,7 @@
 #include "mbedtls/ctr_drbg.h"
 #include "mbedtls/error.h"
 #include "mbedtls/x509_crt.h"
+#include "mbedtls/pk.h"
 #include "psa/crypto.h"
 
 void
@@ -44,6 +45,7 @@ struct NetConn::Tls
    mbedtls_entropy_context  entropy;
    mbedtls_ctr_drbg_context drbg;
    mbedtls_x509_crt         ca;
+   mbedtls_pk_context       key;
    Tls()
    {
       mbedtls_ssl_init(&ssl);
@@ -51,6 +53,7 @@ struct NetConn::Tls
       mbedtls_entropy_init(&entropy);
       mbedtls_ctr_drbg_init(&drbg);
       mbedtls_x509_crt_init(&ca);
+      mbedtls_pk_init(&key);
    }
    ~Tls()
    {
@@ -59,6 +62,7 @@ struct NetConn::Tls
       mbedtls_ctr_drbg_free(&drbg);
       mbedtls_entropy_free(&entropy);
       mbedtls_x509_crt_free(&ca);
+      mbedtls_pk_free(&key);
    }
 };
 
@@ -145,7 +149,60 @@ NetConn::open(const std::string& host, int port, bool wantTls, int timeoutSec,
 
    useTls = wantTls;
    if(!useTls) return true;
+   return startTls(host, verify, caFile);
+}
 
+void
+NetConn::attach(long long s, int timeoutSec)
+{
+   close();
+   netconn_startup();
+   sock = s;
+   timeout = timeoutSec > 0 ? timeoutSec : 60;
+   err.clear();
+}
+
+bool
+NetConn::startServerTls(const std::string& certFile, const std::string& keyFile)
+{
+   psa_crypto_init();
+   tls = new Tls;
+   const char *pers = "pbxmail";
+   int r;
+   if((r = mbedtls_ctr_drbg_seed(&tls->drbg, mbedtls_entropy_func, &tls->entropy,
+                                 (const unsigned char *)pers, strlen(pers))) != 0 ||
+      (r = mbedtls_x509_crt_parse_file(&tls->ca, certFile.c_str())) != 0 ||
+      (r = mbedtls_pk_parse_keyfile(&tls->key, keyFile.c_str(), NULL, mbedtls_ctr_drbg_random, &tls->drbg)) != 0 ||
+      (r = mbedtls_ssl_config_defaults(&tls->conf, MBEDTLS_SSL_IS_SERVER, MBEDTLS_SSL_TRANSPORT_STREAM,
+                                       MBEDTLS_SSL_PRESET_DEFAULT)) != 0)
+   {
+      err = "TLS setup: " + tlsError(r);
+      delete tls; tls = nullptr;
+      return false;
+   }
+   mbedtls_ssl_conf_rng(&tls->conf, mbedtls_ctr_drbg_random, &tls->drbg);
+   if((r = mbedtls_ssl_conf_own_cert(&tls->conf, &tls->ca, &tls->key)) != 0 ||
+      (r = mbedtls_ssl_setup(&tls->ssl, &tls->conf)) != 0)
+   {
+      err = "TLS setup: " + tlsError(r);
+      delete tls; tls = nullptr;
+      return false;
+   }
+   mbedtls_ssl_set_bio(&tls->ssl, this, netconn_send_cb, NULL, netconn_recv_cb);
+   while((r = mbedtls_ssl_handshake(&tls->ssl)) != 0)
+   {
+      if(r == MBEDTLS_ERR_SSL_WANT_READ || r == MBEDTLS_ERR_SSL_WANT_WRITE) continue;
+      err = "TLS handshake: " + tlsError(r);
+      delete tls; tls = nullptr;
+      return false;
+   }
+   buf.clear(); bufPos = 0;
+   return true;
+}
+
+bool
+NetConn::startTls(const std::string& host, bool verify, const std::string& caFile)
+{
    psa_crypto_init();
    tls = new Tls;
    const char *pers = "pbxnews";
@@ -182,6 +239,7 @@ NetConn::open(const std::string& host, int port, bool wantTls, int timeoutSec,
       close();
       return false;
    }
+   buf.clear(); bufPos = 0;
    return true;
 }
 

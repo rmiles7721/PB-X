@@ -18,6 +18,15 @@ public:
    bool open(const std::string& host, int port, bool tls, int timeoutSec,
              bool verify = false, const std::string& caFile = "");
    void close();
+   /* PB-X mail: TLS on an open connection (STARTTLS / STLS);
+      client side: as open()'s; server side: our certificate and key (PEM) */
+   bool startTls(const std::string& host, bool verify = false, const std::string& caFile = "");
+   bool startServerTls(const std::string& certFile, const std::string& keyFile);
+   /* take over an accepted socket (server side) */
+   void attach(long long s, int timeoutSec);
+   bool isTls() const { return tls != nullptr; }
+   const std::string& peer() const { return peerAddr; }
+   void setPeer(const std::string& p) { peerAddr = p; }
    bool isOpen() const { return sock >= 0; }
 
    bool writeAll(const std::string& s);
@@ -32,6 +41,7 @@ private:
    int         timeout;
    bool        useTls;
    std::string err;
+   std::string peerAddr;
    std::string buf;
    size_t      bufPos;
    struct Tls;

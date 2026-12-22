@@ -117,3 +117,10 @@ if(NOT WIN32 AND PBX_HUSKY_BIN)
            COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/ftn/run_hpt_test.sh
                    $<TARGET_FILE:pbxtoss> $<TARGET_FILE:smoke_news> ${PBX_HUSKY_BIN} ${PBX_TEST_DIR}/hpt)
 endif()
+
+# pbxmail (SMTP, POP3, relay) against a mock relay
+if(NOT WIN32)
+  add_test(NAME smoke_pbxmail
+           COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/mail/run_mail_test.sh
+                   $<TARGET_FILE:pbxmail> $<TARGET_FILE:smoke_news> ${PBX_TEST_DIR}/mail)
+endif()
