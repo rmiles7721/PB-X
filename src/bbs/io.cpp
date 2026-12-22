@@ -10,6 +10,14 @@
 #include "desqview.hpp"
 #include "proboard.hpp"
 #include "pbx_lang.hpp"
+#include "session.hpp"
+#include "pbx_platform.h"
+
+// PB-X: display speed (|DI##): characters per second, 0 = full speed
+static long baud_cps   = 0;
+static unsigned long baud_sent = 0;
+static uint32_t baud_start = 0;
+
 #include "fossil.hpp"
 
 static String align_string(char *s , int width , int alignment);
@@ -468,7 +476,27 @@ static char *on_string = "ON " , *off_string = "OFF";
 int fieldwidth;
 byte avt_compr_char = '\0';
 
-File f(fn,fmode_read,1024);
+// PB-X: per-size screens - NAME.C40.ANS for a caller narrower than 80
+//       columns, NAME.C132.ANS for 132 or more (Mystic's name.c40.ans);
+//       otherwise (or if there is none) NAME.ANS as before
+File f;
+{
+   int cols = pbx_session_console ? pbx_session_console->termCols() : 80;
+   const char *size = cols < 80 ? "C40" : cols >= 132 ? "C132" : NULL;
+   const char *dot = strrchr(fn, '.');
+   const char *sep = strrchr(fn, '\\');
+   if(size && dot && (!sep || dot > sep))
+   {
+      std::string sized = std::string(fn, dot - fn) + "." + size + dot;
+      if(!f.open(sized.c_str(), fmode_read, 1024))
+      {
+         std::string alt = sized;
+         if(pbx_lang_fallback(alt, pbx_text_dirs)) f.open(alt.c_str(), fmode_read, 1024);
+      }
+   }
+}
+if(!f.opened()) f.open(fn,fmode_read,1024);
+baud_cps = 0;                                          // PB-X: each file starts at full speed
 if(!f.opened())
 {
    std::string alt = fn;                       // PB-X: language fallback
@@ -512,6 +540,36 @@ for(;;)
    int x=f.readByte();
    if(x<0) break;
    if(x==0x1A && eof_at_ctrlz && !avt_compr && !fflag && !kflag) break;   // PB-X
+
+   // PB-X: |DI## (Mystic's display speed code) - the rest of the file goes
+   //       out at that baud rate, so animations and typed text can be seen
+   if(x=='|' && !avt_compr && !fflag && !kflag)
+   {
+      long here = f.pos();
+      int a = f.readByte(), b = f.readByte(), d1 = f.readByte(), d2 = f.readByte();
+      if(a=='D' && b=='I' && d1>='0' && d1<='9' && d2>='0' && d2<='9')
+      {
+         static const long rates[] = { 300, 1200, 2400, 4800, 9600, 19200, 28800, 38400, 57600, 115200 };
+         int n = (d1 - '0') * 10 + (d2 - '0');
+         flush();
+         baud_cps    = n ? rates[n / 10] / 10 : 0;     // characters per second
+         baud_sent   = 0;
+         baud_start  = pbx_ticks();
+         continue;
+      }
+      f.seek(here);
+   }
+
+   if(baud_cps)                                         // PB-X: baud emulation
+   {
+      long due = long(baud_sent++) * 1000L / baud_cps;   // ms since the code
+      long now = long(pbx_ticks() - baud_start);
+      if(due > now + 15)
+      {
+         flush();
+         pbx_delay(unsigned(due - now));
+      }
+   }
 
    byte input=(byte)x;
 

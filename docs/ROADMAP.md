@@ -39,7 +39,7 @@ Code can only be copied where the licences fit PB-X's own (see
 | | Configurable login theme picker | the theme list at login comes from configuration (which languages, order, names), not hard-coded in _LOGIN.PEX |
 | [3] | All date bugs | **done** - see [DATES.md](DATES.md) (JAM dates, YYYY format, import/2.30 damage, tools/pbxdatefix.py) |
 | [13] [16] | Upgrade from ProBoard 2.22 / 2.30 | 2.22/2.30 data is read natively.  2.16 import dropped (sysop's decision: anyone still on ProBoard runs 2.30) |
-| | Data subdirectory | CONFIG.PRO, *.PB, *.PRO, user files etc. in `<PB>\DATA\` like Mystic's DATA, not all in the ProBoard folder; old layout still read |
+| | Data subdirectory | **done** - CONFIG.PRO, *.PB, *.PRO, user files etc. in `<PB>\DATA\` like Mystic's DATA, not all in the ProBoard folder; old layout still read |
 | | Mystic file bases imported | **done** - tools/mystic2pbx/fbases2pbx.py (1,291 areas, 443,868 files); PB-X file lists take long file names ("quoted") |
 | [15] | All drop files | DOOR32.SYS, DOORDROP.INI, DOOR.SYS, DORINFOx.DEF, CHAIN.TXT, CALLINFO.BBS, PCBOARD.SYS (+USERS.SYS), SFDOORS.DAT, TRIBBS.SYS, GTUSER.BBS |
 
@@ -47,9 +47,9 @@ Code can only be copied where the licences fit PB-X's own (see
 
 | | Item | Notes |
 |-|------|-------|
-| [4] | Every prompt and screen sysop-editable, ANSI or RIP, per terminal size | ProBoard already looks for `NAME.ANS/.AVT/.RIP/.ASC`; add size variants (e.g. `MSGREADPMT.80x25.ANS`, `.132x50`) and screens for prompts |
+| [4] | Every prompt and screen sysop-editable, ANSI or RIP, per terminal size | ProBoard already looks for `NAME.ANS/.AVT/.RIP/.ASC`.  **Size variants done**: `NAME.C40.ANS` for callers under 80 columns, `NAME.C132.ANS` for 132+ (same names as Mystic), falling back to `NAME.ANS`; they follow the language fallback too.  Still to do: screens for prompts |
 | [11] | Mystic, Renegade pipe/RG, RemoteAccess codes | in the display code alongside ProBoard's own |
-| | Display speed code | a code in an ANS/ASC file (like Mystic's `|DI##`) that sends the rest of the file at a set baud rate, so animations and "typing" screens don't flash by |
+| | Display speed code | **done** - `|DI##` works as in Mystic (00 = full speed, 01-09 = 300 baud ... 90-99 = 115200); the Mystic converter keeps it.  A in an ANS/ASC file (like Mystic's `|DI##`) that sends the rest of the file at a set baud rate, so animations and "typing" screens don't flash by |
 | [17] [38] | UTF-8, PETSCII, ASCII, ANSI, Avatar, RIP, any terminal size on the fly | CP437 to UTF-8 translation, size detection (ANSI cursor report / NAWS) |
 | [35] [36] [37] | ANSI music, Sixel, TAPS+, RIP, DDO/FX | |
 | [39] [47] | Text/ANSI viewer, full ANSI message editor with TheDraw fonts | could be add-ons [40] |

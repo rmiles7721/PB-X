@@ -146,6 +146,8 @@ def convert(text, mode, cfg, warn, include=None):
             elif code == 'PA':                     # visible pause prompt (theme's), then ^A = wait for Enter
                 v = cfg.get('pause_asc' if mode == 'asc' else 'pause', '') + '\x01'
             out.append(v); pad = None; continue
+        if code == 'DI' and mode != 'prompt' and re.match(r'\d\d', text[i:i+2]):
+            out.append('|DI' + text[i:i+2]); i += 2; pad = None; continue   # PB-X shows files at that speed
         if code in DROP_ARG2:
             i += 2 if re.match(r'\d\d', text[i:i+2]) else 0; continue
         if code == 'BN': out.append(_pad(cfg['bbs_name'], pad)); pad = None; continue
