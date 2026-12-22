@@ -23,6 +23,7 @@ PBX.INI `[Access]` (pbxcfg Shift-F7):
 |-----|-|
 | `CountryBlock`   | `Yes` (default when IPLOCATION.BIN is there) or `No` |
 | `AllowCountries` | e.g. `US CA GB`: only callers from these countries get in.  Empty = all countries not marked `B` |
+| `FloodCalls`, `FloodSeconds` | ban an address that calls more than FloodCalls times in FloodSeconds seconds: it is added to DENYLIST.TXT with a dated comment.  FloodCalls = 0 (the default) turns this off; the allow list is never banned |
 | `BlockedMessage` | a line sent to a blocked caller before hanging up (empty = hang up silently) |
 
 The order is: allow list (let in), deny list (block), then countries.  An

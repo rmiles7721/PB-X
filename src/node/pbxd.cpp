@@ -31,6 +31,7 @@
 #include "connection.h"
 #include "pbx_settings.hpp"
 #include "pbx_access.hpp"
+#include <map>
 #include "pbx_platform.h"
 #include <tswin.hpp>
 
@@ -536,6 +537,40 @@ answer(Service& svc)
          closeSocket(s);
          logLine("%s: %s blocked (%s)", svc.name.c_str(), h.c_str(), why.c_str());
          return;
+      }
+
+      /* PB-X: flood ban - more than FloodCalls calls from one address in
+         FloodSeconds seconds puts it in DENYLIST.TXT (off when 0) */
+      int floodCalls = atoi(st.get("Access", "FloodCalls", "0").c_str());
+      int floodSecs  = atoi(st.get("Access", "FloodSeconds", "60").c_str());
+      if(floodCalls > 0 && why != "allow list")
+      {
+         static std::map<std::string, std::deque<time_t>> recent;
+         time_t now = time(nullptr);
+         std::deque<time_t>& q = recent[h];
+         q.push_back(now);
+         while(!q.empty() && now - q.front() > floodSecs) q.pop_front();
+         if((int)q.size() > floodCalls)
+         {
+            std::string list = (dd ? std::string(dd) : sysDir) + "DENYLIST.TXT";
+            FILE *f = fopen(list.c_str(), "at");
+            if(f)
+            {
+               char stamp[32];
+               strftime(stamp, sizeof stamp, "%Y-%m-%d %H:%M", localtime(&now));
+               fprintf(f, "%s ; PB-X flood ban %s (%d calls in %d s)\n", h.c_str(), stamp, (int)q.size(), floodSecs);
+               fclose(f);
+            }
+            recent.erase(h);
+            if(!acc.blockedMessage.empty())
+            {
+               std::string m = "\r\n" + acc.blockedMessage + "\r\n";
+               send((int)s, m.c_str(), (int)m.size(), 0);
+            }
+            closeSocket(s);
+            logLine("%s: %s banned (too many calls) and added to DENYLIST.TXT", svc.name.c_str(), h.c_str());
+            return;
+         }
       }
       if(!cc.empty()) h += " (" + cc + ")";
    }

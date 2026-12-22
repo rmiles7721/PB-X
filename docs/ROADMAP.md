@@ -72,7 +72,7 @@ Code can only be copied where the licences fit PB-X's own (see
 | [9] | SSH, rlogin, telnet over TLS, WebSockets | |
 | [14] [20] | Web server: pages, web terminal login (like ssweb), fTelnet proxy, HTTPS temporary download URLs, file browsing | |
 | [46] | PBKDF2 passwords, 2FA (one-time passwords / email), structured logging | password change needs a migration path for 2.x users |
-| | IP and country allow/deny lists | **done** for the telnet server - Mystic's ALLOWLIST/DENYLIST/IPLOCATION files, CIDR ranges, block or allow-only countries; see [ACCESS.md](ACCESS.md).  Automatic banning (flood/failed logins) still to do |
+| | IP and country allow/deny lists | **done** for the telnet server - Mystic's ALLOWLIST/DENYLIST/IPLOCATION files, CIDR ranges, block or allow-only countries; see [ACCESS.md](ACCESS.md).  Flood banning done (FloodCalls/FloodSeconds); banning after failed logins still to do |
 | [48] | Docker | |
 
 ## Phase 4 - add-ons and scripting

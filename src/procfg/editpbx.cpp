@@ -3,6 +3,8 @@
  * and the login theme picker
  */
 #include <string.h>
+#include <stdlib.h>
+#include <string>
 #include <stdio.h>
 #include <tswin.hpp>
 #include "procfg.hpp"
@@ -29,6 +31,7 @@ edit_pbx_settings()
    bool    cblock;
    char    only[60];
    char    bmsg[80];
+   int16_t fcalls, fsecs;
 
    themes[0] = 0;
    for(size_t i = 0; i < s.themes.size(); i++)
@@ -44,6 +47,8 @@ edit_pbx_settings()
    }
    snprintf(only, sizeof only, "%s", s.get("Access", "AllowCountries").c_str());
    snprintf(bmsg, sizeof bmsg, "%s", s.get("Access", "BlockedMessage").c_str());
+   fcalls = int16_t(atoi(s.get("Access", "FloodCalls", "0").c_str()));
+   fsecs  = int16_t(atoi(s.get("Access", "FloodSeconds", "60").c_str()));
 
    Field frm[]=
    {
@@ -61,10 +66,12 @@ edit_pbx_settings()
       { FRM_YESNO  , &cblock , 0,0 , 0 , 3  , 3  , 26,16 },
       { FRM_STRING , only    , 0,0 , 0 , 59 , 40 , 26,17 },
       { FRM_STRING , bmsg    , 0,0 , 0 , 79 , 40 , 26,18 },
+      { FRM_INT    , &fcalls , 0,0 , 0 , 3  , 3  , 26,19 },
+      { FRM_INT    , &fsecs  , 0,0 , 0 , 5  , 5  , 40,19 },
    };
 
    FormWindow w( 5, 2, 72, 22, 0x3F, SHADOW | BRACKETS | CENTERED_X, CHISEL_BORDER, 0x3B, NULL, 0x31 );
-   w.define( frm, 14, 0x3E, 0x4E );
+   w.define( frm, 16, 0x3E, 0x4E );
    w.open();
    w.attrib( 0x3F );
    w.title( "PB-X Settings (PBX.INI)", 0x3E );
@@ -85,7 +92,8 @@ edit_pbx_settings()
         "\n"
         "   Country blocking   :\n"
         "   Only countries     :\n"
-        "   Blocked message    :\n";
+        "   Blocked message    :\n"
+        "   Ban after (0 = off):      calls in       seconds";
 
    tsw_showfooter("Themes: NAME.PBL names (empty = all).  Countries: 2-letter codes, empty = all", BAR_NORM, BAR_HIGH);
    tsw_cursoron();
@@ -104,6 +112,8 @@ edit_pbx_settings()
    s.set("Access", "CountryBlock", cblock ? "Yes" : "No");
    s.set("Access", "AllowCountries", only);
    s.set("Access", "BlockedMessage", bmsg);
+   s.set("Access", "FloodCalls", std::to_string(fcalls < 0 ? 0 : fcalls));
+   s.set("Access", "FloodSeconds", std::to_string(fsecs < 1 ? 60 : fsecs));
    if(!s.save())
    {
       // nothing else to do: the window shows the old values next time
