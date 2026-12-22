@@ -80,7 +80,7 @@ Code can only be copied where the licences fit PB-X's own (see
 
 | | Item | Notes |
 |-|------|-------|
-| [22] | DLL or PEX for new add-ons | see "Add-on formats" below |
+| [22] | DLL or PEX for new add-ons | see "Add-on formats" below; DLL/.so loader done 22 Dec (src/addon/pbx_addon.h, docs/ADDONS.md) |
 | [8] | JavaScript and Python 3 built in | embedded engines with a BBS API |
 | [18] | Run Mystic MPL/MPY, Synchronet JS, Renegade, WWIV, PCBoard PPE, MajorBBS modules, node.js/Python doors | each is its own compatibility layer; ANetBBS's Synchronet shim and bundled Mystic runtime show one way.  Do the most-used first (Synchronet JS, Mystic MPY/MPL) |
 | [41] | Install add-ons from GitHub (and custom repositories) from PROCFG | |
@@ -107,7 +107,7 @@ testing) is in [FTN.md](FTN.md).
 |-|------|-------|
 | [27] [28] [29] | MRC: one BBS-wide hub connection, web chat at /mrc/, terminal chat with status bar, slash commands, tab completion, colours, mentions, word wrap | |
 | [30] | Live "X logged in/out" alerts on every node, terminal and web | |
-| [19] | Telegram relay | |
+| [19] | Telegram relay | done 22 Dec as the TGRELAY add-on (docs/ADDONS.md): relay into tgchat's chat log + logon/logoff posts |
 | [26] | MQTT in and out | |
 | [54]-[57] | RSS reader: web /rss/, terminal, shared poller, per-user unread, X-News seeded | |
 | [31] | Watch It Live public page (off by default) | |

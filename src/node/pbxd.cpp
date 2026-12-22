@@ -33,6 +33,8 @@
 #include "pbx_access.hpp"
 #include <map>
 #include "pbx_platform.h"
+#include "pbx_addons.hpp"
+#include <mutex>
 #include <tswin.hpp>
 
 #ifdef _WIN32
@@ -670,6 +672,74 @@ startServices(const PbxSettings& st)
    atexit(stopServices);
 }
 
+/* PB-X: add-ons (PBX.INI [Addons], src/addon/pbx_addon.h).  Their log
+   lines may come from their own threads, so they queue up here and the
+   main loop writes them. */
+static PbxAddons                g_addons;
+static PbxSettings              g_addonSettings;
+static std::string              g_addonDataDir;
+static std::mutex               g_addonLogMx;
+static std::vector<std::string> g_addonLog;
+
+static void PBX_ADDON_CALL
+addonLog(const char *text)
+{
+   std::lock_guard<std::mutex> lk(g_addonLogMx);
+   g_addonLog.push_back(text ? text : "");
+}
+
+static int PBX_ADDON_CALL
+addonSetting(const char *section, const char *key, char *out, int size)
+{
+   std::string none = "\x01";
+   std::string v = g_addonSettings.get(section, key, none.c_str());
+   if(v == none) { if(out && size > 0) out[0] = 0; return -1; }
+   if(out && size > 0) { strncpy(out, v.c_str(), size - 1); out[size - 1] = 0; }
+   return (int)v.size();
+}
+
+static void
+flushAddonLog()
+{
+   std::vector<std::string> v;
+   {
+      std::lock_guard<std::mutex> lk(g_addonLogMx);
+      v.swap(g_addonLog);
+   }
+   for(auto& l : v) logLine("%s", l.c_str());
+}
+
+static void
+stopAddons()
+{
+   g_addons.unloadAll();
+   flushAddonLog();
+}
+
+static void
+startAddons(const PbxSettings& st)
+{
+   g_addonSettings = st;
+   g_addonDataDir = pbx_data_dir() ? pbx_data_dir() : sysDir;
+   if(!g_addonDataDir.empty() && g_addonDataDir.back() != '\\' && g_addonDataDir.back() != '/')
+#ifdef _WIN32
+      g_addonDataDir += '\\';
+#else
+      g_addonDataDir += '/';
+#endif
+   PbxHost h {};
+   h.sys_dir  = sysDir.c_str();
+   h.data_dir = g_addonDataDir.c_str();
+   h.node     = 0;
+   h.program  = "pbxd";
+   h.log      = addonLog;
+   h.setting  = addonSetting;
+   g_addons.loadAll(g_addonSettings, h);
+   g_addons.startAll();
+   flushAddonLog();
+   atexit(stopAddons);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -780,6 +850,7 @@ main(int argc, char **argv)
               first + count - 1);
 
    startServices(settings);
+   startAddons(settings);
 
    time_t lastDraw = 0;
    for(;;)
@@ -795,6 +866,7 @@ main(int argc, char **argv)
       struct timeval tv = { 0, screen ? 250000 : 1000000 };
       int ready = select(int(maxfd + 1), &rs, NULL, NULL, &tv);
       reap();
+      flushAddonLog();
       if(ready > 0)
          for(auto& s : services)
          {

@@ -13,6 +13,8 @@
  *   [Themes]  Theme = NAME (one line per language the login picker shows,
  *             in order); Ask = Yes/No; Prompt, Header (screen name)
  *   [Access]  see pbx_access (allow/deny lists)
+ *   [Addons]  Load = NAME (ADDONS\NAME.DLL; see docs/ADDONS.md)
+ *   [Telegram] TGRELAY add-on settings
  */
 #pragma once
 #include <string>

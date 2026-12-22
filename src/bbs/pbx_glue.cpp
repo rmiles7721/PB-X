@@ -9,6 +9,7 @@
 #define Use_MsgBase
 #define Use_Handlers
 
+#include <string>
 #include <string.h>
 
 #include "proboard.hpp"
@@ -83,6 +84,18 @@ run_sdkfile(char *data)
    File f;
    if(!pbx_run_pex || !f.open(pexfullname, fmode_read))
    {
+      /* PB-X: no NAME.PEX - an add-on called NAME (ADDONS\NAME.DLL) */
+      {
+         String base = param[i];
+         char *b = (char *)base;
+         char *slash = strrchr(b, '\\'); if(slash) b = slash + 1;
+         std::string name = b;
+         size_t dot = name.find('.'); if(dot != std::string::npos) name.erase(dot);
+         std::string args;
+         for(int k = i + 1; k < npara; k++) { if(!args.empty()) args += ' '; args += (char *)param[k]; }
+         int r = pbx_addon_run(name.c_str(), args.c_str());
+         if(r >= 0) return 0;
+      }
       if(!internal) LOG("Can't read file <%s>", (char *)pexfullname);
       return -1;
    }

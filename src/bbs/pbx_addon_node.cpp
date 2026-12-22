@@ -1,0 +1,172 @@
+/*
+ * pbx_addon_node.cpp - add-ons on a node (pbx): the host functions they
+ * get (log, PBX.INI, the caller) and the node's set of loaded add-ons.
+ * See src/addon/pbx_addon.h.
+ *
+ * ProBoard ends a call by throwing (PbxExit when the caller hangs up, ...).
+ * An exception must never pass through an add-on's own code (it was built
+ * by another compiler, or at least another copy of the runtime), so the
+ * caller functions catch it, tell the add-on "caller gone" (-2) and the
+ * exception is thrown again here once the add-on's run() has returned.
+ */
+#define Use_MsgBase
+#include <string.h>
+#include <string>
+#include <chrono>
+#include <thread>
+#include <exception>
+#include <tswin.hpp>
+#include "proboard.hpp"
+#include "session.hpp"
+#include "pbx_platform.h"
+#include "pbx_settings.hpp"
+#include "pbx_addons.hpp"
+
+#ifdef _WIN32
+#  include <direct.h>
+#  define getcwd _getcwd
+#  define SEP '\\'
+#else
+#  include <unistd.h>
+#  define SEP '/'
+#endif
+
+static std::exception_ptr g_pending;      /* ProBoard's exception, held */
+static PbxSettings        g_settings;
+static std::string        g_sysDir, g_dataDir;
+
+static void PBX_ADDON_CALL
+h_log(const char *text)
+{
+   LOG((char *)"%s", text ? text : "");
+}
+
+static int PBX_ADDON_CALL
+h_setting(const char *section, const char *key, char *out, int size)
+{
+   std::string none = "\x01";
+   std::string v = g_settings.get(section, key, none.c_str());
+   if(v == none) { if(out && size > 0) out[0] = 0; return -1; }
+   if(out && size > 0) { strncpy(out, v.c_str(), size - 1); out[size - 1] = 0; }
+   return (int)v.size();
+}
+
+static void PBX_ADDON_CALL
+h_write(const char *text)
+{
+   if(g_pending || !text) return;
+   try { io << (char *)text << char(0xFF); }
+   catch(...) { g_pending = std::current_exception(); }
+}
+
+static int PBX_ADDON_CALL
+h_get_key(int wait_ms)
+{
+   if(g_pending) return -2;
+   try
+   {
+      auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(wait_ms < 0 ? 0 : wait_ms);
+      for(;;)
+      {
+         byte k = io.readkey();
+         if(k) return k;
+         if(wait_ms == 0 || (wait_ms > 0 && std::chrono::steady_clock::now() >= end)) return -1;
+         std::this_thread::sleep_for(std::chrono::milliseconds(10));
+      }
+   }
+   catch(...) { g_pending = std::current_exception(); return -2; }
+}
+
+static int PBX_ADDON_CALL
+h_get_line(char *buf, int size)
+{
+   if(!buf || size <= 0) return 0;
+   buf[0] = 0;
+   if(g_pending) return -2;
+   try
+   {
+      std::string tmp(size + 1, '\0');
+      io.read(&tmp[0], size - 1);
+      strncpy(buf, tmp.c_str(), size - 1);
+      buf[size - 1] = 0;
+      return (int)strlen(buf);
+   }
+   catch(...) { g_pending = std::current_exception(); return -2; }
+}
+
+static int PBX_ADDON_CALL
+h_user_name(char *out, int size)
+{
+   if(!out || size <= 0) return 0;
+   strncpy(out, user_recnr >= 0 ? (char *)user.name : "", size - 1);
+   out[size - 1] = 0;
+   return (int)strlen(out);
+}
+
+static int PBX_ADDON_CALL
+h_user_level(void)
+{
+   return user_recnr >= 0 ? (int)user.level : 0;
+}
+
+PbxAddons&
+pbx_node_addons()
+{
+   static PbxAddons addons;
+   static bool loaded = false;
+   if(loaded) return addons;
+   loaded = true;
+
+   char cwd[1024] = "";
+   if(!getcwd(cwd, sizeof cwd)) cwd[0] = 0;
+   g_sysDir = cwd;
+   if(!g_sysDir.empty() && g_sysDir.back() != '\\' && g_sysDir.back() != '/') g_sysDir += SEP;
+   if(!pbx_data_dir()) pbx_set_data_dir(g_sysDir.c_str());
+   g_dataDir = pbx_data_dir() ? pbx_data_dir() : g_sysDir;
+   if(!g_dataDir.empty() && g_dataDir.back() != '\\' && g_dataDir.back() != '/') g_dataDir += SEP;
+   g_settings.load(g_sysDir.c_str());
+
+   PbxHost h {};
+   h.sys_dir    = g_sysDir.c_str();
+   h.data_dir   = g_dataDir.c_str();
+   h.node       = node_number;
+   h.program    = "pbx";
+   h.log        = h_log;
+   h.setting    = h_setting;
+   h.write      = h_write;
+   h.get_key    = h_get_key;
+   h.get_line   = h_get_line;
+   h.user_name  = h_user_name;
+   h.user_level = h_user_level;
+   addons.loadAll(g_settings, h);
+   return addons;
+}
+
+/* ProBoard menu function 60 with no NAME.PEX: an add-on called NAME.
+   -1 = no such add-on */
+int
+pbx_addon_run(const char *name, const char *args)
+{
+   PbxAddons& a = pbx_node_addons();
+   if(!a.count()) return -1;
+   g_pending = nullptr;
+   int r = a.run(name, args);
+   if(g_pending) { auto e = g_pending; g_pending = nullptr; std::rethrow_exception(e); }
+   return r;
+}
+
+void
+pbx_addon_event(const char *name, const char *arg)
+{
+   PbxAddons& a = pbx_node_addons();
+   if(!a.count()) return;
+   g_pending = nullptr;
+   a.event(name, arg);
+   if(g_pending) { auto e = g_pending; g_pending = nullptr; std::rethrow_exception(e); }
+}
+
+void
+pbx_addon_shutdown()
+{
+   pbx_node_addons().unloadAll();
+}

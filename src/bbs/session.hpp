@@ -49,6 +49,11 @@ struct PbxFatal : std::runtime_error { explicit PbxFatal(const char *s) : std::r
 
 extern PbxConsole *pbx_session_console;
 
+/* PB-X add-ons on this node (pbx_addon_node.cpp, src/addon/pbx_addon.h) */
+int  pbx_addon_run(const char *name, const char *args);    /* -1: none */
+void pbx_addon_event(const char *name, const char *arg);
+void pbx_addon_shutdown();
+
 /* A buffer ProBoard hands to a PEX by address (LOGIN.CPP gives _LOGIN.PEX
    its user-name buffer).  Returns the 16-bit far pointer the PEX should
    use; the PEX host copies the buffer in before the PEX runs and back

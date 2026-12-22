@@ -411,6 +411,8 @@ node_main(int argc,char *argv[])
 
    if(login()) exit_proboard();
 
+   pbx_addon_event("logon", user.name);      // PB-X: add-ons (e.g. Telegram post)
+
    LOG(1,"Calling from %s - Level %u",user.city,user.level);
 
    {
@@ -549,6 +551,8 @@ pbx_node_main(int argc, char *argv[])
    {
       try { cleanup(); } catch(...) {}
    }
+
+   try { pbx_addon_shutdown(); } catch(...) {}      // PB-X: add-ons finish their work
 
    return level;
 }

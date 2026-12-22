@@ -45,6 +45,12 @@ cleanup()
 {
    io.hangup();
 
+   // PB-X: add-ons (e.g. Telegram logoff post)
+   if(!fatal && user_recnr >= 0)
+   {
+      try { pbx_addon_event("logoff", user.name); } catch(...) {}
+   }
+
    if(!fatal)
    {
       for( hangup_handlers.rewind() ; !hangup_handlers.eol() ; hangup_handlers++)

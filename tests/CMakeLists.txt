@@ -74,3 +74,12 @@ if(NOT WIN32)
     set_tests_properties(smoke_xfer PROPERTIES DEPENDS prepare_xfer2 TIMEOUT 60)
   endif()
 endif()
+
+# Add-ons: the loader (pbx_addon.h) and TGRELAY against a mock Telegram
+add_executable(smoke_addon smoke_addon.cpp)
+target_link_libraries(smoke_addon PRIVATE pbxaddon)
+if(NOT WIN32)
+  add_test(NAME smoke_tgrelay
+           COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/addon/run_tgrelay_test.sh
+                   $<TARGET_FILE:smoke_addon> $<TARGET_FILE:tgrelay> ${PBX_TEST_DIR}/tgrelay)
+endif()
