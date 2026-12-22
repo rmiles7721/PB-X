@@ -26,6 +26,9 @@ edit_pbx_settings()
    char    themes[80];
    char    header[9];
    char    prompt[80];
+   bool    cblock;
+   char    only[60];
+   char    bmsg[80];
 
    themes[0] = 0;
    for(size_t i = 0; i < s.themes.size(); i++)
@@ -35,6 +38,12 @@ edit_pbx_settings()
    }
    snprintf(header, sizeof header, "%s", s.themeHeader.c_str());
    snprintf(prompt, sizeof prompt, "%s", s.themePrompt.c_str());
+   {
+      std::string cb = s.get("Access", "CountryBlock");
+      cblock = cb.empty() || strchr("YyTt1", cb[0]);
+   }
+   snprintf(only, sizeof only, "%s", s.get("Access", "AllowCountries").c_str());
+   snprintf(bmsg, sizeof bmsg, "%s", s.get("Access", "BlockedMessage").c_str());
 
    Field frm[]=
    {
@@ -49,10 +58,13 @@ edit_pbx_settings()
       { FRM_STRING , themes  , 0,0 , 0 , 79 , 40 , 26,12 },
       { FRM_STRING , header  , 0,0 , 0 , 8  , 8  , 26,13 },
       { FRM_STRING , prompt  , 0,0 , 0 , 79 , 40 , 26,14 },
+      { FRM_YESNO  , &cblock , 0,0 , 0 , 3  , 3  , 26,16 },
+      { FRM_STRING , only    , 0,0 , 0 , 59 , 40 , 26,17 },
+      { FRM_STRING , bmsg    , 0,0 , 0 , 79 , 40 , 26,18 },
    };
 
-   FormWindow w( 5, 5, 72, 21, 0x3F, SHADOW | BRACKETS | CENTERED_X, CHISEL_BORDER, 0x3B, NULL, 0x31 );
-   w.define( frm, 11, 0x3E, 0x4E );
+   FormWindow w( 5, 2, 72, 22, 0x3F, SHADOW | BRACKETS | CENTERED_X, CHISEL_BORDER, 0x3B, NULL, 0x31 );
+   w.define( frm, 14, 0x3E, 0x4E );
    w.open();
    w.attrib( 0x3F );
    w.title( "PB-X Settings (PBX.INI)", 0x3E );
@@ -69,9 +81,13 @@ edit_pbx_settings()
         "   Pick theme at login:\n"
         "   Themes (in order)  :\n"
         "   Header screen      :\n"
-        "   Prompt             :\n";
+        "   Prompt             :\n"
+        "\n"
+        "   Country blocking   :\n"
+        "   Only countries     :\n"
+        "   Blocked message    :\n";
 
-   tsw_showfooter("pbxd reads these when it starts.  Themes: language names (NAME.PBL), empty = all", BAR_NORM, BAR_HIGH);
+   tsw_showfooter("Themes: NAME.PBL names (empty = all).  Countries: 2-letter codes, empty = all", BAR_NORM, BAR_HIGH);
    tsw_cursoron();
    w.process();
    tsw_cursoroff();
@@ -85,6 +101,9 @@ edit_pbx_settings()
    s.themePrompt   = prompt;
    s.themes.clear();
    for(char *t = strtok(themes, " ,"); t; t = strtok(NULL, " ,")) s.themes.push_back(t);
+   s.set("Access", "CountryBlock", cblock ? "Yes" : "No");
+   s.set("Access", "AllowCountries", only);
+   s.set("Access", "BlockedMessage", bmsg);
    if(!s.save())
    {
       // nothing else to do: the window shows the old values next time

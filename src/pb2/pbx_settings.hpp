@@ -40,6 +40,7 @@ struct PbxSettings
    /* raw access for sections PB-X doesn't model (e.g. [Access]) */
    std::string get(const char *section, const char *key, const char *def = "") const;
    std::vector<std::string> getAll(const char *section, const char *key) const;
+   void set(const char *section, const char *key, const std::string& value);   /* kept on save */
 
 private:
    struct Line { std::string section, key, value, raw; };

@@ -51,6 +51,25 @@ PbxSettings::getAll(const char *section, const char *key) const
    return v;
 }
 
+void
+PbxSettings::set(const char *section, const char *key, const std::string& value)
+{
+   std::string raw = std::string(key) + " = " + value;
+   int lastInSection = -1;
+   for(size_t i = 0; i < lines.size(); i++)
+   {
+      Line& l = lines[i];
+      if(!same(l.section, section)) continue;
+      lastInSection = int(i);
+      if(!l.key.empty() && same(l.key, key)) { l.value = value; l.raw = raw; return; }
+   }
+   Line l; l.section = section; l.key = key; l.value = value; l.raw = raw;
+   if(lastInSection >= 0) { lines.insert(lines.begin() + lastInSection + 1, l); return; }
+   Line h; h.section = section; h.raw = std::string("[") + section + "]";
+   lines.push_back(h);
+   lines.push_back(l);
+}
+
 bool
 PbxSettings::load(const char *sysPath)
 {

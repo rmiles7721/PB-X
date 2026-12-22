@@ -30,6 +30,7 @@
 
 #include "connection.h"
 #include "pbx_settings.hpp"
+#include "pbx_access.hpp"
 #include "pbx_platform.h"
 #include <tswin.hpp>
 
@@ -515,6 +516,29 @@ answer(Service& svc)
       inet_ntop(AF_INET6, &((struct sockaddr_in6 *)&peer)->sin6_addr, host, sizeof host);
    std::string h = host;
    if(h.compare(0, 7, "::ffff:") == 0) h = h.substr(7);          /* IPv4 caller on the v6 socket */
+
+   /* PB-X: allow/deny lists and country blocking (re-read for each call,
+      so edits to the lists work without restarting pbxd) */
+   {
+      PbxSettings st;
+      st.load(sysDir.c_str());
+      PbxAccess acc;
+      const char *dd = pbx_data_dir();
+      acc.load(dd ? std::string(dd) : sysDir, st);
+      std::string why, cc;
+      if(!acc.check(h, why, cc))
+      {
+         if(!acc.blockedMessage.empty())
+         {
+            std::string m = "\r\n" + acc.blockedMessage + "\r\n";
+            send((int)s, m.c_str(), (int)m.size(), 0);
+         }
+         closeSocket(s);
+         logLine("%s: %s blocked (%s)", svc.name.c_str(), h.c_str(), why.c_str());
+         return;
+      }
+      if(!cc.empty()) h += " (" + cc + ")";
+   }
 
    Node *free = nullptr;
    for(Node& n : nodes) if(!n.busy) { free = &n; break; }
