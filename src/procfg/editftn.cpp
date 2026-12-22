@@ -1,0 +1,613 @@
+/*
+ * editftn.cpp - PB-X: pbxcfg's "Internet & FidoNet" screens
+ *
+ *   News (Usenet)   PBX.INI [News]           (editpbx.cpp)
+ *   Email           PBX.INI [Email]          pbxmail, docs/EMAIL.md
+ *   FidoNet         FTN.INI [FTN] [Domains] [Mailer] [FileRequest] [Link ...]
+ *                   pbxtoss / pbxbink / pbxfreq, docs/FTN.md
+ *
+ * The files are edited line by line: comments, other sections and keys
+ * pbxcfg doesn't show are kept.  A setting left at its default isn't
+ * written unless it was already in the file.  Both files hold passwords.
+ */
+#include <string.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include <ctype.h>
+#include <string>
+#include <vector>
+#include <tswin.hpp>
+#include "procfg.hpp"
+#include "pbx_platform.h"
+
+void edit_news_settings();    /* editpbx.cpp */
+
+/* ------------------------------------------------- a line-keeping INI */
+
+namespace {
+
+std::string
+trimS(const std::string& s)
+{
+   size_t a = 0, b = s.size();
+   while(a < b && isspace((unsigned char)s[a])) a++;
+   while(b > a && isspace((unsigned char)s[b - 1])) b--;
+   return s.substr(a, b - a);
+}
+
+bool
+same(const std::string& a, const std::string& b)
+{
+   if(a.size() != b.size()) return false;
+   for(size_t i = 0; i < a.size(); i++) if(tolower((unsigned char)a[i]) != tolower((unsigned char)b[i])) return false;
+   return true;
+}
+
+struct Ini
+{
+   struct L { std::string sec, key, val, comment, raw; };
+   std::vector<L> lines;
+   std::string path;
+
+   /* value and a trailing " ; comment" (a ';' or '#' after white space, as FTN.INI's reader) */
+   static void split(const std::string& v, std::string& val, std::string& comment)
+   {
+      for(size_t i = 1; i < v.size(); i++)
+         if((v[i] == ';' || v[i] == '#') && isspace((unsigned char)v[i - 1])) { val = trimS(v.substr(0, i)); comment = v.substr(i); return; }
+      val = trimS(v); comment.clear();
+   }
+   bool load(const std::string& dosName)
+   {
+      char host[1024];
+      pbx_host_path((std::string(syspath) + dosName).c_str(), host, sizeof host);
+#ifndef _WIN32
+      pbx_resolve_case(host, sizeof host);
+#endif
+      path = host;
+      lines.clear();
+      FILE *f = fopen(host, "rb");
+      if(!f) return false;
+      char buf[1024];
+      std::string sec;
+      while(fgets(buf, sizeof buf, f))
+      {
+         L l;
+         l.raw = buf;
+         while(!l.raw.empty() && (l.raw.back() == '\n' || l.raw.back() == '\r')) l.raw.pop_back();
+         std::string t = trimS(l.raw);
+         if(t.size() > 1 && t[0] == '[' && t.back() == ']') sec = trimS(t.substr(1, t.size() - 2));
+         else if(!t.empty() && t[0] != ';' && t[0] != '#' && t.find('=') != std::string::npos)
+         {
+            l.key = trimS(t.substr(0, t.find('=')));
+            split(t.substr(t.find('=') + 1), l.val, l.comment);
+         }
+         l.sec = sec;
+         lines.push_back(l);
+      }
+      fclose(f);
+      return true;
+   }
+   bool save()
+   {
+      FILE *f = fopen(path.c_str(), "wb");
+      if(!f) return false;
+      for(const L& l : lines) fprintf(f, "%s\r\n", l.raw.c_str());
+      return fclose(f) == 0;
+   }
+   bool has(const std::string& s, const std::string& k) const
+   {
+      for(const L& l : lines) if(!l.key.empty() && same(l.sec, s) && same(l.key, k)) return true;
+      return false;
+   }
+   std::string get(const std::string& s, const std::string& k, const std::string& def = "") const
+   {
+      for(const L& l : lines) if(!l.key.empty() && same(l.sec, s) && same(l.key, k)) return l.val;
+      return def;
+   }
+   std::vector<std::string> getAll(const std::string& s, const std::string& k) const
+   {
+      std::vector<std::string> v;
+      for(const L& l : lines) if(!l.key.empty() && same(l.sec, s) && same(l.key, k)) v.push_back(l.val);
+      return v;
+   }
+   static std::string rawOf(const std::string& k, const std::string& v, const std::string& comment)
+   {
+      std::string r = k;
+      while(r.size() < 15) r += ' ';
+      r += " = " + v;
+      if(!comment.empty()) { while(r.size() < 34) r += ' '; r += "   " + comment; }
+      return r;
+   }
+   int sectionEnd(const std::string& s) const     /* index after the section's last key line; -1 = no section */
+   {
+      int last = -1;
+      for(size_t i = 0; i < lines.size(); i++)
+         if(same(lines[i].sec, s)) { if(!lines[i].key.empty() || last < 0) last = int(i); }
+      return last < 0 ? -1 : last + 1;
+   }
+   void addSection(const std::string& s)
+   {
+      if(sectionEnd(s) >= 0) return;
+      if(!lines.empty() && !trimS(lines.back().raw).empty()) { L b; b.sec = lines.back().sec; lines.push_back(b); }
+      L h; h.sec = s; h.raw = "[" + s + "]";
+      lines.push_back(h);
+   }
+   void set(const std::string& s, const std::string& k, const std::string& v)
+   {
+      for(L& l : lines)
+         if(!l.key.empty() && same(l.sec, s) && same(l.key, k)) { l.val = v; l.raw = rawOf(l.key, v, l.comment); return; }
+      addSection(s);
+      L l; l.sec = s; l.key = k; l.val = v; l.raw = rawOf(k, v, "");
+      lines.insert(lines.begin() + sectionEnd(s), l);
+   }
+   void setAll(const std::string& s, const std::string& k, const std::vector<std::string>& vals)
+   {
+      int pos = -1;
+      for(size_t i = 0; i < lines.size();)
+         if(!lines[i].key.empty() && same(lines[i].sec, s) && same(lines[i].key, k)) { if(pos < 0) pos = int(i); lines.erase(lines.begin() + i); }
+         else i++;
+      if(vals.empty()) return;
+      addSection(s);
+      if(pos < 0) pos = sectionEnd(s);
+      for(const std::string& v : vals) { L l; l.sec = s; l.key = k; l.val = v; l.raw = rawOf(k, v, ""); lines.insert(lines.begin() + pos++, l); }
+   }
+   std::vector<std::string> sections(const std::string& prefix) const
+   {
+      std::vector<std::string> v;
+      for(const L& l : lines)
+         if(l.key.empty() && !l.sec.empty() && l.sec.size() >= prefix.size() && same(l.sec.substr(0, prefix.size()), prefix))
+         {
+            bool dup = false;
+            for(auto& x : v) if(same(x, l.sec)) dup = true;
+            if(!dup) v.push_back(l.sec);
+         }
+      return v;
+   }
+   void removeSection(const std::string& s)
+   {
+      for(size_t i = 0; i < lines.size();) if(same(lines[i].sec, s)) lines.erase(lines.begin() + i); else i++;
+   }
+};
+
+/* ------------------------------------------------ a generic settings form */
+
+enum { K_STR, K_YES, K_CHOICE };
+
+struct Item
+{
+   const char *label;
+   const char *key;
+   int kind;
+   int len;                     /* K_STR: longest value */
+   const char *def;             /* as written in the file ("Yes", "StartTLS", "") */
+   const char **choices;        /* K_CHOICE */
+};
+
+/* the form; true if something changed */
+bool
+editItems(Ini& ini, const std::string& sec, const char *title, const Item *it, int n, const char *footer)
+{
+   struct Val { char s[81]; byte b; };
+   std::vector<Val> v(n);
+   std::vector<Field> frm(n);
+   int lw = 0;
+   for(int i = 0; i < n; i++) if((int)strlen(it[i].label) > lw) lw = (int)strlen(it[i].label);
+   for(int i = 0; i < n; i++)
+   {
+      std::string cur = ini.get(sec, it[i].key, it[i].def);
+      memset(&v[i], 0, sizeof v[i]);
+      snprintf(v[i].s, sizeof v[i].s, "%s", cur.c_str());
+      if(it[i].kind == K_YES) v[i].b = !cur.empty() && strchr("YyTt1", cur[0]) ? 1 : 0;
+      if(it[i].kind == K_CHOICE)
+         for(int k = 0; it[i].choices[k]; k++) if(same(cur, it[i].choices[k])) v[i].b = byte(k);
+      Field f;
+      memset((void *)&f, 0, sizeof f);
+      f.type  = it[i].kind == K_STR ? FRM_STRING : it[i].kind == K_YES ? FRM_YESNO : FRM_CHOICE;
+      f.value = it[i].kind == K_STR ? (void *)v[i].s : (void *)&v[i].b;
+      f.data  = it[i].kind == K_CHOICE ? (void *)it[i].choices : NULL;
+      f.len   = it[i].kind == K_STR ? (it[i].len > 80 ? 80 : it[i].len) : 3;
+      f.width = it[i].kind == K_STR ? (f.len > 74 - lw - 6 ? 74 - lw - 6 : f.len) : 12;
+      f.x     = lw + 6;
+      f.y     = i + 2;
+      frm[i]  = f;
+   }
+   int h = n + 3;
+   int y1 = (25 - h) / 2;
+   if(y1 < 1) y1 = 1;
+   FormWindow w(3, y1, 77, y1 + h - 1, 0x3F, SHADOW | BRACKETS | CENTERED_X, CHISEL_BORDER, 0x3B, NULL, 0x31);
+   w.define(frm.data(), n, 0x3E, 0x4E);
+   w.open();
+   w.attrib(0x3F);
+   w.title(title, 0x3E);
+   std::string text = "\n";
+   for(int i = 0; i < n; i++)
+   {
+      std::string l = std::string("  ") + it[i].label;
+      while((int)l.size() < lw + 3) l += ' ';
+      text += l + ":" + (i + 1 < n ? "\n" : "");
+   }
+   w << text.c_str();
+   tsw_showfooter(footer, BAR_NORM, BAR_HIGH);
+   tsw_cursoron();
+   w.process();
+   tsw_cursoroff();
+
+   bool changed = false;
+   for(int i = 0; i < n; i++)
+   {
+      std::string nv = it[i].kind == K_STR ? trimS(v[i].s) : it[i].kind == K_YES ? (v[i].b ? "Yes" : "No") : it[i].choices[v[i].b];
+      std::string old = ini.get(sec, it[i].key, it[i].def);
+      if(it[i].kind == K_STR ? nv == old : same(nv, old)) continue;
+      ini.set(sec, it[i].key, nv);
+      changed = true;
+   }
+   return changed;
+}
+
+/* a list of "Key = value" lines of one section as up to n strings */
+bool
+editList(Ini& ini, const std::string& sec, const char *key, const char *title, int n, const char *footer)
+{
+   std::vector<std::string> cur = ini.getAll(sec, key);
+   std::vector<Item> it(n);
+   std::vector<std::string> labels(n), keys(n);
+   Ini tmp;
+   for(int i = 0; i < n; i++)
+   {
+      labels[i] = std::string(key) + " " + std::to_string(i + 1);
+      keys[i] = "K" + std::to_string(i);
+      tmp.set("x", keys[i], i < (int)cur.size() ? cur[i] : "");
+   }
+   for(int i = 0; i < n; i++) it[i] = { labels[i].c_str(), keys[i].c_str(), K_STR, 70, "", NULL };
+   if(!editItems(tmp, "x", title, it.data(), n, footer)) return false;
+   std::vector<std::string> nv;
+   for(int i = 0; i < n; i++) { std::string s = tmp.get("x", keys[i]); if(!s.empty()) nv.push_back(s); }
+   ini.setAll(sec, key, nv);
+   return true;
+}
+
+void
+saved(Ini& ini, bool changed)
+{
+   if(changed && !ini.save())
+   {
+      tsw_showfooter((std::string("\x1Can't write ") + ini.path + "\x1   - press a key").c_str(), BAR_NORM, BAR_HIGH);
+      KB.get();
+   }
+}
+
+int
+pickMenu(menu_item *items, const char *title, int x1, int y1, int x2, int y2)
+{
+   PopMenu menu(items, 0x70, 0x5E);
+   menu.open(x1, y1, x2, y2, 0x5F, SHADOW | BRACKETS, CHISEL_BORDER, 0x5D, NULL, 0x51);
+   menu.title(title, 0x5E);
+   tsw_showfooter("", BAR_COLOR);
+   return menu.process();
+}
+
+/* ----------------------------------------------------------- Email */
+
+const char *relayTls[] = { "StartTLS", "TLS", "No", NULL };
+const char *spamF[]    = { "None", "SpamAssassin", "Rspamd", NULL };
+const char *virusF[]   = { "None", "ClamAV", NULL };
+
+void
+editEmail()
+{
+   static const Item servers[] = {
+      { "Mail domain"                , "Domain"        , K_STR, 60, "", NULL },
+      { "Email message area #"       , "MailArea"      , K_STR, 5 , "", NULL },
+      { "Lowest level with an address","MinLevel"      , K_STR, 5 , "0", NULL },
+      { "SMTP port (25)"             , "SmtpPort"      , K_STR, 5 , "0", NULL },
+      { "Submission port (587)"      , "SubmissionPort", K_STR, 5 , "0", NULL },
+      { "SMTPS port (465)"           , "SmtpsPort"     , K_STR, 5 , "0", NULL },
+      { "POP3 port (110)"            , "Pop3Port"      , K_STR, 5 , "0", NULL },
+      { "POP3S port (995)"           , "Pop3sPort"     , K_STR, 5 , "0", NULL },
+      { "IMAP port (143)"            , "ImapServerPort", K_STR, 5 , "0", NULL },
+      { "IMAPS port (993)"           , "ImapsPort"     , K_STR, 5 , "0", NULL },
+      { "JMAP HTTPS port"            , "JmapsPort"     , K_STR, 5 , "0", NULL },
+      { "JMAP plain HTTP port"       , "JmapPort"      , K_STR, 5 , "0", NULL },
+      { "JMAP address (URL)"         , "JmapUrl"       , K_STR, 80, "", NULL },
+      { "Listen on (empty = all)"    , "Listen"        , K_STR, 60, "", NULL },
+      { "TLS certificate (PEM)"      , "CertFile"      , K_STR, 80, "", NULL },
+      { "TLS private key (PEM)"      , "KeyFile"       , K_STR, 80, "", NULL },
+      { "Logins only over TLS"       , "LoginNeedsTLS" , K_YES, 0 , "Yes", NULL },
+      { "Largest message (KB)"       , "MaxSizeKB"     , K_STR, 8 , "10240", NULL },
+      { "POP3 DELE deletes"          , "Pop3Delete"    , K_YES, 0 , "Yes", NULL },
+   };
+   static const Item relay[] = {
+      { "Relay (smart host:port)"    , "Relay"              , K_STR, 70, "", NULL },
+      { "Relay security"             , "RelayTLS"           , K_CHOICE, 0, "StartTLS", relayTls },
+      { "Relay user"                 , "RelayUser"          , K_STR, 70, "", NULL },
+      { "Relay password"             , "RelayPassword"      , K_STR, 70, "", NULL },
+      { "Retry every (minutes)"      , "RetryMinutes"       , K_STR, 5 , "15", NULL },
+      { "Give up after (hours)"      , "GiveUpHours"        , K_STR, 5 , "72", NULL },
+      { "Catch-all IMAP host:port"   , "Imap"               , K_STR, 70, "", NULL },
+      { "Catch-all uses TLS"         , "ImapTLS"            , K_YES, 0 , "Yes", NULL },
+      { "Catch-all user"             , "ImapUser"           , K_STR, 70, "", NULL },
+      { "Catch-all password"         , "ImapPassword"       , K_STR, 70, "", NULL },
+      { "Folder to fetch"            , "ImapFolder"         , K_STR, 60, "INBOX", NULL },
+      { "Delivered mail goes to"     , "ImapDeliveredFolder", K_STR, 60, "BBS-Delivered", NULL },
+      { "Refused mail goes to"       , "ImapRejectedFolder" , K_STR, 60, "BBS-Rejected", NULL },
+      { "Check every (seconds)"      , "ImapPollSeconds"    , K_STR, 6 , "120", NULL },
+      { "Attachments folder"         , "AttachDir"          , K_STR, 80, "", NULL },
+      { "Keep attachments (days)"    , "AttachKeepDays"     , K_STR, 5 , "30", NULL },
+      { "Also forward netmail area #", "ForwardNetmailArea" , K_STR, 5 , "0", NULL },
+   };
+   static const Item filters[] = {
+      { "Spam filter"                , "SpamFilter"     , K_CHOICE, 0, "None", spamF },
+      { "Spam filter host:port"      , "SpamHost"       , K_STR, 60, "", NULL },
+      { "Refuse at score (0 = never)", "SpamRejectScore", K_STR, 8 , "0", NULL },
+      { "Spam subject tag"           , "SpamSubjectTag" , K_STR, 20, "[SPAM]", NULL },
+      { "Virus scanner"              , "VirusFilter"    , K_CHOICE, 0, "None", virusF },
+      { "Virus scanner host:port"    , "VirusHost"      , K_STR, 60, "", NULL },
+   };
+   for(;;)
+   {
+      menu_item items[] = {
+         { 'S', 6, 6, "     Servers and security" },
+         { 'R', 6, 6, "     Relay and catch-all mailbox" },
+         { 'F', 6, 6, "     Spam and virus filters" },
+         { 0, 0, 0, NULL }
+      };
+      int c = pickMenu(items, "Email (PBX.INI [Email], PBXMAIL)", 36, 12, 76, 16);
+      if(c < 1) break;
+      Ini ini;
+      ini.load("PBX.INI");
+      bool ch = false;
+      const char *foot = "Ports: 0 = off.  Restart PBXMAIL to use changes.  See docs\\EMAIL.md";
+      if(c == 1) ch = editItems(ini, "Email", "Email - servers and security", servers, sizeof servers / sizeof *servers, foot);
+      if(c == 2) ch = editItems(ini, "Email", "Email - relay and catch-all mailbox", relay, sizeof relay / sizeof *relay,
+                                "Relay: sends mail out.  Catch-all: the mailbox at your web host");
+      if(c == 3) ch = editItems(ini, "Email", "Email - spam and virus filters", filters, sizeof filters / sizeof *filters,
+                                "spamd 783, rspamd 11333, clamd 3310.  Filter down: mail still gets in");
+      saved(ini, ch);
+   }
+}
+
+/* ---------------------------------------------------------- FidoNet */
+
+const char *packers[]  = { "ZIP", "None", NULL };
+const char *md5s[]     = { "Yes", "No", "Required", NULL };
+const char *fboxes[]   = { "No", "Hold", "Crash", NULL };
+const char *ips[]      = { "Any", "4", "6", NULL };
+const char *flavours[] = { "Normal", "Crash", "Hold", "Direct", NULL };
+const char *sessions[] = { "Binkp", "FTP", "Directory", NULL };
+const char *escapes[]  = { "Auto", "Legacy", "Modern", NULL };
+
+std::vector<std::string> g_links;
+std::vector<std::string> g_linkNames;
+
+void
+linkLine(int i, int x, int y)
+{
+   std::string s = g_links[i].substr(5);
+   while(s.size() < 26) s += ' ';
+   s += g_linkNames[i];
+   if(s.size() > 58) s.resize(58);
+   tsw_maputs(x + 1, y, 0x5F, s.c_str());
+}
+
+void
+editLink(Ini& ini, const std::string& sec)
+{
+   static const Item main[] = {
+      { "Name"                       , "Name"           , K_STR, 60, "", NULL },
+      { "Active"                     , "Active"         , K_YES, 0 , "Yes", NULL },
+      { "Our address to it (empty=auto)","Aka"          , K_STR, 40, "", NULL },
+      { "Session type"               , "Session"        , K_CHOICE, 0, "Binkp", sessions },
+      { "Binkp host:port (empty=no calls)", "Host", K_STR, 70, "", NULL },
+      { "Session password"           , "SessionPassword", K_STR, 40, "", NULL },
+      { "Packet password (8)"        , "PacketPassword" , K_STR, 8 , "", NULL },
+      { "AreaFix password"           , "AreaFixPassword", K_STR, 40, "", NULL },
+      { "TIC password"               , "TicPassword"    , K_STR, 40, "", NULL },
+      { "CRAM-MD5"                   , "CramMD5"        , K_CHOICE, 0, "Yes", md5s },
+      { "Packer"                     , "Packer"         , K_CHOICE, 0, "ZIP", packers },
+      { "File box"                   , "FileBox"        , K_CHOICE, 0, "No", fboxes },
+      { "File box folder (empty=auto)","FileBoxDir"     , K_STR, 70, "", NULL },
+      { "Uplink"                     , "Uplink"         , K_YES, 0 , "No", NULL },
+      { "Max packet (KB)"            , "MaxPktKB"       , K_STR, 6 , "512", NULL },
+      { "Max bundle (KB)"            , "MaxArcKB"       , K_STR, 6 , "2048", NULL },
+      { "IP version"                 , "IP"             , K_CHOICE, 0, "Any", ips },
+      { "Mail flavour"               , "Flavour"        , K_CHOICE, 0, "Normal", flavours },
+   };
+   static const Item more[] = {
+      { "Hide AKAs"                  , "HideAkas"       , K_YES, 0 , "No", NULL },
+      { "Timeout (seconds, 0=default)","Timeout"        , K_STR, 5 , "0", NULL },
+      { "Block size (0 = default)"   , "BlockSize"      , K_STR, 5 , "0", NULL },
+      { "File name escaping"         , "Escape"         , K_CHOICE, 0, "Auto", escapes },
+      { "Upload limit (KB/s, 0=none)", "UploadLimitKB"  , K_STR, 6 , "0", NULL },
+      { "Download limit (KB/s)"      , "DownloadLimitKB", K_STR, 6 , "0", NULL },
+      { "Crash limiter (KB, 0=off)"  , "CrashLimitKB"   , K_STR, 6 , "0", NULL },
+      { "FTP host[:port]"            , "FtpHost"        , K_STR, 60, "", NULL },
+      { "FTP login"                  , "FtpUser"        , K_STR, 40, "", NULL },
+      { "FTP password"               , "FtpPassword"    , K_STR, 40, "", NULL },
+      { "FTP in folder (theirs->us)" , "FtpInDir"       , K_STR, 60, "", NULL },
+      { "FTP out folder (us->them)"  , "FtpOutDir"      , K_STR, 60, "", NULL },
+      { "Passive FTP"                , "FtpPassive"     , K_YES, 0 , "Yes", NULL },
+      { "Directory in (theirs->us)"  , "DirIn"          , K_STR, 70, "", NULL },
+      { "Directory out (us->them)"   , "DirOut"         , K_STR, 70, "", NULL },
+   };
+   for(;;)
+   {
+      menu_item items[] = {
+         { 'M', 6, 6, "     Main settings" },
+         { 'B', 6, 6, "     Binkp options, FTP, directory" },
+         { 'R', 6, 6, "     Netmail routes" },
+         { 0, 0, 0, NULL }
+      };
+      int c = pickMenu(items, sec.c_str(), 34, 12, 76, 16);
+      if(c < 1) break;
+      bool ch = false;
+      if(c == 1) ch = editItems(ini, sec, ("Link " + sec.substr(5) + " - main").c_str(), main, sizeof main / sizeof *main,
+                                "Passwords as the link has them.  No host: the link calls us");
+      if(c == 2) ch = editItems(ini, sec, ("Link " + sec.substr(5) + " - options").c_str(), more, sizeof more / sizeof *more,
+                                "As Mystic's echomail node.  FTP / Directory only when Session type says so");
+      if(c == 3) ch = editList(ini, sec, "Route", ("Link " + sec.substr(5) + " - netmail routes").c_str(), 8,
+                               "Address patterns whose netmail goes via this link, e.g. 7777:*  or  1:*");
+      saved(ini, ch);
+   }
+}
+
+void
+editLinks(Ini& ini)
+{
+   KEY hot[] = { KEY_INS, KEY_DEL, 0 };
+   for(;;)
+   {
+      g_links = ini.sections("Link ");
+      g_linkNames.clear();
+      for(auto& s : g_links) g_linkNames.push_back(ini.get(s, "Name"));
+      SelectWindow sw(int(g_links.size()), 0x70, linkLine, 0, NULL, hot);
+      sw.open(10, 5, 72, 20, 0x5F, SHADOW | BRACKETS, CHISEL_BORDER, 0x5D, NULL, 0x51);
+      sw.title("Links (FTN.INI [Link ...])", 0x5E);
+      tsw_showfooter("\x1<Ins>\x1 - Add link     \x1<Del>\x1 - Remove link     \x1<Enter>\x1 - Edit", BAR_NORM, BAR_HIGH);
+      int c = sw.process();
+      if(c == SL_ESC) break;
+      if(c == SL_HOTKEY && sw.hotkey == KEY_INS)
+      {
+         char addr[41] = "";
+         Field f[1];
+         memset((void *)f, 0, sizeof f);
+         f[0].type = FRM_STRING; f[0].value = addr; f[0].len = 40; f[0].width = 30; f[0].x = 12; f[0].y = 2;
+         FormWindow w(15, 10, 65, 13, 0x3F, SHADOW | BRACKETS, CHISEL_BORDER, 0x3B, NULL, 0x31);
+         w.define(f, 1, 0x3E, 0x4E);
+         w.open();
+         w.attrib(0x3F);
+         w.title("New link", 0x3E);
+         w << "\n  Address  :";
+         tsw_showfooter("The link's address with its domain, e.g. 7777:1/0@sstest", BAR_NORM, BAR_HIGH);
+         tsw_cursoron();
+         w.process();
+         tsw_cursoroff();
+         std::string a = trimS(addr);
+         if(a.empty()) continue;
+         std::string sec = "Link " + a;
+         ini.addSection(sec);
+         size_t at = a.find('@');
+         ini.set(sec, "Address", at == std::string::npos ? a : a.substr(0, at));
+         if(at != std::string::npos) ini.set(sec, "Domain", a.substr(at + 1));
+         ini.set(sec, "Name", "");
+         saved(ini, true);
+         editLink(ini, sec);
+         continue;
+      }
+      if(c == SL_HOTKEY && sw.hotkey == KEY_DEL)
+      {
+         if(sw.current >= 0 && sw.current < (int)g_links.size() &&
+            ask_confirm((char *)("Remove " + g_links[sw.current] + "?").c_str()))
+         {
+            ini.removeSection(g_links[sw.current]);
+            saved(ini, true);
+         }
+         continue;
+      }
+      if(c >= 0 && c < (int)g_links.size()) editLink(ini, g_links[c]);
+   }
+}
+
+void
+editFtn()
+{
+   static const Item general[] = {
+      { "Sysop name"                 , "SysopName"  , K_STR, 35, "", NULL },
+      { "BBS name"                   , "BBSName"    , K_STR, 60, "", NULL },
+      { "Inbound"                    , "Inbound"    , K_STR, 70, "FTN\\IN", NULL },
+      { "Unsecure inbound"           , "Unsecure"   , K_STR, 70, "FTN\\IN\\UNSECURE", NULL },
+      { "Outbound (BSO)"             , "Outbound"   , K_STR, 70, "FTN\\OUT", NULL },
+      { "File boxes"                 , "FileBoxes"  , K_STR, 70, "FTN\\FILEBOX", NULL },
+      { "Temp"                       , "Temp"       , K_STR, 70, "FTN\\TEMP", NULL },
+      { "Work folder"                , "WorkDir"    , K_STR, 70, "FTN", NULL },
+      { "Log"                        , "Log"        , K_STR, 70, "FTN\\PBXFTN.LOG", NULL },
+      { "Nodelists folder"           , "Nodelists"  , K_STR, 70, "", NULL },
+      { "Netmail area #"             , "NetmailArea", K_STR, 5 , "0", NULL },
+      { "Bad mail area # (empty=none)","BadArea"    , K_STR, 5 , "", NULL },
+      { "Dupes area # (empty=none)"  , "DupeArea"   , K_STR, 5 , "", NULL },
+      { "Keep dupe records (days)"   , "DupeDays"   , K_STR, 5 , "30", NULL },
+      { "Default packer"             , "Packer"     , K_CHOICE, 0, "ZIP", packers },
+      { "Echo list (AREAS.BBS)"      , "AreasFile"  , K_STR, 70, "", NULL },
+      { "File echo list"             , "FileEchoesFile", K_STR, 70, "", NULL },
+   };
+   static const Item mailer[] = {
+      { "Binkp port"                 , "Port"          , K_STR, 5 , "24554", NULL },
+      { "Listen on (empty = all)"    , "Listen"        , K_STR, 60, "", NULL },
+      { "Location"                   , "Location"      , K_STR, 60, "Somewhere", NULL },
+      { "Node info"                  , "NodeInfo"      , K_STR, 60, "115200,TCP,BINKP", NULL },
+      { "Session timeout"            , "Timeout"       , K_STR, 8 , "5m", NULL },
+      { "Connect timeout"            , "ConnectTimeout", K_STR, 8 , "1m", NULL },
+      { "Tries before holding"       , "Try"           , K_STR, 5 , "10", NULL },
+      { "Hold after tries"           , "Hold"          , K_STR, 8 , "10m", NULL },
+      { "Call delay (seconds)"       , "CallDelay"     , K_STR, 6 , "60", NULL },
+      { "Rescan delay (seconds)"     , "RescanDelay"   , K_STR, 6 , "60", NULL },
+      { "Most calls in"              , "MaxServers"    , K_STR, 3 , "4", NULL },
+      { "Most calls out"             , "MaxClients"    , K_STR, 3 , "4", NULL },
+      { "Log level"                  , "LogLevel"      , K_STR, 2 , "4", NULL },
+      { "Screen log level"           , "ConLog"        , K_STR, 2 , "4", NULL },
+   };
+   static const Item freq[] = {
+      { "Answer file requests"       , "Enabled" , K_YES, 0 , "Yes", NULL },
+      { "Highest file area level"    , "Level"   , K_STR, 5 , "10", NULL },
+      { "Most files per request"     , "MaxFiles", K_STR, 5 , "10", NULL },
+      { "Most MB per request"        , "MaxMB"   , K_STR, 6 , "50", NULL },
+      { "Answer unknown systems"     , "Unsecure", K_YES, 0 , "Yes", NULL },
+   };
+   for(;;)
+   {
+      menu_item items[] = {
+         { 'G', 6, 6, "     General and folders" },
+         { 'D', 6, 6, "     Domains (zones)" },
+         { 'L', 6, 6, "     Links" },
+         { 'M', 6, 6, "     Mailer (binkp)" },
+         { 'F', 6, 6, "     File requests" },
+         { 'A', 6, 6, "     Magic file request names" },
+         { 0, 0, 0, NULL }
+      };
+      int c = pickMenu(items, "FidoNet (FTN.INI)", 36, 10, 76, 17);
+      if(c < 1) break;
+      Ini ini;
+      if(!ini.load("FTN.INI"))
+      {
+         if(!ask_confirm((char *)"FTN.INI isn't there yet - make it?")) continue;
+         ini.set("FTN", "SysopName", "");
+      }
+      bool ch = false;
+      const char *foot = "Relative folders: under the system folder.  'pbxtoss config' checks";
+      switch(c)
+      {
+         case 1: ch = editItems(ini, "FTN", "FidoNet - general", general, sizeof general / sizeof *general, foot); break;
+         case 2: ch = editList(ini, "Domains", "Domain", "FidoNet - domains", 10,
+                               "<domain> <zones...>, e.g.  fidonet 1 2 3 4 5 6   or   sstest 7777"); break;
+         case 3: editLinks(ini); break;
+         case 4: ch = editItems(ini, "Mailer", "FidoNet - mailer (binkd)", mailer, sizeof mailer / sizeof *mailer,
+                                "Times: seconds, or with m / h.  pbxbink writes FTN\\BINKD.CFG from these"); break;
+         case 5: ch = editItems(ini, "FileRequest", "FidoNet - file requests", freq, sizeof freq / sizeof *freq,
+                                "Files from file areas up to this level; FILESIDX.PB is searched"); break;
+         case 6: ch = editList(ini, "FileRequest", "Magic", "FidoNet - magic names", 10,
+                               "<NAME> <file> [password], e.g.  FILES C:\\PB\\ALLFILES.TXT"); break;
+      }
+      saved(ini, ch);
+   }
+}
+
+}  // namespace
+
+/* Shift-F8: News, Email, FidoNet */
+void
+edit_internet_settings()
+{
+   for(;;)
+   {
+      menu_item items[] = {
+         { 'N', 6, 6, "     News (Usenet)" },
+         { 'E', 6, 6, "     Email server" },
+         { 'F', 6, 6, "     FidoNet (tosser, mailer)" },
+         { 0, 0, 0, NULL }
+      };
+      int c = pickMenu(items, "Internet & FidoNet", 40, 14, 76, 18);
+      if(c < 1) break;
+      if(c == 1) edit_news_settings();
+      if(c == 2) editEmail();
+      if(c == 3) editFtn();
+   }
+}

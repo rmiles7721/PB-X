@@ -101,6 +101,9 @@ network side the standards above are what every one of them speaks.
 
 ## Settings (built-in tosser and mailer)
 
+pbxcfg: Shift-F8 Internet & FidoNet > FidoNet edits FTN.INI (general,
+domains, links, mailer, file requests); comments and other lines are kept.
+
 Three files in the system's DATA folder:
 
 * **AKA.PRO** - ProBoard's own address list (pbxcfg Options > AKAs).  The

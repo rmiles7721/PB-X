@@ -232,6 +232,7 @@ void KeyItem( Window &w,
 
 void edit_pbx_settings();   // PB-X: PBX.INI (editpbx.cpp)
 void edit_news_settings();  // PB-X: PBX.INI [News] for pbxnews (editpbx.cpp)
+void edit_internet_settings(); // PB-X: News / Email / FidoNet screens (editftn.cpp)
 
 /*---------------------------] END OF THE CODE [---------------------------*/
 
