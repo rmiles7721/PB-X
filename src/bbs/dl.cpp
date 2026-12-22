@@ -7,6 +7,8 @@
 #include <string.h>
 #include <dos.h>
 #include "proboard.hpp"
+#include "pbx_platform.h"
+#include <stdio.h>
 
 struct InputFile
    {
@@ -191,7 +193,7 @@ download(char *data)
       {
          io << S_ENTER_DOWNLOAD_FILENAME(form("%d",file_count));
 
-         io.read(s,(any_file ? 60:13),READMODE_UPALL);
+         io.read(s,60,READMODE_UPALL);   // PB-X: long names (was 13)
 
          if(!s[0]) break;
 
@@ -272,19 +274,24 @@ download(char *data)
    if(input_files.count())
    {
       File fidx;
-      FilesIdx idx;
+      TagFile idx;                                     // PB-X: long names
       FileArea fa;
+      // PB-X: FILESIDX.PB holds 8.3 names; FILESIDX.PBX (text, "area<TAB>name")
+      //       the long ones.  Both are read, PB first.
+      char pbxname[600];
+      FILE *lidx = fopen(pbx_host_path(FileName(syspath,"FILESIDX.PBX"), pbxname, sizeof pbxname), "rt");
+      bool have_pb = fidx.open(FileName(syspath,"FILESIDX.PB") , fmode_read , cfg.fastmode ? 8192:2048);
 
-      if(fidx.open(FileName(syspath,"FILESIDX.PB") , fmode_read , cfg.fastmode ? 8192:2048))
+      if(have_pb || lidx)
       {
-         long idx_size = fidx.len() / sizeof(idx);
+         long idx_size = (have_pb ? fidx.len() / long(sizeof(FilesIdx)) : 0) + (lidx ? 1000 : 0);
          long step = idx_size / 50;
          long count = 0;
 
          if(step <= 1)
             step = 1;
 
-         fidx.seek(0);
+         if(have_pb) fidx.seek(0);
 
          if(!quiet_download)
          {
@@ -318,8 +325,25 @@ download(char *data)
 
          while(files_found < MAX_DOWNLOADS)
          {
-            if(fidx.read(&idx,sizeof(idx)) != sizeof(idx))
-               break;
+            FilesIdx raw;
+            if(have_pb && fidx.read(&raw,sizeof(raw)) == sizeof(raw))
+            {
+               idx = TagFile(raw);
+            }
+            else
+            {
+               have_pb = FALSE;
+               char line[600];
+               if(!lidx || !fgets(line, sizeof line, lidx)) break;
+               char *tab = strchr(line, '\t');
+               if(!tab) continue;
+               *tab++ = 0;
+               tab[strcspn(tab, "\r\n")] = 0;
+               idx.area = (uint16_t)atoi(line);
+               strncpy(idx.name, tab, 255);
+               idx.name[255] = 0;
+               if(idx.area >= MAX_FILE_AREAS) continue;
+            }
 
             if(!((count++) % step) && !quiet_download) io << "±\xFF";
 
@@ -370,6 +394,8 @@ download(char *data)
       {
          LOG("Error opening FILESIDX.PB");
       }
+
+      if(lidx) fclose(lidx);
    }
 
    total_bytes = 0;

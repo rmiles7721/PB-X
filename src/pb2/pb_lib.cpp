@@ -343,7 +343,13 @@ static void combined_to_ra(const CombinedType& ct, uint8_t *info)
       }
 }
 
-static void copy_date(Date& d, const uint8_t *raw) { memcpy(&d, raw, 3); }
+// PB-X: a USERSPB 3-byte date never has a year 1901-1979; such a year
+//       comes from a 2-digit-year import (26 meant 2026) - read it as 20xx
+static void copy_date(Date& d, const uint8_t *raw)
+{
+   memcpy(&d, raw, 3);
+   if(d[0] && d[2] >= 1 && d[2] < 80) d[2] += 100;
+}
 static void store_date(uint8_t *raw, const Date& d) { memcpy(raw, &d, 3); }
 
 void

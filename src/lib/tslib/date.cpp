@@ -284,6 +284,8 @@ QDate::parse_key(QString& key) const
    if(key == (const char *)"YY")   key = form("%02d",_y % 100);
    else
    if(key == (const char *)"CC")   key = form("%02d",_y/100);
+   else
+   if(key == (const char *)"YYYY") key = form("%04d",_y);   // PB-X: 2.22's long date formats use YYYY
 }
 
 QString

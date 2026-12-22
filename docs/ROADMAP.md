@@ -37,8 +37,10 @@ Code can only be copied where the licences fit PB-X's own (see
 | | Mystic themes and menus converted | **done** (tools/mystic2pbx, all 7 themes); MPL/Python items still NOTPORT |
 | | Language (theme) fallback | like Mystic's theme.ini [Fallback]: a language names a parent; a menu, screen or prompt missing from it comes from the parent, then the default language - so themes no longer need full copies |
 | | Configurable login theme picker | the theme list at login comes from configuration (which languages, order, names), not hard-coded in _LOGIN.PEX |
-| [3] | All date bugs | audit every date in the code and files (2- vs 4-digit years, 3-byte dates, RA text dates, Hudson, JAM, timestamps, 2038); several already fixed |
-| [13] [16] | Upgrade / import from ProBoard 2.16, 2.22, 2.30 | 2.22/2.30 data is read natively already; 2.16 record differences to check |
+| [3] | All date bugs | **done** - see [DATES.md](DATES.md) (JAM dates, YYYY format, import/2.30 damage, tools/pbxdatefix.py) |
+| [13] [16] | Upgrade from ProBoard 2.22 / 2.30 | 2.22/2.30 data is read natively.  2.16 import dropped (sysop's decision: anyone still on ProBoard runs 2.30) |
+| | Data subdirectory | CONFIG.PRO, *.PB, *.PRO, user files etc. in `<PB>\DATA\` like Mystic's DATA, not all in the ProBoard folder; old layout still read |
+| | Mystic file bases imported | **done** - tools/mystic2pbx/fbases2pbx.py (1,291 areas, 443,868 files); PB-X file lists take long file names ("quoted") |
 | [15] | All drop files | DOOR32.SYS, DOORDROP.INI, DOOR.SYS, DORINFOx.DEF, CHAIN.TXT, CALLINFO.BBS, PCBOARD.SYS (+USERS.SYS), SFDOORS.DAT, TRIBBS.SYS, GTUSER.BBS |
 
 ## Phase 1 - display
@@ -70,6 +72,7 @@ Code can only be copied where the licences fit PB-X's own (see
 | [9] | SSH, rlogin, telnet over TLS, WebSockets | |
 | [14] [20] | Web server: pages, web terminal login (like ssweb), fTelnet proxy, HTTPS temporary download URLs, file browsing | |
 | [46] | PBKDF2 passwords, 2FA (one-time passwords / email), structured logging | password change needs a migration path for 2.x users |
+| | IP and country allow/deny lists | block or allow single addresses, ranges and whole countries (GeoIP) at the server, for every service; like Mystic's denylist/allowlist/badcountry |
 | [48] | Docker | |
 
 ## Phase 4 - add-ons and scripting

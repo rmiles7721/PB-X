@@ -406,6 +406,9 @@ class Converter:
         if code == 'GX' and U.split()[:1] == ['DOORLIST']:
             warn('GX doorlist (the lightbar door browser MPL) is not converted yet; the key goes straight to the classic door menus')
             return []
+        if code == 'GX' and re.search(r'(?i)\\vbase\\vbaseloop', u):   # vbase file browser MPL
+            warn('GX vbaseloop (file browser) -> select file area (54) + list files (31)')
+            return [(54, ''), (31, 'X')]
         if code == 'IT' and u: return [(77, u)]        # PB-X: telnet out
         if code == 'IR' and u: return [(78, u)]        # PB-X: rlogin out
         if code == 'GX' and U.startswith('XQ-ABOARD'):          # Shadowscope news board -> NEWS.PEX

@@ -13,11 +13,14 @@
 static dword
 PbDate2JamDate( const Date& pbd , const Time& pbt)
 {
-   int years = pbd.year() - 70;
+   // PB-X: Date::year() is the full year here (2.x's TSLIB returned years
+   //       since 1900, so the original "- 70" now gave 1956 for 2026 and
+   //       every JAM date PB-X wrote was far in the future)
+   int years = pbd.year() - 1970;
 
    dword unixtime = dword(years) * 365L + (dword(years + 1) / 4L);
 
-   return ((unixtime + pbd.dayNum() - 1) * 86400L + long(pbt));
+   return ((unixtime + dword(pbd.dayNum()) - 1) * 86400UL + dword(long(pbt)));   // PB-X: unsigned (good to 2106)
 }
 
 

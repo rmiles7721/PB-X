@@ -121,6 +121,13 @@ main(int argc, char **argv)
          CHECK(!strcmp(msg.subj, want));
          CHECK(!strcmp(msg.from, "Test User"));
          CHECK(!strcmp(msg.to, "All"));
+         {                                    /* PB-X date sweep: posted today, in every base */
+            Date today(TODAY);
+            if(msg.postDate[0] != today[0] || msg.postDate[1] != today[1] || msg.postDate[2] != today[2])
+               printf("  date %d-%d-%d, want %d-%d-%d\n", msg.postDate[1], msg.postDate[0], msg.postDate[2] + 1900,
+                      today[1], today[0], today[2] + 1900);
+            CHECK(msg.postDate[0] == today[0] && msg.postDate[1] == today[1] && msg.postDate[2] == today[2]);
+         }
 
          char text[1000];
          msg.createMsgTextString(text, sizeof text);

@@ -16,6 +16,7 @@
 #define PB2_PB_LIB_HPP
 
 #include <stdint.h>
+#include <string.h>
 #include "tslib.hpp"        /* 2.x String, Date, Time, File ... (src/pb2) */
 
 /* 2.x "bool" was an unsigned char.  Records use pbbool so they keep the
@@ -522,6 +523,17 @@ struct FilesIdx
    char name[13];
    uint16_t area;
 };
+#pragma pack(pop)
+/* PB-X: a tagged file in memory - long file names (FilesIdx stays the
+   15-byte record of FILESIDX.PB / TAGLIST.PB) */
+struct TagFile
+{
+   char     name[256];
+   uint16_t area;
+   TagFile() { name[0] = 0; area = 0; }
+   TagFile(const FilesIdx& f) { strncpy(name, f.name, 12); name[12] = 0; area = f.area; }
+};
+#pragma pack(push, 1)
 struct _AreaGroup
 {
    char        name[80];

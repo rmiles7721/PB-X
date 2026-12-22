@@ -358,9 +358,34 @@ int matchstring( char *s,
 
 
 
+// PB-X: case-insensitive glob on the whole name (* and ?)
+static bool
+glob_match(const char *p, const char *f)
+{
+     for( ; *p ; p++, f++)
+     {
+          if(*p == '*')
+          {
+               while(p[1] == '*') p++;
+               if(!p[1]) return true;
+               for( ; *f ; f++) if(glob_match(p + 1, f)) return true;
+               return false;
+          }
+          if(!*f) return false;
+          if(*p != '?' && toupper((unsigned char)*p) != toupper((unsigned char)*f)) return false;
+     }
+     return !*f;
+}
+
 int matchfile( char *search,
                char *file )
 {
+     // PB-X: long names (more than 8.3, several dots, no dot) and "*.*"
+     if(!strcmp(search, "*.*") || !strcmp(search, "*")) return 1;
+     if(strlen(file) > 12 || strchr(file, ' ') || strchr(file, '.') != strrchr(file, '.')
+        || !strchr(search, '.'))
+          return glob_match(search, file) ? 1 : 0;
+
      String sbody;
      String sext;
      String fbody;
@@ -884,8 +909,8 @@ char *dos_error_message( int err )
 //        d[1] ... month
 //        d[2] ... year (-1900)
 //
-// Year value are between 0 to 127.  This means that a ProBoard Date object
-// can store a year value from 1900 to 2027.
+// PB-X: the year byte is unsigned (0-255), so a ProBoard Date object can
+// store 1900 to 2155.  Two-digit years go through NormalizeYear().
 //
 // -------------------------------------------------------------------------
 //
@@ -926,17 +951,17 @@ void parse_date( Date &d,
      // Figure out what sequence the M/D/Y values should be in
      //-------------------------------------------------------  
 
-     if ( toupper( fmt[ 0 ]  ==  'D' ) )    fmt_ar[ 0 ]  =  DATE_DAY;
-     if ( toupper( fmt[ 0 ]  ==  'M' ) )    fmt_ar[ 0 ]  =  DATE_MONTH;
-     if ( toupper( fmt[ 0 ]  ==  'Y' ) )    fmt_ar[ 0 ]  =  DATE_YEAR;
+     if ( toupper( fmt[ 0 ] )  ==  'D' )    fmt_ar[ 0 ]  =  DATE_DAY;
+     if ( toupper( fmt[ 0 ] )  ==  'M' )    fmt_ar[ 0 ]  =  DATE_MONTH;
+     if ( toupper( fmt[ 0 ] )  ==  'Y' )    fmt_ar[ 0 ]  =  DATE_YEAR;
 
-     if ( toupper( fmt[ 3 ]  ==  'D' ) )    fmt_ar[ 1 ]  =  DATE_DAY;
-     if ( toupper( fmt[ 3 ]  ==  'M' ) )    fmt_ar[ 1 ]  =  DATE_MONTH;
-     if ( toupper( fmt[ 3 ]  ==  'Y' ) )    fmt_ar[ 1 ]  =  DATE_YEAR;
+     if ( toupper( fmt[ 3 ] )  ==  'D' )    fmt_ar[ 1 ]  =  DATE_DAY;
+     if ( toupper( fmt[ 3 ] )  ==  'M' )    fmt_ar[ 1 ]  =  DATE_MONTH;
+     if ( toupper( fmt[ 3 ] )  ==  'Y' )    fmt_ar[ 1 ]  =  DATE_YEAR;
 
-     if ( toupper( fmt[ 6 ]  ==  'D' ) )    fmt_ar[ 2 ]  =  DATE_DAY;
-     if ( toupper( fmt[ 6 ]  ==  'M' ) )    fmt_ar[ 2 ]  =  DATE_MONTH;
-     if ( toupper( fmt[ 6 ]  ==  'Y' ) )    fmt_ar[ 2 ]  =  DATE_YEAR;
+     if ( toupper( fmt[ 6 ] )  ==  'D' )    fmt_ar[ 2 ]  =  DATE_DAY;
+     if ( toupper( fmt[ 6 ] )  ==  'M' )    fmt_ar[ 2 ]  =  DATE_MONTH;
+     if ( toupper( fmt[ 6 ] )  ==  'Y' )    fmt_ar[ 2 ]  =  DATE_YEAR;
 
 
      //--------------------------  

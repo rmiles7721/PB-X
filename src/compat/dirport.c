@@ -78,7 +78,9 @@ static void fill_from_win32(DOSFileData *ff, const WIN32_FIND_DATAA *fd)
     SYSTEMTIME st;
 
     snprintf(ff->name, sizeof ff->name, "%s", fd->cFileName);
-    ff->size = (long)fd->nFileSizeLow;
+    /* PB-X: ProBoard keeps sizes in a 32-bit long; a file of 2 GB or more
+       shows as 2 GB - 1 instead of a wrapped (negative/small) number */
+    ff->size = (fd->nFileSizeHigh || fd->nFileSizeLow > 0x7FFFFFFFUL) ? 0x7FFFFFFFL : (long)fd->nFileSizeLow;
     ff->attr = (unsigned)(fd->dwFileAttributes & 0x3F);
 
     FileTimeToLocalFileTime(&fd->ftLastWriteTime, &local);
@@ -180,7 +182,7 @@ static int fill_from_posix(DOSFileData *ff, const char *name)
         return 0;
 
     snprintf(ff->name, sizeof ff->name, "%s", name);
-    ff->size = (long)st.st_size;
+    ff->size = (st.st_size > 0x7FFFFFFFLL) ? 0x7FFFFFFFL : (long)st.st_size;   /* PB-X: see above */
     ff->attr = attr;
 
     localtime_r(&st.st_mtime, &tm);

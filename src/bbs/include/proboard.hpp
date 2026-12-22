@@ -466,7 +466,7 @@ extern int            pb_num_lang;
 extern BinLog        lastcaller;
 
 #ifdef Use_TagList
-   extern LinkedList<FilesIdx> taglist;
+   extern LinkedList<TagFile> taglist;   // PB-X: long names
 #endif
 
 struct PEXhandle

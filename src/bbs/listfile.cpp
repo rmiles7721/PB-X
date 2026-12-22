@@ -15,9 +15,9 @@ static bool near displayline(char *line,FileArea& fa);
 
 const int MAX_TAGS = 52;
 
-LinkedList<FilesIdx> taglist;
+LinkedList<TagFile> taglist;
 
-FilesIdx local_tags[MAX_TAGS];
+TagFile  local_tags[MAX_TAGS];   // PB-X: long names
 int      num_local_tags;
 
 static   int remember_area = 0;
@@ -353,7 +353,7 @@ keyword_search(char *data)
       while(tf.readLine(line,499) && !interrupted)
       {
          strip_linefeed(line);
-         if(strchr(valid,toupper(*line)) && *line)
+         if((strchr(valid,toupper(*line)) || *line == '"') && *line)   // PB-X
          {
             found=0;
             pointer=0;
@@ -645,10 +645,10 @@ void new_files( char *data )
                strip_linefeed( line );
 
 
-               if ( strchr( valid,  toupper( *line ) )  && 
+               if ( ( strchr( valid,  toupper( *line ) ) || *line == '"' )  &&    // PB-X
                     *line )
                {
-                    char file[ 13 ];
+                    char file[ 256 ];
 
 
                     found = FALSE;
@@ -765,11 +765,11 @@ void
 filename_search(char *data)
 {
    int group = 0;
-   char search[13];
+   char search[61];   // PB-X: long names
 
    io << "\f\n" << S_FILENAME_SEARCH_TITLE_AND_PROMPT;
 
-   io.read(search,12,READMODE_UPALL);
+   io.read(search,60,READMODE_UPALL);
 
    if(!*search) return;
 
@@ -845,10 +845,10 @@ filename_search(char *data)
       for(bool found = FALSE ; tf.readLine(line,499) ; )
       {
          strip_linefeed(line);
-         if(strchr(valid,toupper(*line))  && *line)
+         if((strchr(valid,toupper(*line)) || *line == '"') && *line)   // PB-X: "long name"
          {
             found=0;
-            char file[13];
+            char file[256];
             getfname(line,file);
             if(!matchfile(search,file)) continue;
 
@@ -917,11 +917,28 @@ filename_search(char *data)
    }
 }
 
+// PB-X: a long file name is written in quotes: "Long Name (1990).zip"
+static const char *
+take_fname(const char *s, String& fn)
+{
+   fn = "";
+   if(*s == '"')
+   {
+      for(s++ ; *s && *s != '"' ; s++) fn << *s;
+      if(*s == '"') s++;
+      return s;
+   }
+   while(!is_whitespace(*s) && *s) fn << (*s++);
+   return s;
+}
+
 static void near
 getfname(char *s,char *fn)
 {
-   for(int i=0 ; i<12 && *s!=' ' && *s ; i++) *fn++ = *s++;
-   *fn = '\0';
+   String f;
+   take_fname(s, f);
+   strncpy(fn, f, 255);
+   fn[255] = '\0';
 }
 
 void
@@ -933,8 +950,7 @@ split_line( char *s , String& fname , Date& date , long& size , int& counter , S
    size = -1;
    date.set(0,0,0);
 
-   fname = "";
-   while(!is_whitespace(*s) && *s) fname << (*s++);
+   s = (char *)take_fname(s, fname);   // PB-X: quoted long names
 
    prev_s = s;
 
@@ -1062,6 +1078,8 @@ bool near displayline( char     *line,
      if ( 
           (
             strchr( valid,  toupper( *line ) )  || 
+            *line == '"'                        ||     // PB-X: "long name"
+
             (
               *line=='!'  && 
               strchr( valid,  toupper( line[ 1 ] ) )
@@ -1092,8 +1110,10 @@ bool near displayline( char     *line,
           local_tags[ last_tag ].area  =  fa.areaNum;
 
 
-          strcpy( local_tags[ last_tag ].name,  fname );
-          strupr( local_tags[ last_tag ].name );
+          strncpy( local_tags[ last_tag ].name,  fname, 255 );   // PB-X: long names
+          local_tags[ last_tag ].name[ 255 ] = '\0';
+          if ( fname.len() <= 12 )
+               strupr( local_tags[ last_tag ].name );
 
 
           if ( size )
@@ -1126,7 +1146,12 @@ bool near displayline( char     *line,
 
           str  <<  fullcolor_string( cfg.listColorFileName );
 
-          str  <<  form( "%-12s ",  (char *) fname );
+          if ( fname.len() > 12 )                        // PB-X: long name on
+          {                                              // its own line
+               str  <<  (char *) fname  <<  "\n"  <<  String( ' ', 15 );
+          }
+          else
+               str  <<  form( "%-12s ",  (char *) fname );
 
 
           if ( size )
