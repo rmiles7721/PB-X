@@ -45,6 +45,13 @@ libx86emu (src/ext/libx86emu, permissive licence), with the same memory and
 the same DOS/BIOS code, and stays there for the rest of the run.  Doors that
 never use one run on the 8086/286 core exactly as before.
 
+Serial ports: COM1 (3F8h, IRQ 4) and COM2 (2F8h, IRQ 3) are 16550 UARTs
+wired to the caller, with the interrupt controller's mask and EOI, so doors
+that drive the serial port themselves (DOSXTRN / RGFOSSIL /V doors on Mystic,
+PBXDX.BAT) run in pbxdos too, polled or interrupt-driven.  Carrier is on
+while the caller is connected; dropping DTR doesn't hang up.  A door polling
+the line status for a key lets the PC rest (a few % of one core).
+
 It stops with errorlevel 255 when a door needs what it still doesn't have
 (x87 floating point, a DOS extender / protected mode); PBXNF.BAT then uses
 DOSBox-X.  Batch files: `>file` and `>>file` redirection, %DATE% and %TIME%.

@@ -322,11 +322,16 @@ mystic.exe -TID%2 -u%4 -pPBXMPL -x%3
 ''',
 'PBXDX.BAT': f'''@echo off
 rem PB-X: a door that ran through DOSXTRN / RGFOSSIL /V on the Mystic BBS (it
-rem talks to COM1 itself).  Here it runs in DOSBox-X with the caller's socket
-rem as COM1, so no FOSSIL is needed.  C: = {dosc}, D: = {bats}\\DOS.
+rem talks to the serial port itself).  First pbxdos, whose COM1/COM2 (a 16550
+rem UART) are wired to the caller.  If the door needs more than pbxdos has
+rem (x87, a DOS extender) it stops with errorlevel 255 and the door runs in
+rem DOSBox-X with the caller's socket as COM1.  C: = {dosc}, D: = {bats}\\DOS.
 rem   %1 = node  %2 = socket  %3 = batch file in {bats}\\DOS  %4... = its arguments
 set PBXARGS=%4 %5 %6 %7 %8 %9
+"{pb}\\pbxdos.exe" -H%2 -MC={dosc} -MC:\\BBS={bbs}\\ -MC:\\MYSTIC=C:\\MYSTIC -MC:\\MYSTIC\\DOORS={bbs}\\doors -MD={bats}\\DOS -DC:\\ D:\\%3 %PBXARGS%
+if not errorlevel 255 goto end
 "{box}" -conf "{bats}\\DOORBOX.CONF" -c "mount c {dosc}" -c "mount d {bats}\\DOS" -c "c:" -c "call d:\\%3 %PBXARGS%" -c "exit" -securemode -socket %2
+:end
 ''',
 'SETUP-DOSC.BAT': f'''@echo off
 rem PB-X: makes {dosc}, the "C:" the doors see (run once, as Administrator:

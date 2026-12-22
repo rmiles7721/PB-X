@@ -692,6 +692,7 @@ static bool int10();
 static bool int14();
 static bool int16();
 
+static int picIsr = 0;                 /* interrupt controller: IRQs in service */
 static bool handle(int n)
 {
    switch(n)
@@ -703,6 +704,7 @@ static bool handle(int n)
       case 0x20: if(endProgram(0)) g_exitRequested = 0; return true;
       case 0x08:                                           /* timer tick */
       {
+         picIsr &= ~1;                                     /* the BIOS's EOI */
          uint32_t t = mem.w(0x46C) | (uint32_t(mem.w(0x46E)) << 16);
          t++;
          if(t >= 0x1800B0) { t = 0; wb(0x470, 1); }
@@ -1264,20 +1266,135 @@ static bool int21()
 }
 
 /* port I/O --------------------------------------------------------- */
+/* ------------------------------------------------------------------ */
+/* serial ports: a 16550 UART on COM1 (3F8h, IRQ 4) and COM2 (2F8h,    */
+/* IRQ 3), both wired to the caller, for doors that drive the serial   */
+/* port themselves instead of using a FOSSIL.  Baud rate, parity and   */
+/* the like are kept but mean nothing.  Carrier (DCD) is on while the  */
+/* caller is connected.  Dropping DTR doesn't hang up: doors do that   */
+/* on the way out, and the BBS decides when the call ends.             */
+/* ------------------------------------------------------------------ */
+struct Uart
+{
+   uint16_t base; int irq;
+   uint8_t ier = 0, lcr = 0x03, mcr = 0, scr = 0, dll = 0x0C, dlm = 0;
+   bool fifo = false, threPend = false, used = false;
+   bool dlab() const { return (lcr & 0x80) != 0; }
+};
+static Uart g_com[2] = { { 0x3F8, 4 }, { 0x2F8, 3 } };
+static uint8_t picImr = 0xB8;          /* IRQ 3, 4, 5, 7 masked, as the BIOS leaves it */
+static int g_lsrEmpty = 0;
+
+static uint8_t uartIIR(Uart& u, bool consume)
+{
+   uint8_t f = u.fifo ? 0xC0 : 0x00;
+   if((u.ier & 1) && !g_keys.empty()) return f | 0x04;
+   if((u.ier & 2) && u.threPend) { if(consume) u.threPend = false; return f | 0x02; }
+   return f | 0x01;
+}
+
+static Uart *uartAt(uint16_t port, int& reg)
+{
+   for(auto& u : g_com) if(port >= u.base && port < u.base + 8) { reg = port - u.base; return &u; }
+   return nullptr;
+}
+
+/* an IRQ from a UART that wants one, if the door has a handler for it */
+static void uartIrq()
+{
+   if(!cpu.flag(C::IF)) return;
+   for(auto& u : g_com)
+   {
+      if(!u.used || !(u.mcr & 0x08) || !u.ier) continue;          /* OUT2 gates the IRQ line */
+      int bit = 1 << u.irq;
+      if((picImr & bit) || (picIsr & ((bit << 1) - 1))) continue; /* masked, or it (or higher) in service */
+      if(!(u.ier & 1) || g_keys.empty()) caller_poll(0);
+      if(uartIIR(u, false) & 1) continue;
+      if(isStub(8 + u.irq)) continue;
+      picIsr |= bit;
+      guestInt(8 + u.irq);
+      return;
+   }
+}
+
 static uint8_t portIn(uint16_t port)
 {
    static uint16_t pit = 0;
+   int reg;
+   if(Uart *u = uartAt(port, reg))
+   {
+      u->used = true;
+      switch(reg)
+      {
+         case 0:
+            if(u->dlab()) return u->dll;
+            caller_poll(0);
+            if(g_keys.empty()) return 0;
+            { int k = g_keys.front(); g_keys.pop_front(); g_lastKey = time(nullptr); return uint8_t(k); }
+         case 1: return u->dlab() ? u->dlm : u->ier;
+         case 2: return uartIIR(*u, true);
+         case 3: return u->lcr;
+         case 4: return u->mcr;
+         case 5:
+         {
+            caller_poll(0);
+            if(g_keys.empty())
+            {
+               /* a door waiting for a key: let the PC rest now and then */
+               if(++g_lsrEmpty >= 200) { g_lsrEmpty = 0; caller_poll(2); }
+               return 0x60;
+            }
+            g_lsrEmpty = 0;
+            return 0x61;
+         }
+         case 6: return uint8_t(0x30 | (g_gone ? 0 : 0x80));   /* CTS, DSR, carrier */
+         case 7: return u->scr;
+      }
+   }
    switch(port)
    {
       case 0x40: pit = uint16_t(pit - 97); return uint8_t(pit);   /* a counting PIT */
       case 0x60: return 0;
       case 0x61: return 0x20;
       case 0x3DA: { static uint8_t t = 0; t ^= 0x09; return t; }
-      case 0x21: case 0xA1: return 0;
+      case 0x21: return picImr;
+      case 0x20: case 0xA1: return 0;
    }
    return 0xFF;
 }
-static void portOut(uint16_t, uint8_t) {}
+
+static void portOut(uint16_t port, uint8_t v)
+{
+   int reg;
+   if(Uart *u = uartAt(port, reg))
+   {
+      u->used = true;
+      switch(reg)
+      {
+         case 0:
+            if(u->dlab()) { u->dll = v; return; }
+            { char c = char(v); caller_out(&c, 1); }
+            u->threPend = true;                           /* sent at once */
+            return;
+         case 1:
+            if(u->dlab()) { u->dlm = v; return; }
+            if(!(u->ier & 2) && (v & 2)) u->threPend = true;
+            u->ier = v & 0x0F;
+            return;
+         case 2: u->fifo = (v & 1) != 0; return;
+         case 3: u->lcr = v; return;
+         case 4: u->mcr = v; return;
+         case 7: u->scr = v; return;
+      }
+      return;
+   }
+   if(port == 0x21) { picImr = v; return; }
+   if(port == 0x20)
+   {
+      if(v == 0x20) { for(int i = 0; i < 8; i++) if(picIsr & (1 << i)) { picIsr &= ~(1 << i); break; } }  /* EOI */
+      else if((v & 0xF8) == 0x60) picIsr &= ~(1 << (v & 7));                                            /* specific EOI */
+   }
+}
 
 /* ------------------------------------------------------------------ */
 /* batch files                                                         */
@@ -1711,7 +1828,7 @@ static void timerTick(std::chrono::steady_clock::time_point& lastTick)
          handle(8);
          if(!isStub(0x1C)) guestInt(0x1C);
       }
-      else guestInt(8);
+      else { picIsr |= 1; guestInt(8); }
    }
 }
 
@@ -1758,6 +1875,7 @@ static int runProgram(const std::string& dos, const std::string& tail)
       {
          if(g_gone) { logf("caller gone"); g_exitRequested = 254; break; }
          timerTick(lastTick);
+         uartIrq();
       }
    }
    while(g_exitRequested < 0 && g_use386)
@@ -1770,6 +1888,7 @@ static int runProgram(const std::string& dos, const std::string& tail)
       if(g_exitRequested >= 0) break;
       if(g_gone) { logf("caller gone"); g_exitRequested = 254; break; }
       timerTick(lastTick);
+      uartIrq();
    }
    int code = g_exitRequested;
    /* drop whatever the program left running (TSRs keep their memory) */
