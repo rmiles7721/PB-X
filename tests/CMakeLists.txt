@@ -110,3 +110,10 @@ if(NOT WIN32)
            COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/ftn/run_bink_test.sh
                    $<TARGET_FILE:pbxtoss> $<TARGET_FILE:pbxbink> $<TARGET_FILE:pbxbinkd> $<TARGET_FILE:smoke_news> $<TARGET_FILE:pbxfreq> ${PBX_TEST_DIR}/bink)
 endif()
+# Interoperability with Husky hpt (the reference tosser): only when its programs
+# are given, e.g.  cmake -DPBX_HUSKY_BIN=/opt/husky/bin  (see tests/ftn/README.md)
+if(NOT WIN32 AND PBX_HUSKY_BIN)
+  add_test(NAME interop_hpt
+           COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/ftn/run_hpt_test.sh
+                   $<TARGET_FILE:pbxtoss> $<TARGET_FILE:smoke_news> ${PBX_HUSKY_BIN} ${PBX_TEST_DIR}/hpt)
+endif()
