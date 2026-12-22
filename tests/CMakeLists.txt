@@ -100,3 +100,8 @@ if(NOT WIN32)
   add_test(NAME smoke_ftn
            COMMAND sh -c "rm -rf ${PBX_TEST_DIR}/ftn && mkdir -p ${PBX_TEST_DIR} && cp -r ${CMAKE_CURRENT_SOURCE_DIR}/ftn/sys ${PBX_TEST_DIR}/ftn && $<TARGET_FILE:smoke_ftn> ${PBX_TEST_DIR}/ftn")
 endif()
+if(NOT WIN32)
+  add_test(NAME smoke_pbxtoss
+           COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/ftn/run_toss_test.sh
+                   $<TARGET_FILE:pbxtoss> $<TARGET_FILE:smoke_news> ${PBX_TEST_DIR}/toss)
+endif()

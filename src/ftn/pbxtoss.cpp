@@ -3,6 +3,7 @@
  *
  *   pbxtoss config        check FTN.INI / AREAS.BBS / AKA.PRO, list links (no passwords)
  *   pbxtoss dump <pkt>... show what is in packets (-v: message text too)
+ *   pbxtoss toss          inbound -> message areas, forward echomail, route netmail
  *
  * (toss, scan, areafix, tic: later steps - see docs/FTN.md)
  * Settings: DATA\FTN.INI, DATA\AREAS.BBS, AKA.PRO.  GPLv3, part of PB-X.
@@ -17,6 +18,13 @@
 #include "pbx_platform.h"
 #include "ftncfg.hpp"
 #include "ftnmsg.hpp"
+#include "ftnarc.hpp"
+#include "ftnout.hpp"
+#include "tosser.hpp"
+#include "proboard.hpp"
+#include "session.hpp"
+#include <cstdarg>
+#include <ctime>
 
 static const char *REVISION = "0.1";
 #ifdef _WIN32
@@ -30,6 +38,65 @@ lower(std::string s)
 {
    for(char& c : s) c = char(tolower((unsigned char)c));
    return s;
+}
+
+static std::string g_log;
+
+static void
+say(const std::string& s)
+{
+   time_t t = time(NULL);
+   char ts[32];
+   strftime(ts, sizeof ts, "%Y-%m-%d %H:%M:%S", localtime(&t));
+   printf("%s\n", s.c_str());
+   if(!g_log.empty())
+      if(FILE *f = fopen(g_log.c_str(), "a")) { fprintf(f, "%s %s\n", ts, s.c_str()); fclose(f); }
+}
+
+class QuietConsole : public PbxConsole
+{
+public:
+   void out(const std::string&) override {}
+   void log(int, const char *) override {}
+};
+
+/* only one pbxtoss at a time: FTN\PBXTOSS.BSY */
+static bool
+busy(const FtnConfig& c, bool take)
+{
+   std::string b = c.workDir + "/PBXTOSS";
+   if(take) return ftn_bso_lock(b);
+   ftn_bso_unlock(b);
+   return true;
+}
+
+static int
+cmdToss(FtnConfig& c, const std::string& sysDos)
+{
+   for(const std::string& d : { c.workDir, c.inbound, c.unsecure, c.outbound, c.fileBoxes, c.temp })
+      ftn_mkdirs(d);
+   g_log = c.logFile;
+   if(!busy(c, true)) { say("pbxtoss is already running (" + c.workDir + "/PBXTOSS.bsy)"); return 3; }
+   static QuietConsole console;
+   pbx_session_console = &console;
+   strcpy(syspath, sysDos.c_str());
+   readconfig();
+   pbx_session_start(sysDos.c_str());
+   say(std::string("pbxtoss ") + REVISION + ": toss");
+   TossStats s;
+   {
+      FtnOutbound out(c);
+      out.log = say;
+      s = ftn_toss(c, out, say);
+      out.flush();
+   }
+   char b[256];
+   snprintf(b, sizeof b, "done: %d packet(s) (%d bad), %d bundle(s); %d echomail, %d netmail tossed; "
+            "%d forwarded, %d routed, %d dupe(s), %d bad", s.packets, s.badPackets, s.bundles,
+            s.echomail, s.netmail, s.forwarded, s.routed, s.dupes, s.bad);
+   say(b);
+   busy(c, false);
+   return s.badPackets || s.bad ? 1 : 0;
 }
 
 static int
@@ -134,7 +201,7 @@ main(int argc, char **argv)
       else if(a == "-h" || a == "-?" || a == "/?")
       {
          printf("pbxtoss %s - PB-X FidoNet tosser/scanner\n"
-                "usage: pbxtoss [-D<dir>] config\n"
+                "usage: pbxtoss [-D<dir>] config | toss | dump [-v] <pkt>...\n"
                 "settings: DATA\\FTN.INI, AREAS.BBS, AKA.PRO; see docs/FTN.md\n", REVISION);
          return 0;
       }
@@ -181,6 +248,9 @@ main(int argc, char **argv)
       if(!ok) { for(const std::string& e : cfg.errors) fprintf(stderr, "pbxtoss: %s\n", e.c_str()); return 2; }
       return cmdConfig(cfg);
    }
+   if(!ok) { for(const std::string& e : cfg.errors) fprintf(stderr, "pbxtoss: %s\n", e.c_str()); return 2; }
+   for(const std::string& e : cfg.errors) fprintf(stderr, "pbxtoss: warning: %s\n", e.c_str());
+   if(command == "toss") return cmdToss(cfg, sysDos);
    fprintf(stderr, "pbxtoss: unknown command %s\n", command.c_str());
    return 2;
 }

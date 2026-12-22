@@ -58,6 +58,7 @@ struct FtnConfig
    FtnIni      ini;
 
    std::string sysopName, bbsName;
+   std::string workDir;              // FTN (dupes, MSGID serials, busy flag)
    std::string inbound, unsecure, outbound, fileBoxes, temp, logFile, areasFile, nodelists;
    int         netmailArea = 0, badArea = 0, dupeArea = 0;
    int         dupeDays = 30;

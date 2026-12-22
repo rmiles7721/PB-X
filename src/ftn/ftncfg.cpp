@@ -253,6 +253,7 @@ FtnConfig::load(const char *sp)
    const char *F = "FTN";
    sysopName = ini.get(F, "SysopName");
    bbsName   = ini.get(F, "BBSName");
+   workDir   = ftn_host(*this, ini.get(F, "WorkDir",   "FTN"));
    inbound   = ftn_host(*this, ini.get(F, "Inbound",   "FTN\\IN"));
    unsecure  = ftn_host(*this, ini.get(F, "Unsecure",  "FTN\\IN\\UNSECURE"));
    outbound  = ftn_host(*this, ini.get(F, "Outbound",  "FTN\\OUT"));

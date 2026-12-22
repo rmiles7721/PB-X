@@ -680,6 +680,8 @@ JamMsgBase::appendMsg(Message& msg)
       else if(!strncmp(k.c_str(), "PID: ", 5))   continue;                         /* in the PID field */
       else if(!strncmp(k.c_str(), "FLAGS ", 6))  { id = JAMID_FLAGS;     data = k.substr(6); }
       else if(!strncmp(k.c_str(), "TZUTC: ", 7)) { id = JAMID_TZUTCINFO; data = k.substr(7); }
+      else if(!strncmp(k.c_str(), "SEEN-BY: ", 9)) { id = JAMID_SEENBY2D; data = k.substr(9); }   /* PB-X tosser */
+      else if(!strncmp(k.c_str(), "PATH: ", 6))    { id = JAMID_PATH2D;   data = k.substr(6); }
       JamSubField sf;
       sf.loId = id; sf.hiId = 0; sf.datLen = dword(data.size());
       memcpy(subfields + total, &sf, sizeof sf);
