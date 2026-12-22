@@ -533,6 +533,42 @@ JamMsgBase::readMsg(Message &msg,long id)
    return num_found;
 }
 
+/* PB-X: the subfields of a message as FTN kludge lines (for the tosser's scanner) */
+bool
+JamMsgBase::readKludges(Message &msg, std::vector<std::string>& out)
+{
+   if(!openArea(*msg.msgArea)) return false;
+   JamIndex idx;
+   if(findIdx(idx, msg.num, 0) != msg.num) return false;
+   JamHeader hdr;
+   f_jhr.seek(idx.offset);
+   if(f_jhr.read(&hdr, sizeof(JamHeader)) != sizeof(JamHeader) || hdr.signature != JAM_SIGNATURE) return false;
+   std::vector<char> sf(hdr.subFieldLen);
+   if(hdr.subFieldLen && f_jhr.read(sf.data(), hdr.subFieldLen) != hdr.subFieldLen) return false;
+   size_t i = 0;
+   while(i + sizeof(JamSubField) <= sf.size())
+   {
+      JamSubField h;
+      memcpy(&h, sf.data() + i, sizeof h);
+      i += sizeof h;
+      if(i + h.datLen > sf.size()) break;
+      std::string d(sf.data() + i, h.datLen);
+      i += h.datLen;
+      switch(h.loId)
+      {
+         case JAMID_MSGID:     out.push_back("MSGID: " + d); break;
+         case JAMID_REPLYID:   out.push_back("REPLY: " + d); break;
+         case JAMID_PID:       out.push_back("PID: " + d); break;
+         case JAMID_FTSKLUDGE: out.push_back(d); break;
+         case JAMID_FLAGS:     out.push_back("FLAGS " + d); break;
+         case JAMID_TZUTCINFO: out.push_back("TZUTC: " + d); break;
+         case JAMID_SEENBY2D:  out.push_back("SEEN-BY: " + d); break;
+         case JAMID_PATH2D:    out.push_back("PATH: " + d); break;
+      }
+   }
+   return true;
+}
+
 long
 JamMsgBase::lowMsg(MsgArea &ma)
 {

@@ -4,6 +4,9 @@
  *   pbxtoss config        check FTN.INI / AREAS.BBS / AKA.PRO, list links (no passwords)
  *   pbxtoss dump <pkt>... show what is in packets (-v: message text too)
  *   pbxtoss toss          inbound -> message areas, forward echomail, route netmail
+ *   pbxtoss scan [-all]   new local echomail/netmail -> outbound (-all: every echo,
+ *                         not only the ones in ECHOTOSS.LOG)
+ *   pbxtoss all           toss, then scan
  *
  * (toss, scan, areafix, tic: later steps - see docs/FTN.md)
  * Settings: DATA\FTN.INI, DATA\AREAS.BBS, AKA.PRO.  GPLv3, part of PB-X.
@@ -21,6 +24,7 @@
 #include "ftnarc.hpp"
 #include "ftnout.hpp"
 #include "tosser.hpp"
+#include "scanner.hpp"
 #include "proboard.hpp"
 #include "session.hpp"
 #include <cstdarg>
@@ -71,7 +75,7 @@ busy(const FtnConfig& c, bool take)
 }
 
 static int
-cmdToss(FtnConfig& c, const std::string& sysDos)
+cmdToss(FtnConfig& c, const std::string& sysDos, bool doToss, bool doScan, bool scanAll)
 {
    for(const std::string& d : { c.workDir, c.inbound, c.unsecure, c.outbound, c.fileBoxes, c.temp })
       ftn_mkdirs(d);
@@ -82,21 +86,32 @@ cmdToss(FtnConfig& c, const std::string& sysDos)
    strcpy(syspath, sysDos.c_str());
    readconfig();
    pbx_session_start(sysDos.c_str());
-   say(std::string("pbxtoss ") + REVISION + ": toss");
+   say(std::string("pbxtoss ") + REVISION + (doToss && doScan ? ": toss + scan" : doToss ? ": toss" : ": scan"));
    TossStats s;
+   ScanStats sc;
    {
       FtnOutbound out(c);
       out.log = say;
-      s = ftn_toss(c, out, say);
+      if(doToss) s = ftn_toss(c, out, say);
+      if(doScan) sc = ftn_scan(c, out, scanAll, say);
       out.flush();
    }
    char b[256];
-   snprintf(b, sizeof b, "done: %d packet(s) (%d bad), %d bundle(s); %d echomail, %d netmail tossed; "
-            "%d forwarded, %d routed, %d dupe(s), %d bad", s.packets, s.badPackets, s.bundles,
-            s.echomail, s.netmail, s.forwarded, s.routed, s.dupes, s.bad);
-   say(b);
+   if(doToss)
+   {
+      snprintf(b, sizeof b, "tossed: %d packet(s) (%d bad), %d bundle(s); %d echomail, %d netmail; "
+               "%d forwarded, %d routed, %d dupe(s), %d bad", s.packets, s.badPackets, s.bundles,
+               s.echomail, s.netmail, s.forwarded, s.routed, s.dupes, s.bad);
+      say(b);
+   }
+   if(doScan)
+   {
+      snprintf(b, sizeof b, "scanned: %d echomail, %d netmail (%d file(s) attached) sent out; %d netmail without a route",
+               sc.echomail, sc.netmail, sc.attaches, sc.noRoute);
+      say(b);
+   }
    busy(c, false);
-   return s.badPackets || s.bad ? 1 : 0;
+   return s.badPackets || s.bad || sc.noRoute ? 1 : 0;
 }
 
 static int
@@ -201,7 +216,7 @@ main(int argc, char **argv)
       else if(a == "-h" || a == "-?" || a == "/?")
       {
          printf("pbxtoss %s - PB-X FidoNet tosser/scanner\n"
-                "usage: pbxtoss [-D<dir>] config | toss | dump [-v] <pkt>...\n"
+                "usage: pbxtoss [-D<dir>] config | toss | scan [-all] | all | dump [-v] <pkt>...\n"
                 "settings: DATA\\FTN.INI, AREAS.BBS, AKA.PRO; see docs/FTN.md\n", REVISION);
          return 0;
       }
@@ -250,7 +265,11 @@ main(int argc, char **argv)
    }
    if(!ok) { for(const std::string& e : cfg.errors) fprintf(stderr, "pbxtoss: %s\n", e.c_str()); return 2; }
    for(const std::string& e : cfg.errors) fprintf(stderr, "pbxtoss: warning: %s\n", e.c_str());
-   if(command == "toss") return cmdToss(cfg, sysDos);
+   bool all = false;
+   for(const std::string& a : args) if(a == "-all") all = true;
+   if(command == "toss") return cmdToss(cfg, sysDos, true, false, false);
+   if(command == "scan") return cmdToss(cfg, sysDos, false, true, all);
+   if(command == "all")  return cmdToss(cfg, sysDos, true, true, all);
    fprintf(stderr, "pbxtoss: unknown command %s\n", command.c_str());
    return 2;
 }

@@ -32,8 +32,7 @@ mkdir -p FTN/IN
 $P make FTN/IN/00000001.pkt 2:250/2 2:250/1 pw echo:TEST.ECHO:aaaa0001:First echo:NOSUCH.ECHO:aaaa0002:Unknown "net:2:250/1:For us" net:2:999/9.3:Transit
 "$TOSS" toss > ../run1.txt 2>&1 || true
 cat ../run1.txt
-grep -q "2 echomail\|1 echomail" ../run1.txt || fail "summary"
-grep -q "1 echomail, 1 netmail tossed; 2 forwarded, 1 routed, 0 dupe(s), 1 bad" ../run1.txt || fail "counts run 1"
+grep -q "1 echomail, 1 netmail; 2 forwarded, 1 routed, 0 dupe(s), 1 bad" ../run1.txt || fail "counts run 1"
 [ ! -e FTN/IN/00000001.pkt ] || fail "packet not removed"
 "$SN" dump "$D/pb" 2 > ../area2.txt; "$SN" dump "$D/pb" 1 > ../area1.txt
 cat ../area2.txt ../area1.txt
@@ -69,4 +68,31 @@ grep -q "1 dupe(s)" ../run2.txt || fail "dupe"
 grep -q "wrong packet password" ../run2.txt || fail "password"
 [ -f FTN/IN/00000003.bad ] || fail ".bad"
 [ $(grep -c "subj=\[First\]" ../area2.txt) = 1 ] || fail "dupe written"
-echo "pbxtoss toss test passed"
+# scan: a local echo post and a local netmail go out
+rm -f FTN/OUT/fidonet/*.flo FTN/OUT/fidonet/*.tu* FTN/OUT/fidonet/*.mo* FTN/OUT/fidonet/*.we* FTN/OUT/fidonet/*.th* FTN/OUT/fidonet/*.fr* FTN/OUT/fidonet/*.sa* FTN/OUT/fidonet/*.su* FTN/FILEBOX/*/*
+"$SN" post "$D/pb" 2 "Joe Sysop" "Local echo" "Written on the BBS"
+"$SN" netmail "$D/pb" 1 "Far Sysop" 2:999/5.7 "Local netmail" "Netmail from the BBS"
+grep -q "TEST.ECHO" ECHOTOSS.LOG || fail "ECHOTOSS.LOG"
+"$TOSS" scan > ../run3.txt 2>&1 || { cat ../run3.txt; fail "scan"; }
+cat ../run3.txt
+grep -q "scanned: 1 echomail, 1 netmail" ../run3.txt || fail "scan counts"
+[ ! -e ECHOTOSS.LOG ] || fail "ECHOTOSS.LOG not removed"
+B=$(sed 's/^\^//' FTN/OUT/fidonet/00fa0003.flo | head -1)
+$P read "$B" > ../scan3.txt; cat ../scan3.txt
+grep -q "subj=\[Local echo\]" ../scan3.txt || fail "local echo to link 3"
+grep -q "  ^AMSGID: 2:250/1 [0-9a-f]\{8\}" ../scan3.txt || fail "MSGID added"
+grep -q "  ^ACHRS: CP437 2" ../scan3.txt || fail "CHRS"
+grep -q "  ^ATZUTC: -\?[0-9]\{4\}" ../scan3.txt || fail "TZUTC"
+grep -q " \* Origin: PB-X test origin (2:250/1)" ../scan3.txt || fail "origin"
+grep -q "  SEEN-BY: 250/1 2 3 4" ../scan3.txt || fail "scan SEEN-BY"
+grep -q "  ^APATH: 250/1" ../scan3.txt || fail "scan PATH"
+grep -q "subj=\[Local netmail\]" ../scan3.txt || fail "netmail routed to link 3 (Route 2:*)"
+grep -q "  ^AINTL 2:999/5 2:250/1" ../scan3.txt || fail "INTL"
+grep -q "  ^ATOPT 7" ../scan3.txt || fail "TOPT"
+grep -q "  ^AVia 2:250/1 @" ../scan3.txt || fail "Via"
+U=$(ls FTN/OUT/fidonet/00fa0002.flo) || fail "uplink flow file"
+ls FTN/FILEBOX/fidonet_z2n250n4/*.pkt >/dev/null || fail "filebox link"
+"$SN" dump "$D/pb" 2 | grep "subj=\[Local echo\]" | grep -q "attr=0020024" || fail "echo marked sent"
+"$TOSS" scan -all > ../run4.txt 2>&1
+grep -q "scanned: 0 echomail, 0 netmail" ../run4.txt || fail "sent twice"
+echo "pbxtoss toss/scan test passed"

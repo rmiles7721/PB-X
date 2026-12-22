@@ -95,6 +95,23 @@ main(int argc, char **argv)
       printf("posted #%ld\n", n);
       return n > 0 ? 0 : 1;
    }
+   if(cmd == "netmail" && argc > 7)      /* netmail DIR AREA TO Z:N/F[.P] SUBJ TEXT */
+   {
+      FILE *f = fopen("MSGTMP", "wb"); fprintf(f, "%s\r\n", argv[7]); fclose(f);
+      Message m;
+      m.setArea(atoi(argv[3]));
+      strcpy(m.from, "Joe Sysop"); strcpy(m.to, argv[4]); strcpy(m.subj, argv[6]);
+      int z = 0, n = 0, no = 0, p = 0;
+      sscanf(argv[5], "%d:%d/%d.%d", &z, &n, &no, &p);
+      m.destZone = z; m.destNet = n; m.destNode = no; m.destPoint = p;
+      m.origZone = 2; m.origNet = 250; m.origNode = 1; m.origPoint = 0;
+      m.postDate.today(); m.postTime.now();
+      m.attr = MSGATTR_PRIVATE | MSGATTR_LOCAL | MSGATTR_NETMAIL;
+      long r = m.msgBase()->appendMsg(m);
+      remove("MSGTMP");
+      printf("posted #%ld\n", r);
+      return r > 0 ? 0 : 1;
+   }
    if(cmd == "reply" && argc > 6)
    {
       int ar = atoi(argv[3]);

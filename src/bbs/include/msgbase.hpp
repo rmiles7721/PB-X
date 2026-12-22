@@ -1,3 +1,5 @@
+#include <string>
+#include <vector>
 // PB-X: the Squish / *.MSG area handle (see pbx_sqapi.h)
 struct pbx_sq_area;
 typedef struct pbx_sq_area SQMSG;
@@ -51,6 +53,10 @@ class MsgBase
 
    virtual long msgNum(MsgArea&,long id)                                        = 0;
    virtual long msgId (MsgArea&,long num)                                       = 0;
+
+   /* PB-X: the message's FTN kludges kept outside its text ("MSGID: ...",
+      "SEEN-BY: ...", no ^A); false if this base type keeps them in the text */
+   virtual bool readKludges(Message&, std::vector<std::string>&)               { return false; }
   };
 
 class SquishMsgBase : public MsgBase
@@ -194,6 +200,7 @@ class JamMsgBase : public MsgBase
 
    long msgNum(MsgArea&,long id);
    long msgId (MsgArea&,long num);
+   bool readKludges(Message&, std::vector<std::string>&);
   };
 
 
