@@ -63,6 +63,105 @@ toCaller(const char *buf, size_t n)
    }
 }
 
+/* ------------------------------------------------------------------ */
+/* IPv6 callers: an IPv4 loopback bridge for the door                  */
+/* ------------------------------------------------------------------ */
+#ifdef _WIN32
+#  include <ws2tcpip.h>
+typedef SOCKET bsock;
+#  define BSOCK_BAD INVALID_SOCKET
+static void bclose(bsock s) { if(s != INVALID_SOCKET) closesocket(s); }
+#else
+#  include <sys/socket.h>
+#  include <netinet/in.h>
+#  include <netinet/tcp.h>
+#  include <arpa/inet.h>
+#  include <sys/select.h>
+typedef int bsock;
+#  define BSOCK_BAD (-1)
+static void bclose(bsock s) { if(s >= 0) close(s); }
+#endif
+
+static bsock g_bridgeDoor = BSOCK_BAD;      /* the door's end */
+static bsock g_bridgeOurs = BSOCK_BAD;      /* ours, relayed to the caller */
+
+intptr_t
+pbx_door_socket()
+{
+   intptr_t s = pbx_session_console ? pbx_session_console->socketHandle() : -1;
+   if(s == -1) return -1;
+   if(g_bridgeDoor != BSOCK_BAD) return (intptr_t)g_bridgeDoor;
+
+   struct sockaddr_storage a;
+   socklen_t al = sizeof a;
+   if(getsockname((bsock)s, (struct sockaddr *)&a, &al) != 0 || a.ss_family != AF_INET6)
+      return s;                                   /* IPv4: the caller's own socket */
+
+   bsock ls = socket(AF_INET, SOCK_STREAM, 0);
+   if(ls == BSOCK_BAD) return s;
+   struct sockaddr_in b;
+   memset(&b, 0, sizeof b);
+   b.sin_family = AF_INET;
+   b.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+   socklen_t bl = sizeof b;
+   bsock c = BSOCK_BAD, d = BSOCK_BAD;
+   if(bind(ls, (struct sockaddr *)&b, sizeof b) == 0 && listen(ls, 1) == 0
+      && getsockname(ls, (struct sockaddr *)&b, &bl) == 0
+      && (c = socket(AF_INET, SOCK_STREAM, 0)) != BSOCK_BAD
+      && connect(c, (struct sockaddr *)&b, sizeof b) == 0)
+      d = accept(ls, NULL, NULL);
+   bclose(ls);
+   if(d == BSOCK_BAD) { bclose(c); return s; }    /* no bridge: the door gets the IPv6 socket */
+
+#ifdef _WIN32
+   SetHandleInformation((HANDLE)c, HANDLE_FLAG_INHERIT, 0);      /* ours stays ours */
+#else
+   fcntl(c, F_SETFD, FD_CLOEXEC);
+#endif
+   int one = 1;
+   setsockopt(c, IPPROTO_TCP, TCP_NODELAY, (const char *)&one, sizeof one);
+   setsockopt(d, IPPROTO_TCP, TCP_NODELAY, (const char *)&one, sizeof one);
+   g_bridgeDoor = d;
+   g_bridgeOurs = c;
+   return (intptr_t)d;
+}
+
+/* one round of relaying (up to waitMs); false when either side has closed */
+static bool
+bridgeRelay(int waitMs)
+{
+   bsock caller = (bsock)pbx_session_console->socketHandle();
+   bsock ours = g_bridgeOurs;
+   fd_set rs; FD_ZERO(&rs);
+   FD_SET(caller, &rs); FD_SET(ours, &rs);
+   struct timeval tv = { waitMs / 1000, (waitMs % 1000) * 1000 };
+   int n = select(int((caller > ours ? caller : ours) + 1), &rs, NULL, NULL, &tv);
+   if(n <= 0) return true;
+   char buf[4096];
+   bsock from[2] = { caller, ours }, to[2] = { ours, caller };
+   for(int i = 0; i < 2; i++)
+   {
+      if(!FD_ISSET(from[i], &rs)) continue;
+      int got = (int)recv(from[i], buf, sizeof buf, 0);
+      if(got <= 0) return false;
+      int put = 0;
+      while(put < got)
+      {
+         int k = (int)send(to[i], buf + put, got - put, 0);
+         if(k <= 0) return false;
+         put += k;
+      }
+   }
+   return true;
+}
+
+static void
+bridgeEnd()
+{
+   bclose(g_bridgeOurs);  g_bridgeOurs = BSOCK_BAD;
+   bclose(g_bridgeDoor);  g_bridgeDoor = BSOCK_BAD;
+}
+
 #ifdef _WIN32
 /* ================================================================== */
 
@@ -91,9 +190,10 @@ pbx_run_program(const char *cmd, int mode, const char *dir)
    }
    if(mode == PBX_RUN_SOCKET && pbx_session_console)
    {
-      intptr_t s = pbx_session_console->socketHandle();
+      intptr_t s = pbx_door_socket();
       if(s != -1) SetHandleInformation((HANDLE)s, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
    }
+   bool bridged = mode == PBX_RUN_SOCKET && g_bridgeOurs != BSOCK_BAD;
 
    BOOL ok = CreateProcessA(NULL, &line[0], NULL, NULL, TRUE, 0, NULL,
                             (dir && *dir) ? dir : NULL, &si, &pi);
@@ -103,14 +203,17 @@ pbx_run_program(const char *cmd, int mode, const char *dir)
    {
       if(inW)  CloseHandle(inW);
       if(outR) CloseHandle(outR);
+      bridgeEnd();
       return -1;
    }
+   if(bridged) { closesocket(g_bridgeDoor); g_bridgeDoor = BSOCK_BAD; }   /* the door has its copy */
    CloseHandle(pi.hThread);
 
    std::string pending;
    for(;;)
    {
-      DWORD w = WaitForSingleObject(pi.hProcess, mode == PBX_RUN_STDIO ? 10 : 200);
+      DWORD w = WaitForSingleObject(pi.hProcess, mode == PBX_RUN_STDIO ? 10 : bridged ? 0 : 200);
+      if(bridged && !bridgeRelay(50)) bridged = false;          /* IPv6 caller <-> the door's IPv4 socket */
 
       if(mode == PBX_RUN_STDIO)
       {
@@ -138,6 +241,7 @@ pbx_run_program(const char *cmd, int mode, const char *dir)
       if(w == WAIT_OBJECT_0) break;
    }
 
+   bridgeEnd();
    WaitForSingleObject(pi.hProcess, 5000);
    DWORD code = 0;
    GetExitCodeProcess(pi.hProcess, &code);
@@ -155,6 +259,8 @@ pbx_run_program(const char *cmd, int mode, const char *dir)
 {
    int in[2] = { -1, -1 }, out[2] = { -1, -1 };
    if(mode == PBX_RUN_STDIO && (pipe(in) || pipe(out))) return -1;
+   if(mode == PBX_RUN_SOCKET) pbx_door_socket();
+   bool bridged = mode == PBX_RUN_SOCKET && g_bridgeOurs != BSOCK_BAD;
 
    pid_t pid = fork();
    if(pid < 0) return -1;
@@ -172,6 +278,7 @@ pbx_run_program(const char *cmd, int mode, const char *dir)
       _exit(127);
    }
 
+   if(bridged) { close(g_bridgeDoor); g_bridgeDoor = BSOCK_BAD; }   /* the door has its copy */
    if(mode == PBX_RUN_STDIO)
    {
       close(in[0]); close(out[1]);
@@ -210,6 +317,10 @@ pbx_run_program(const char *cmd, int mode, const char *dir)
             if(n > 0) pending.erase(0, size_t(n));
          }
       }
+      else if(bridged)
+      {
+         if(!bridgeRelay(50)) bridged = false;      /* IPv6 caller <-> the door's IPv4 socket */
+      }
       else
          usleep(100000);
 
@@ -227,6 +338,7 @@ pbx_run_program(const char *cmd, int mode, const char *dir)
       close(in[1]); close(out[0]);
    }
    signal(SIGPIPE, oldPipe);
+   bridgeEnd();
 
    if(WIFEXITED(status)) return WEXITSTATUS(status) == 127 ? -1 : WEXITSTATUS(status);
    return 255;

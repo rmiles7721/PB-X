@@ -22,6 +22,7 @@
  * xtrn_sec.cpp (GPLv2 or later) and pcbdefs.hpp (LGPL) as reference.
  * Passwords are never written: the fields are left empty.
  */
+#include "extprog.hpp"
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
@@ -113,7 +114,7 @@ Caller collect(int mode)
    c.expiry = user.expDate;
    c.lastTime = user.lastTime;
    c.loginTime = login_time;
-   c.socket = (mode == 1 && con) ? con->socketHandle() : -1;
+   c.socket = (mode == 1 && con) ? pbx_door_socket() : -1;   // PB-X: IPv4 bridge for IPv6 callers
    c.local  = c.socket == -1 && (!con || strcmp(con->protocol(), "local") == 0);
    return c;
 }

@@ -112,7 +112,7 @@ shell(char *data)
          case 'I': commandline << cfg.inactivity_time;            break;
          case 'J': door32 = TRUE;                                 break;   // PB-X
          case 'K': {                                           // PB-X: socket handle
-                     intptr_t h = pbx_session_console ? pbx_session_console->socketHandle() : -1;
+                     intptr_t h = pbx_door_socket();          // the caller's, or an IPv4 bridge
                      if(h != -1)                               // a caller on a socket:
                      {
                         commandline << (long)h;
