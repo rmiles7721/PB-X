@@ -506,7 +506,18 @@ static bool loadProgram(const std::string& dosPath, const std::string& tail, std
    while((n = fread(b, 1, sizeof b, f)) > 0) d.insert(d.end(), b, b + n);
    fclose(f);
 
-   uint16_t envSeg = makeEnv(upper(dosPath.size() > 1 && dosPath[1] == ':' ? dosPath : std::string(1, char('A' + curDrive)) + ":" + dosPath));
+   /* the program's full path after the environment (programs find their own
+      folder from it): drive, then the current folder if the name was relative */
+   std::string fullProg;
+   {
+      int drv = curDrive;
+      std::string rest = dosPath;
+      if(rest.size() > 1 && rest[1] == ':') { drv = toupper((unsigned char)rest[0]) - 'A'; rest = rest.substr(2); }
+      if(drv < 0 || drv > 25) drv = curDrive;
+      if(rest.empty() || rest[0] != '\\') rest = (cwd[drv] == "\\" ? "\\" : cwd[drv] + "\\") + rest;
+      fullProg = std::string(1, char('A' + drv)) + ":" + rest;
+   }
+   uint16_t envSeg = makeEnv(upper(fullProg));
    /* the program gets the biggest free block (like DOS) */
    uint16_t seg, largest;
    allocBlock(0xFFFF, 0, seg, largest);
@@ -997,7 +1008,7 @@ static bool int21()
          if(isDir(h)) { dosErr(5); return true; }
          FILE *f = fopen(h.c_str(), create ? "w+b" : (mode == 0 ? "rb" : "r+b"));
          if(!f && !create && mode != 0) f = fopen(h.c_str(), "rb");
-         if(!f) { dosErr(create ? 3 : 2); return true; }
+         if(!f) { logf("open %s (%s) failed", name.c_str(), h.c_str()); dosErr(create ? 3 : 2); return true; }
          handles[slot].f = f; handles[slot].dev = 0;
          AX() = uint16_t(slot);
          logf("open %s -> %d", name.c_str(), slot);
@@ -1197,7 +1208,10 @@ static bool int21()
       case 0x4D: AX() = uint16_t(errorLevel); return true;
       case 0x4E:
       {
-         if(!findFirst(readStr(ds, dx), cpu.r[C::CX])) { dosErr(18); return true; }
+         { std::string spec = readStr(ds, dx);
+           bool ok = findFirst(spec, cpu.r[C::CX]);
+           logf("find %s -> %s", spec.c_str(), ok ? g_find.hits[0].first.c_str() : "nothing");
+           if(!ok) { dosErr(18); return true; } }
          fillDTA(g_find.hits[0].first, g_find.hits[0].second); g_find.pos = 1; AX() = 0;
          return true;
       }
