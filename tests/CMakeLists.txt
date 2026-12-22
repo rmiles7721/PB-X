@@ -108,5 +108,5 @@ endif()
 if(NOT WIN32)
   add_test(NAME smoke_pbxbink
            COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/ftn/run_bink_test.sh
-                   $<TARGET_FILE:pbxtoss> $<TARGET_FILE:pbxbink> $<TARGET_FILE:pbxbinkd> $<TARGET_FILE:smoke_news> ${PBX_TEST_DIR}/bink)
+                   $<TARGET_FILE:pbxtoss> $<TARGET_FILE:pbxbink> $<TARGET_FILE:pbxbinkd> $<TARGET_FILE:smoke_news> $<TARGET_FILE:pbxfreq> ${PBX_TEST_DIR}/bink)
 endif()

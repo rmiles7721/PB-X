@@ -1,12 +1,12 @@
 #!/bin/sh
 # pbxbink end-to-end test (Linux): two PB-X systems exchange mail over binkp
-#   run_bink_test.sh <pbxtoss> <pbxbink> <pbxbinkd> <smoke_news> <scratch dir>
+#   run_bink_test.sh <pbxtoss> <pbxbink> <pbxbinkd> <smoke_news> <pbxfreq> <scratch dir>
 set -e
-TOSS=$1; BINK=$2; BINKD=$3; SN=$4; D=$5
+TOSS=$1; BINK=$2; BINKD=$3; SN=$4; FREQ=$5; D=$6
 HERE=$(cd "$(dirname "$0")" && pwd)
 fail() { echo "FAIL: $*"; [ -f "$D/a/FTN/BINKD.LOG" ] && tail -30 "$D/a/FTN/BINKD.LOG"; [ -f "$D/b/FTN/BINKD.LOG" ] && tail -30 "$D/b/FTN/BINKD.LOG"; exit 1; }
 rm -rf "$D"; mkdir -p "$D/bin"
-cp "$TOSS" "$BINK" "$BINKD" "$D/bin/"
+cp "$TOSS" "$BINK" "$BINKD" "$FREQ" "$D/bin/"
 TOSS="$D/bin/$(basename $TOSS)"; BINK="$D/bin/$(basename $BINK)"
 PA=$((24600 + $$ % 2000)); PB=$((PA + 1))
 "$SN" setup "$D/a"; "$SN" setup "$D/b"
@@ -43,6 +43,19 @@ SessionPassword = Secret1
 FileBox = Hold
 INI
 printf 'A ! Sysop A\r\n#2 TEST.ECHO 2:250/2\r\n' > "$D/a/AREAS.BBS"
+# B has a file area (1, level 0) with HELLO.TXT and SECRET.TXT (level 500 area 2), and a magic name
+mkdir -p "$D/b/FILES" "$D/b/SECRET"
+echo "hello file" > "$D/b/FILES/HELLO.TXT"; echo "secret" > "$D/b/SECRET/SECRET.TXT"; echo "list of files" > "$D/b/ALLFILES.TXT"
+python3 - "$D/b" <<'PY'
+import struct, sys
+d = sys.argv[1]
+def area(name, path, level):
+    r = name.encode().ljust(80, b'\0') + b'\0'*80 + path.encode().ljust(80, b'\0') + struct.pack('<H', level)
+    return r.ljust(266, b'\0')
+open(d + '/FILECFG.PRO', 'wb').write(area('Files', 'C:\\PB\\FILES\\', 0) + area('Secret', 'C:\\PB\\SECRET\\', 500))
+open(d + '/FILESIDX.PB', 'wb').write(b'HELLO.TXT'.ljust(13, b'\0') + struct.pack('<H', 1) + b'SECRET.TXT'.ljust(13, b'\0') + struct.pack('<H', 2))
+PY
+printf '[FileRequest]\nMagic = FILES C:\\PB\\ALLFILES.TXT\n' >> "$D/b/FTN.INI"
 printf 'B ! Sysop B\r\n#2 TEST.ECHO 2:250/1\r\n' > "$D/b/AREAS.BBS"
 # B answers
 (cd "$D/b" && "$BINK" server > "$D/b-server.txt" 2>&1) &
@@ -75,6 +88,15 @@ sleep 1
 cat "$D/a-toss.txt"
 "$SN" dump "$D/a" 1 | grep -q "subj=\[Reply by filebox\]" || fail "filebox mail at A"
 [ -z "$(ls "$D/b/FTN/FILEBOX/fidonet_z2n250n1/")" ] || fail "B's filebox not emptied"
+# file requests: A asks B for HELLO.TXT, SECRET.TXT (level too high) and the magic name FILES
+(cd "$D/a" && "$BINK" freq 2:250/2 HELLO.TXT SECRET.TXT FILES) > "$D/a-freq.txt" 2>&1 || { cat "$D/a-freq.txt"; fail "freq"; }
+sleep 1
+cat "$D/b/FTN/PBXFTN.LOG" | grep pbxfreq || true
+cmp "$D/a/FTN/IN/HELLO.TXT" "$D/b/FILES/HELLO.TXT" || fail "HELLO.TXT not received"
+cmp "$D/a/FTN/IN/ALLFILES.TXT" "$D/b/ALLFILES.TXT" || fail "magic name FILES not received"
+[ ! -e "$D/a/FTN/IN/SECRET.TXT" ] || fail "a file above the request level was sent"
+[ -f "$D/b/FILES/HELLO.TXT" ] || fail "B's file was deleted"
+grep -q "SECRET.TXT: not found" "$D/b/FTN/PBXFTN.LOG" || fail "SECRET.TXT not refused"
 # a wrong password is refused
 sed -i 's/SessionPassword = Secret1/SessionPassword = Wrong/' "$D/a/FTN.INI"
 "$SN" netmail "$D/a" 1 "Sysop B" 2:250/2 "Should not arrive" "x"

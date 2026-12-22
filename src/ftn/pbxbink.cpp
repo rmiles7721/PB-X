@@ -6,6 +6,7 @@
  *   pbxbink server          answer binkp calls (run it from pbxd [Services])
  *   pbxbink poll [addr...]  call links: the ones given, or every link with mail
  *                           waiting (not Hold), then exit
+ *   pbxbink freq <addr> <file> [!password] ...   request files (FTS-5005 .req), then call
  *
  * binkp: FTS-1026 (binkp/1.0), FTS-1027 (CRAM-MD5), FTS-1028 (binkp URLs),
  * FTS-1029 (NR mode), FTS-1030 (CRYPT, not used).  Outbound: FTS-5005 BSO.
@@ -39,7 +40,7 @@ static const char SEP = '/';
 static const char *EXE = "";
 #endif
 
-static std::string g_self;
+static std::string g_self, g_sysDir;
 
 /* binkd's config words: backslashes doubled, quoted when there are spaces */
 static std::string
@@ -112,7 +113,7 @@ writeConfig(const FtnConfig& c, std::string& err)
    /* file requests (SRIF) */
    std::string freq = dirOf(g_self) + SEP + "pbxfreq" + EXE;
    if(ftn_exists(freq))
-      fprintf(f, "exec %s *.req\n", q(freq + " -D" + c.sysPath + " *S").c_str());
+      fprintf(f, "exec %s *.req\n", q(freq + " -D" + g_sysDir + " *S").c_str());
    fprintf(f, "\n");
    for(const FtnLink& l : c.links)
    {
@@ -174,7 +175,7 @@ main(int argc, char **argv)
       else if(a == "-h" || a == "-?" || a == "/?")
       {
          printf("pbxbink - PB-X binkp mailer (binkd)\n"
-                "usage: pbxbink [-D<dir>] config | server | poll [address...]\n"
+                "usage: pbxbink [-D<dir>] config | server | poll [address...] | freq <address> <file> [!pw]...\n"
                 "settings: DATA\\FTN.INI [Mailer] and [Link ...]; see docs/FTN.md\n");
          return 0;
       }
@@ -201,6 +202,8 @@ main(int argc, char **argv)
       if(getcwd(cwd, sizeof cwd)) sysDir = cwd;
    }
    if(!sysDir.empty() && sysDir.back() != '/' && sysDir.back() != '\\') sysDir += SEP;
+   g_sysDir = sysDir;
+   while(g_sysDir.size() > 1 && (g_sysDir.back() == '/' || g_sysDir.back() == '\\')) g_sysDir.pop_back();
    if(chdir(sysDir.c_str()) != 0) { fprintf(stderr, "pbxbink: can't change to %s\n", sysDir.c_str()); return 2; }
 #ifdef _WIN32
    if(sysDos.empty()) sysDos = sysDir;
@@ -229,6 +232,27 @@ main(int argc, char **argv)
       }
       a.push_back(cfgPath(c));
       return run(a);
+   }
+   if(command == "freq" && args.size() >= 2)
+   {
+      FtnAddr ad;
+      if(!ad.parse(args[0])) { fprintf(stderr, "pbxbink: bad address %s\n", args[0].c_str()); return 2; }
+      if(ad.domain.empty()) ad.domain = c.domainFor(ad.zone);
+      FtnLink tmp;
+      tmp.addr = ad;
+      std::string base = ftn_link_bso_base(c, tmp);
+      ftn_mkdirs(dirOf(base));
+      FILE *r = fopen((base + ".req").c_str(), "at");
+      if(!r) { fprintf(stderr, "pbxbink: can't write %s.req\n", base.c_str()); return 2; }
+      for(size_t i = 1; i < args.size(); i++)
+      {
+         if(args[i][0] == '!') continue;
+         std::string line = args[i];
+         if(i + 1 < args.size() && args[i + 1][0] == '!') line += " " + args[i + 1];
+         fprintf(r, "%s\r\n", line.c_str());
+      }
+      fclose(r);
+      return run({ "-p", "-P", ad.str(false, true), cfgPath(c) });
    }
    fprintf(stderr, "pbxbink: unknown command %s\n", command.c_str());
    return 2;

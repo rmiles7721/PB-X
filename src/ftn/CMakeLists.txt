@@ -9,3 +9,6 @@ target_link_libraries(pbxtoss PRIVATE pbxftn pbbs)
 add_executable(pbxbink pbxbink.cpp)
 target_link_libraries(pbxbink PRIVATE pbxftn)
 add_dependencies(pbxbink pbxbinkd)
+
+add_executable(pbxfreq pbxfreq.cpp)
+target_link_libraries(pbxfreq PRIVATE pbxftn pbbs)
