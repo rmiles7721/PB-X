@@ -146,7 +146,48 @@ MaxPktKB        = 512
 MaxArcKB        = 2048
 IP              = Any               ; Any / 4 / 6
 Flavour         = Normal            ; Normal / Crash / Hold / Direct
+; Mystic's other echomail node options
+Session         = Binkp             ; Binkp / FTP / Directory (how mail moves)
+HideAkas        = No                ; binkp: show the link only our address for it
+Timeout         = 0                 ; seconds, when we call it (0 = [Mailer] Timeout)
+BlockSize       = 0                 ; bytes, 128-32767, when we call it (0 = 4096)
+Escape          = Auto              ; Auto / Legacy / Modern (see below)
+UploadLimitKB   = 0                 ; KB/s sending to it (0 = no limit)
+DownloadLimitKB = 0                 ; KB/s receiving from it
+CrashLimitKB    = 0                 ; our calls skip files bigger than this
+FtpHost         =                   ; Session = FTP: host[:port], login, remote folders
+FtpUser         =
+FtpPassword     =
+FtpInDir        =                   ; their mail for us
+FtpOutDir       =                   ; our mail for them
+FtpPassive      = Yes
+DirIn           =                   ; Session = Directory: their mail for us
+DirOut          =                   ; our mail for them
 ```
+
+The link's node number and domain are the `[Link 7777:1/0@sstest]` line;
+`Address =` and `Domain =` in the section say the same and win if both are
+there (the importer writes both).  binkd sends all our addresses with their
+domains (5D) when a session starts, unless HideAkas is on.
+
+* **Session = FTP / Directory** (`pbxbink poll`): everything queued for the
+  link (BSO netmail packets, flow files of every flavour, its file box) is
+  uploaded to FtpOutDir / copied to DirOut; files in FtpInDir / DirIn come
+  into the secure inbound (and are removed there).  Passive FTP only (EPSV,
+  then PASV); FtpPassive = No is logged and passive is used.  binkd never
+  calls such a link.
+* **Timeout / BlockSize**: binkd has these for the whole program, so a link
+  with its own gets a binkd run of its own when pbxbink calls it
+  (FTN\BINKDONE.CFG).  Calls from the link use [Mailer] Timeout.
+* **CrashLimitKB**: before calling, files bigger than this move from the
+  link's crash/normal/direct flow files to its hold flow file, so they go
+  when the link calls us (Mystic: FileBoxHold, "Crash Limiter").
+* **Upload/DownloadLimitKB**: binkd's `-bw` per node.
+* **Escape**: binkd reads both the modern `\x##` and legacy `\##` file
+  name escapes and always sends `\x##` (what Auto picks for binkd, Mystic,
+  Radius and BinkIT).  FTN mail names never need escaping, so Legacy only
+  matters for odd file names sent to Argus or Internet Rex; it is kept for
+  the record but not applied.
 
 * **AREAS.BBS** - the echoes and who gets them:
 

@@ -146,6 +146,16 @@ cmdConfig(const FtnConfig& c)
              l.sessionPw.empty() ? "-" : "set", l.pktPw.empty() ? "-" : "set",
              l.areafixPw.empty() ? "-" : "set", l.ticPw.empty() ? "-" : "set",
              l.uplink ? "yes" : "no", n, r.empty() ? "" : "; routes", r.c_str());
+      std::string o = std::string("session ") + (l.session == SES_FTP ? "FTP " + l.ftpHost : l.session == SES_DIR ? "Directory" : "binkp");
+      if(l.session == SES_FTP) o += std::string(" (ftp password ") + (l.ftpPass.empty() ? "-" : "set") + ")";
+      if(l.session == SES_DIR) o += " in " + (l.dirIn.empty() ? std::string("-") : l.dirIn) + " out " + (l.dirOut.empty() ? std::string("-") : l.dirOut);
+      if(l.hideAkas) o += ", hide AKAs";
+      if(l.timeoutSec) o += ", timeout " + std::to_string(l.timeoutSec) + "s";
+      if(l.blockSize) o += ", block " + std::to_string(l.blockSize);
+      if(l.escape != "Auto") o += ", escape " + l.escape;
+      if(l.ulLimitKB || l.dlLimitKB) o += ", limits up " + std::to_string(l.ulLimitKB) + " / down " + std::to_string(l.dlLimitKB) + " KB/s";
+      if(l.crashLimitKB) o += ", crash limit " + std::to_string(l.crashLimitKB) + " KB";
+      printf("      %s\n", o.c_str());
    }
    int local = 0;
    for(const FtnEcho& e : c.echoes) if(e.area) local++;

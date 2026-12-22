@@ -35,6 +35,8 @@ public:
    bool readLine(std::string& line);
    /* exactly n bytes (an IMAP literal) */
    bool readBytes(size_t n, std::string& out);
+   /* everything until the other side closes (an FTP data connection) */
+   bool readAll(std::string& out);
    void setTimeout(int sec) { timeout = sec; }
    bool timedOut() const { return err.compare(0, 9, "timed out") == 0; }
    void clearError() { err.clear(); }

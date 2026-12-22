@@ -321,6 +321,22 @@ NetConn::readLine(std::string& line)
 }
 
 bool
+NetConn::readAll(std::string& out)
+{
+   out = buf.substr(bufPos);
+   buf.clear(); bufPos = 0;
+   for(;;)
+   {
+      char tmp[16384];
+      int r = recvSome(tmp, sizeof tmp);
+      if(r == 0) return true;
+      if(r == -2) { err = "timed out waiting for the server"; return false; }
+      if(r < 0) return false;
+      out.append(tmp, r);
+   }
+}
+
+bool
 NetConn::readBytes(size_t n, std::string& out)
 {
    out.clear();

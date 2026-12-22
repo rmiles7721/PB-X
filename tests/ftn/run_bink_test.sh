@@ -106,3 +106,71 @@ sleep 1
 ls "$D/a/FTN/OUT/fidonet/" | grep -q "flo" || fail "mail left A with a wrong password"
 grep -qi "password\|incorrect\|security" "$D/b/FTN/BINKD.LOG" || fail "B logged no password error"
 echo "pbxbink test passed"
+
+# ---- FTN 10: Mystic's link options ----
+cat >> "$D/a/FTN.INI" <<INI
+[Link 2:250/3]
+Name = Dir link
+Session = Directory
+DirIn = $D/dirlink/in
+DirOut = $D/dirlink/out
+[Link 2:250/4]
+Name = FTP link
+Session = FTP
+FtpHost = 127.0.0.1:$((PA + 2))
+FtpUser = ftpuser
+FtpPassword = ftppw
+FtpInDir = /toa
+FtpOutDir = /fromа
+[Link 2:250/5]
+Name = Options
+Host = 127.0.0.1:9
+HideAkas = Yes
+Timeout = 45
+BlockSize = 8192
+UploadLimitKB = 64
+DownloadLimitKB = 0
+CrashLimitKB = 1
+INI
+sed -i 's|/fromа|/froma|' "$D/a/FTN.INI"
+sed -i 's/SessionPassword = Wrong/SessionPassword = Secret1/' "$D/a/FTN.INI"
+python3 -c "import struct;open('$D/a/AKA.PRO','wb').write(struct.pack('<8h',2,250,1,0,2,251,1,0))"
+(cd "$D/a" && "$TOSS" config) > "$D/a-config.txt" 2>&1 || { cat "$D/a-config.txt"; fail "config with the new options"; }
+grep -q "session Directory in $D/dirlink/in out $D/dirlink/out" "$D/a-config.txt" || fail "config: directory"
+grep -q "session FTP 127.0.0.1:$((PA + 2)) (ftp password set)" "$D/a-config.txt" || fail "config: ftp"
+grep -q "hide AKAs, timeout 45s, block 8192, limits up 64 / down 0 KB/s, crash limit 1 KB" "$D/a-config.txt" || fail "config: options"
+(cd "$D/a" && "$BINK" config) > /dev/null || fail "bink config"
+C="$D/a/FTN/BINKD.CFG"
+grep -q "^node 2:250/3@fidonet - " "$C" || fail "a directory link isn't called by binkp"
+grep -q "^node 2:250/5@fidonet -bw 64k/0 127.0.0.1:9 " "$C" || fail "bandwidth limit: $(grep 250/5 $C)"
+grep -q "^hide-aka 2:251/1@fidonet 2:250/5@fidonet" "$C" || fail "hide-aka"
+grep -q "^hide-aka 2:250/1@fidonet" "$C" && fail "hid the link's own aka"
+# directory session: our netmail goes out, theirs comes in
+mkdir -p "$D/dirlink/in"; echo "from the dir link" > "$D/dirlink/in/0000abcd.pkt"
+"$SN" netmail "$D/a" 1 "Dir Sysop" 2:250/3 "To the dir link" "x"
+(cd "$D/a" && "$TOSS" scan) > /dev/null
+# ftp session: the same over FTP
+mkdir -p "$D/ftp/toa" "$D/ftp/froma"; echo "from the ftp link" > "$D/ftp/toa/0000ef01.pkt"
+python3 "$HERE/mock_ftp.py" $((PA + 2)) "$D/ftp" ftpuser ftppw & FTPS=$!
+trap 'kill $SRV $FTPS 2>/dev/null || true; pkill -f "$D/b/FTN/BINKD.CFG" 2>/dev/null || true' EXIT
+"$SN" netmail "$D/a" 1 "Ftp Sysop" 2:250/4 "To the ftp link" "x"
+(cd "$D/a" && "$TOSS" scan) > /dev/null
+# crash limiter: a 3 KB file for 2:250/5 (limit 1 KB) waits on hold
+head -c 3000 /dev/zero > "$D/big.bin"; echo "^$D/big.bin" > "$D/a/FTN/OUT/fidonet/00fa0005.clo"
+sleep 1
+(cd "$D/a" && "$BINK" poll) > "$D/a-poll4.txt" 2>&1 || true
+cat "$D/a-poll4.txt"
+ls "$D/dirlink/out/" | grep -q . || fail "nothing copied to the dir link"
+[ -f "$D/a/FTN/IN/0000abcd.pkt" ] && [ ! -e "$D/dirlink/in/0000abcd.pkt" ] || fail "dir link's mail not brought in"
+ls "$D/ftp/froma/" | grep -q . || fail "nothing uploaded to the ftp link"
+[ -f "$D/a/FTN/IN/0000ef01.pkt" ] && [ ! -e "$D/ftp/toa/0000ef01.pkt" ] || fail "ftp link's mail not fetched (or not removed there)"
+grep -q "2:250/3 (directory): 1 sent, 1 received" "$D/a-poll4.txt" || fail "dir log"
+grep -q "2:250/4 (FTP 127.0.0.1:$((PA + 2))): 1 sent, 1 received" "$D/a-poll4.txt" || fail "ftp log"
+grep -q "crash limiter: $D/big.bin" "$D/a-poll4.txt" || fail "crash limiter log"
+[ ! -e "$D/a/FTN/OUT/fidonet/00fa0005.clo" ] && grep -q "big.bin" "$D/a/FTN/OUT/fidonet/00fa0005.hlo" || fail "crash limiter: not moved to hold"
+grep -q "^timeout 45" "$D/a/FTN/BINKDONE.CFG" 2>/dev/null && fail "a hold-only link got its own call"
+(cd "$D/a" && "$BINK" poll 2:250/5) > /dev/null 2>&1 || true
+grep -q "^timeout 45" "$D/a/FTN/BINKDONE.CFG" && grep -q "^oblksize 8192" "$D/a/FTN/BINKDONE.CFG" || fail "own run: timeout / block size"
+grep -q "^node 2:250/2@fidonet -" "$D/a/FTN/BINKDONE.CFG" || true
+grep "^node 2:250/2" "$D/a/FTN/BINKDONE.CFG" | grep -q "127.0.0.1" && fail "own run would call other links"
+echo "pbxbink link options test passed"

@@ -105,6 +105,11 @@ def main():
     sz = P.size(P.ECHONODE)
     nodes = [P.read(P.ECHONODE, nodes_b[i*sz:]) for i in range(len(nodes_b) // sz)]
     if net: nodes = [n for n in nodes if n['Domain'].lower() == net]
+    # with --address, Mystic's echomail node for that address is PB-X itself, not a link
+    if o.address:
+        me = addrs[0][1]
+        nodes = [n for n in nodes if (n['Address']['Zone'], n['Address']['Net'], n['Address']['Node'], n['Address']['Point'])
+                 != (me['Zone'], me['Net'], me['Node'], me['Point'])]
     for n in nodes:
         if n['Domain']: domains.setdefault(n['Domain'].lower(), set()).add(n['Address']['Zone'])
     by_index = {n['Index']: n for n in nodes}
@@ -202,8 +207,16 @@ def main():
         if not n['Address']['Zone']: continue
         a = n['Address']; dom = n['Domain'].lower()
         L.append('[Link %s]' % addr_s(a, dom))
+        L.append('Address         = ' + addr_s(a) + '          ; the link\'s node number')
+        L.append('Domain          = ' + dom)
         L.append('Name            = ' + n['Description'])
         L.append('Active          = ' + ('Yes' if n['Active'] else 'No'))
+        # Mystic's MailType: records.112 says 0=BINKP 1=FTP 2=Dir, but every binkp hub on the
+        # live system has 1, so the session type goes by what is filled in instead
+        ses = 'Binkp'
+        if not n['BinkHost'] and n['FtpOutHost']: ses = 'FTP'
+        elif not n['BinkHost'] and not n['FtpOutHost'] and (n['DirInDir'] or n['DirOutDir']): ses = 'Directory'
+        L.append('Session         = ' + ses)
         L.append('Host            = ' + (o.host or n['BinkHost']))
         # with --address PB-X is a new node: Mystic's passwords belong to Mystic's node
         if o.address: L.append('SessionPassword =                ; set to what the hub has for PB-X')
@@ -223,6 +236,25 @@ def main():
         if n['MaxPKTSize']: L.append('MaxPktKB        = %d' % n['MaxPKTSize'])
         if n['MaxARCSize']: L.append('MaxArcKB        = %d' % n['MaxARCSize'])
         L.append('IP              = ' + {1: '6'}.get(n['BinkIPType'], 'Any'))
+        # Mystic's binkp options
+        L.append('HideAkas        = ' + ('Yes' if n['BinkHideAKA'] else 'No'))
+        if n['BinkTimeout']: L.append('Timeout         = %d              ; seconds' % n['BinkTimeout'])
+        if n['BinkBlock']: L.append('BlockSize       = %d' % min(max(n['BinkBlock'], 128), 32767))
+        L.append('Escape          = ' + {1: 'Legacy', 2: 'Modern'}.get(n['BinkPEscape'], 'Auto'))
+        if n['BinkULLimit']: L.append('UploadLimitKB   = %d' % n['BinkULLimit'])
+        if n['BinkDLLimit']: L.append('DownloadLimitKB = %d' % n['BinkDLLimit'])
+        if n['FileBoxHold'] > 0: L.append('CrashLimitKB    = %d' % n['FileBoxHold'])
+        # FTP / Directory sessions
+        if n['FtpOutHost']:
+            L.append('FtpHost         = ' + n['FtpOutHost'])
+            L.append('FtpUser         = ' + ('' if o.address else n['FtpOutLogin']))
+            L.append('FtpPassword     = ' + ('' if o.address else pw(n['FtpOutPass'])))
+            L.append('FtpInDir        = ' + n['FtpInDir'])
+            L.append('FtpOutDir       = ' + n['FtpOutDir'])
+            L.append('FtpPassive      = ' + ('Yes' if n['FtpPassive'] else 'No'))
+        if n['DirInDir'] or n['DirOutDir']:
+            L.append('DirIn           = ' + n['DirInDir'] + ('   ; Mystic\'s path - check it' if n['DirInDir'] else ''))
+            L.append('DirOut          = ' + n['DirOutDir'] + ('   ; Mystic\'s path - check it' if n['DirOutDir'] else ''))
         L.append('')
     p = out('FTN.INI'); backup(p)
     open(p, 'w', newline='\r\n').write('\n'.join(L) + '\n')

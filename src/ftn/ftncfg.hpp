@@ -24,6 +24,7 @@ struct FtnIni
 
 enum FtnFileBox { FB_NONE = 0, FB_HOLD = 1, FB_CRASH = 2 };
 enum FtnMd5     { MD5_NO = 0, MD5_YES = 1, MD5_REQUIRED = 2 };
+enum FtnSession { SES_BINKP = 0, SES_FTP = 1, SES_DIR = 2 };   // Mystic's MailType
 
 struct FtnLink
 {
@@ -42,6 +43,17 @@ struct FtnLink
    int         maxPktKB = 512, maxArcKB = 2048;
    int         ipv = 0;              // 0 any, 4, 6
    std::string flavour = "Normal";   // Normal / Crash / Hold / Direct (BSO flavour of mail to it)
+   /* Mystic's echomail node options (FTN 10) */
+   int         session = SES_BINKP;  // how mail moves: binkp, FTP or a directory
+   bool        hideAkas = false;     // binkp: show this link only our address for it
+   int         timeoutSec = 0;       // binkp: inactive session timeout when we call (0 = [Mailer] Timeout)
+   int         blockSize = 0;        // binkp: block size when we call (0 = binkd's 4096)
+   std::string escape = "Auto";      // binkp file name escaping (binkd reads both; sends \x## - Auto/Modern)
+   int         ulLimitKB = 0, dlLimitKB = 0;   // binkp: KB/s, 0 = no limit
+   int         crashLimitKB = 0;     // our calls skip files bigger than this (they wait for the link to call)
+   std::string ftpHost, ftpUser, ftpPass, ftpInDir, ftpOutDir;   // Session = FTP (remote dirs)
+   bool        ftpPassive = true;
+   std::string dirIn, dirOut;        // Session = Directory (host paths)
 };
 
 struct FtnEcho                        // one AREAS.BBS line

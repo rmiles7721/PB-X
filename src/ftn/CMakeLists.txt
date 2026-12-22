@@ -6,8 +6,8 @@ target_link_libraries(pbxftn PUBLIC pbx_compat miniz_pbx)
 add_executable(pbxtoss pbxtoss.cpp tosser.cpp scanner.cpp areafix.cpp tic.cpp)
 target_link_libraries(pbxtoss PRIVATE pbxftn pbbs)
 
-add_executable(pbxbink pbxbink.cpp)
-target_link_libraries(pbxbink PRIVATE pbxftn)
+add_executable(pbxbink pbxbink.cpp ftnxfer.cpp)
+target_link_libraries(pbxbink PRIVATE pbxftn pbxnet)
 add_dependencies(pbxbink pbxbinkd)
 
 add_executable(pbxfreq pbxfreq.cpp)

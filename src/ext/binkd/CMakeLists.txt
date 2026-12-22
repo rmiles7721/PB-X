@@ -12,6 +12,8 @@ else()
 endif()
 add_executable(pbxbinkd ${BINKD_SRCS})
 target_include_directories(pbxbinkd PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+# per-node bandwidth limits (node -bw, limit-rate): Mystic's upload / download limits
+target_compile_definitions(pbxbinkd PRIVATE BW_LIM)
 if(WIN32)
   target_compile_definitions(pbxbinkd PRIVATE HAVE_THREADS HAVE_UNISTD HAVE_INTTYPES_H HAVE_INTMAX_T
      WIN32 HAVE_IO_H HAVE_DOS_H HAVE_STDARG_H HTTPS NTLM HAVE_SNPRINTF HAVE_VSNPRINTF

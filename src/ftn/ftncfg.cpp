@@ -361,7 +361,12 @@ FtnConfig::load(const char *sp)
    {
       if(sec.size() < 6 || !ieq(sec.substr(0, 5), "Link ")) continue;
       FtnLink l;
-      if(!l.addr.parse(trim(sec.substr(5))))
+      /* the address: the [Link ...] line, or Address = / Domain = in the section (they win) */
+      std::string as = ini.get(sec, "Address");
+      if(as.empty()) as = trim(sec.substr(5));
+      std::string dm = ftn_lower(trim(ini.get(sec, "Domain")));
+      if(!dm.empty() && as.find('@') == std::string::npos) as += "@" + dm;
+      if(!l.addr.parse(as))
       {
          errors.push_back("[" + sec + "]: bad address");
          continue;
@@ -398,6 +403,28 @@ FtnConfig::load(const char *sp)
       l.ipv = ip == "4" ? 4 : ip == "6" ? 6 : 0;
       std::string fl = upper(ini.get(sec, "Flavour", "Normal"));
       l.flavour = fl[0] == 'C' ? "Crash" : fl[0] == 'H' ? "Hold" : fl[0] == 'D' ? "Direct" : "Normal";
+      std::string se = upper(ini.get(sec, "Session", "Binkp"));
+      l.session = se[0] == 'F' ? SES_FTP : se[0] == 'D' ? SES_DIR : SES_BINKP;
+      if(se[0] != 'F' && se[0] != 'D' && se[0] != 'B') errors.push_back("[" + sec + "] Session = " + se + ": Binkp, FTP or Directory");
+      l.hideAkas  = yes(ini.get(sec, "HideAkas"), false);
+      l.timeoutSec = atoi(ini.get(sec, "Timeout", "0").c_str());
+      l.blockSize = atoi(ini.get(sec, "BlockSize", "0").c_str());
+      if(l.blockSize && (l.blockSize < 128 || l.blockSize > 32767)) { errors.push_back("[" + sec + "] BlockSize: 128 to 32767"); l.blockSize = 0; }
+      std::string es = upper(ini.get(sec, "Escape", "Auto"));
+      l.escape = es[0] == 'L' ? "Legacy" : es[0] == 'M' ? "Modern" : "Auto";
+      l.ulLimitKB = atoi(ini.get(sec, "UploadLimitKB", "0").c_str());
+      l.dlLimitKB = atoi(ini.get(sec, "DownloadLimitKB", "0").c_str());
+      l.crashLimitKB = atoi(ini.get(sec, "CrashLimitKB", "0").c_str());
+      l.ftpHost   = ini.get(sec, "FtpHost");
+      l.ftpUser   = ini.get(sec, "FtpUser");
+      l.ftpPass   = ini.get(sec, "FtpPassword");
+      l.ftpInDir  = ini.get(sec, "FtpInDir");
+      l.ftpOutDir = ini.get(sec, "FtpOutDir");
+      l.ftpPassive = yes(ini.get(sec, "FtpPassive"), true);
+      if(!ini.get(sec, "DirIn").empty()) l.dirIn = ftn_host(*this, ini.get(sec, "DirIn"));
+      if(!ini.get(sec, "DirOut").empty()) l.dirOut = ftn_host(*this, ini.get(sec, "DirOut"));
+      if(l.session == SES_FTP && l.ftpHost.empty()) errors.push_back("[" + sec + "] Session = FTP needs FtpHost");
+      if(l.session == SES_DIR && l.dirIn.empty() && l.dirOut.empty()) errors.push_back("[" + sec + "] Session = Directory needs DirIn / DirOut");
       links.push_back(l);
    }
 

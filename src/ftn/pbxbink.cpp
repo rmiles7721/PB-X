@@ -5,7 +5,10 @@
  *   pbxbink config          write FTN\BINKD.CFG (has the session passwords)
  *   pbxbink server          answer binkp calls (run it from pbxd [Services])
  *   pbxbink poll [addr...]  call links: the ones given, or every link with mail
- *                           waiting (not Hold), then exit
+ *                           waiting (not Hold), then exit.  Links with
+ *                           Session = Directory / FTP exchange mail that way
+ *                           (ftnxfer.cpp); links with their own Timeout /
+ *                           BlockSize get a binkd run of their own.
  *   pbxbink freq <addr> <file> [!password] ...   request files (FTS-5005 .req), then call
  *
  * binkp: FTS-1026 (binkp/1.0), FTS-1027 (CRAM-MD5), FTS-1028 (binkp URLs),
@@ -18,6 +21,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <cctype>
+#include <ctime>
 #include <string>
 #include <vector>
 #include <unistd.h>
@@ -31,6 +35,7 @@
 #include "ftncfg.hpp"
 #include "ftnarc.hpp"
 #include "ftnout.hpp"
+#include "ftnxfer.hpp"
 
 #ifdef _WIN32
 static const char SEP = '\\';
@@ -65,14 +70,24 @@ cfgPath(const FtnConfig& c)
    return c.workDir + SEP + "BINKD.CFG";
 }
 
+/* a link that our calls need a binkd run of its own for (binkd's timeout and block size are global) */
 static bool
-writeConfig(const FtnConfig& c, std::string& err)
+ownRun(const FtnLink& l)
+{
+   return l.session == SES_BINKP && (l.timeoutSec > 0 || l.blockSize > 0);
+}
+
+/* p: the file; only: a config for calling just this link (its timeout / block size);
+   pollAll: the config our general calls use (links with a run of their own left out) */
+static bool
+writeConfig(const FtnConfig& c, std::string& err, std::string p = "", const FtnLink *only = nullptr, bool pollAll = false)
 {
    const FtnIni& in = c.ini;
    const char *M = "Mailer";
    for(const std::string& d : { c.workDir, c.inbound, c.unsecure, c.outbound, c.fileBoxes, c.temp, c.temp + SEP + "BINKD" })
       ftn_mkdirs(d);
-   std::string p = cfgPath(c), tmp = p + ".new";
+   if(p.empty()) p = cfgPath(c);
+   std::string tmp = p + ".new";
    FILE *f = fopen(tmp.c_str(), "wt");
    if(!f) { err = "can't write " + tmp; return false; }
 #ifndef _WIN32
@@ -109,7 +124,9 @@ writeConfig(const FtnConfig& c, std::string& err)
            in.get(M, "Hold", "10m").c_str(), in.get(M, "CallDelay", "60").c_str(), in.get(M, "RescanDelay", "60").c_str());
    fprintf(f, "maxservers %s\nmaxclients %s\n", in.get(M, "MaxServers", "4").c_str(), in.get(M, "MaxClients", "4").c_str());
    fprintf(f, "send-if-pwd\nprescan\n");
-   fprintf(f, "timeout %s\nconnect-timeout %s\n", in.get(M, "Timeout", "5m").c_str(), in.get(M, "ConnectTimeout", "1m").c_str());
+   std::string tmo = only && only->timeoutSec > 0 ? std::to_string(only->timeoutSec) : in.get(M, "Timeout", "5m");
+   fprintf(f, "timeout %s\nconnect-timeout %s\n", tmo.c_str(), in.get(M, "ConnectTimeout", "1m").c_str());
+   if(only && only->blockSize > 0) fprintf(f, "oblksize %d\n", only->blockSize);
    /* file requests (SRIF) */
    std::string freq = dirOf(g_self) + SEP + "pbxfreq" + EXE;
    if(ftn_exists(freq))
@@ -123,7 +140,12 @@ writeConfig(const FtnConfig& c, std::string& err)
       if(l.md5 == MD5_NO) line += " -nomd";
       if(l.ipv == 4) line += " -4";
       if(l.ipv == 6) line += " -6";
-      line += " " + (l.host.empty() ? std::string("-") : l.host);
+      /* Mystic's upload / download limits (KB/s, 0 = none) */
+      if(l.ulLimitKB > 0 || l.dlLimitKB > 0)
+         line += " -bw " + std::to_string(l.ulLimitKB) + (l.ulLimitKB ? "k" : "") + "/" + std::to_string(l.dlLimitKB) + (l.dlLimitKB ? "k" : "");
+      /* we don't call it with binkp: another session type, or a run of its own, or not the one this run calls */
+      bool noCall = l.session != SES_BINKP || (pollAll && ownRun(l)) || (only && &l != only);
+      line += " " + (l.host.empty() || noCall ? std::string("-") : l.host);
       line += " " + (l.sessionPw.empty() ? std::string("-") : l.sessionPw);
       std::string fl = "-";
       if(l.fileBox == FB_HOLD || l.flavour == "Hold") fl = "h";
@@ -137,6 +159,20 @@ writeConfig(const FtnConfig& c, std::string& err)
          line += " " + q(box);
       }
       fprintf(f, "%s\n", line.c_str());
+   }
+   /* Hide AKAs: the link sees only our address for it */
+   for(const FtnLink& l : c.links)
+   {
+      if(!l.active || !l.hideAkas) continue;
+      FtnAddr mine = c.akaFor(l.addr);
+      if(mine.domain.empty()) mine.domain = c.domainFor(mine.zone);
+      for(const FtnAddr& a : c.akas)
+      {
+         FtnAddr x = a;
+         if(x.domain.empty()) x.domain = c.domainFor(x.zone);
+         if(x == mine) continue;
+         fprintf(f, "hide-aka %s %s\n", x.str(false, true).c_str(), l.addr.str(false, true).c_str());
+      }
    }
    if(fclose(f) != 0) { err = "write error " + tmp; return false; }
    remove(p.c_str());
@@ -221,17 +257,67 @@ main(int argc, char **argv)
    if(command == "server") return run({ "-s", cfgPath(c) });
    if(command == "poll")
    {
-      std::vector<std::string> a = { "-p" };
+      std::string log;
+      int rc = 0;
+      std::vector<std::string> general = { "-p" };
+      std::vector<const FtnLink *> own, other;       /* own binkd runs; Directory / FTP links */
+      bool everyone = args.empty();
+      /* first the crash limiter: big files wait for the link to call */
+      for(const FtnLink& l : c.links)
+         if(l.active && l.session == SES_BINKP && l.crashLimitKB > 0) ftn_crash_limit(c, l, log);
       for(const std::string& x : args)
       {
          FtnAddr ad;
          if(!ad.parse(x)) { fprintf(stderr, "pbxbink: bad address %s\n", x.c_str()); return 2; }
          if(ad.domain.empty()) ad.domain = c.domainFor(ad.zone);
-         a.push_back("-P");
-         a.push_back(ad.str(false, true));
+         const FtnLink *l = c.link(ad);
+         if(l && l->session != SES_BINKP) other.push_back(l);
+         else if(l && ownRun(*l)) own.push_back(l);
+         else { general.push_back("-P"); general.push_back(ad.str(false, true)); }
       }
-      a.push_back(cfgPath(c));
-      return run(a);
+      if(everyone)
+         for(const FtnLink& l : c.links)
+         {
+            if(!l.active) continue;
+            if(l.session != SES_BINKP) other.push_back(&l);
+            else if(ownRun(l))
+            {
+               /* only when mail is waiting that isn't on hold */
+               std::string b = ftn_link_bso_base(c, l);
+               bool mail = false;
+               for(const char *e : { ".clo", ".dlo", ".flo", ".ilo", ".cut", ".dut", ".out", ".iut" }) mail |= ftn_exists(b + e);
+               if(mail) own.push_back(&l);
+            }
+         }
+      for(const FtnLink *l : other)
+         if(!(l->session == SES_DIR ? ftn_dir_exchange(c, *l, log) : ftn_ftp_exchange(c, *l, log))) rc = 1;
+      if(everyone || general.size() > 1)
+      {
+         std::string p = c.workDir + SEP + "BINKDPOL.CFG";
+         if(!writeConfig(c, err, p, nullptr, true)) { fprintf(stderr, "pbxbink: %s\n", err.c_str()); return 2; }
+         general.push_back(p);
+         if(run(general) != 0) rc = 1;
+      }
+      for(const FtnLink *l : own)
+      {
+         std::string p = c.workDir + SEP + "BINKDONE.CFG";
+         if(!writeConfig(c, err, p, l)) { fprintf(stderr, "pbxbink: %s\n", err.c_str()); return 2; }
+         if(run({ "-p", "-P", l->addr.str(false, true), p }) != 0) rc = 1;
+      }
+      if(!log.empty())
+      {
+         printf("%s", log.c_str());
+         if(FILE *f = fopen(c.logFile.c_str(), "at"))
+         {
+            char ts[32];
+            time_t t = time(NULL);
+            strftime(ts, sizeof ts, "%Y-%m-%d %H:%M:%S", localtime(&t));
+            size_t i = 0;
+            while(i < log.size()) { size_t e = log.find('\n', i); fprintf(f, "%s pbxbink %s\n", ts, log.substr(i, e - i).c_str()); if(e == std::string::npos) break; i = e + 1; }
+            fclose(f);
+         }
+      }
+      return rc;
    }
    if(command == "freq" && args.size() >= 2)
    {
