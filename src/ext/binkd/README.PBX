@@ -1,0 +1,7 @@
+binkd 1.1a-115 (github.com/pgul/binkd, commit 5a84e85, 26 Aug 2024): the
+reference binkp mailer (FTS-1026..1030), built here unchanged as the
+separate program pbxbinkd.  PB-X's pbxbink writes its settings (BINKD.CFG)
+from FTN.INI and runs it.  Licence: GNU GPL (COPYING); md5b.c is the RSA
+Data Security, Inc. MD5 Message-Digest Algorithm; pmatch.c is BSD; getopt.c,
+getw.c, rfc2553.c and snprintf.c are public domain.  perl hooks, zlib/bzip2
+compression and the OS/2, DOS and Amiga files were left out.
