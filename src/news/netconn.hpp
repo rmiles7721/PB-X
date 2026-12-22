@@ -35,6 +35,9 @@ public:
    bool readLine(std::string& line);
    /* exactly n bytes (an IMAP literal) */
    bool readBytes(size_t n, std::string& out);
+   void setTimeout(int sec) { timeout = sec; }
+   bool timedOut() const { return err.compare(0, 9, "timed out") == 0; }
+   void clearError() { err.clear(); }
 
    const std::string& error() const { return err; }
 

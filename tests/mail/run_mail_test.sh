@@ -10,7 +10,8 @@ rm -rf "$D"; mkdir -p "$D/relay"
 "$SN" adduser "$D/pb" "Captain Obvious" pw2 30
 "$SN" adduser "$D/pb" "Low Level" pw3 5
 SP=$((22000 + $$ % 3000)); PP=$((SP + 1)); RP=$((SP + 2)); SUB=$((SP + 4)); SMTPS=$((SP + 5)); POP3S=$((SP + 6))
-export MAIL_CA="$D/cert.pem" MAIL_PORTS="$SUB $SMTPS $POP3S"
+IMAPP=$((SP + 7)); IMAPS=$((SP + 8))
+export MAIL_CA="$D/cert.pem" MAIL_PORTS="$SUB $SMTPS $POP3S" MAIL_IMAP="$IMAPP $IMAPS"
 cd "$D"
 openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 2 -subj "/CN=test.bbs" > /dev/null 2>&1
 cat > pb/PBX.INI <<INI
@@ -23,6 +24,8 @@ Pop3Port = $PP
 SubmissionPort = $SUB
 SmtpsPort = $SMTPS
 Pop3sPort = $POP3S
+ImapServerPort = $IMAPP
+ImapsPort = $IMAPS
 Listen = 127.0.0.1
 CertFile = $D/cert.pem
 KeyFile = $D/key.pem
@@ -130,6 +133,7 @@ t = m.get_payload(decode=True).decode()
 assert 'My answer from home.' in t and 'original text' not in t, t
 assert m['In-Reply-To'] == '<fwd2@example.com>', m['In-Reply-To']
 PY
+$C imap $SP $PP || fail imap
 # old attachments are removed
 python3 - "$D/pb" <<'PY'
 import sys

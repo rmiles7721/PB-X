@@ -80,3 +80,59 @@ elif step == 'ports':
     subs = [b'\n'.join(p.top(i, 0)[1]) for i in range(1, p.stat()[0] + 1)]
     ok(any(b'Subject: Via 587' in x for x in subs) and any(b'Subject: Via 465' in x for x in subs), 'mail sent on 587/465')
     p.quit(); print('ports ok')
+elif step == 'imap':
+    import imaplib, re, time
+    ip, ips = [int(x) for x in os.environ['MAIL_IMAP'].split()]
+    m = imaplib.IMAP4('127.0.0.1', ip)
+    ok('LOGINDISABLED' in m.capabilities, 'LOGIN allowed without TLS')
+    try: m.login('joe.sysop', 'secret'); ok(False, 'login without TLS')
+    except imaplib.IMAP4.error: pass
+    m.starttls(ssl_context=ctx()); m.login('joe.sysop', 'secret')
+    typ, lst = m.list(); names = b' '.join(lst); ok(b'"INBOX"' in names and b'\\Sent' in names and b'\\Trash' in names, 'LIST %r' % names)
+    typ, d = m.select('INBOX'); n = int(d[0]); ok(n >= 3, 'EXISTS %d' % n)
+    typ, d = m.uid('SEARCH', None, 'SUBJECT', '"Via 465"'); uids = d[0].split(); ok(len(uids) == 1, 'search %r' % d)
+    u = uids[0]
+    typ, d = m.uid('FETCH', u, '(FLAGS BODYSTRUCTURE ENVELOPE RFC822.SIZE INTERNALDATE)'); print(d)
+    ok(b'"TEXT" "PLAIN"' in d[0] and b'"Via 465"' in d[0] and b'"captain.obvious" "test.bbs"' in d[0], 'fetch meta %r' % d)
+    ok(b'\\Seen' not in d[0], 'already seen')
+    typ, d = m.uid('FETCH', u, '(BODY.PEEK[HEADER.FIELDS (SUBJECT FROM)])'); ok(b'Subject: Via 465' in d[0][1] and b'Date' not in d[0][1], 'header fields %r' % d)
+    typ, d = m.uid('FETCH', u, '(BODY[])'); ok(b'Subject: Via 465' in d[0][1], 'BODY[]')
+    typ, d = m.uid('FETCH', u, '(FLAGS)'); ok(b'\\Seen' in d[0], 'BODY[] marks seen %r' % d)
+    typ, d = m.uid('SEARCH', None, 'UNSEEN'); ok(u not in d[0].split(), 'UNSEEN search')
+    m.uid('STORE', u, '+FLAGS', '(\\Flagged \\Answered)')
+    typ, d = m.uid('FETCH', u, '(FLAGS)'); ok(b'\\Flagged' in d[0] and b'\\Answered' in d[0], 'store %r' % d)
+    typ, d = m.uid('FETCH', u, '(BODY.PEEK[]<0.20>)'); ok(len(d[0][1]) == 20, 'partial')
+    m.select('INBOX')
+    typ, d = m.uid('SEARCH', None, 'SUBJECT', '"HTML only"'); h = d[0].split()[0]
+    typ, d = m.status('INBOX', '(MESSAGES UNSEEN UIDNEXT UIDVALIDITY)'); ok(b'MESSAGES' in d[0] and b'UIDVALIDITY 1001' in d[0], 'status %r' % d)
+    # delete the way mail programs do: copy to Trash, flag, expunge
+    m.uid('COPY', h, 'Trash'); m.uid('STORE', h, '+FLAGS', '(\\Deleted)'); m.expunge()
+    typ, d = m.uid('SEARCH', None, 'SUBJECT', '"HTML only"'); ok(d[0].strip() == b'', 'expunged %r' % d)
+    typ, d = m.select('Sent', readonly=True); ok(int(d[0]) >= 0, 'sent')
+    m.logout()
+    # a message with an attachment: multipart BODYSTRUCTURE, part 2 is the file
+    m = imaplib.IMAP4_SSL('127.0.0.1', ips, ssl_context=ctx()); m.login('captain.obvious', 'pw2'); m.select('INBOX')
+    typ, d = m.uid('SEARCH', None, 'SUBJECT', '"With a file"'); w = d[0].split()[0]
+    typ, d = m.uid('FETCH', w, '(BODYSTRUCTURE)'); print(d)
+    ok(b'"MIXED"' in d[0] and b'"stuff.zip"' in d[0], 'multipart bodystructure %r' % d)
+    import base64
+    typ, d = m.uid('FETCH', w, '(BODY.PEEK[2])'); ok(base64.b64decode(d[0][1]) == b'PK\x03\x04 fake zip data', 'part 2 %r' % d)
+    m.logout()
+    # IMAPS + IDLE: a new mail shows up while idling
+    s = ssl.create_default_context(cafile=CA); s.check_hostname = False
+    raw = s.wrap_socket(__import__('socket').create_connection(('127.0.0.1', ips)))
+    f = raw.makefile('rb')
+    def rd(): return f.readline().decode()
+    def tagged(t):
+        out = []
+        while True:
+            l = rd(); out.append(l)
+            if l.startswith(t + ' '): return out
+    rd(); raw.sendall(b'a1 LOGIN captain.obvious pw2\r\n'); ok('OK' in tagged('a1')[-1], 'imaps login')
+    raw.sendall(b'a2 SELECT INBOX\r\n'); tagged('a2')
+    raw.sendall(b'a3 IDLE\r\n'); ok(rd().startswith('+'), 'idle')
+    sm = smtplib.SMTP('127.0.0.1', sp); sm.sendmail('x@example.com', ['captain.obvious@test.bbs'], 'Subject: during idle\r\n\r\nhi'); sm.quit()
+    raw.settimeout(30); l = rd(); ok('EXISTS' in l, 'IDLE EXISTS %r' % l)
+    raw.sendall(b'DONE\r\n'); ok('OK' in tagged('a3')[-1], 'idle done')
+    raw.sendall(b'a4 LOGOUT\r\n'); tagged('a4')
+    print('imap ok')

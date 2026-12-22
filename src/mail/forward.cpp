@@ -94,71 +94,6 @@ forward_is_reply_address(const std::string& a)
           l.compare(l.size() - g_mail.domain.size() - 1, std::string::npos, "@" + g_mail.domain) == 0;
 }
 
-static std::string
-b64lines(const std::string& s)
-{
-   static const char *T = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-   std::string o, line;
-   int val = 0, bits = -6;
-   auto put = [&](char c) { line += c; if(line.size() == 76) { o += line + "\r\n"; line.clear(); } };
-   for(unsigned char c : s) { val = (val << 8) + c; bits += 8; while(bits >= 0) { put(T[(val >> bits) & 63]); bits -= 6; } }
-   if(bits > -6) put(T[((val << 8) >> (bits + 8)) & 63]);
-   while((o.size() + line.size()) % 4 && line.size() % 4) put('=');
-   if(!line.empty()) o += line + "\r\n";
-   return o;
-}
-
-/* the personal files (attachments) of message num */
-static std::vector<std::pair<std::string, std::string>>
-attachmentsOf(long num)
-{
-   std::vector<std::pair<std::string, std::string>> v;
-   std::string dos = g_mail.attachDos + std::to_string(g_mail.mailArea) + "_" + std::to_string(num) + "\\";
-   char host[1024];
-   pbx_host_path(dos.c_str(), host, sizeof host);
-#ifndef _WIN32
-   pbx_resolve_case(host, sizeof host);
-#endif
-   std::string hd = host;
-   if(DIR *d = opendir(hd.c_str()))
-   {
-      while(struct dirent *e = readdir(d))
-      {
-         std::string n = e->d_name;
-         if(n == "." || n == "..") continue;
-         std::string p = hd + (hd.back() == '/' || hd.back() == '\\' ? "" : "/") + n;
-         if(FILE *f = fopen(p.c_str(), "rb"))
-         {
-            std::string data;
-            char b[8192];
-            size_t k;
-            while((k = fread(b, 1, sizeof b, f)) > 0) data.append(b, k);
-            fclose(f);
-            v.push_back({ n, data });
-         }
-      }
-      closedir(d);
-   }
-   return v;
-}
-
-static std::string
-mime(const std::string& head, const std::vector<std::string>& textUtf8, const std::vector<std::pair<std::string, std::string>>& files)
-{
-   std::string body;
-   for(const std::string& l : textUtf8) body += l + "\r\n";
-   std::string r = head + "MIME-Version: 1.0\r\nX-Mailer: PB-X pbxmail\r\n";
-   if(files.empty())
-      return r + "Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" + b64lines(body);
-   std::string bd = "=_pbx_" + std::to_string(long(time(NULL)));
-   r += "Content-Type: multipart/mixed; boundary=\"" + bd + "\"\r\n\r\n";
-   r += "--" + bd + "\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" + b64lines(body);
-   for(auto& f : files)
-      r += "--" + bd + "\r\nContent-Type: application/octet-stream; name=\"" + f.first + "\"\r\nContent-Disposition: attachment; filename=\"" +
-           f.first + "\"\r\nContent-Transfer-Encoding: base64\r\n\r\n" + b64lines(f.second);
-   return r + "--" + bd + "--\r\n";
-}
-
 /* new mail for users with forwarding: send a copy.  ptr file MAIL\FORWARD.PTR "<area> <last>" */
 int
 forward_scan()
@@ -215,7 +150,7 @@ forward_scan()
          for(const std::string& l : j.m.text) text.push_back(cp437_to_utf8(l));
          std::string err;
          bool perm;
-         if(smtp_send(from, { j.to }, mime(head, text, area == g_mail.mailArea ? attachmentsOf(j.m.num) : decltype(attachmentsOf(0))()), err, perm))
+         if(smtp_send(from, { j.to }, mail_mime(head, text, area == g_mail.mailArea ? mail_attachments_of(j.m.num) : decltype(mail_attachments_of(0))()), err, perm))
          {
             tokens[tok] = t;
             sent++;
@@ -297,7 +232,7 @@ forward_handle_reply(const std::vector<std::string>& lines, const std::string& r
       std::string ref = orig.kludge("RFCID");
       if(!ref.empty()) head += "In-Reply-To: " + ref + "\r\nReferences: " + ref + "\r\n";
       bool perm;
-      ok = smtp_send(mail_address_of(t.user), { to }, mime(head, text, files), err, perm);
+      ok = smtp_send(mail_address_of(t.user), { to }, mail_mime(head, text, files), err, perm);
    }
    else
    {

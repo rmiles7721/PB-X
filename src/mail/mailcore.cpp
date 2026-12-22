@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstring>
 #include <ctime>
+#include <dirent.h>
 
 MailCfg g_mail;
 std::mutex g_pbLock;
@@ -52,6 +53,8 @@ MailCfg::load(const PbxSettings& st, const std::string& dataDir, std::string& er
    submissionPort = atoi(st.get(E, "SubmissionPort", "0").c_str());
    smtpsPort = atoi(st.get(E, "SmtpsPort", "0").c_str());
    pop3sPort = atoi(st.get(E, "Pop3sPort", "0").c_str());
+   imapPortS = atoi(st.get(E, "ImapServerPort", "0").c_str());
+   imapsPort = atoi(st.get(E, "ImapsPort", "0").c_str());
    authNeedsTls = yes(st.get(E, "LoginNeedsTLS"), true);
    listen = st.get(E, "Listen");
    certFile = st.get(E, "CertFile");
@@ -537,6 +540,9 @@ angle(const std::string& id)
    return s;
 }
 
+std::vector<std::pair<std::string, std::string>> mail_attachments_of(long num);
+std::string mail_mime(const std::string& head, const std::vector<std::string>& textUtf8, const std::vector<std::pair<std::string, std::string>>& files);
+
 std::string
 mail_to_rfc(const BbsMail& m, const std::string& toAddr)
 {
@@ -554,11 +560,85 @@ mail_to_rfc(const BbsMail& m, const std::string& toAddr)
    r += "Message-ID: " + angle(id) + "\r\n";
    std::string re = m.kludge("IN-REPLY-TO");
    if(!re.empty()) r += "In-Reply-To: " + angle(re) + "\r\nReferences: " + angle(re) + "\r\n";
+   std::vector<std::pair<std::string, std::string>> files;
+   if(!(m.attr & MSGATTR_LOCAL)) files = mail_attachments_of(m.num);
+   if(!files.empty())
+   {
+      std::vector<std::string> t;
+      for(const std::string& l : m.text) t.push_back(cp437_to_utf8(l));
+      return mail_mime(r, t, files);
+   }
    r += "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n";
    r += "X-Mailer: PB-X pbxmail\r\n\r\n";
    for(const std::string& l : m.text) r += qp(cp437_to_utf8(l));
    return r;
 }
+
+std::string
+mail_b64_lines(const std::string& s)
+{
+   static const char *T = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+   std::string o, line;
+   int val = 0, bits = -6;
+   auto put = [&](char c) { line += c; if(line.size() == 76) { o += line + "\r\n"; line.clear(); } };
+   for(unsigned char c : s) { val = (val << 8) + c; bits += 8; while(bits >= 0) { put(T[(val >> bits) & 63]); bits -= 6; } }
+   if(bits > -6) put(T[((val << 8) >> (bits + 8)) & 63]);
+   while((o.size() + line.size()) % 4 && line.size() % 4) put('=');
+   if(!line.empty()) o += line + "\r\n";
+   return o;
+}
+
+/* the personal files (attachments) of message num */
+std::vector<std::pair<std::string, std::string>>
+mail_attachments_of(long num)
+{
+   std::vector<std::pair<std::string, std::string>> v;
+   std::string dos = g_mail.attachDos + std::to_string(g_mail.mailArea) + "_" + std::to_string(num) + "\\";
+   char host[1024];
+   pbx_host_path(dos.c_str(), host, sizeof host);
+#ifndef _WIN32
+   pbx_resolve_case(host, sizeof host);
+#endif
+   std::string hd = host;
+   if(DIR *d = opendir(hd.c_str()))
+   {
+      while(struct dirent *e = readdir(d))
+      {
+         std::string n = e->d_name;
+         if(n == "." || n == "..") continue;
+         std::string p = hd + (hd.back() == '/' || hd.back() == '\\' ? "" : "/") + n;
+         if(FILE *f = fopen(p.c_str(), "rb"))
+         {
+            std::string data;
+            char b[8192];
+            size_t k;
+            while((k = fread(b, 1, sizeof b, f)) > 0) data.append(b, k);
+            fclose(f);
+            v.push_back({ n, data });
+         }
+      }
+      closedir(d);
+   }
+   return v;
+}
+
+std::string
+mail_mime(const std::string& head, const std::vector<std::string>& textUtf8, const std::vector<std::pair<std::string, std::string>>& files)
+{
+   std::string body;
+   for(const std::string& l : textUtf8) body += l + "\r\n";
+   std::string r = head + "MIME-Version: 1.0\r\nX-Mailer: PB-X pbxmail\r\n";
+   if(files.empty())
+      return r + "Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" + mail_b64_lines(body);
+   std::string bd = "=_pbx_" + std::to_string(long(time(NULL)));
+   r += "Content-Type: multipart/mixed; boundary=\"" + bd + "\"\r\n\r\n";
+   r += "--" + bd + "\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" + mail_b64_lines(body);
+   for(auto& f : files)
+      r += "--" + bd + "\r\nContent-Type: application/octet-stream; name=\"" + f.first + "\"\r\nContent-Disposition: attachment; filename=\"" +
+           f.first + "\"\r\nContent-Transfer-Encoding: base64\r\n\r\n" + mail_b64_lines(f.second);
+   return r + "--" + bd + "--\r\n";
+}
+
 
 /* ------------------------------------------------------------ SMTP client */
 

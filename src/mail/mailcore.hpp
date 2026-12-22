@@ -22,6 +22,8 @@ struct MailCfg
    int         submissionPort = 0;      // 587: mail programs send here (STARTTLS, log in first) - RFC 6409
    int         smtpsPort = 0;           // 465: the same with TLS from the start - RFC 8314
    int         pop3sPort = 0;           // 995: POP3 with TLS from the start
+   int         imapPortS = 0;           // 143: IMAP server (STARTTLS)
+   int         imapsPort = 0;           // 993: IMAP server with TLS from the start
    bool        authNeedsTls = true;     // logins (SASL PLAIN/LOGIN, POP3 USER/PASS) only on encrypted connections
    std::string listen;                  // address to listen on (empty = all)
    std::string certFile, keyFile;       // STARTTLS / STLS when both are set
@@ -83,6 +85,11 @@ bool mail_delete(long num);
 std::string mail_to_rfc(const BbsMail& m, const std::string& toAddr);
 
 std::string mail_html_text(const std::string& html);
+/* the files (personal files) attached to mail area message num: name, bytes */
+std::vector<std::pair<std::string, std::string>> mail_attachments_of(long num);
+/* a MIME message: head lines (CRLF ended), UTF-8 text, files */
+std::string mail_mime(const std::string& head, const std::vector<std::string>& textUtf8, const std::vector<std::pair<std::string, std::string>>& files);
+std::string mail_b64_lines(const std::string& s);
 
 /* ---- sending -------------------------------------------------------- */
 /* send through the relay; false + err (permanent: a 5xx answer) */
