@@ -174,7 +174,8 @@ private:
    uint32_t randSeed   = 1;
    std::vector<FarPtr> handlers[8];
 
-   bool     callFar(FarPtr target, uint64_t limit = 2000000000ULL);
+   bool     callFar(FarPtr target, uint64_t limit = 2000000000ULL);   /* limit: instructions without a BBS call */
+   uint64_t hostCalls = 0;
    void     syncIn();                  /* host data -> emulated memory  */
    void     syncOut();                 /* emulated memory -> host data  */
 

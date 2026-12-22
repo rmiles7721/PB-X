@@ -76,7 +76,14 @@ PexHost::ioFunction(const std::string& fn)
       else if(fn == "SetFullColor") { io.fullcolor(byte(arg16(0))); io.flush(); }
       else if(fn == "GotoXY")       { io.move(int16_t(arg16(0)), int16_t(arg16(2))); io.flush(); }
       else if(fn == "ClrEol")       { io.clreol(); io.flush(); }
-      else if(fn == "PeekChar")     ret16(io.readkey());
+      else if(fn == "PeekChar")
+      {
+         /* PEX programs poll this in a loop (editors): rest a moment when
+            nothing came, or the node uses a whole CPU core while it waits */
+         int k = io.readkey();
+         if(!k) pbx_delay(5);
+         ret16(k);
+      }
       else if(fn == "ScanKey")      ret16(KB.hit() ? KB.get() : 0);
       else if(fn == "Ask")          ret16(io.ask(arg16(0) & 0xFF) ? 1 : 0);
 

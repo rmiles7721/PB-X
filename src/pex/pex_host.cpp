@@ -199,16 +199,33 @@ PexHost::callFar(FarPtr target, uint64_t limit)
 
    cpu.status = Cpu::RUNNING;
    cpu.farCall(target);
-   Cpu::Status st = cpu.run(limit);
+   /* run in slices until done: a PEX that waits for keys (an editor) can
+      run for as long as the caller stays; 'limit' only stops a PEX that
+      spins without ever calling the BBS (a hang) */
+   Cpu::Status st;
+   uint64_t sinceCall = 0;
+   for(;;)
+   {
+      uint64_t calls = hostCalls;
+      st = cpu.run(50000000ULL);
+      if(st != Cpu::RUNNING || bbs.stopRequested()) break;
+      sinceCall = hostCalls == calls ? sinceCall + 50000000ULL : 0;
+      if(sinceCall >= limit) break;
+   }
 
    if(st == Cpu::ERROR)
    {
       if(err.empty()) err = cpu.error;
       return false;
    }
+   if(st == Cpu::RUNNING && bbs.stopRequested())
+   {
+      err = "the BBS ended the PEX (caller gone)";
+      return false;
+   }
    if(st == Cpu::RUNNING)
    {
-      err = "PEX did not finish (instruction limit reached)";
+      err = "PEX hung (ran without calling the BBS)";
       return false;
    }
    if(st == Cpu::HALTED)
@@ -598,6 +615,7 @@ PexHost::hostCall(uint16_t slot)
       err = "PEX made a far call into the host segment at slot " + std::to_string(slot);
       return false;
    }
+   hostCalls++;
    if(trace)
       fprintf(stderr, "[pex] %04X:%04X %s\n", cpu.rw(cpu.s[Cpu::SS], uint16_t(cpu.r[Cpu::SP] + 6)),
               cpu.rw(cpu.s[Cpu::SS], uint16_t(cpu.r[Cpu::SP] + 4)), fnames[slot]);
