@@ -258,7 +258,76 @@ class Conv:
             for k, v in self.report.items():
                 f.write(f'\n{k} ({len(v)}):\n')
                 for x in sorted(set(v)): f.write(f'  {x}\n')
+        self.support()
         print(open(os.path.join(self.out, 'PBXBATS-REPORT.txt')).read()[:3000])
+
+    def support(self):
+        pb, dosc, bats, box = self.pb, self.dosc, self.bats, self.dosbox
+        files = {
+'DOORBOX.CONF': f'''# PB-X: DOSBox-X settings for doors (pbxbats.py).  The caller's socket is
+# COM1 (nullmodem inhsocket), as on the Mystic BBS's DOSBox.
+[sdl]
+autolock=false
+showmenu=false
+[dosbox]
+title=PB-X door
+machine=svga_s3
+memsize=16
+quit warning=false
+[cpu]
+core=normal
+cputype=auto
+cycles=auto
+[serial]
+serial1=nullmodem inhsocket:1
+serial2=dummy
+[dos]
+xms=true
+ems=true
+umb=true
+[autoexec]
+''',
+'PBXNF.BAT': f'''@echo off
+rem PB-X: a door that ran through NetFoss on the Mystic BBS (NTVDM).  Here it
+rem runs in DOSBox-X: the caller's socket is COM1 and BNU is the FOSSIL.
+rem C: in DOS = {dosc} (BBS = the BBS's C:\\BBS, MYSTIC\\TEMPn = drop files),
+rem D: = {bats}\\DOS (the door's own batch file, copied there by pbxbats.py).
+rem   %1 = node  %2 = socket  %3 = batch file in {bats}\\DOS  %4... = its arguments
+set PBXARGS=%4 %5 %6 %7 %8 %9
+"{box}" -conf "{bats}\\DOORBOX.CONF" -c "mount c {dosc}" -c "mount d {bats}\\DOS" -c "c:" -c "c:\\apps\\bnu.com /f" -c "call d:\\%3 %PBXARGS%" -c "exit" -securemode -socket %2
+''',
+'PBXDX.BAT': f'''@echo off
+rem PB-X: a door that ran through DOSXTRN / RGFOSSIL /V on the Mystic BBS (it
+rem talks to COM1 itself).  Here it runs in DOSBox-X with the caller's socket
+rem as COM1, so no FOSSIL is needed.  C: = {dosc}, D: = {bats}\\DOS.
+rem   %1 = node  %2 = socket  %3 = batch file in {bats}\\DOS  %4... = its arguments
+set PBXARGS=%4 %5 %6 %7 %8 %9
+"{box}" -conf "{bats}\\DOORBOX.CONF" -c "mount c {dosc}" -c "mount d {bats}\\DOS" -c "c:" -c "call d:\\%3 %PBXARGS%" -c "exit" -securemode -socket %2
+''',
+'SETUP-DOSC.BAT': f'''@echo off
+rem PB-X: makes {dosc}, the "C:" the doors see (run once, as Administrator:
+rem links need that).  Nothing on Q:\\ is changed.
+rem   {dosc}\\BBS            -> Q:\\          (the BBS PC's C:\\BBS: doors, files)
+rem   {dosc}\\MYSTIC\\DOORS    -> Q:\\doors     (C:\\MYSTIC\\DOORS on the BBS PC is a link to it too)
+rem   {dosc}\\MYSTIC\\TEMPn    the drop files for node n (pbx -U{dosc}\\MYSTIC\\TEMP#)
+rem   {dosc}\\APPS           BNU.COM (FOSSIL) and friends
+mkdir "{dosc}" 2>nul
+mkdir "{dosc}\\MYSTIC" 2>nul
+mkdir "{dosc}\\APPS" 2>nul
+for %%n in (0 1 2 3 4 5 6 7 8 9 10) do mkdir "{dosc}\\MYSTIC\\TEMP%%n" 2>nul
+if not exist "{dosc}\\BBS" mklink /D "{dosc}\\BBS" Q:\\
+if not exist "{dosc}\\MYSTIC\\DOORS" mklink /D "{dosc}\\MYSTIC\\DOORS" Q:\\doors
+copy /y Q:\\doors\\doorway\\BNU.COM "{dosc}\\APPS\\" >nul
+copy /y Q:\\doors\\doorway\\BNU.SYS "{dosc}\\APPS\\" >nul
+dir "{dosc}"
+echo.
+echo If BBS and MYSTIC\\DOORS show as ^<SYMLINKD^>, the doors can run.
+pause
+''',
+        }
+        for n, t in files.items():
+            with open(os.path.join(self.out, n), 'wb') as f:
+                f.write(t.replace('\n', '\r\n').encode('cp437'))
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()

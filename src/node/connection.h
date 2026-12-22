@@ -62,6 +62,8 @@ public:
    intptr_t    socketHandle() override { return sock; }
    const char *protocol()     override { return rlogin ? "rlogin" : "telnet"; }
    std::string peerAddress()  override { return peerName; }
+   std::string rloginClientUser() override { return rClient; }
+   std::string rloginServerUser() override { return rUser; }
    int         termCols()     override { return cols; }
    int         termRows()     override { return rows; }
    int  width()  const { return cols; }
@@ -92,7 +94,7 @@ private:
    int         cols = 80, rows = 25;
    bool        utf8 = false;
    bool        rlogin = false;
-   std::string rUser, rTerm;
+   std::string rUser, rTerm, rClient;
    int         u8need = 0;        /* UTF-8 typing: bytes still to come */
    unsigned    u8cp = 0;
 

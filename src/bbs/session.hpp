@@ -32,6 +32,10 @@ public:
    virtual intptr_t    socketHandle()   { return -1; }
    virtual const char *protocol()       { return "local"; }
    virtual std::string peerAddress()    { return ""; }
+   /* PB-X: an rlogin caller's two user names (RFC 1282 client-user and
+      server-user); empty for other callers */
+   virtual std::string rloginClientUser() { return ""; }
+   virtual std::string rloginServerUser() { return ""; }
    virtual int         termCols()       { return 80; }
    virtual int         termRows()       { return 24; }
 };

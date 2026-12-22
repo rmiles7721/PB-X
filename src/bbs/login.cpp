@@ -4,6 +4,9 @@
 #include <dos.h>
 #include <tswin.hpp>
 #include "proboard.hpp"
+#include <string>
+#include "session.hpp"
+static bool rlogin_tried = false, rlogin_pw_ok = false;   // PB-X
 #include "session.hpp"
 
 
@@ -133,6 +136,39 @@ int login()
 
 
           user_recnr = -1;
+
+          // PB-X: an rlogin caller names the account (Synchronet style:
+          //       server-user = name, client-user = password; also the other
+          //       way round).  Known name: no name prompt; right password
+          //       too: no password prompt either.
+          if ( ! rlogin_tried  &&  pbx_session_console )
+          {
+               rlogin_tried = TRUE;
+               std::string su = pbx_session_console->rloginServerUser(),
+                           cu = pbx_session_console->rloginClientUser();
+               const std::string *names[2] = { &su, &cu }, *pwds[2] = { &cu, &su };
+               for ( int k = 0;  k < 2  &&  user_recnr < 0;  k++ )
+               {
+                    if ( names[ k ]->empty() )  continue;
+                    char nm[ 36 ];
+                    snprintf( nm, sizeof nm, "%s", names[ k ]->c_str() );
+                    for ( char *c = nm; *c; c++ ) if ( *c == '_' ) *c = ' ';
+                    bool found = user.search( nm );
+                    while ( found  &&  ( user.uFlags & UFLAG_DELETED ) )  found = user.searchNext();
+                    if ( ! found  &&  cfg.allowalias )  found = user.search( nm, TRUE, FALSE, TRUE );
+                    if ( found  &&  ! ( user.uFlags & UFLAG_DELETED ) )
+                    {
+                         user_recnr = int( user.record );
+                         strcpy( username, user.name );
+                         const char *pw = pwds[ k ]->c_str();
+                         rlogin_pw_ok = pw[ 0 ]  &&  ( user.passWord[ 0 ]
+                                          ?  ! stricmp( user.passWord, pw )
+                                          :  RaCrc( (char *) pw ) == user.passWordCRC );
+                         LOG( "rlogin user %s%s", user.name, rlogin_pw_ok ? " (password given)" : "" );
+                    }
+               }
+               if ( user_recnr >= 0 )  break;
+          }
 
 
           // PB-X: _LOGIN.PEX gets the *address* of username (a 16-bit far
@@ -418,7 +454,7 @@ int login()
 
      if ( ! login_pex_found )
      {
-          for ( i = 0;  io.baud  ||  ! cfg.allowquicklogin;  i++ )
+          for ( i = 0;  ! rlogin_pw_ok  &&  ( io.baud  ||  ! cfg.allowquicklogin );  i++ )
           {
                io << "\n\n";
 

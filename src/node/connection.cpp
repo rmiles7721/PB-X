@@ -260,7 +260,8 @@ TelnetConnection::rloginHandshake()
       if(got >= 1 && got <= 3 && fields[got].size() < 64) fields[got] += c;
    }
    if(got < 4) return false;
-   rUser = fields[2].empty() ? fields[1] : fields[2];
+   rClient = fields[1];
+   rUser   = fields[2];
    rTerm = fields[3];
    const char zero = 0;
    send(&zero, 1);
