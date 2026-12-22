@@ -205,10 +205,11 @@ quoteArgs(const std::vector<std::string>& args)
 
 /* a caller on a socket */
 static bool
-startNode(Node& n, intptr_t sock)
+startNode(Node& n, intptr_t sock, bool rlogin = false)
 {
    std::vector<std::string> args = { pbxPath, "-N" + std::to_string(n.number),
                                      "-H" + std::to_string((long long)sock) };
+   if(rlogin) args.push_back("-RLOGIN");
    args.insert(args.end(), pbxArgs.begin(), pbxArgs.end());
 
 #ifdef _WIN32
@@ -585,7 +586,7 @@ answer(Service& svc)
       logLine("%s: %s turned away, all nodes busy", svc.name.c_str(), h.c_str());
       return;
    }
-   if(!startNode(*free, s))
+   if(!startNode(*free, s, svc.name == "rlogin"))
    {
       logLine("node %d: can't start %s", free->number, pbxPath.c_str());
       closeSocket(s);
@@ -682,6 +683,17 @@ main(int argc, char **argv)
    telnet.enabled = telnetOn;
    services.push_back(telnet);
 
+   /* PB-X: rlogin server (PBX.INI [RLogin]) */
+   if(settings.rloginEnabled)
+   {
+      Service rl;
+      rl.name = "rlogin";
+      rl.port = settings.rloginPort;
+      rl.sock = listenOn(rl.port);
+      rl.enabled = rl.sock >= 0;
+      services.push_back(rl);
+   }
+
    screen = !quiet && tsw_console_open();
    tsw_keys_block = true;
 
@@ -691,6 +703,9 @@ main(int argc, char **argv)
       fprintf(stderr, "pbxd: can't listen on port %d (in use, or not allowed)\n", port);
       return 1;
    }
+   for(size_t i = 1; i < services.size(); i++)
+      if(services[i].sock < 0) logLine("pbxd: can't listen for %s on port %d", services[i].name.c_str(), services[i].port);
+      else logLine("PB-X %s: %s on port %d", PBXD_VERSION, services[i].name.c_str(), services[i].port);
    if(telnetOn)
       logLine("PB-X %s: telnet on port %d, nodes %d-%d, node program %s", PBXD_VERSION, port, first,
               first + count - 1, pbxPath.c_str());

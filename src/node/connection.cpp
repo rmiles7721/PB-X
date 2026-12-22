@@ -2,6 +2,7 @@
  * connection.cpp - the caller's connection for a PB-X node
  */
 #include "connection.h"
+#include "pbx_platform.h"
 
 #include <cstdio>
 #include <cstring>
@@ -234,6 +235,38 @@ static const unsigned short cp437_hi[128] = {
 
 };
 
+bool
+TelnetConnection::rloginHandshake()
+{
+   rlogin = true;
+   /* read the four strings straight off the socket (they aren't keys) */
+   std::string fields[4];
+   int got = 0;
+   uint32_t start = pbx_ticks();
+   while(got < 4 && !closed && pbx_ticks() - start < 5000)
+   {
+#ifdef _WIN32
+      fd_set rs; FD_ZERO(&rs); FD_SET((SOCKET)sock, &rs);
+      struct timeval tv = { 0, 200000 };
+      if(select(0, &rs, NULL, NULL, &tv) <= 0) continue;
+#else
+      struct pollfd p = { (int)sock, POLLIN, 0 };
+      if(::poll(&p, 1, 200) <= 0) continue;
+#endif
+      char c;
+      int n = ::recv((int)sock, &c, 1, 0);
+      if(n <= 0) { closed = true; return false; }
+      if(c == 0) { got++; continue; }
+      if(got >= 1 && got <= 3 && fields[got].size() < 64) fields[got] += c;
+   }
+   if(got < 4) return false;
+   rUser = fields[2].empty() ? fields[1] : fields[2];
+   rTerm = fields[3];
+   const char zero = 0;
+   send(&zero, 1);
+   return true;
+}
+
 void
 TelnetConnection::setCharset(int mode)
 {
@@ -300,7 +333,7 @@ TelnetConnection::out(const std::string& s)
          continue;
       }
       obuf += c;
-      if(u == IAC) obuf += char(IAC);                      /* escape 255 */
+      if(u == IAC && !rlogin) obuf += char(IAC);           /* escape 255 */
    }
    if(obuf.size() > 4096) flush();
 }
@@ -341,7 +374,7 @@ TelnetConnection::feed(unsigned char c)
    switch(tstate)
    {
       case T_DATA:
-         if(c == IAC) { tstate = T_IAC; return; }
+         if(c == IAC && !rlogin) { tstate = T_IAC; return; }
          /* CR LF and CR NUL are one Enter */
          if(lastCR && (c == '\n' || c == 0)) { lastCR = false; return; }
          lastCR = (c == '\r');

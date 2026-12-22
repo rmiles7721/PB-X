@@ -142,7 +142,7 @@ PbxSettings::save() const
    fprintf(f, "[Telnet]\nEnabled = %s\nPort    = %d\n", telnetEnabled ? "Yes" : "No", telnetPort);
    fprintf(f, "; Charset: Auto (test each caller), UTF-8 or CP437\nCharset = %s\n\n",
            charset == 1 ? "UTF-8" : charset == 0 ? "CP437" : "Auto");
-   fprintf(f, "[RLogin]\n; (the rlogin server isn't written yet)\nEnabled = %s\nPort    = %d\n\n",
+   fprintf(f, "[RLogin]\nEnabled = %s\nPort    = %d\n\n",
            rloginEnabled ? "Yes" : "No", rloginPort);
    fprintf(f, "[Nodes]\nFirst = %d\nCount = %d\n\n", firstNode, numNodes);
    fprintf(f, "[Themes]\n; The theme picker at login: one Theme line per language (NAME.PBL),\n"

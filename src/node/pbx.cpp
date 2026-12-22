@@ -102,6 +102,7 @@ main(int argc, char **argv)
 {
    std::string sysDir, sysDos = "C:\\PB\\";
    long sock = -1;
+   bool rloginCall = false;
    bool mapped[26] = { false };
    std::vector<char *> pbArgs;            /* what ProBoard's main() sees */
 
@@ -116,6 +117,9 @@ main(int argc, char **argv)
             case 'D': sysDir = a + 2; continue;
             case 'S': sysDos = a + 2; continue;
             case 'H': sock = atol(a + 2); continue;
+            case 'R':                                          /* PB-X: -RLOGIN: the socket is an rlogin caller */
+               if(!strcasecmp(a + 1, "RLOGIN")) { rloginCall = true; continue; }
+               break;
             case 'U': pbx_drop_template = a + 2; continue;    /* drop file dir, # = node */
             case 'M':
                if(a[2] && a[3] == ':' && strchr(a + 4, '='))    /* -MC:\DOS\DIR=host dir */
@@ -161,7 +165,12 @@ main(int argc, char **argv)
    if(sock >= 0)
    {
       auto *t = new TelnetConnection(sock);
-      t->negotiate();
+      if(rloginCall)
+      {
+         if(!t->rloginHandshake()) { delete t; return 1; }
+      }
+      else
+         t->negotiate();
       {
          /* PB-X: character set from PBX.INI (Auto unless set) */
          pbx_set_data_dir(sysDir.c_str());

@@ -60,7 +60,7 @@ public:
    const std::string& peer() const { return peerName; }
 
    intptr_t    socketHandle() override { return sock; }
-   const char *protocol()     override { return "telnet"; }
+   const char *protocol()     override { return rlogin ? "rlogin" : "telnet"; }
    std::string peerAddress()  override { return peerName; }
    int         termCols()     override { return cols; }
    int         termRows()     override { return rows; }
@@ -76,6 +76,11 @@ public:
       position test: one UTF-8 character moves the cursor 1 column on a
       UTF-8 terminal and 3 on a CP437 one) */
    void setCharset(int mode);
+
+   /* PB-X: an rlogin caller (RFC 1282): no telnet commands; the client
+      first sends \0 client-user \0 server-user \0 terminal/speed \0 */
+   bool rloginHandshake();
+   const std::string& rloginUser() const { return rUser; }
    bool isUtf8() const { return utf8; }
 
 private:
@@ -86,6 +91,8 @@ private:
    std::string peerName;
    int         cols = 80, rows = 25;
    bool        utf8 = false;
+   bool        rlogin = false;
+   std::string rUser, rTerm;
    int         u8need = 0;        /* UTF-8 typing: bytes still to come */
    unsigned    u8cp = 0;
 

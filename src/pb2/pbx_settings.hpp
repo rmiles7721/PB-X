@@ -7,7 +7,7 @@
  * when the file is saved, so hand-made additions survive.
  *
  *   [Telnet]  Enabled, Port, Charset (Auto / UTF-8 / CP437)
- *   [RLogin]  Enabled, Port          (server not written yet)
+ *   [RLogin]  Enabled, Port
  *   [Nodes]   First, Count
  *   [Themes]  Theme = NAME (one line per language the login picker shows,
  *             in order); Ask = Yes/No; Prompt, Header (screen name)
