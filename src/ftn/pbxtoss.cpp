@@ -2,6 +2,7 @@
  * pbxtoss.cpp - PB-X FidoNet tosser / scanner
  *
  *   pbxtoss config        check FTN.INI / AREAS.BBS / AKA.PRO, list links (no passwords)
+ *   pbxtoss dump <pkt>... show what is in packets (-v: message text too)
  *
  * (toss, scan, areafix, tic: later steps - see docs/FTN.md)
  * Settings: DATA\FTN.INI, DATA\AREAS.BBS, AKA.PRO.  GPLv3, part of PB-X.
@@ -15,6 +16,7 @@
 #include <unistd.h>
 #include "pbx_platform.h"
 #include "ftncfg.hpp"
+#include "ftnmsg.hpp"
 
 static const char *REVISION = "0.1";
 #ifdef _WIN32
@@ -73,6 +75,45 @@ cmdConfig(const FtnConfig& c)
    return c.errors.empty() ? 0 : 1;
 }
 
+static int
+cmdDump(const std::vector<std::string>& files, bool verbose)
+{
+   int rc = 0;
+   for(const std::string& fn : files)
+   {
+      FtnPktReader r;
+      if(!r.open(fn)) { printf("%s: %s\n", fn.c_str(), r.error().c_str()); rc = 1; continue; }
+      const FtnPktHeader& h = r.header();
+      printf("%s: type %s, from %s to %s, password %s, product %02X%02X %d.%d\n", fn.c_str(),
+             h.type == 21 ? "2+" : h.type == 22 ? "2.2" : "2",
+             h.orig.str(false, true).c_str(), h.dest.str(false, true).c_str(),
+             h.password.empty() ? "none" : "set", h.prodHi, h.prodLo, h.revMaj, h.revMin);
+      FtnMsg m;
+      int n = 0, k;
+      while((k = r.next(m)) == 1)
+      {
+         n++;
+         printf("  #%d %s%s  %s -> %s  \"%s\"  %s\n", n, m.area.empty() ? "NETMAIL" : "AREA:",
+                m.area.c_str(), m.from.c_str(), m.to.c_str(), m.subj.c_str(), m.date.c_str());
+         printf("     orig %s dest %s attr %04X, %u kludges, %u lines, %u seen-by, %u path, origin %s\n",
+                m.orig.str().c_str(), m.dest.str().c_str(), m.attr, unsigned(m.kludges.size()),
+                unsigned(m.body.size()), unsigned(m.seenby.size()), unsigned(m.path.size()),
+                m.originAddr().valid() ? m.originAddr().str().c_str() : "-");
+         if(verbose)
+         {
+            for(const std::string& x : m.kludges) printf("     ^A%s\n", x.c_str());
+            for(const std::string& x : m.body) printf("     |%s\n", x.c_str());
+            for(const std::string& x : ftn_seenby_lines(m.seenby)) printf("     %s\n", x.c_str());
+            for(const std::string& x : ftn_seenby_lines(m.path, "^APATH: ", false)) printf("     %s\n", x.c_str());
+            for(const std::string& x : m.via) printf("     ^A%s\n", x.c_str());
+         }
+      }
+      if(k < 0 || !r.error().empty()) { printf("  %s\n", r.error().c_str()); if(k < 0) rc = 1; }
+      printf("  %d message(s)\n", n);
+   }
+   return rc;
+}
+
 int
 main(int argc, char **argv)
 {
@@ -100,6 +141,7 @@ main(int argc, char **argv)
       else if(command.empty()) command = lower(a);
       else args.push_back(a);
    }
+   if(command == "dump" || command == "repack") sysDir = ".";
    if(sysDir.empty())
    {
       char cwd[1024];
@@ -115,6 +157,23 @@ main(int argc, char **argv)
    if(sysDos.back() != '\\') sysDos += '\\';
    pbx_set_data_dir(sysDos.c_str());
 
+   if(command == "repack" && args.size() == 2)       // test aid: read a packet and write it again
+   {
+      FtnPktReader r;
+      if(!r.open(args[0])) { fprintf(stderr, "%s\n", r.error().c_str()); return 2; }
+      FtnPktWriter w;
+      if(!w.open(args[1], r.header())) return 2;
+      FtnMsg m;
+      while(r.next(m) == 1) w.add(m);
+      return w.close() ? 0 : 2;
+   }
+   if(command == "dump")
+   {
+      bool v = false;
+      std::vector<std::string> f;
+      for(const std::string& a : args) if(a == "-v") v = true; else f.push_back(a);
+      return cmdDump(f, v);
+   }
    FtnConfig cfg;
    bool ok = cfg.load(sysDos.c_str());
    if(command.empty() || command == "config")

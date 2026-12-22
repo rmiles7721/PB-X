@@ -65,6 +65,7 @@ struct FtnConfig
 
    std::vector<FtnAddr> akas;        // AKA.PRO order (area "aka" = index), domains from [Domains]
    std::map<int, std::string> zoneDomain;   // zone -> domain
+   std::map<std::string, int> domainZone;   // domain -> its first zone (BSO: <Outbound>\<domain> holds it)
    std::vector<FtnLink> links;
    std::vector<FtnEcho> echoes;
    std::vector<std::string> errors;  // problems found while loading (shown by "pbxtoss config")

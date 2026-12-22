@@ -238,7 +238,7 @@ bool
 FtnConfig::load(const char *sp)
 {
    sysPath = sysdir(sp);
-   errors.clear(); links.clear(); echoes.clear(); akas.clear(); zoneDomain.clear();
+   errors.clear(); links.clear(); echoes.clear(); akas.clear(); zoneDomain.clear(); domainZone.clear();
 
    {
       char host[1024];
@@ -283,6 +283,7 @@ FtnConfig::load(const char *sp)
       std::string name = ftn_lower(w[0]);
       if(name.size() > 8) { errors.push_back("domain " + name + " is longer than 8 characters"); name.resize(8); }
       for(size_t i = 1; i < w.size(); i++) zoneDomain[atoi(w[i].c_str())] = name;
+      if(!domainZone.count(name)) domainZone[name] = atoi(w[1].c_str());
    }
 
    /* AKA.PRO: ProBoard's address list (area AKA numbers index it) */

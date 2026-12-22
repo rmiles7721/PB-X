@@ -1,0 +1,6 @@
+add_library(miniz_pbx STATIC miniz.c miniz_tdef.c miniz_tinfl.c miniz_zip.c)
+target_include_directories(miniz_pbx PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(miniz_pbx PUBLIC MINIZ_NO_ZLIB_COMPATIBLE_NAMES)
+if(NOT MSVC)
+  target_compile_options(miniz_pbx PRIVATE -w)
+endif()
