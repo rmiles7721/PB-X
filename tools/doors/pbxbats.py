@@ -288,13 +288,19 @@ umb=true
 [autoexec]
 ''',
 'PBXNF.BAT': f'''@echo off
-rem PB-X: a door that ran through NetFoss on the Mystic BBS (NTVDM).  Here it
-rem runs in DOSBox-X: the caller's socket is COM1 and BNU is the FOSSIL.
+rem PB-X: a door that ran through NetFoss on the Mystic BBS (NTVDM).
+rem First PB-X's own DOS emulator (pbxdos: FOSSIL to the caller, no
+rem DOSBox needed).  If the door needs more than it has (a 386, a DOS
+rem extender, its own serial port code) pbxdos stops with errorlevel 255
+rem and the door runs in DOSBox-X instead (socket = COM1, BNU = FOSSIL).
 rem C: in DOS = {dosc} (BBS = the BBS's C:\\BBS, MYSTIC\\TEMPn = drop files),
 rem D: = {bats}\\DOS (the door's own batch file, copied there by pbxbats.py).
 rem   %1 = node  %2 = socket  %3 = batch file in {bats}\\DOS  %4... = its arguments
 set PBXARGS=%4 %5 %6 %7 %8 %9
+"{pb}\\pbxdos.exe" -H%2 -MC={dosc} -MC:\\BBS=Q:\\ -MC:\\MYSTIC\\DOORS=Q:\\doors -MD={bats}\\DOS -DC:\\ D:\\%3 %PBXARGS%
+if not errorlevel 255 goto end
 "{box}" -conf "{bats}\\DOORBOX.CONF" -c "mount c {dosc}" -c "mount d {bats}\\DOS" -c "c:" -c "c:\\apps\\bnu.com /f" -c "call d:\\%3 %PBXARGS%" -c "exit" -securemode -socket %2
+:end
 ''',
 'PBXDX.BAT': f'''@echo off
 rem PB-X: a door that ran through DOSXTRN / RGFOSSIL /V on the Mystic BBS (it
