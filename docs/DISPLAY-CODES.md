@@ -37,6 +37,7 @@ codes is shown as it is.
 | `|PA` "press Enter" pause | | `|PN` wait for Enter, no prompt |
 | `|DE` half-second delay | | `|BE` beep |
 | `|PI` a `|` character | | `|XX` nothing |
+| `|DFname|` show display file `name` (ANS/ASC/AVT/RIP as the caller's terminal takes, language fallback and size variants included) | | |
 
 `|AA`, `|AO` and `|PO` are accepted and ignored: use ProBoard's ^B / ^C
 (abort off/on) and ^E (more off).
@@ -50,7 +51,10 @@ variants follow the language fallback chain too.
 
 ## In prompts and other text
 
-Colour codes and the information codes also work in language prompts,
+Colour codes, `|DFname|` and the information codes also work in language prompts,
 menu prompts and any other text PB-X shows (message text included, as in
 Mystic).  The action codes (`|CL`, `|PA`, `|PN`, `|DE`, `|BE`) and `|DI`
 only work in display files.
+
+So a prompt can be replaced by a screen: set the prompt's text in the
+language editor to `|DFP123|` and make `P123.ANS` (and `.ASC`).

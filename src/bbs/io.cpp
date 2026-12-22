@@ -463,6 +463,19 @@ fossilio::send(char *str,char *hotkeys_in)
             str += 2;
             continue;
          }
+         if(a=='D' && b=='F')                   // |DFname| shows a display file
+         {
+            const char *end = strchr(str + 3, '|');
+            if(end && end - (str + 3) > 0 && end - (str + 3) < 80)
+            {
+               char fn[81];
+               memcpy(fn, str + 3, size_t(end - (str + 3)));
+               fn[end - (str + 3)] = 0;
+               showansasc(fn);
+               str = (char *)end;
+               continue;
+            }
+         }
          String v;
          if(a>='A' && a<='Z' && b>='A' && b<='Z' && pipe_info(a, b, v, false))
          {
@@ -647,6 +660,19 @@ for(;;)
             baud_cps    = n ? rates[n / 10] / 10 : 0;     // characters per second
             baud_sent   = 0;
             baud_start  = pbx_ticks();
+         }
+         else done = false;
+      }
+      else if(a=='D' && b=='F')
+      {
+         char fn[81]; int n = 0, c;
+         while((c = f.readByte()) >= 0 && c != '|' && c != '\r' && c != '\n' && n < 80) fn[n++] = char(c);
+         fn[n] = 0;
+         if(c == '|' && n)
+         {
+            long saved_cps = baud_cps; unsigned long saved_sent = baud_sent; uint32_t saved_start = baud_start;
+            showansasc(fn);
+            baud_cps = saved_cps; baud_sent = saved_sent; baud_start = saved_start;
          }
          else done = false;
       }
