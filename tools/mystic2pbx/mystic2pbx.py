@@ -424,6 +424,8 @@ class Converter:
         if code == 'GX' and re.search(r'(?i)\\vbase\\vbaseloop', u):   # vbase file browser MPL
             warn('GX vbaseloop (file browser) -> select file area (54) + list files (31)')
             return [(54, ''), (31, 'X')]
+        if code in ('DD', 'D3', 'DS', 'DX') and 'MSGREAD.BAT' in U:   # Mystic's "who's reading" ping (does nothing on PB-X)
+            s.stats['dropped msgread.bat'] += 1; return []
         if code == 'GX' and U.split()[:1] == ['OZAREA']:   # Oz themes' area picker MPL
             if U.split()[1:2] == ['MG']: return [(75, '')]   # select message area group
             return [(49, '')]                                # select message area
