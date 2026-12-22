@@ -63,4 +63,76 @@ grep -q "Thanks Ann" relay/$R || fail "reply text"
 "$MAIL" -D"$D/pb" send > send2.txt 2>&1 || true
 "$SN" dump "$D/pb" 1 | grep -q "from=\[Mail system\] to=\[Joe Sysop\] subj=\[Not delivered: Will bounce\]" || { cat send2.txt; fail "bounce"; }
 $C tls $SP $PP "$D/cert.pem" || fail tls
-echo "pbxmail test passed"
+echo "pbxmail test (email 1) passed"
+# ---- Email 2: the catch-all mailbox (IMAP), attachments, forwarding ----
+IP=$((SP + 3))
+mkdir -p imap/INBOX
+python3 "$HERE/make_inbox.py" imap/INBOX
+python3 "$HERE/mock_imap.py" $IP "$D/imap" & IMAP=$!
+trap 'kill $RELAY $SRV $IMAP 2>/dev/null || true' EXIT
+cat >> pb/PBX.INI <<INI
+Imap = 127.0.0.1:$IP
+ImapTLS = No
+ImapUser = catch@test.bbs
+ImapPassword = imappw
+INI
+sleep 1
+"$MAIL" -D"$D/pb" fetch > fetch.txt 2>&1 || { cat fetch.txt; fail "fetch"; }
+cat fetch.txt
+"$SN" dump "$D/pb" 1 > area3.txt
+grep -q "from=\[Ann Example\] to=\[Captain Obvious\] subj=\[With a file\]" area3.txt || fail "fetched to the Delivered-To user"
+grep "subj=\[With a file\]" area3.txt | grep -q "Joe Sysop" && fail "delivered to a To: address that wasn't the envelope"
+grep -q "\[Attachment: stuff.zip (18 bytes)" area3.txt || fail "attachment note"
+grep -q "to=\[Joe Sysop\] subj=\[HTML only\]" area3.txt || fail "HTML mail"
+grep -q "Hello Joe & friends" area3.txt || fail "HTML made text"
+ls imap/BBS-Delivered/1.eml imap/BBS-Delivered/2.eml imap/BBS-Rejected/3.eml > /dev/null || fail "IMAP folders"
+python3 - "$D/pb" <<'PY' || fail "PVTFILES.PB"
+import sys, struct
+d = open(sys.argv[1] + '/PVTFILES.PB', 'rb').read()
+recs = [d[i:i+300] for i in range(0, len(d), 300)]
+r = [x for x in recs if b'stuff.zip' in x][0]
+name = r[3:83].split(b'\0')[0].decode(); to = r[83:119].split(b'\0')[0].decode()
+assert to == 'Captain Obvious', to
+assert name.upper().startswith('C:\\PB\\MAILATT\\1_'), name
+print('pvt file:', name)
+PY
+python3 -c "import glob,sys; sys.exit(open(glob.glob('pb/MAILATT/1_*/stuff.zip')[0],'rb').read() != b'PK\x03\x04 fake zip data')" || fail "attachment bytes"
+# forwarding: the first run only remembers where it is; new mail after that goes out
+printf 'Captain Obvious = cap@home.example\n' > pb/MAIL/FORWARD.TXT
+"$MAIL" -D"$D/pb" forward > fw1.txt 2>&1
+grep -q "0 message(s) forwarded" fw1.txt || fail "old mail forwarded"
+python3 "$HERE/mail_client.py" fwdmail $SP $PP
+"$MAIL" -D"$D/pb" forward > fw2.txt 2>&1; cat fw2.txt
+grep -q "1 message(s) forwarded" fw2.txt || fail "forward"
+F=$(grep -l "X-Env-To: <cap@home.example>" relay/*.eml | tail -1)
+[ -n "$F" ] || fail "forwarded copy"
+TOK=$(sed -n 's/^X-Env-From: <reply-\([0-9a-f]*\)@test.bbs>/\1/p' "$F")
+[ -n "$TOK" ] || fail "reply token"
+grep -q "attachment; filename=\"note.txt\"" "$F" || fail "attachment forwarded"
+# the user's answer comes back through the catch-all and goes on to Ann
+python3 "$HERE/make_inbox.py" imap/INBOX reply $TOK cap@home.example 10
+python3 "$HERE/make_inbox.py" imap/INBOX reply $TOK intruder@evil.example 11
+N0=$(ls relay | wc -l)
+"$MAIL" -D"$D/pb" fetch > fetch2.txt 2>&1; cat fetch2.txt
+grep -q "refused: not Captain Obvious's own address" fetch2.txt || fail "reply from a stranger refused"
+R=$(ls -t relay/*.eml | head -1)
+[ $(ls relay | wc -l) -eq $((N0 + 1)) ] || fail "reply not sent on (or sent twice)"
+grep -q "X-Env-From: <captain.obvious@test.bbs>" $R && grep -q "X-Env-To: <ann@example.com>" $R || fail "reply envelope"
+python3 - $R <<'PY' || fail "reply text"
+import sys, email
+m = email.message_from_bytes(open(sys.argv[1], 'rb').read().split(b'\n', 2)[2])
+t = m.get_payload(decode=True).decode()
+assert 'My answer from home.' in t and 'original text' not in t, t
+assert m['In-Reply-To'] == '<fwd2@example.com>', m['In-Reply-To']
+PY
+# old attachments are removed
+python3 - "$D/pb" <<'PY'
+import sys
+p = sys.argv[1] + '/PVTFILES.PB'; d = bytearray(open(p, 'rb').read())
+for i in range(0, len(d), 300): d[i:i+3] = bytes([1, 1, 90])     # 1 Jan 1990
+open(p, 'wb').write(d)
+PY
+"$MAIL" -D"$D/pb" purge > purge.txt 2>&1; cat purge.txt
+grep -q "old attachment(s) removed" purge.txt || fail "purge"
+[ ! -e pb/MAILATT/1_*/stuff.zip ] || fail "old attachment file kept"
+echo "pbxmail email 2 test passed"

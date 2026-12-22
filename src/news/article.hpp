@@ -6,6 +6,7 @@
  */
 #pragma once
 #include <ctime>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -64,3 +65,14 @@ struct Attachment
 std::vector<Attachment> decode_attachments(const std::vector<std::string>& lines);
 
 unsigned long crc32_of(const std::string& s);
+
+/* ---- MIME parts (PB-X mail) ------------------------------------------ */
+struct MimePart
+{
+   std::string type;            /* "text/plain", lower case */
+   std::string charset, filename;
+   bool        attachment = false;
+   std::string data;            /* decoded bytes */
+};
+/* every leaf part of a message, in order (multipart/* opened) */
+void mime_walk(const Article& a, const std::function<void(const MimePart&)>& fn, int depth = 0);

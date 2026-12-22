@@ -676,3 +676,69 @@ decode_attachments(const std::vector<std::string>& lines)
    }
    return out;
 }
+
+/* ---- MIME parts (PB-X mail) ------------------------------------------ */
+
+static std::string
+decode_bytes(const std::string& cte, const std::vector<std::string>& lines)
+{
+   std::string e = lower(trim(cte)), raw;
+   if(e == "base64")
+   {
+      std::string all;
+      for(auto& l : lines) all += l;
+      return base64_decode(all);
+   }
+   if(e == "quoted-printable")
+   {
+      for(auto& l : lines)
+      {
+         std::string t = l;
+         while(!t.empty() && (t.back() == ' ' || t.back() == '\t')) t.pop_back();
+         if(!t.empty() && t.back() == '=') { t.pop_back(); raw += qp_decode(t, false); }
+         else raw += qp_decode(t, false) + "\r\n";
+      }
+      return raw;
+   }
+   for(auto& l : lines) raw += l + "\r\n";
+   return raw;
+}
+
+void
+mime_walk(const Article& a, const std::function<void(const MimePart&)>& fn, int depth)
+{
+   std::string ct = a.get("Content-Type");
+   if(lower(ct).compare(0, 10, "multipart/") == 0 && depth < 10)
+   {
+      std::string b = param(ct, "boundary");
+      if(!b.empty())
+      {
+         std::string start = "--" + b, end = "--" + b + "--";
+         std::vector<std::vector<std::string>> parts;
+         bool in = false;
+         for(auto& l : a.body)
+         {
+            if(l == end) break;
+            if(l == start) { parts.emplace_back(); in = true; continue; }
+            if(in) parts.back().push_back(l);
+         }
+         for(auto& p : parts)
+         {
+            Article sub;
+            sub.parse(p);
+            mime_walk(sub, fn, depth + 1);
+         }
+         return;
+      }
+   }
+   MimePart m;
+   m.type = lower(trim(ct.substr(0, ct.find(';'))));
+   if(m.type.empty()) m.type = "text/plain";
+   m.charset = param(ct, "charset");
+   std::string cd = a.get("Content-Disposition");
+   m.filename = decode_words(param(cd, "filename"));
+   if(m.filename.empty()) m.filename = decode_words(param(ct, "name"));
+   m.attachment = lower(cd).compare(0, 10, "attachment") == 0 || !m.filename.empty();
+   m.data = decode_bytes(a.get("Content-Transfer-Encoding"), a.body);
+   fn(m);
+}

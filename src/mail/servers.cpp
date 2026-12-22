@@ -24,6 +24,9 @@
 #  define CLOSESOCK ::close
 #endif
 
+bool forward_is_reply_address(const std::string& addr);
+bool forward_handle_reply(const std::vector<std::string>& lines, const std::string& rcpt);
+
 std::atomic<bool> g_mailStop(false);
 std::atomic<bool> g_kickQueue(false);
 
@@ -165,7 +168,8 @@ smtpSession(long long sock, std::string peer)
          if(!helo) { c.writeLine("503 5.5.1 EHLO first"); continue; }
          std::string to = pathArg(arg);
          std::string local = mail_find_user(to);
-         if(!local.empty()) { rcpt.push_back({ to, local }); c.writeLine("250 2.1.5 OK"); }
+         if(forward_is_reply_address(to)) { rcpt.push_back({ to, "\1reply" }); c.writeLine("250 2.1.5 OK"); }
+         else if(!local.empty()) { rcpt.push_back({ to, local }); c.writeLine("250 2.1.5 OK"); }
          else if(!authUser.empty() && to.find('@') != std::string::npos)
          { rcpt.push_back({ to, "" }); c.writeLine("250 2.1.5 OK, will relay"); }
          else if(to.find('@') != std::string::npos && lower(to.substr(to.rfind('@') + 1)) == g_mail.domain)
@@ -196,7 +200,8 @@ smtpSession(long long sock, std::string peer)
          bool all = true, queued = false;
          for(auto& r : rcpt)
          {
-            bool good = r.second.empty() ? mail_queue_outgoing(lines, authUser, r.first, err) : mail_deliver(lines, r.second, err);
+            bool good = r.second == "\1reply" ? (forward_handle_reply(lines, r.first), true) :
+                        r.second.empty() ? mail_queue_outgoing(lines, authUser, r.first, err) : mail_deliver(lines, r.second, err);
             if(!good) { all = false; mail_log("!SMTP %s: %s", r.first.c_str(), err.c_str()); }
             if(r.second.empty()) queued = true;
          }

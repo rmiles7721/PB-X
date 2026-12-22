@@ -47,3 +47,9 @@ elif step == 'tls':
     n = p.stat()[0]; ok(n >= 1, 'tls stat')
     ok(any(b'Subject: Over TLS' in b'\n'.join(p.top(i, 0)[1]) for i in range(1, n + 1)), 'message sent over TLS')
     p.quit(); print('tls ok')
+elif step == 'fwdmail':
+    s = smtplib.SMTP('127.0.0.1', sp)
+    m = msg('Ann Example <ann@example.com>', 'captain.obvious@test.bbs', 'Fwd test', 'Please forward me.')
+    del m['Message-ID']; m['Message-ID'] = '<fwd2@example.com>'
+    m.add_attachment(b'note contents', maintype='text', subtype='plain', filename='note.txt')
+    s.send_message(m); s.quit(); print('fwdmail ok')

@@ -29,6 +29,9 @@ extern std::atomic<bool> g_kickQueue;
 bool mail_serve(const std::function<void()>& tick);
 int  mail_fetch();                        /* imap.cpp */
 void mail_purge_attachments();            /* imap.cpp */
+int  forward_scan();                      /* forward.cpp */
+bool forward_is_reply_address(const std::string& addr);
+bool forward_handle_reply(const std::vector<std::string>& lines, const std::string& rcpt);
 
 #ifdef _WIN32
 static const char SEP = '\\';
@@ -60,7 +63,7 @@ main(int argc, char **argv)
       else if(a.size() > 2 && a[0] == '-' && a[1] == 'S') sysDos = a.substr(2);
       else if(a == "-h" || a == "-?" || a == "/?")
       {
-         printf("pbxmail - PB-X mail server\nusage: pbxmail [-D<dir>] server | send | fetch | users\n"
+         printf("pbxmail - PB-X mail server\nusage: pbxmail [-D<dir>] server | send | fetch | forward | purge | users\n"
                 "settings: PBX.INI [Email]; see docs/EMAIL.md\n");
          return 0;
       }
@@ -82,6 +85,7 @@ main(int argc, char **argv)
    std::string data = pbx_data_dir() ? pbx_data_dir() : sysDir;
    if(data.back() != '/' && data.back() != '\\') data += SEP;
    std::string err;
+   strcpy(syspath, sysDos.c_str());
    if(!g_mail.load(st, data, err)) { fprintf(stderr, "pbxmail: %s\n", err.c_str()); return 2; }
 
    static QuietConsole console;
@@ -103,6 +107,8 @@ main(int argc, char **argv)
       return 0;
    }
    if(command == "send") { int n = mail_send_queue(); mail_log("%d message(s) sent", n); return 0; }
+   if(command == "purge") { mail_purge_attachments(); return 0; }
+   if(command == "forward") { int n = forward_scan(); mail_log("%d message(s) forwarded", n); return 0; }
    if(command == "fetch") { int n = mail_fetch(); mail_log("%d message(s) fetched", n); return n < 0 ? 1 : 0; }
    if(command != "server") { fprintf(stderr, "pbxmail: unknown command %s\n", command.c_str()); return 2; }
 
@@ -111,7 +117,7 @@ main(int argc, char **argv)
    std::string stop = g_mail.workDir + SEP + "PBXMAIL.STOP";
    remove(stop.c_str());
    mail_log("PB-X pbxmail: %s, mail area %d", g_mail.domain.c_str(), g_mail.mailArea);
-   time_t lastQueue = 0, lastFetch = 0, lastPurge = 0;
+   time_t lastQueue = 0, lastFetch = 0, lastPurge = 0, lastForward = 0;
    bool ok = mail_serve([&]
    {
       time_t now = time(NULL);
@@ -123,6 +129,7 @@ main(int argc, char **argv)
       }
       if(!g_mail.imapHost.empty() && now - lastFetch >= g_mail.imapPoll) { lastFetch = now; mail_fetch(); }
       if(now - lastPurge >= 3600) { lastPurge = now; mail_purge_attachments(); }
+      if(now - lastForward >= 10) { lastForward = now; forward_scan(); }
       if(access(stop.c_str(), 0) == 0) { remove(stop.c_str()); g_mailStop = true; }
    });
    mail_log("pbxmail stopped");

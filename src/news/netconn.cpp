@@ -319,3 +319,21 @@ NetConn::readLine(std::string& line)
       buf.append(tmp, r);
    }
 }
+
+bool
+NetConn::readBytes(size_t n, std::string& out)
+{
+   out.clear();
+   while(buf.size() - bufPos < n)
+   {
+      char tmp[16384];
+      int r = recvSome(tmp, sizeof tmp);
+      if(r == -2) { err = "timed out waiting for the server"; return false; }
+      if(r <= 0) { if(err.empty()) err = "connection closed by the server"; return false; }
+      buf.append(tmp, r);
+   }
+   out = buf.substr(bufPos, n);
+   bufPos += n;
+   if(bufPos > 65536) { buf.erase(0, bufPos); bufPos = 0; }
+   return true;
+}

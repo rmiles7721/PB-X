@@ -75,12 +75,15 @@ MailCfg::load(const PbxSettings& st, const std::string& dataDir, std::string& er
    imapRejected = st.get(E, "ImapRejectedFolder", "BBS-Rejected");
    imapPoll = atoi(st.get(E, "ImapPollSeconds", "120").c_str());
    attachKeepDays = atoi(st.get(E, "AttachKeepDays", "30").c_str());
+   forwardNetmailArea = atoi(st.get(E, "ForwardNetmailArea", "0").c_str());
    workDir = dataDir + "MAIL";
    pbx_mkdir(workDir.c_str());
    logFile = workDir + "/PBXMAIL.LOG";
-   attachDir = st.get(E, "AttachDir");
-   if(attachDir.empty()) attachDir = workDir + "/ATTACH";
-   else { char h[1024]; pbx_host_path(attachDir.c_str(), h, sizeof h); attachDir = h; }
+   attachDos = st.get(E, "AttachDir");
+   if(attachDos.empty()) attachDos = std::string(syspath) + "MAILATT\\";
+   if(attachDos.back() != '\\') attachDos += '\\';
+   { char h[1024]; pbx_host_path(attachDos.c_str(), h, sizeof h); attachHost = h; }
+   attachDir = attachHost;
    forwardFile = workDir + "/FORWARD.TXT";
    if(domain.empty()) { err = "PBX.INI [Email] Domain is not set"; return false; }
    if(mailArea <= 0) { err = "PBX.INI [Email] MailArea is not set"; return false; }
@@ -181,8 +184,8 @@ fit(const std::string& s, size_t n)
    return s.size() > n ? s.substr(0, n) : s;
 }
 
-static void
-loadBbs(Message& msg, BbsMail& m)
+void
+mail_load_bbs(Message& msg, BbsMail& m)
 {
    m.num = msg.num;
    m.from = trim(msg.from); m.to = trim(msg.to); m.subj = trim(msg.subj);
@@ -253,6 +256,53 @@ writeBbs(const std::string& from, const std::string& to, const std::string& subj
    return n;
 }
 
+/* HTML -> plain text, roughly (for mail that has no text/plain part) */
+std::string
+mail_html_text(const std::string& h)
+{
+   std::string o, tag;
+   bool in = false, skip = false;
+   for(size_t i = 0; i < h.size(); i++)
+   {
+      char c = h[i];
+      if(in)
+      {
+         if(c == '>')
+         {
+            in = false;
+            std::string t = lower(tag);
+            std::string n = t.substr(t[0] == '/' ? 1 : 0);
+            n = n.substr(0, n.find_first_of(" \t\r\n/"));
+            if(n == "style" || n == "script") skip = t[0] != '/';
+            if(n == "br" || n == "p" || n == "div" || n == "tr" || n == "li" || n == "h1" || n == "h2" || n == "h3") o += "\n";
+            tag.clear();
+         }
+         else tag += c;
+         continue;
+      }
+      if(c == '<') { in = true; continue; }
+      if(skip) continue;
+      if(c == '&')
+      {
+         size_t e = h.find(';', i);
+         if(e != std::string::npos && e - i < 8)
+         {
+            std::string ent = lower(h.substr(i + 1, e - i - 1));
+            const char *r = ent == "nbsp" ? " " : ent == "amp" ? "&" : ent == "lt" ? "<" : ent == "gt" ? ">" :
+                            ent == "quot" ? "\"" : ent == "#39" || ent == "apos" ? "'" : nullptr;
+            if(r) { o += r; i = e; continue; }
+         }
+      }
+      if(c == '\r') continue;
+      o += c;
+   }
+   /* squeeze blank lines */
+   std::string r;
+   int nl = 0;
+   for(char c : o) { if(c == '\n') { if(++nl > 2) continue; } else nl = 0; r += c; }
+   return r;
+}
+
 static void
 parseRfc(const std::vector<std::string>& rfc, Article& a, std::string& fromName, std::string& fromAddr,
          std::string& subj, std::vector<std::string>& text, bool& other)
@@ -263,8 +313,87 @@ parseRfc(const std::vector<std::string>& rfc, Article& a, std::string& fromName,
    subj = trim(decode_words(a.get("Subject")));
    if(subj.empty()) subj = "(no subject)";
    other = false;
-   for(const std::string& l : article_text(a, other)) text.push_back(utf8_to_cp437(l));
+   std::vector<std::string> t = article_text(a, other);
+   bool hasPlain = false, hasHtml = false;
+   mime_walk(a, [&](const MimePart& p)
+   {
+      if(p.attachment) return;
+      if(p.type == "text/plain") hasPlain = true;
+      if(p.type == "text/html") hasHtml = true;
+   });
+   bool empty = true;
+   for(auto& l : t) if(!trim(l).empty()) empty = false;
+   if(!hasPlain && hasHtml) empty = true;
+   if(empty)
+   {
+      /* only HTML: make text of it */
+      mime_walk(a, [&](const MimePart& p)
+      {
+         if(!empty || p.attachment || p.type != "text/html") return;
+         std::string u = mail_html_text(to_utf8(p.data, p.charset));
+         t.clear();
+         size_t i = 0;
+         while(i <= u.size()) { size_t e = u.find('\n', i); t.push_back(u.substr(i, e == std::string::npos ? std::string::npos : e - i)); if(e == std::string::npos) break; i = e + 1; }
+         empty = false;
+      });
+   }
+   for(const std::string& l : t) text.push_back(utf8_to_cp437(l));
    while(!text.empty() && trim(text.back()).empty()) text.pop_back();
+   other = false;
+   mime_walk(a, [&](const MimePart& p) { if(p.attachment) other = true; });
+}
+
+/* attachments of a message -> PB-X personal files for user (PVTFILES.PB) */
+static std::vector<std::string>
+saveAttachments(const Article& a, const std::string& user, const std::string& from, long num)
+{
+   std::vector<std::string> notes;
+   int k = 0;
+   mime_walk(a, [&](const MimePart& p)
+   {
+      if(!p.attachment || p.data.empty()) return;
+      std::string name;
+      for(char c : utf8_to_cp437(p.filename.empty() ? "attachment" + std::to_string(++k) + ".bin" : p.filename))
+         name += (strchr("\\/:*?\"<>|", c) || (unsigned char)c < 32) ? '_' : c;
+      if(name.size() > 60) name = name.substr(name.size() - 60);
+      std::string dosDir = g_mail.attachDos + std::to_string(g_mail.mailArea) + "_" + std::to_string(num) + "\\";
+      char host[1024];
+      pbx_host_path(dosDir.c_str(), host, sizeof host);
+      std::string hd = host;
+      pbx_mkdir(g_mail.attachHost.c_str());
+      pbx_mkdir(hd.c_str());
+      std::string hp = hd + (hd.back() == '/' || hd.back() == '\\' ? "" : "/") + name;
+      FILE *f = fopen(hp.c_str(), "wb");
+      if(!f) return;
+      fwrite(p.data.data(), 1, p.data.size(), f);
+      fclose(f);
+      /* the record ProBoard's "download personal files" lists */
+      char pv[1024];
+      pbx_host_path(FileName(syspath, "PVTFILES.PB"), pv, sizeof pv);
+#ifndef _WIN32
+      pbx_resolve_case(pv, sizeof pv);
+#endif
+      FILE *r = fopen(pv, "r+b");
+      if(!r) r = fopen(pv, "w+b");
+      if(r)
+      {
+         _PrivateFile pf;
+         long rec = 0;
+         while(fread(&pf, sizeof pf, 1, r) == 1 && pf.fname[0]) rec++;
+         memset(&pf, 0, sizeof pf);
+         pf.date.today();
+         snprintf(pf.fname, sizeof pf.fname, "%s", (dosDir + name).c_str());
+         snprintf(pf.to, sizeof pf.to, "%s", user.c_str());
+         snprintf(pf.from, sizeof pf.from, "%s", fit(utf8_to_cp437(from), 35).c_str());
+         snprintf(pf.desc, sizeof pf.desc, "Email attachment (message #%ld)", num);
+         fseek(r, rec * long(sizeof pf), SEEK_SET);
+         fwrite(&pf, sizeof pf, 1, r);
+         fclose(r);
+      }
+      notes.push_back("[Attachment: " + name + " (" + std::to_string(p.data.size()) + " bytes) - download it with "
+                      "\"personal files\"; kept " + std::to_string(g_mail.attachKeepDays) + " days]");
+   });
+   return notes;
 }
 
 bool
@@ -280,10 +409,19 @@ mail_deliver(const std::vector<std::string>& rfc, const std::string& user, std::
    std::string id = trim(a.get("Message-ID"));
    if(!id.empty()) kl.push_back("RFCID: " + fit(id, 200));
    kl.push_back("CHRS: CP437 2");
-   if(other) text.push_back("[this message had attachments, not shown]");
    time_t when = parse_date(a.get("Date"));
    std::lock_guard<std::mutex> g(g_pbLock);
-   long n = writeBbs(utf8_to_cp437(fromName), user, utf8_to_cp437(subj), when, MSGATTR_PRIVATE, kl, text, err);
+   long n;
+   if(other)
+   {
+      /* the files first (their notes go into the text), under the number the message will get */
+      MsgArea ma;
+      long next = (ma.read(g_mail.mailArea) && ma.msgBase) ? ma.highMsg() + 1 : 0;
+      if(ma.msgBase) ma.msgBase->close();
+      std::vector<std::string> notes = saveAttachments(a, user, fromName, next);
+      if(!notes.empty()) { text.push_back(""); for(auto& x : notes) text.push_back(x); }
+   }
+   n = writeBbs(utf8_to_cp437(fromName), user, utf8_to_cp437(subj), when, MSGATTR_PRIVATE, kl, text, err);
    if(n > 0) mail_log("delivered mail from %s to %s (#%ld)", fromAddr.c_str(), user.c_str(), n);
    return n > 0;
 }
@@ -299,10 +437,19 @@ mail_queue_outgoing(const std::vector<std::string>& rfc, const std::string& user
    std::vector<std::string> kl = { "TO-ADDR: " + fit(to, 120), "CHRS: CP437 2" };
    std::string id = trim(a.get("Message-ID"));
    if(!id.empty()) kl.push_back("RFCID: " + fit(id, 200));
-   if(other) text.push_back("[attachments were not sent on]");
+   if(other) text.push_back("[this message has attachments; they go out with it]");
    std::lock_guard<std::mutex> g(g_pbLock);
    long n = writeBbs(user, to, utf8_to_cp437(subj), time(NULL), MSGATTR_PRIVATE | MSGATTR_LOCAL, kl, text, err);
-   if(n > 0) mail_log("queued mail from %s to %s (#%ld)", user.c_str(), to.c_str(), n);
+   if(n > 0)
+   {
+      /* the message as the mail program sent it goes out (attachments and all) */
+      if(FILE *f = fopen((g_mail.workDir + "/OUT_" + std::to_string(n) + ".EML").c_str(), "wb"))
+      {
+         for(const std::string& l : rfc) { fwrite(l.data(), 1, l.size(), f); fwrite("\r\n", 1, 2, f); }
+         fclose(f);
+      }
+      mail_log("queued mail from %s to %s (#%ld)", user.c_str(), to.c_str(), n);
+   }
    return n > 0;
 }
 
@@ -321,7 +468,7 @@ mail_list(const std::string& user)
       if(msg.attr & MSGATTR_DELETED) continue;
       if(strcasecmp_pbx(trim(msg.to).c_str(), user.c_str())) continue;
       BbsMail m;
-      loadBbs(msg, m);
+      mail_load_bbs(msg, m);
       v.push_back(m);
    }
    return v;
@@ -333,7 +480,7 @@ mail_read(long num, BbsMail& m)
    std::lock_guard<std::mutex> g(g_pbLock);
    Message msg;
    if(!msg.read(num, g_mail.mailArea)) return false;
-   loadBbs(msg, m);
+   mail_load_bbs(msg, m);
    return true;
 }
 
@@ -548,7 +695,7 @@ mail_send_queue()
          if(!msg.read(n, g_mail.mailArea)) continue;
          if(!(msg.attr & MSGATTR_LOCAL) || (msg.attr & (MSGATTR_SENT | MSGATTR_DELETED))) continue;
          BbsMail m;
-         loadBbs(msg, m);
+         mail_load_bbs(msg, m);
          /* where to: TO-ADDR kludge, an address typed as the name, or the
             address of the message this one answers */
          std::string to = m.kludge("TO-ADDR");
@@ -559,7 +706,7 @@ mail_send_queue()
             if(p.read(m.prev, g_mail.mailArea))
             {
                BbsMail pm;
-               loadBbs(p, pm);
+               mail_load_bbs(p, pm);
                std::string ra = pm.kludge("REPLYADDR");
                if(!ra.empty() && !strcasecmp_pbx(pm.from.c_str(), m.to.c_str())) to = ra;
                std::string pid = pm.kludge("RFCID");
@@ -582,6 +729,18 @@ mail_send_queue()
       std::string err;
       bool permanent = false, ok;
       std::string data = mail_to_rfc(m, to);
+      std::string raw = g_mail.workDir + "/OUT_" + std::to_string(m.num) + ".EML";
+      bool haveRaw = false;
+      if(FILE *f = fopen(raw.c_str(), "rb"))
+      {
+         std::string d;
+         char b[8192];
+         size_t k;
+         while((k = fread(b, 1, sizeof b, f)) > 0) d.append(b, k);
+         fclose(f);
+         data = d;
+         haveRaw = true;
+      }
       if(!local.empty())
       {
          std::vector<std::string> lines;
@@ -598,6 +757,7 @@ mail_send_queue()
          Message msg;
          if(msg.read(m.num, g_mail.mailArea)) { msg.setFlag(MSGATTR_SENT); msg.msgBase()->close(); }
          q.erase(m.num);
+         if(haveRaw) remove(raw.c_str());
       }
       if(ok) { sent++; mail_log("sent #%ld from %s to %s", m.num, m.from.c_str(), to.c_str()); }
       else

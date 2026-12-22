@@ -34,8 +34,10 @@ struct MailCfg
    int         imapPort = 993, imapPoll = 120;
    bool        imapTls = true;
    std::string attachDir;               // received attachments (host path)
+   std::string attachDos, attachHost;   // the same as ProBoard sees it (PVTFILES.PB holds DOS paths)
    int         attachKeepDays = 30;
-   std::string forwardFile;             // FORWARD.TXT: <user name> = <address>
+   std::string forwardFile;
+   int         forwardNetmailArea = 0;   // netmail area whose new mail is forwarded too             // FORWARD.TXT: <user name> = <address>
    std::string workDir;                 // DATA\MAIL (host)
    std::string logFile;
    bool        load(const PbxSettings& st, const std::string& dataDir, std::string& err);
@@ -75,6 +77,8 @@ bool mail_read(long num, BbsMail& m);
 bool mail_delete(long num);
 /* RFC 5322 form of a BBS message, CRLF lines, no final dot */
 std::string mail_to_rfc(const BbsMail& m, const std::string& toAddr);
+
+std::string mail_html_text(const std::string& html);
 
 /* ---- sending -------------------------------------------------------- */
 /* send through the relay; false + err (permanent: a 5xx answer) */

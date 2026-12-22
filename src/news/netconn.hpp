@@ -33,6 +33,8 @@ public:
    bool writeLine(const std::string& s) { return writeAll(s + "\r\n"); }
    /* one line without its CR LF; false on timeout / closed */
    bool readLine(std::string& line);
+   /* exactly n bytes (an IMAP literal) */
+   bool readBytes(size_t n, std::string& out);
 
    const std::string& error() const { return err; }
 
