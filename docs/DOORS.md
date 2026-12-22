@@ -1,0 +1,42 @@
+# Doors on PB-X
+
+## Where things are (C:\PB, and the same under C:\PBX64)
+
+| Folder | What |
+|--------|------|
+| `BATS\` | PB-X copies of every door batch file the BBS's door list uses (`tools/doors/pbxbats.py`); the doors' own files are never changed |
+| `BATS\DOS\` | DOS batch files of NetFoss / DOSXTRN doors (8.3 names), run inside the emulator |
+| `BATS\DOORMAP.TXT` | Mystic door command -> PB-X command |
+| `DOSC\` | the "C:" doors see: `BBS` (link to Q:\), `MYSTIC\DOORS` (link to Q:\doors), `MYSTIC\TEMPn` (node n's drop files), `APPS` (BNU) |
+| `SCRIPTS\` | `pbxmpy.py` + `mystic_bbs.py` for Mystic Python doors |
+| `PPESERVER\` | PCBoard PPE games (IcyBoard engine), started by pbxd ([Services] in PBX.INI) |
+
+Drop files: pbx `-U<PB>\DOSC\MYSTIC\TEMP#` (PBXD.BAT) writes DOOR32.SYS, DOOR.SYS,
+DORINFO1.DEF, CHAIN.TXT, CALLINFO.BBS, PCBOARD.SYS, SFDOORS.DAT, DOORFILE.SR,
+TRIBBS.SYS, DOORDROP.INI there, i.e. where the doors look for Mystic's
+C:\MYSTIC\TEMPn.
+
+`BATS\SETUP-DOSC.BAT` has to be run once, as Administrator, to make the two links.
+
+## How each kind of door runs
+
+| Mystic | PB-X |
+|--------|------|
+| DD door.bat (DOSBox, socket = COM1) | `BATS\<DOOR>.BAT *# *K` - DOSBox-X with `BATS\DOORBOX.CONF` |
+| DD nf.bat (NetFoss, NTVDM) | `BATS\PBXNF.BAT *# *K <DOS bat>` - **pbxdos** (PB-X's own DOS emulator, FOSSIL to the caller), DOSBox-X + BNU if pbxdos can't run it |
+| DOSXTRN / RGFOSSIL /V (own UART code) | `BATS\PBXDX.BAT` - DOSBox-X, socket = COM1 |
+| D3 (DOOR32, Windows) | `*J <exe>` as is |
+| DS / GY Python | `python ...` / `python SCRIPTS\pbxmpy.py *U <script>` (stdio) |
+| IR (rlogin out) | function 78 (PPEs through PPESERVER: `/term=ppe=<name>`) |
+| IT (telnet out) | function 77; `/mud` = line mode for MUDs |
+
+## pbxdos
+
+`pbxdos [-H<socket>] [-M<X>=<dir>] [-M<X>:\<folder>=<dir>] [-D<X>:\<dir>] [-S] [-V] PROGRAM [args]`
+
+An 8086/80286 CPU with DOS 5 services, EXEC, a batch-file interpreter, the
+BIOS timer, keyboard and text screen, and a FOSSIL driver (INT 14h) wired to
+the caller.  `-S` sends screen output (DOS / BIOS teletype) to the caller as
+well (stdio doors).  It stops with errorlevel 255 when a door needs what it
+doesn't have (386 instructions, x87, a DOS extender); PBXNF.BAT then uses
+DOSBox-X.  Tested: Acey Deucey (Sunrise Doors), Gotham Runner through FIX200.

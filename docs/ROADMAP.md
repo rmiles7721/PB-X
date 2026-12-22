@@ -156,3 +156,13 @@ testing) is in [FTN.md](FTN.md).
    GPL-compatible, so it is to be replaced with the GPL'd Maximus
    MsgAPI.
 3. **Order.** Phase 0 first.
+
+
+## Done 22 Dec 2026 (night)
+- Languages and menus as text: `LANG\NAME\NAME.TXT` (one line per prompt) and `MENUS\NAME.MNU` (one line per item); PB-X and pbxcfg keep the .PBL/.PBM in step (newer wins); `pbxtext`.
+- Doors: `C:\PB\BATS`, the DOSC virtual C:, DOSBox-X for DOSBox doors, menus pointed at the BATS (see DOORS.md).
+- pbxdos: native 16-bit DOS door emulation (FOSSIL), DOSBox-X fallback.
+- rlogin: automatic login from the rlogin user names; rlogin out tested against PB-X's own server.
+- Telnet out `/mud`.
+- pbxd [Services]; PPEs through PPESERVER (IcyBoard); Mystic Python doors through ANetBBS's mystic_bbs layer.
+- Still to do: MPL (.mpx) doors (only Mystic's own engine runs them; ANetBBS runs `mystic -y`), Synchronet JS doors (ANetBBS's shim needs Node.js), UART emulation in pbxdos for DOSXTRN doors, 386 support in pbxdos.
