@@ -605,6 +605,62 @@ answer(Service& svc)
 
 /* ------------------------------------------------------------------ */
 
+/* PB-X: helper programs pbxd keeps running while it runs (PBX.INI
+   [Services] Run = <command>), e.g. PPESERVER for PCBoard PPE games.
+   Each is started once, in the system folder, with no window; pbxd
+   stops them when it ends. */
+#ifdef _WIN32
+static std::vector<HANDLE> g_services;
+#else
+static std::vector<pid_t> g_services;
+#endif
+
+static void
+stopServices()
+{
+#ifdef _WIN32
+   for(HANDLE h : g_services) { TerminateProcess(h, 0); CloseHandle(h); }
+#else
+   for(pid_t p : g_services) kill(p, SIGTERM);
+#endif
+   g_services.clear();
+}
+
+static void
+startServices(const PbxSettings& st)
+{
+   for(const std::string& cmdIn : st.getAll("Services", "Run"))
+   {
+      std::string cmd = cmdIn;
+      if(cmd.empty()) continue;
+#ifdef _WIN32
+      std::string line = "cmd.exe /C " + cmd;
+      STARTUPINFOA si; PROCESS_INFORMATION pi;
+      memset(&si, 0, sizeof si); si.cb = sizeof si;
+      if(CreateProcessA(NULL, &line[0], NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL,
+                        sysDir.empty() ? NULL : sysDir.c_str(), &si, &pi))
+      {
+         CloseHandle(pi.hThread);
+         g_services.push_back(pi.hProcess);
+         logLine("started: %s", cmd.c_str());
+      }
+      else logLine("could not start: %s", cmd.c_str());
+#else
+      pid_t p = fork();
+      if(p == 0)
+      {
+         if(!sysDir.empty() && chdir(sysDir.c_str())) _exit(127);
+         setsid();
+         execl("/bin/sh", "sh", "-c", cmd.c_str(), (char *)NULL);
+         _exit(127);
+      }
+      if(p > 0) { g_services.push_back(p); logLine("started: %s", cmd.c_str()); }
+      else logLine("could not start: %s", cmd.c_str());
+#endif
+   }
+   atexit(stopServices);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -712,6 +768,8 @@ main(int argc, char **argv)
    else
       logLine("PB-X %s: telnet server off (PBX.INI), nodes %d-%d for local logons", PBXD_VERSION, first,
               first + count - 1);
+
+   startServices(settings);
 
    time_t lastDraw = 0;
    for(;;)

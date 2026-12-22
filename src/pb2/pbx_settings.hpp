@@ -7,6 +7,7 @@
  * when the file is saved, so hand-made additions survive.
  *
  *   [Telnet]  Enabled, Port, Charset (Auto / UTF-8 / CP437)
+ *   [Services] Run = <command>   (programs pbxd starts and stops, e.g. PPESERVER)
  *   [RLogin]  Enabled, Port
  *   [Nodes]   First, Count
  *   [Themes]  Theme = NAME (one line per language the login picker shows,
