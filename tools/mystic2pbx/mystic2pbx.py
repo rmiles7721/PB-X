@@ -245,6 +245,9 @@ class Converter:
         stem = os.path.splitext(name)[0].lower()
         f = s.files.get(stem)
         if not f: warn(f'|DF{name}| file not found; dropped'); return ''
+        if CFG.get('pbx'):                              # PB-X shows the file itself (ANS/ASC, speed, size)
+            pb = s.convert_textfile(stem)
+            if pb: return f'|DF{pb}|'
         p = f.get('.ans') or f.get('.asc')
         t, _ = s.read(p)
         return convert(t, 'asc' if mode == 'asc' else 'ans', CFG, warn).rstrip('\r\n') + '\r\n'
@@ -738,8 +741,10 @@ if __name__ == '__main__':
     ap.add_argument('--default-theme', default='shadowscope')
     ap.add_argument('--pbdir', default='C:\\PB\\', help="ProBoard's directory as the doors see it (for PBXNF/PBXDX.BAT)")
     ap.add_argument('--bbs-name'); ap.add_argument('--sysop-name')
+    ap.add_argument('--pbx', action='store_true', help='target PB-X: keep |DFfile| (and |DI speed) as display file links instead of copying the file in')
     a = ap.parse_args()
     if a.bbs_name: CFG['bbs_name'] = a.bbs_name
+    if a.pbx: CFG['pbx'] = True
     if a.sysop_name: CFG['sysop_name'] = a.sysop_name
     c = Converter(a.themes, a.theme, a.out, a.default_theme)
     c.pbdir = a.pbdir

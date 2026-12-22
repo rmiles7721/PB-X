@@ -1,6 +1,11 @@
 # mystic2pbx - Mystic BBS 1.12 themes -> PB-X menus and screens
 
-    python3 mystic2pbx.py <mystic themes dir> <theme> <out dir> [--default-theme shadowscope] [--pbdir C:\PB\]
+    python3 mystic2pbx.py <mystic themes dir> <theme> <out dir> [--default-theme shadowscope] [--pbdir C:\PB\] [--pbx]
+
+`--pbx` targets PB-X instead of ProBoard 2.30: a `|DFfile|` stays a link to
+the converted display file (PB-X shows it, with its own `|DI` speed and
+ANS/ASC choice) instead of the file being copied in.  `|DI##` in display
+files is kept either way (ProBoard 2.30 shows it as text; PB-X uses it).
 
 Converts one Mystic theme (menus `*.mnu`, display files, prompt 022) into
 ProBoard 2.x menus (`MENUS\*.PBM`) and screens (`TXTFILES\*.ANS/.ASC`) for
