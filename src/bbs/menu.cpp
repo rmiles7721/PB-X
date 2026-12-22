@@ -704,7 +704,18 @@ menu_processor()
        }
 
     io.disablestop();
-    io << "\n\f\xFF";
+    {
+       /* PB-X: a menu with a picture (function 40) always starts on a clear
+          screen, as on Mystic, whatever the caller's "screen clearing"
+          setting; other menus clear only when that setting is on */
+       bool picture = false;
+       for(i=0;i<numitems && !picture;i++)
+          if(items[i]->function==40 && items[i]->checkAccess() && menu_show_at_all(items[i],menufile)) picture = true;
+       auto savedFlags = user.uFlags;
+       if(picture) user.uFlags |= UFLAG_CLEAR;
+       io << "\n\f\xFF";
+       user.uFlags = savedFlags;
+    }
 
     if(menufile->attr)
       show_rip(menufile->RIPname,FALSE);
