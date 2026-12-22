@@ -10,4 +10,4 @@ add_executable(pbx pbx.cpp)
 target_link_libraries(pbx PRIVATE pbxconn pex)
 
 add_executable(pbxd pbxd.cpp)
-target_link_libraries(pbxd PRIVATE pbxconn)
+target_link_libraries(pbxd PRIVATE pbxconn tswin_console)

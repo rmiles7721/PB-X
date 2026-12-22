@@ -1,14 +1,20 @@
 /*
- * pbxd - PB-X's telnet server
+ * pbxd - PB-X system monitor and server
  *
- *   pbxd [-p<port>] [-n<nodes>] [-f<first node>] [pbx options...]
+ *   pbxd [-p<port>] [-n<nodes>] [-f<first node>] [-q] [pbx options...]
  *
- * Listens for telnet callers and starts one pbx node program per caller
- * (pbx -N<node> -H<socket> plus any pbx options given here, e.g.
- * -DE:\PB).  A caller who arrives while every node is busy is told so.
- * Default: port 23, nodes 1-4.  The telnet server is optional: run an
- * external one instead and have it start pbx with -H<socket>, the way
- * DOOR32.SYS doors are started.
+ * One program for the sysop: it answers every service (telnet now;
+ * rlogin/SSH later), gives each caller a free node (pbx -N<node>
+ * -H<socket> plus any pbx options given here, e.g. -DC:\PB) and shows
+ * the nodes on a full-screen monitor:
+ *
+ *   node, state, who is on (ONLINE.PRO), what they are doing, where
+ *   from, how long; the log; keys to log on locally, throw a caller
+ *   off, run the configuration program and quit.
+ *
+ * -q (or no console) runs without the screen and writes the log to
+ * standard output, for running as a service.  The log is also kept in
+ * PBXD.LOG in the ProBoard directory.  Default: port 23, nodes 1-4.
  */
 #include <cerrno>
 #include <cstdarg>
@@ -17,10 +23,13 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <algorithm>
+#include <deque>
 #include <string>
 #include <vector>
 
 #include "connection.h"
+#include <tswin.hpp>
 
 #ifdef _WIN32
 #  include <winsock2.h>
@@ -33,42 +42,126 @@
 #  include <sys/select.h>
 #  include <sys/socket.h>
 #  include <sys/wait.h>
+#  include <fcntl.h>
 #  include <unistd.h>
 #endif
+
+#define PBXD_VERSION "0.2"
 
 struct Node
 {
    int  number = 0;
    bool busy   = false;
+   bool local  = false;           /* a local logon from the monitor */
 #ifdef _WIN32
    HANDLE process = NULL;
 #else
    pid_t  pid = 0;
 #endif
-   std::string peer;
+   std::string peer, service;
    time_t since = 0;
 };
 
-static std::vector<Node> nodes;
-static std::string       pbxPath;
+struct Service
+{
+   std::string name;
+   int         port = 0;
+   intptr_t    sock = -1;
+   long        calls = 0;
+};
+
+static std::vector<Node>        nodes;
+static std::vector<Service>     services;
+static std::string              pbxPath, cfgPath, sysDir;
 static std::vector<std::string> pbxArgs;
+static std::deque<std::string>  logLines;
+static bool                     screen  = false;
+static int                      selected = 0;
+static bool                     dirty   = true;
+static long                     callsToday = 0;
+
+/* ------------------------------------------------------------------ */
+/* the log                                                              */
 
 static void
 logLine(const char *fmt, ...)
 {
-   char t[32];
+   char t[32], msg[512];
    time_t now = time(nullptr);
    strftime(t, sizeof t, "%Y-%m-%d %H:%M:%S", localtime(&now));
    va_list v;
    va_start(v, fmt);
-   printf("%s  ", t);
-   vprintf(fmt, v);
-   printf("\n");
-   fflush(stdout);
+   vsnprintf(msg, sizeof msg, fmt, v);
    va_end(v);
+
+   std::string line = std::string(t) + "  " + msg;
+   if(screen)
+   {
+      logLines.push_back(line.substr(11));            /* the time is enough on screen */
+      while(logLines.size() > 200) logLines.pop_front();
+      dirty = true;
+   }
+   else
+   {
+      printf("%s\n", line.c_str());
+      fflush(stdout);
+   }
+
+   if(!sysDir.empty())
+   {
+      FILE *f = fopen((sysDir + "PBXD.LOG").c_str(), "a");
+      if(f) { fprintf(f, "%s\n", line.c_str()); fclose(f); }
+   }
 }
 
-/* free nodes whose pbx has finished */
+/* ------------------------------------------------------------------ */
+/* who is on: ProBoard's ONLINE.PRO, one 64-byte record per node        */
+
+#pragma pack(push, 1)
+struct OnlineRec
+{
+   char     name[36];
+   char     city[16];
+   uint16_t baud;
+   int16_t  status;
+   uint8_t  extra[8];
+};
+#pragma pack(pop)
+static_assert(sizeof(OnlineRec) == 64, "ONLINE.PRO record");
+
+static bool
+readOnline(int node, OnlineRec& r)
+{
+   memset(&r, 0, sizeof r);
+   FILE *f = fopen((sysDir + "ONLINE.PRO").c_str(), "rb");
+   if(!f) return false;
+   bool ok = fseek(f, long(node - 1) * long(sizeof r), SEEK_SET) == 0 && fread(&r, sizeof r, 1, f) == 1;
+   fclose(f);
+   r.name[35] = r.city[15] = 0;
+   return ok;
+}
+
+static const char *
+statusText(const Node& n, const OnlineRec& r)
+{
+   static char b[40];
+   if(!n.busy)           return "Waiting for a caller";
+   if(!r.name[0])        return "Logging in";
+   switch(r.status)
+   {
+      case  0: return "Online";
+      case -1: return "Chatting";
+      case -2: return "Logging off";
+      case -3: return "In a door";
+      case -4: return "Busy";
+   }
+   if(r.status > 0) { snprintf(b, sizeof b, "Chatting with node %d", r.status); return b; }
+   return "Online";
+}
+
+/* ------------------------------------------------------------------ */
+/* nodes                                                                */
+
 static void
 reap()
 {
@@ -96,6 +189,15 @@ reap()
    }
 }
 
+static std::string
+quoteArgs(const std::vector<std::string>& args)
+{
+   std::string cmd;
+   for(auto& a : args) cmd += "\"" + a + "\" ";
+   return cmd;
+}
+
+/* a caller on a socket */
 static bool
 startNode(Node& n, intptr_t sock)
 {
@@ -105,8 +207,7 @@ startNode(Node& n, intptr_t sock)
 
 #ifdef _WIN32
    SetHandleInformation((HANDLE)sock, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
-   std::string cmd;
-   for(auto& a : args) cmd += "\"" + a + "\" ";
+   std::string cmd = quoteArgs(args);
    STARTUPINFOA si; memset(&si, 0, sizeof si); si.cb = sizeof si;
    PROCESS_INFORMATION pi;
    BOOL ok = CreateProcessA(NULL, &cmd[0], NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
@@ -119,6 +220,8 @@ startNode(Node& n, intptr_t sock)
    if(pid < 0) return false;
    if(pid == 0)
    {
+      int devnull = open("/dev/null", O_RDWR);   /* keep the node off the monitor's screen */
+      if(devnull >= 0) { dup2(devnull, 0); dup2(devnull, 1); dup2(devnull, 2); }
       std::vector<char *> av;
       for(auto& a : args) av.push_back(&a[0]);
       av.push_back(nullptr);
@@ -140,44 +243,241 @@ closeSocket(intptr_t s)
 #endif
 }
 
-int
-main(int argc, char **argv)
+/* run a program on the sysop's console: in its own window on Windows (the
+   monitor keeps running); on Linux the monitor's screen is handed over
+   until it ends.  Returns false if it could not start. */
+static bool
+runLocal(const std::vector<std::string>& args, Node *node)
 {
-   int port = 23, count = 4, first = 1;
-
-   for(int i = 1; i < argc; i++)
+#ifdef _WIN32
+   std::string cmd = quoteArgs(args);
+   STARTUPINFOA si; memset(&si, 0, sizeof si); si.cb = sizeof si;
+   PROCESS_INFORMATION pi;
+   if(!CreateProcessA(NULL, &cmd[0], NULL, NULL, FALSE, CREATE_NEW_CONSOLE, NULL, sysDir.c_str(), &si, &pi))
+      return false;
+   CloseHandle(pi.hThread);
+   if(node) node->process = pi.hProcess; else CloseHandle(pi.hProcess);
+   return true;
+#else
+   tsw_console_close();
+   std::string cmd = quoteArgs(args);
+   int rc = system(cmd.c_str());
+   tsw_console_open();
+   dirty = true;
+   if(node)                                   /* it has already ended */
    {
-      std::string a = argv[i];
-      if(a.size() > 2 && a[0] == '-' && a[1] == 'p')      port  = atoi(a.c_str() + 2);
-      else if(a.size() > 2 && a[0] == '-' && a[1] == 'n') count = atoi(a.c_str() + 2);
-      else if(a.size() > 2 && a[0] == '-' && a[1] == 'f') first = atoi(a.c_str() + 2);
-      else pbxArgs.push_back(a);                           /* for pbx */
+      node->busy = false;
+      logLine("node %d: local logon ended (errorlevel %d)", node->number, WIFEXITED(rc) ? WEXITSTATUS(rc) : -1);
+      return true;
+   }
+   return rc != -1;
+#endif
+}
+
+static void
+localLogon(Node& n)
+{
+   std::vector<std::string> args = { pbxPath, "-N" + std::to_string(n.number) };
+   args.insert(args.end(), pbxArgs.begin(), pbxArgs.end());
+   n.busy = true;
+   n.local = true;
+   n.peer = "local";
+   n.service = "local";
+   n.since = time(nullptr);
+   logLine("node %d: local logon", n.number);
+   if(!runLocal(args, &n))
+   {
+      n.busy = false;
+      logLine("node %d: can't start %s", n.number, pbxPath.c_str());
+   }
+}
+
+static void
+hangUp(Node& n)
+{
+   if(!n.busy) return;
+#ifdef _WIN32
+   if(n.process) TerminateProcess(n.process, 1);
+#else
+   if(n.pid > 0) { kill(n.pid, SIGHUP); usleep(200000); kill(n.pid, SIGKILL); }
+#endif
+   logLine("node %d: %s thrown off by the sysop", n.number, n.peer.c_str());
+}
+
+/* ------------------------------------------------------------------ */
+/* the screen                                                           */
+
+static const ATTR A_BAR   = 0x1F, A_HEAD = 0x30, A_TEXT = 0x07, A_DIM = 0x08,
+                  A_SEL   = 0x70, A_BUSY = 0x0E, A_FREE = 0x02, A_LOG = 0x07,
+                  A_BOX   = 0x09, A_KEY  = 0x0F;
+
+static void
+put(int x, int y, ATTR a, const std::string& s, int width = 0)
+{
+   std::string t = s;
+   if(width > 0) { if((int)t.size() > width) t.resize(width); else t.append(width - t.size(), ' '); }
+   tsw_maputs(x, y, a, t.c_str());
+}
+
+static std::string
+fmtTime(time_t secs)
+{
+   char b[40];
+   long s = long(secs);
+   snprintf(b, sizeof b, "%ld:%02ld:%02ld", s / 3600, (s / 60) % 60, s % 60);
+   return b;
+}
+
+static void
+draw()
+{
+   int W = tsw_hsize, H = tsw_vsize;
+   time_t now = time(nullptr);
+   char clk[32];
+   strftime(clk, sizeof clk, "%a %d %b %Y  %H:%M:%S", localtime(&now));
+
+   tsw_fillrect(1, 1, W, H, ' ', A_TEXT);
+
+   /* title */
+   tsw_fillrect(1, 1, W, 1, ' ', A_BAR);
+   put(2, 1, A_BAR, "PB-X System Monitor " PBXD_VERSION);
+   put(W - (int)strlen(clk), 1, A_BAR, clk);
+
+   /* services */
+   std::string svc;
+   for(auto& s : services)
+      svc += s.name + " :" + std::to_string(s.port) + (s.sock >= 0 ? " listening" : " NOT LISTENING") + "   ";
+   char calls[48];
+   snprintf(calls, sizeof calls, "Calls since start: %ld", callsToday);
+   put(2, 2, A_TEXT, svc);
+   put(W - (int)strlen(calls), 2, A_DIM, calls);
+
+   /* node table */
+   int top = 4;
+   tsw_fillrect(1, top - 1, W, top - 1, ' ', A_HEAD);
+   put(1, top - 1, A_HEAD, " Node  User                      Status                From              Time");
+   int rows = int(nodes.size());
+   int maxRows = H - 12;                      /* leave room for the log */
+   if(maxRows < 4) maxRows = 4;
+   int first = selected >= maxRows ? selected - maxRows + 1 : 0;
+   for(int i = 0; i < maxRows && first + i < rows; i++)
+   {
+      Node& n = nodes[first + i];
+      OnlineRec r;
+      if(n.busy) readOnline(n.number, r); else memset(&r, 0, sizeof r);
+      int y = top + i;
+      bool sel = first + i == selected;
+      ATTR a = sel ? A_SEL : (n.busy ? A_BUSY : A_FREE);
+      char num[8]; snprintf(num, sizeof num, " %3d  ", n.number);
+      std::string who = n.busy ? (r.name[0] ? r.name : "-") : "";
+      std::string from = n.busy ? n.peer : "";
+      std::string tm = n.busy ? fmtTime(now - n.since) : "";
+      tsw_fillrect(1, y, W, y, ' ', a);
+      put(1, y, a, num);
+      put(7, y, a, who, 25);
+      put(33, y, a, statusText(n, r), 21);
+      put(55, y, a, from, 17);
+      put(73, y, a, tm, W - 72);
    }
 
-   /* pbx sits next to pbxd */
-   pbxPath = argv[0];
-   size_t slash = pbxPath.find_last_of("/\\");
-   pbxPath = (slash == std::string::npos ? std::string() : pbxPath.substr(0, slash + 1)) +
-#ifdef _WIN32
-             "pbx.exe";
-#else
-             "pbx";
-   signal(SIGPIPE, SIG_IGN);
-#endif
+   /* log */
+   int logTop = top + std::min(rows, maxRows) + 1;
+   tsw_fillrect(1, logTop, W, logTop, (char)0xC4, A_BOX);
+   put(3, logTop, A_BOX, " Log ");
+   int logRows = H - 1 - logTop;
+   int startLine = int(logLines.size()) - logRows;
+   if(startLine < 0) startLine = 0;
+   for(int i = 0; i < logRows && startLine + i < (int)logLines.size(); i++)
+      put(2, logTop + 1 + i, A_LOG, logLines[startLine + i], W - 2);
 
-   for(int i = 0; i < count; i++) { Node n; n.number = first + i; nodes.push_back(n); }
+   /* keys */
+   tsw_fillrect(1, H, W, H, ' ', A_HEAD);
+   put(1, H, A_HEAD, " \x18\x19 Select   L Local logon   K Kick off   C Configure   Q Quit");
+   (void)A_KEY;
 
-   pbx_sockets_init();
+   if(tsw_refresh) tsw_refresh();
+   dirty = false;
+}
+
+static bool
+confirm(const char *question)
+{
+   int W = tsw_hsize, H = tsw_vsize;
+   int len = int(strlen(question)) + 12;
+   int x1 = (W - len) / 2, y = H / 2;
+   tsw_fillrect(x1, y - 1, x1 + len, y + 1, ' ', 0x4F);
+   put(x1 + 2, y, 0x4F, std::string(question) + " (Y/N)");
+   if(tsw_refresh) tsw_refresh();
+   for(;;)
+   {
+      KEY k = KB.get();
+      if(k == 'y' || k == 'Y') { dirty = true; return true; }
+      if(k == 'n' || k == 'N' || k == KEY_ESC) { dirty = true; return false; }
+   }
+}
+
+/* a key on the monitor; returns false to quit */
+static bool
+handleKey(KEY k)
+{
+   dirty = true;
+   int count = int(nodes.size());
+   switch(k)
+   {
+      case KEY_UP:   if(selected > 0) selected--;          return true;
+      case KEY_DN:   if(selected < count - 1) selected++;  return true;
+      case KEY_HOME: selected = 0;                         return true;
+      case KEY_END:  selected = count - 1;                 return true;
+   }
+   switch(toupper(k & 0xFF))
+   {
+      case 'L':
+      {
+         Node *n = &nodes[selected];
+         if(n->busy)                                    /* use the first free node */
+         {
+            n = nullptr;
+            for(Node& m : nodes) if(!m.busy) { n = &m; break; }
+         }
+         if(!n) logLine("no free node for a local logon");
+         else   localLogon(*n);
+         return true;
+      }
+      case 'K':
+         if(nodes[selected].busy &&
+            confirm(("Throw node " + std::to_string(nodes[selected].number) + " off?").c_str()))
+            hangUp(nodes[selected]);
+         return true;
+      case 'C':
+         if(!runLocal({ cfgPath }, nullptr)) logLine("can't start %s", cfgPath.c_str());
+         return true;
+      case 'Q':
+      case 0x1B:
+      {
+         bool anyone = false;
+         for(Node& n : nodes) if(n.busy) anyone = true;
+         return !confirm(anyone ? "Callers are on - quit the server anyway?" : "Quit the server?");
+      }
+   }
+   return true;
+}
+
+/* ------------------------------------------------------------------ */
+/* listening                                                            */
+
+static intptr_t
+listenOn(int port)
+{
    intptr_t ls = (intptr_t)socket(AF_INET6, SOCK_STREAM, 0);
    bool v6 = ls >= 0;
    if(!v6) ls = (intptr_t)socket(AF_INET, SOCK_STREAM, 0);
+   if(ls < 0) return -1;
    int one = 1, zero = 0;
    setsockopt((int)ls, SOL_SOCKET, SO_REUSEADDR, (const char *)&one, sizeof one);
    if(v6) setsockopt((int)ls, IPPROTO_IPV6, IPV6_V6ONLY, (const char *)&zero, sizeof zero);
 #ifdef _WIN32
    SetHandleInformation((HANDLE)ls, HANDLE_FLAG_INHERIT, 0);
 #endif
-
    int r;
    if(v6)
    {
@@ -191,54 +491,143 @@ main(int argc, char **argv)
       a.sin_family = AF_INET; a.sin_port = htons((unsigned short)port); a.sin_addr.s_addr = INADDR_ANY;
       r = bind((int)ls, (struct sockaddr *)&a, sizeof a);
    }
-   if(r != 0 || listen((int)ls, 16) != 0)
+   if(r != 0 || listen((int)ls, 16) != 0) { closeSocket(ls); return -1; }
+   return ls;
+}
+
+static void
+answer(Service& svc)
+{
+   struct sockaddr_storage peer;
+   socklen_t plen = sizeof peer;
+   intptr_t s = (intptr_t)accept((int)svc.sock, (struct sockaddr *)&peer, &plen);
+   if(s < 0) return;
+
+   char host[64] = "?";
+   if(peer.ss_family == AF_INET)
+      inet_ntop(AF_INET, &((struct sockaddr_in *)&peer)->sin_addr, host, sizeof host);
+   else
+      inet_ntop(AF_INET6, &((struct sockaddr_in6 *)&peer)->sin6_addr, host, sizeof host);
+   std::string h = host;
+   if(h.compare(0, 7, "::ffff:") == 0) h = h.substr(7);          /* IPv4 caller on the v6 socket */
+
+   Node *free = nullptr;
+   for(Node& n : nodes) if(!n.busy) { free = &n; break; }
+   if(!free)
    {
-      fprintf(stderr, "pbxd: can't listen on port %d\n", port);
+      const char *msg = "\r\nAll nodes are busy - please call back later.\r\n";
+      send((int)s, msg, (int)strlen(msg), 0);
+      closeSocket(s);
+      logLine("%s: %s turned away, all nodes busy", svc.name.c_str(), h.c_str());
+      return;
+   }
+   if(!startNode(*free, s))
+   {
+      logLine("node %d: can't start %s", free->number, pbxPath.c_str());
+      closeSocket(s);
+      return;
+   }
+   free->busy = true;
+   free->local = false;
+   free->peer = h;
+   free->service = svc.name;
+   free->since = time(nullptr);
+   svc.calls++;
+   callsToday++;
+   logLine("node %d: %s caller from %s", free->number, svc.name.c_str(), h.c_str());
+   closeSocket(s);                        /* the node has its own copy */
+}
+
+/* ------------------------------------------------------------------ */
+
+int
+main(int argc, char **argv)
+{
+   int port = 23, count = 4, first = 1;
+   bool quiet = false;
+
+   for(int i = 1; i < argc; i++)
+   {
+      std::string a = argv[i];
+      if(a.size() > 2 && a[0] == '-' && a[1] == 'p')      port  = atoi(a.c_str() + 2);
+      else if(a.size() > 2 && a[0] == '-' && a[1] == 'n') count = atoi(a.c_str() + 2);
+      else if(a.size() > 2 && a[0] == '-' && a[1] == 'f') first = atoi(a.c_str() + 2);
+      else if(a == "-q")                                  quiet = true;
+      else
+      {
+         pbxArgs.push_back(a);                           /* for pbx */
+         if(a.size() > 2 && (a[0] == '-' || a[0] == '/') && toupper((unsigned char)a[1]) == 'D')
+            sysDir = a.substr(2);
+      }
+   }
+   if(sysDir.empty() && getenv("PROBOARD")) sysDir = getenv("PROBOARD");
+   if(!sysDir.empty() && sysDir.back() != '/' && sysDir.back() != '\\')
+#ifdef _WIN32
+      sysDir += '\\';
+#else
+      sysDir += '/';
+#endif
+
+   /* pbx and pbxcfg sit next to pbxd */
+   std::string dir = argv[0];
+   size_t slash = dir.find_last_of("/\\");
+   dir = slash == std::string::npos ? std::string() : dir.substr(0, slash + 1);
+#ifdef _WIN32
+   pbxPath = dir + "pbx.exe";
+   cfgPath = dir + "pbxcfg.exe";
+#else
+   pbxPath = dir + "pbx";
+   cfgPath = dir + "pbxcfg";
+   signal(SIGPIPE, SIG_IGN);
+#endif
+
+   for(int i = 0; i < count; i++) { Node n; n.number = first + i; nodes.push_back(n); }
+
+   pbx_sockets_init();
+   Service telnet;
+   telnet.name = "telnet";
+   telnet.port = port;
+   telnet.sock = listenOn(port);
+   services.push_back(telnet);
+
+   screen = !quiet && tsw_console_open();
+   tsw_keys_block = true;
+
+   if(services[0].sock < 0)
+   {
+      if(screen) tsw_console_close();
+      fprintf(stderr, "pbxd: can't listen on port %d (in use, or not allowed)\n", port);
       return 1;
    }
-   logLine("PB-X telnet server on port %d, nodes %d-%d, node program %s", port, first, first + count - 1, pbxPath.c_str());
+   logLine("PB-X %s: telnet on port %d, nodes %d-%d, node program %s", PBXD_VERSION, port, first,
+           first + count - 1, pbxPath.c_str());
 
+   time_t lastDraw = 0;
    for(;;)
    {
-      /* wait up to a second for a caller, then see whether a node is free again */
-      fd_set rs; FD_ZERO(&rs); FD_SET(ls, &rs);
-      struct timeval tv = { 1, 0 };
-      int ready = select(int(ls + 1), &rs, NULL, NULL, &tv);
+      /* wait up to a quarter second for a caller */
+      fd_set rs; FD_ZERO(&rs);
+      intptr_t maxfd = 0;
+      for(auto& s : services)
+         if(s.sock >= 0) { FD_SET(s.sock, &rs); if(s.sock > maxfd) maxfd = s.sock; }
+      struct timeval tv = { 0, screen ? 250000 : 1000000 };
+      int ready = select(int(maxfd + 1), &rs, NULL, NULL, &tv);
       reap();
-      if(ready <= 0) continue;
+      if(ready > 0)
+         for(auto& s : services)
+            if(s.sock >= 0 && FD_ISSET(s.sock, &rs)) answer(s);
 
-      struct sockaddr_storage peer;
-      socklen_t plen = sizeof peer;
-      intptr_t s = (intptr_t)accept((int)ls, (struct sockaddr *)&peer, &plen);
-      if(s < 0) continue;
-
-      char host[64] = "?";
-      if(peer.ss_family == AF_INET)
-         inet_ntop(AF_INET, &((struct sockaddr_in *)&peer)->sin_addr, host, sizeof host);
-      else
-         inet_ntop(AF_INET6, &((struct sockaddr_in6 *)&peer)->sin6_addr, host, sizeof host);
-
-      Node *free = nullptr;
-      for(Node& n : nodes) if(!n.busy) { free = &n; break; }
-      if(!free)
+      if(screen)
       {
-         const char *msg = "\r\nAll nodes are busy - please call back later.\r\n";
-         send((int)s, msg, (int)strlen(msg), 0);
-         closeSocket(s);
-         logLine("%s turned away: all nodes busy", host);
-         continue;
+         while(KB.hit())
+            if(!handleKey(KB.get()))
+            {
+               tsw_console_close();
+               logLine("PB-X server stopped by the sysop");
+               return 0;
+            }
+         time_t now = time(nullptr);
+         if(dirty || now != lastDraw) { draw(); lastDraw = now; }
       }
-
-      if(!startNode(*free, s))
-      {
-         logLine("node %d: can't start %s", free->number, pbxPath.c_str());
-         closeSocket(s);
-         continue;
-      }
-      free->busy = true;
-      free->peer = host;
-      free->since = time(nullptr);
-      logLine("node %d: %s connected", free->number, host);
-      closeSocket(s);                 /* the node has its own copy */
    }
 }
