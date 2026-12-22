@@ -518,11 +518,25 @@ static bool loadProgram(const std::string& dosPath, const std::string& tail, std
       fullProg = std::string(1, char('A' + drv)) + ":" + rest;
    }
    uint16_t envSeg = makeEnv(upper(fullProg));
-   /* the program gets the biggest free block (like DOS) */
+   /* the program gets the biggest free block (like DOS), but an EXE no
+      more than its header's maximum (e_maxalloc): Doorway and other
+      shells keep only what they need and EXEC the door in the rest */
    uint16_t seg, largest;
    allocBlock(0xFFFF, 0, seg, largest);
    if(largest < 0x100) { err = "not enough memory"; return false; }
-   allocBlock(largest, 0, seg, largest);
+   uint16_t give = largest;
+   if(d.size() > 28 && ((d[0] == 'M' && d[1] == 'Z') || (d[0] == 'Z' && d[1] == 'M')))
+   {
+      auto hw = [&](size_t o) { return uint32_t(d[o] | (d[o + 1] << 8)); };
+      uint32_t pages = hw(4), last = hw(2), hdr = hw(8) * 16;
+      uint32_t size = pages * 512 - (last ? 512 - last : 0);
+      uint32_t image = size > hdr ? size - hdr : 0;
+      uint32_t want = (image + 15) / 16 + 0x10 + hw(0x0C);       /* PSP + image + e_maxalloc */
+      uint32_t need = (image + 15) / 16 + 0x10 + hw(0x0A);       /* ... + e_minalloc */
+      if(want < need) want = need;
+      if(want < give) give = uint16_t(want);
+   }
+   allocBlock(give, 0, seg, largest);
    uint16_t psp = seg;
    Block *blk = findBlock(psp); blk->owner = psp;
    ww(linear(uint16_t(psp - 1), 0) + 1, psp);
@@ -698,6 +712,7 @@ static void dosErr(uint16_t code) { AX() = code; setCF(true); }
 static int  g_exitRequested = -1;
 static bool g_cpuFailed = false;           /* the door needs more than this CPU: errorlevel 255 */
 
+static std::string findProgram(const std::string& name);
 static bool int21();
 static bool int10();
 static bool int14();
@@ -748,6 +763,7 @@ static bool handle(int n)
       case 0x2F:
          if(AH() == 0x16 && AL() == 0x80) { caller_poll(1); setAL(0); return true; }   /* release time slice */
          if(AX() == 0x1680) { setAL(0); return true; }
+         if(AX() == 0x1000) { setAL(0xFF); return true; }   /* SHARE is installed (doors that need it for multinode) */
          setAL(0); return true;                             /* nothing installed */
       case 0x33: AX() = 0; return true;                     /* no mouse */
       case 0x05: case 0x17: case 0x13: case 0x25: case 0x26: case 0x27: setCF(true); return true;
@@ -932,7 +948,18 @@ static bool int21()
       }
       case 0x2A: { time_t now = time(nullptr); struct tm *t = localtime(&now);
                    cpu.r[C::CX] = uint16_t(t->tm_year + 1900); cpu.setr8(6, uint8_t(t->tm_mon + 1)); cpu.setr8(2, uint8_t(t->tm_mday)); setAL(uint8_t(t->tm_wday)); return true; }
-      case 0x2B: case 0x2D: setAL(0); return true;
+      case 0x2B:                                    /* set date: not done, but a bad date fails as in DOS */
+      {                                             /* (DESQview/TopView checks set CX='DE' DX='SQ') */
+         int y = cpu.r[C::CX], m = cpu.r[C::DX] >> 8, dd = cpu.r[C::DX] & 0xFF;
+         setAL((y >= 1980 && y <= 2099 && m >= 1 && m <= 12 && dd >= 1 && dd <= 31) ? 0 : 0xFF);
+         return true;
+      }
+      case 0x2D:
+      {
+         int h = cpu.r[C::CX] >> 8, mi = cpu.r[C::CX] & 0xFF, sec = cpu.r[C::DX] >> 8, hs = cpu.r[C::DX] & 0xFF;
+         setAL((h < 24 && mi < 60 && sec < 60 && hs < 100) ? 0 : 0xFF);
+         return true;
+      }
       case 0x2C: { auto now = std::chrono::system_clock::now(); time_t tt = std::chrono::system_clock::to_time_t(now); struct tm *t = localtime(&tt);
                    int cs = int(std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count() % 1000) / 10;
                    cpu.setr8(5, uint8_t(t->tm_hour)); cpu.setr8(1, uint8_t(t->tm_min)); cpu.setr8(6, uint8_t(t->tm_sec)); cpu.setr8(2, uint8_t(cs)); return true; }
@@ -1085,8 +1112,8 @@ static bool int21()
       }
       case 0x43:
       {
-         std::string h = hostPath(readStr(ds, dx));
-         if(!exists(h)) { dosErr(2); return true; }
+         std::string dp = readStr(ds, dx), h = hostPath(dp);
+         if(!exists(h)) { logf("attributes %s (%s): not found", dp.c_str(), h.c_str()); dosErr(2); return true; }
          if(AL() == 0) cpu.r[C::CX] = isDir(h) ? 0x10 : 0x20;
          return true;
       }
@@ -1154,7 +1181,9 @@ static bool int21()
       case 0x48:
       {
          uint16_t seg, largest;
-         if(allocBlock(cpu.r[C::BX], curPSP, seg, largest)) { cpu.r[C::BX] = largest; dosErr(8); return true; }
+         uint16_t want = cpu.r[C::BX];
+         if(allocBlock(want, curPSP, seg, largest)) { logf("alloc %04X paras failed, largest %04X", want, largest); cpu.r[C::BX] = largest; dosErr(8); return true; }
+         logf("alloc %04X paras -> %04X", want, seg);
          AX() = seg; return true;
       }
       case 0x49:
@@ -1167,6 +1196,7 @@ static bool int21()
       {
          uint16_t maxp = 0;
          int e = resizeBlock(cpu.s[C::ES], cpu.r[C::BX], maxp);
+         logf("resize %04X to %04X paras -> %s (max %04X)", cpu.s[C::ES], cpu.r[C::BX], e ? "error" : "ok", maxp);
          if(e) { cpu.r[C::BX] = maxp; dosErr(uint16_t(e)); }
          else if(cpu.s[C::ES] == curPSP) ww(linear(curPSP, 2), uint16_t(curPSP + cpu.r[C::BX]));
          return true;
@@ -1188,6 +1218,27 @@ static bool int21()
          pr.parentHandles = handles;
          pr.viaStub = flagsOnStack;
          std::string up = upper(prog);
+         /* COMMAND.COM /C <program> [args] (doors that shell out through
+            COMSPEC): run the program itself.  Batch files and DOS's own
+            commands aren't run this way. */
+         {
+            std::string base = up.substr(up.find_last_of("\\:") == std::string::npos ? 0 : up.find_last_of("\\:") + 1);
+            if(base == "COMMAND.COM" || base == "COMMAND")
+            {
+               std::string t = tail; while(!t.empty() && (t[0] == ' ' || t[0] == '\t')) t.erase(0, 1);
+               if(upper(t.substr(0, 2)) == "/C")
+               {
+                  t.erase(0, 2); while(!t.empty() && (t[0] == ' ' || t[0] == '\t')) t.erase(0, 1);
+                  std::string cmd = t.substr(0, t.find_first_of(" \t")), rest = t.substr(cmd.size());
+                  std::string f = findProgram(cmd);
+                  std::string uf = upper(f);
+                  logf("COMMAND.COM /C %s -> %s", t.c_str(), f.empty() ? "not found" : f.c_str());
+                  if(f.empty() || (uf.size() > 4 && uf.substr(uf.size() - 4) == ".BAT")) { dosErr(2); return true; }
+                  prog = f; tail = rest; up = uf;
+               }
+               else { logf("COMMAND.COM %s: no /C (a DOS shell) - not available", tail.c_str()); dosErr(2); return true; }
+            }
+         }
          if(up.size() > 4 && up.substr(up.size() - 4) == ".BAT") { dosErr(2); return true; }
          procs.push_back(pr);
          std::string err;

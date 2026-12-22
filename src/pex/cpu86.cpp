@@ -4,8 +4,8 @@
  * Implements the 8086 instruction set plus the 80186/80286 real-mode
  * additions (PUSHA/POPA, PUSH imm, IMUL imm, shifts by imm, ENTER/LEAVE,
  * BOUND).  Port I/O and x87 instructions stop the CPU with an error:
- * PEX files don't use them.  Flags follow the 80286 (FLAGS bits 12-15
- * read as 0, PUSH SP pushes the value before the push).
+ * PEX files don't use them.  FLAGS bits 12-14 keep their value (as a 386
+ * in real mode), bit 15 reads 0; PUSH SP pushes the value before the push.
  */
 #include "cpu86.h"
 
@@ -623,8 +623,11 @@ Cpu::step()
          return;
       }
       case 0x9B: return;                                   /* WAIT */
-      case 0x9C: push(uint16_t((flags & 0x0FD5) | 0x0002)); return;   /* PUSHF */
-      case 0x9D: flags = uint16_t((pop() & 0x0FD5) | 0x0002); return;  /* POPF  */
+      /* PB-X: FLAGS bits 12-14 (IOPL, NT) keep their value as on a 386 in
+         real mode, so programs that test for a 386 find one; their 32-bit
+         code then runs in libx86emu (pbxdos).  Bit 15 reads 0 (not an 8086). */
+      case 0x9C: push(uint16_t((flags & 0x7FD5) | 0x0002)); return;   /* PUSHF */
+      case 0x9D: flags = uint16_t((pop() & 0x7FD5) | 0x0002); return;  /* POPF  */
       case 0x9E: flags = uint16_t((flags & 0xFF00) | (r8(4) & 0xD5) | 0x02); return; /* SAHF */
       case 0x9F: setr8(4, uint8_t(flags & 0xFF)); return;  /* LAHF */
 
@@ -689,7 +692,7 @@ Cpu::step()
       case 0xCC: interrupt(3); return;
       case 0xCD: interrupt(fetchb()); return;
       case 0xCE: if(flag(OF)) interrupt(4); return;
-      case 0xCF: ip = pop(); s[CS] = pop(); flags = uint16_t((pop() & 0x0FD5) | 0x02); return;
+      case 0xCF: ip = pop(); s[CS] = pop(); flags = uint16_t((pop() & 0x7FD5) | 0x02); return;
 
       case 0xD4:                                           /* AAM */
       {
