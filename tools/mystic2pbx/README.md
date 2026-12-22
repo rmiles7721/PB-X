@@ -5,7 +5,7 @@
 `--pbx` targets PB-X instead of ProBoard 2.30: a `|DFfile|` stays a link to
 the converted display file (PB-X shows it, with its own `|DI` speed and
 ANS/ASC choice) instead of the file being copied in.  `|DI##` in display
-files is kept either way (ProBoard 2.30 shows it as text; PB-X uses it).
+files is kept too (without --pbx it is dropped, as ProBoard 2.30 would show it as text).
 
 Converts one Mystic theme (menus `*.mnu`, display files, prompt 022) into
 ProBoard 2.x menus (`MENUS\*.PBM`) and screens (`TXTFILES\*.ANS/.ASC`) for
