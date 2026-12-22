@@ -210,6 +210,10 @@ class Conv:
         w = cmd.split()
         if not w: return None
         first = w[0].lower()
+        if code == 'GX':                                   # Mystic MPL: through PBXMPL.BAT
+            return f'*J {self.bats}\\PBXMPL.BAT *# *K {self.native(w[0])} *$'
+        if code == 'GY':                                   # Mystic Python: pbxmpy.py
+            return f'python {self.pb}\\SCRIPTS\\pbxmpy.py *U {self.native(w[0])} ' + ' '.join(w[1:])
         if first.endswith('nf.bat'):
             # nf.bat /N%3 /H%0 door.bat args
             rest = [x for x in w[1:] if not re.match(r'(?i)/[nh]', x)]
@@ -240,7 +244,7 @@ class Conv:
         seen = set()
         for line in open(self.a.doors_dat, encoding='cp437', errors='replace'):
             p = line.rstrip('\r\n').split('\t')
-            if len(p) < 4 or p[0] != 'X' or p[1] not in ('DD', 'D3', 'DS'): continue
+            if len(p) < 4 or p[0] != 'X' or p[1] not in ('DD', 'D3', 'DS', 'GX', 'GY'): continue
             code, cmd = p[1], p[3]
             if 'doorlog' in cmd.lower(): continue
             if (code, cmd) in seen: continue
@@ -301,6 +305,18 @@ set PBXARGS=%4 %5 %6 %7 %8 %9
 if not errorlevel 255 goto end
 "{box}" -conf "{bats}\\DOORBOX.CONF" -c "mount c {dosc}" -c "mount d {bats}\\DOS" -c "c:" -c "c:\\apps\\bnu.com /f" -c "call d:\\%3 %PBXARGS%" -c "exit" -securemode -socket %2
 :end
+''',
+'PBXMPL.BAT': f'''@echo off
+rem PB-X: a Mystic MPL script (.mpx).  Only Mystic itself runs MPL, so this
+rem starts the Mystic on this PC (C:\\MYSTIC) for the caller, the way
+rem ANetBBS does: "mystic -TID<socket> -u<user> -p<password> -x<script>"
+rem (mystic.txt: -X runs an MPL program and exits).  The caller needs an
+rem account in that Mystic: it is made/updated first with -newuser update
+rem (password PBXMPL) - this changes that Mystic's copy of the user.
+rem   %1 = node  %2 = socket  %3 = script (scripts folder name or full path)  %4 = user (_ for spaces)
+cd /d C:\\MYSTIC
+mystic.exe -newuser update handle=%4 pass=PBXMPL >nul
+mystic.exe -TID%2 -u%4 -pPBXMPL -x%3
 ''',
 'PBXDX.BAT': f'''@echo off
 rem PB-X: a door that ran through DOSXTRN / RGFOSSIL /V on the Mystic BBS (it
