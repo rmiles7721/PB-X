@@ -62,7 +62,7 @@ QFileName::appendBS()
 {
    int l=len();
 
-   if(s[l-1]!='\\') (*this) << '\\';
+   if(l && s[l-1]!='\\') (*this) << '\\';   // PB-X: l==0 read s[-1]
 }
 
 void
@@ -92,8 +92,12 @@ QFileName::stripName()
       if(s[i]=='\\' || s[i]=='/' || s[i]==':')
       {
          del(i+1,l-i-1);
-         break;
+         return;
       }
+
+   // PB-X: a bare name (no directory) has nothing left; under DOS argv[0]
+   //       always had a full path, under Windows/Linux it often hasn't
+   if(l) del(0,l);
 }
 
 void

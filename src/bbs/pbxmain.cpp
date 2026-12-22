@@ -291,6 +291,7 @@ node_main(int argc,char *argv[])
       fn.stripName();
 
       strcpy(syspath,fn);
+      if(!syspath[0] && !getcwd(syspath, 79)) strcpy(syspath, ".");   // PB-X: bare "pbx"
       append_backspace(syspath);
    }
 

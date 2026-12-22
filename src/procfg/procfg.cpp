@@ -841,6 +841,8 @@ main(int argc,char *argv[])
    {
       fn.stripName();
       strcpy(syspath,fn);
+      if(!syspath[0] && !getcwd(syspath, sizeof syspath))   // PB-X: started as "pbxcfg"
+         strcpy(syspath, ".");
       append_backspace(syspath);
    }
 
