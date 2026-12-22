@@ -1,0 +1,46 @@
+/*
+ * pbx_settings.hpp - PB-X's own settings (PBX.INI)
+ *
+ * Settings ProBoard 2.x has no room for in CONFIG.PRO live in PBX.INI, a
+ * text file in the system directory (or its DATA directory).  pbxcfg
+ * edits it, pbxd and pbx read it.  Unknown sections and keys are kept
+ * when the file is saved, so hand-made additions survive.
+ *
+ *   [Telnet]  Enabled, Port
+ *   [RLogin]  Enabled, Port          (server not written yet)
+ *   [Nodes]   First, Count
+ *   [Themes]  Theme = NAME (one line per language the login picker shows,
+ *             in order); Ask = Yes/No; Prompt, Header (screen name)
+ *   [Access]  see pbx_access (allow/deny lists)
+ */
+#pragma once
+#include <string>
+#include <vector>
+
+struct PbxSettings
+{
+   bool        telnetEnabled = true;
+   int         telnetPort    = 23;
+   bool        rloginEnabled = false;
+   int         rloginPort    = 513;
+   int         firstNode     = 1;
+   int         numNodes      = 4;
+
+   std::vector<std::string> themes;       // language names (NAME.PBL), picker order
+   bool        themeAsk      = true;      // show the picker at login
+   std::string themeHeader;               // screen shown above the list
+   std::string themePrompt;               // prompt (Mystic |xx colours)
+
+   std::string path;                      // where it was read from / goes
+
+   bool load(const char *sysPath);        // false: no file (defaults kept)
+   bool save() const;
+
+   /* raw access for sections PB-X doesn't model (e.g. [Access]) */
+   std::string get(const char *section, const char *key, const char *def = "") const;
+   std::vector<std::string> getAll(const char *section, const char *key) const;
+
+private:
+   struct Line { std::string section, key, value, raw; };
+   std::vector<Line> lines;
+};

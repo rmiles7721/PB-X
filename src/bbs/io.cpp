@@ -9,6 +9,7 @@
 #include <dos.h>
 #include "desqview.hpp"
 #include "proboard.hpp"
+#include "pbx_lang.hpp"
 #include "fossil.hpp"
 
 static String align_string(char *s , int width , int alignment);
@@ -468,7 +469,12 @@ int fieldwidth;
 byte avt_compr_char = '\0';
 
 File f(fn,fmode_read,1024);
-if(!f.opened()) return 2;
+if(!f.opened())
+{
+   std::string alt = fn;                       // PB-X: language fallback
+   if(!pbx_lang_fallback(alt, pbx_text_dirs) || !f.open(alt.c_str(), fmode_read, 1024))
+      return 2;
+}
 
 // PB-X: ANSI/ASCII screens end at Ctrl-Z; what follows is the SAUCE record
 //       (title, author ...), which DOS terminals never showed

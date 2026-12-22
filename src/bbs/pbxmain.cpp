@@ -18,6 +18,7 @@
 #include <new>
 #include <tswin.hpp>
 #include "proboard.hpp"
+#include "pbx_platform.h"
 #include "session.hpp"
 
 #ifdef _WIN32
@@ -296,6 +297,7 @@ node_main(int argc,char *argv[])
    }
 
    strupr(syspath);
+   pbx_set_data_dir(syspath);          // PB-X: <system>\DATA\ when it exists
 
    getcwd(mypath,59);
    append_backspace(mypath);

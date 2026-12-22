@@ -1,0 +1,150 @@
+/*
+ * pbx_settings.cpp - PBX.INI (see pbx_settings.hpp)
+ */
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <cctype>
+#include "pbx_settings.hpp"
+#include "pbx_platform.h"
+
+static std::string
+trim(const std::string& s)
+{
+   size_t a = 0, b = s.size();
+   while(a < b && isspace((unsigned char)s[a])) a++;
+   while(b > a && isspace((unsigned char)s[b - 1])) b--;
+   return s.substr(a, b - a);
+}
+
+static bool
+same(const std::string& a, const char *b)
+{
+#ifdef _WIN32
+   return !_stricmp(a.c_str(), b);
+#else
+   return !strcasecmp(a.c_str(), b);
+#endif
+}
+
+static bool
+yes(const std::string& v)
+{
+   return !v.empty() && strchr("YyTt1", v[0]);
+}
+
+std::string
+PbxSettings::get(const char *section, const char *key, const char *def) const
+{
+   for(const Line& l : lines)
+      if(!l.key.empty() && same(l.section, section) && same(l.key, key)) return l.value;
+   return def;
+}
+
+std::vector<std::string>
+PbxSettings::getAll(const char *section, const char *key) const
+{
+   std::vector<std::string> v;
+   for(const Line& l : lines)
+      if(!l.key.empty() && same(l.section, section) && same(l.key, key)) v.push_back(l.value);
+   return v;
+}
+
+bool
+PbxSettings::load(const char *sysPath)
+{
+   char host[1024];
+   std::string dos = std::string(sysPath ? sysPath : "");
+   if(!dos.empty() && dos.back() != '\\' && dos.back() != '/') dos += '\\';
+   dos += "PBX.INI";
+   pbx_host_path(dos.c_str(), host, sizeof host);
+#ifndef _WIN32
+   pbx_resolve_case(host, sizeof host);
+#endif
+   path = host;
+   lines.clear();
+
+   FILE *f = fopen(host, "rt");
+   if(!f) return false;
+
+   char buf[1024];
+   std::string section;
+   while(fgets(buf, sizeof buf, f))
+   {
+      Line l;
+      l.raw = buf;
+      while(!l.raw.empty() && (l.raw.back() == '\n' || l.raw.back() == '\r')) l.raw.pop_back();
+      std::string t = trim(l.raw);
+      if(t.size() > 1 && t[0] == '[' && t.back() == ']')
+         section = trim(t.substr(1, t.size() - 2));
+      else if(!t.empty() && t[0] != ';' && t[0] != '#' && t.find('=') != std::string::npos)
+      {
+         size_t eq = t.find('=');
+         l.key = trim(t.substr(0, eq));
+         l.value = trim(t.substr(eq + 1));
+      }
+      l.section = section;
+      lines.push_back(l);
+   }
+   fclose(f);
+
+   std::string v;
+   if(!(v = get("Telnet", "Enabled")).empty()) telnetEnabled = yes(v);
+   if(!(v = get("Telnet", "Port")).empty())    telnetPort    = atoi(v.c_str());
+   if(!(v = get("RLogin", "Enabled")).empty()) rloginEnabled = yes(v);
+   if(!(v = get("RLogin", "Port")).empty())    rloginPort    = atoi(v.c_str());
+   if(!(v = get("Nodes", "First")).empty())    firstNode     = atoi(v.c_str());
+   if(!(v = get("Nodes", "Count")).empty())    numNodes      = atoi(v.c_str());
+   themes = getAll("Themes", "Theme");
+   if(!(v = get("Themes", "Ask")).empty())     themeAsk      = yes(v);
+   themeHeader = get("Themes", "Header");
+   themePrompt = get("Themes", "Prompt");
+   if(firstNode < 1) firstNode = 1;
+   if(numNodes < 1) numNodes = 1;
+   if(numNodes > 255) numNodes = 255;
+   return true;
+}
+
+bool
+PbxSettings::save() const
+{
+   if(path.empty()) return false;
+   FILE *f = fopen(path.c_str(), "wt");
+   if(!f) return false;
+
+   fprintf(f, "; PBX.INI - PB-X settings that CONFIG.PRO has no room for.\n"
+              "; Edited by pbxcfg (Shift-F7 PB-X Settings); read by pbxd and pbx.\n\n");
+   fprintf(f, "[Telnet]\nEnabled = %s\nPort    = %d\n\n", telnetEnabled ? "Yes" : "No", telnetPort);
+   fprintf(f, "[RLogin]\n; (the rlogin server isn't written yet)\nEnabled = %s\nPort    = %d\n\n",
+           rloginEnabled ? "Yes" : "No", rloginPort);
+   fprintf(f, "[Nodes]\nFirst = %d\nCount = %d\n\n", firstNode, numNodes);
+   fprintf(f, "[Themes]\n; The theme picker at login: one Theme line per language (NAME.PBL),\n"
+              "; in the order they are listed.  No Theme lines: every language.\n"
+              "Ask    = %s\n", themeAsk ? "Yes" : "No");
+   if(!themeHeader.empty()) fprintf(f, "Header = %s\n", themeHeader.c_str());
+   if(!themePrompt.empty()) fprintf(f, "Prompt = %s\n", themePrompt.c_str());
+   for(const std::string& t : themes) fprintf(f, "Theme  = %s\n", t.c_str());
+
+   /* everything else (other sections, comments in them) as it was */
+   static const char *known[] = { "Telnet", "RLogin", "Nodes", "Themes", NULL };
+   std::string cur;
+   bool open = false;
+   for(const Line& l : lines)
+   {
+      bool isKnown = false;
+      for(int i = 0; known[i]; i++) if(same(l.section, known[i])) isKnown = true;
+      if(isKnown || l.section.empty()) continue;
+      if(l.section != cur)
+      {
+         fprintf(f, "\n[%s]\n", l.section.c_str());
+         cur = l.section;
+         open = true;
+         std::string t = trim(l.raw);
+         if(t.size() > 1 && t[0] == '[') continue;        /* the header line itself */
+      }
+      if(!trim(l.raw).empty()) fprintf(f, "%s\n", l.raw.c_str());
+   }
+   (void)open;
+   fclose(f);
+   return true;
+}

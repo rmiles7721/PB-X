@@ -29,12 +29,15 @@
 #include <vector>
 
 #include "connection.h"
+#include "pbx_settings.hpp"
+#include "pbx_platform.h"
 #include <tswin.hpp>
 
 #ifdef _WIN32
 #  include <winsock2.h>
 #  include <ws2tcpip.h>
 #  include <windows.h>
+#  include <direct.h>
    typedef int socklen_t;
 #else
 #  include <arpa/inet.h>
@@ -68,6 +71,7 @@ struct Service
    int         port = 0;
    intptr_t    sock = -1;
    long        calls = 0;
+   bool        enabled = true;
 };
 
 static std::vector<Node>        nodes;
@@ -346,7 +350,8 @@ draw()
    /* services */
    std::string svc;
    for(auto& s : services)
-      svc += s.name + " :" + std::to_string(s.port) + (s.sock >= 0 ? " listening" : " NOT LISTENING") + "   ";
+      svc += s.name + (s.enabled ? " :" + std::to_string(s.port) + (s.sock >= 0 ? " listening" : " NOT LISTENING")
+                                 : std::string(" off")) + "   ";
    char calls[48];
    snprintf(calls, sizeof calls, "Calls since start: %ld", callsToday);
    put(2, 2, A_TEXT, svc);
@@ -543,7 +548,7 @@ answer(Service& svc)
 int
 main(int argc, char **argv)
 {
-   int port = 23, count = 4, first = 1;
+   int port = -1, count = -1, first = -1;      /* -1: from PBX.INI (or default) */
    bool quiet = false;
 
    for(int i = 1; i < argc; i++)
@@ -561,6 +566,11 @@ main(int argc, char **argv)
       }
    }
    if(sysDir.empty() && getenv("PROBOARD")) sysDir = getenv("PROBOARD");
+   if(sysDir.empty())                                  /* PB-X: the current folder */
+   {
+      char cwd[1024];
+      if(getcwd(cwd, sizeof cwd)) sysDir = cwd;
+   }
    if(!sysDir.empty() && sysDir.back() != '/' && sysDir.back() != '\\')
 #ifdef _WIN32
       sysDir += '\\';
@@ -568,8 +578,30 @@ main(int argc, char **argv)
       sysDir += '/';
 #endif
 
-   /* pbx and pbxcfg sit next to pbxd */
+   /* PB-X: PBX.INI (in DATA\ when there is one) - command line wins */
+   PbxSettings settings;
+   if(!sysDir.empty()) { pbx_set_data_dir(sysDir.c_str()); settings.load(sysDir.c_str()); }
+   bool telnetOn = settings.telnetEnabled || port > 0;
+   if(port  < 0) port  = settings.telnetPort;
+   if(count < 0) count = settings.numNodes;
+   if(first < 0) first = settings.firstNode;
+
+   /* pbx and pbxcfg sit next to pbxd (its own full path: argv[0] may be
+      just "pbxd.exe") */
    std::string dir = argv[0];
+#ifdef _WIN32
+   {
+      char me[MAX_PATH];
+      DWORD n = GetModuleFileNameA(NULL, me, sizeof me);
+      if(n > 0 && n < sizeof me) dir = me;
+   }
+#else
+   {
+      char me[4096];
+      ssize_t n = readlink("/proc/self/exe", me, sizeof me - 1);
+      if(n > 0) { me[n] = 0; dir = me; }
+   }
+#endif
    size_t slash = dir.find_last_of("/\\");
    dir = slash == std::string::npos ? std::string() : dir.substr(0, slash + 1);
 #ifdef _WIN32
@@ -587,20 +619,25 @@ main(int argc, char **argv)
    Service telnet;
    telnet.name = "telnet";
    telnet.port = port;
-   telnet.sock = listenOn(port);
+   telnet.sock = telnetOn ? listenOn(port) : -1;
+   telnet.enabled = telnetOn;
    services.push_back(telnet);
 
    screen = !quiet && tsw_console_open();
    tsw_keys_block = true;
 
-   if(services[0].sock < 0)
+   if(telnetOn && services[0].sock < 0)
    {
       if(screen) tsw_console_close();
       fprintf(stderr, "pbxd: can't listen on port %d (in use, or not allowed)\n", port);
       return 1;
    }
-   logLine("PB-X %s: telnet on port %d, nodes %d-%d, node program %s", PBXD_VERSION, port, first,
-           first + count - 1, pbxPath.c_str());
+   if(telnetOn)
+      logLine("PB-X %s: telnet on port %d, nodes %d-%d, node program %s", PBXD_VERSION, port, first,
+              first + count - 1, pbxPath.c_str());
+   else
+      logLine("PB-X %s: telnet server off (PBX.INI), nodes %d-%d for local logons", PBXD_VERSION, first,
+              first + count - 1);
 
    time_t lastDraw = 0;
    for(;;)

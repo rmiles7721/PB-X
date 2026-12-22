@@ -284,7 +284,9 @@ download(char *data)
 
       if(have_pb || lidx)
       {
-         long idx_size = (have_pb ? fidx.len() / long(sizeof(FilesIdx)) : 0) + (lidx ? 1000 : 0);
+         long lidx_lines = 0;
+         if(lidx) { fseek(lidx, 0, SEEK_END); lidx_lines = ftell(lidx) / 30; fseek(lidx, 0, SEEK_SET); }   // ~30 bytes a line
+         long idx_size = (have_pb ? fidx.len() / long(sizeof(FilesIdx)) : 0) + lidx_lines;
          long step = idx_size / 50;
          long count = 0;
 
@@ -345,7 +347,7 @@ download(char *data)
                if(idx.area >= MAX_FILE_AREAS) continue;
             }
 
-            if(!((count++) % step) && !quiet_download) io << "±\xFF";
+            if(!((count++) % step) && !quiet_download && count / step < 51) io << "±\xFF";   // PB-X: at most 50 blocks
 
             if(!wildcard_found && !strchr(firstchars,toupper(idx.name[0]))) continue;
 

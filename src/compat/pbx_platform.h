@@ -130,6 +130,11 @@ void pbx_map_dir(const char *dosDir, const char *hostDir);
 /* Apply the drive mapping and (on POSIX) turn '\' into '/'.
    Writes at most 'size' bytes to 'out'; returns out. */
 char *pbx_host_path(const char *in, char *out, size_t size);
+/* PB-X: if <sysPath>DATA exists, data files (*.PRO *.PB *.PBX *.BAK *.DAT
+   *.INI) named in sysPath are found in / created in DATA (returns 1).
+   pbx_data_dir() is that directory (host path) or NULL. */
+int         pbx_set_data_dir(const char *sysPath);
+const char *pbx_data_dir(void);
 
 #ifdef __cplusplus
 }

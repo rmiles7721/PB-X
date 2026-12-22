@@ -230,5 +230,7 @@ void KeyItem( Window &w,
               ATTR    iDescColor,
               char   *pDesc );
 
+void edit_pbx_settings();   // PB-X: PBX.INI (editpbx.cpp)
+
 /*---------------------------] END OF THE CODE [---------------------------*/
 

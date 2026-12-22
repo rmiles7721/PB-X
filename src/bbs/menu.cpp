@@ -7,6 +7,7 @@
 #include <dos.h>
 #include <stdlib.h>
 #include "proboard.hpp"
+#include "pbx_lang.hpp"
 
 
 struct MenuItem : public _MenuItem
@@ -275,6 +276,15 @@ struct menu_item
 const byte MNU_RIP_SHOW_REMOTE = 1;
 const byte MNU_RIP_HIDE_LOCAL  = 2;
 const byte MNU_RIP_NO_RESET    = 4;
+
+// PB-X: a menu file, from the caller's language or the one it falls back to
+static String
+menu_path(const char *name)
+{
+   std::string p = (char *)FileName(cfg.mnupath, name, ".PBM");
+   pbx_lang_fallback(p, pbx_menu_dirs);
+   return String(p.c_str());
+}
 
 static void nofunction(char *) {}
 
@@ -551,13 +561,14 @@ menu_processor()
     menuchanged = FALSE;
     updatemenu  = FALSE;
 
-    if(f.open(FileName(cfg.mnupath,"GLOBAL.PBM")))
+    glob_numitems = 0;                       // PB-X: none if there is no GLOBAL.PBM
+    if(f.open(menu_path("GLOBAL")))
     {
        glob_numitems = int((f.len() - sizeof(_MenuFile)) / sizeof(MenuItem));
        f.close();
     }
 
-    if(!f.open(FileName(cfg.mnupath,curmenu,".PBM")))
+    if(!f.open(menu_path(curmenu)))
       {
        if(!strcmpl(curmenu,"TOP")) fatalerror("NO TOP MENU");
        mstack.clear();
@@ -587,7 +598,7 @@ menu_processor()
       f.read(items[i],sizeof(MenuItem));
    f.close();
 
-   if(f.open(FileName(cfg.mnupath,"GLOBAL.PBM")))
+   if(glob_numitems && f.open(menu_path("GLOBAL")))
    {
       f.seek(sizeof(_MenuFile));
       for(i=numitems;i<numitems+glob_numitems;i++)

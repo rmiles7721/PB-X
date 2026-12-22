@@ -1,0 +1,88 @@
+/*
+ * editpbx.cpp - PB-X: pbxcfg's "PB-X Settings" (PBX.INI): servers, nodes
+ * and the login theme picker
+ */
+#include <string.h>
+#include <stdio.h>
+#include <tswin.hpp>
+#include "procfg.hpp"
+#include "pbx_settings.hpp"
+
+void
+edit_pbx_settings()
+{
+   PbxSettings s;
+   s.load(syspath);
+
+   bool    telnet  = s.telnetEnabled;
+   int16_t tport   = int16_t(s.telnetPort);
+   bool    rlogin  = s.rloginEnabled;
+   int16_t rport   = int16_t(s.rloginPort);
+   int16_t first   = int16_t(s.firstNode);
+   int16_t count   = int16_t(s.numNodes);
+   bool    ask     = s.themeAsk;
+   char    themes[80];
+   char    header[9];
+   char    prompt[80];
+
+   themes[0] = 0;
+   for(size_t i = 0; i < s.themes.size(); i++)
+   {
+      if(i) strncat(themes, " ", sizeof themes - strlen(themes) - 1);
+      strncat(themes, s.themes[i].c_str(), sizeof themes - strlen(themes) - 1);
+   }
+   snprintf(header, sizeof header, "%s", s.themeHeader.c_str());
+   snprintf(prompt, sizeof prompt, "%s", s.themePrompt.c_str());
+
+   Field frm[]=
+   {
+      { FRM_YESNO  , &telnet , 0,0 , 0 , 3  , 3  , 24,2  },
+      { FRM_INT    , &tport  , 0,0 , 0 , 5  , 5  , 24,3  },
+      { FRM_YESNO  , &rlogin , 0,0 , 0 , 3  , 3  , 24,5  },
+      { FRM_INT    , &rport  , 0,0 , 0 , 5  , 5  , 24,6  },
+      { FRM_INT    , &first  , 0,0 , 0 , 3  , 3  , 24,8  },
+      { FRM_INT    , &count  , 0,0 , 0 , 3  , 3  , 24,9  },
+      { FRM_YESNO  , &ask    , 0,0 , 0 , 3  , 3  , 26,11 },
+      { FRM_STRING , themes  , 0,0 , 0 , 79 , 40 , 26,12 },
+      { FRM_STRING , header  , 0,0 , 0 , 8  , 8  , 26,13 },
+      { FRM_STRING , prompt  , 0,0 , 0 , 79 , 40 , 26,14 },
+   };
+
+   FormWindow w( 5, 5, 72, 21, 0x3F, SHADOW | BRACKETS | CENTERED_X, CHISEL_BORDER, 0x3B, NULL, 0x31 );
+   w.define( frm, 10, 0x3E, 0x4E );
+   w.open();
+   w.attrib( 0x3F );
+   w.title( "PB-X Settings (PBX.INI)", 0x3E );
+   w << "\n"
+        "   Telnet server   :\n"
+        "            Port   :\n"
+        "\n"
+        "   RLogin server   :\n"
+        "            Port   :\n"
+        "\n"
+        "   First node      :\n"
+        "   Number of nodes :\n"
+        "\n"
+        "   Pick theme at login:\n"
+        "   Themes (in order)  :\n"
+        "   Header screen      :\n"
+        "   Prompt             :\n";
+
+   tsw_showfooter("pbxd reads these when it starts.  Themes: language names (NAME.PBL), empty = all", BAR_NORM, BAR_HIGH);
+   tsw_cursoron();
+   w.process();
+   tsw_cursoroff();
+
+   s.telnetEnabled = telnet;  s.telnetPort = tport;
+   s.rloginEnabled = rlogin;  s.rloginPort = rport;
+   s.firstNode     = first;   s.numNodes   = count;
+   s.themeAsk      = ask;
+   s.themeHeader   = header;
+   s.themePrompt   = prompt;
+   s.themes.clear();
+   for(char *t = strtok(themes, " ,"); t; t = strtok(NULL, " ,")) s.themes.push_back(t);
+   if(!s.save())
+   {
+      // nothing else to do: the window shows the old values next time
+   }
+}

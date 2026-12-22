@@ -14,7 +14,7 @@ add_library(pbbs STATIC
   timelog.cpp timestat.cpp tops.cpp ul.cpp usage.cpp usered.cpp userset.cpp
   userwin.cpp version.cpp viewfile.cpp zip.cpp question.cpp execheck.cpp
   modem.cpp protocol.cpp
-  session.cpp fossil.cpp pbx_glue.cpp shell.cpp extprog.cpp dropfile.cpp pbxmain.cpp telout.cpp pbx_net.cpp)
+  session.cpp fossil.cpp pbx_glue.cpp shell.cpp extprog.cpp dropfile.cpp pbxmain.cpp telout.cpp pbx_net.cpp pbx_lang.cpp)
 target_include_directories(pbbs PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(pbbs PUBLIC pb2 tswin tslib PRIVATE smapi)
 if(WIN32)

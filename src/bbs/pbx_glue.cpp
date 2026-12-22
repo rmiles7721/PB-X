@@ -14,6 +14,7 @@
 #include "proboard.hpp"
 #include "desqview.hpp"
 #include "session.hpp"
+#include "pbx_lang.hpp"
 
 int (*pbx_run_pex)(const char *pexFile, int argc, char *argv[]) = NULL;
 
@@ -139,6 +140,10 @@ readconfig()
 
    f.close();
 
+   char baseMenu[sizeof cfg.mnupath], baseText[sizeof cfg.txtpath];   // PB-X: fallback chain
+   strcpy(baseMenu, cfg.mnupath);
+   strcpy(baseText, cfg.txtpath);
+
    if(pb_curlang.menuPath[0])
       strcpy(cfg.mnupath, pb_curlang.menuPath);
 
@@ -146,6 +151,7 @@ readconfig()
       strcpy(cfg.txtpath, pb_curlang.txtPath);
 
    pbx_normalize_config();
+   pbx_build_lang_chain(baseMenu, baseText);           // PB-X: language fallback
 
    User::setDir(cfg.msgpath);
 }

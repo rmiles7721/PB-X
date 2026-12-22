@@ -758,6 +758,18 @@ struct LanguageFile
    uint8_t attrib;
    uint8_t extra[500];
 };
+/* PB-X: the language to fall back to when a menu or screen isn't in this
+   one ("Falls back to" in pbxcfg), kept in the unused extra[] bytes:
+   'P','X', then the language name (8 + 0) */
+inline const char *pbx_lang_parent(const LanguageFile& l)
+{
+   return (l.extra[0] == 'P' && l.extra[1] == 'X') ? (const char *)&l.extra[2] : "";
+}
+inline void pbx_set_lang_parent(LanguageFile& l, const char *name)
+{
+   memset(l.extra, 0, 11);
+   if(name && *name) { l.extra[0] = 'P'; l.extra[1] = 'X'; strncpy((char *)&l.extra[2], name, 8); }
+}
 const uint8_t LANG_PROMPT  = 0x01;
 const uint8_t LANG_NOCOLOR = 0x02;
 struct _LanguageString

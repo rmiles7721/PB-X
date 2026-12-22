@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <ctype.h>
 #include <string.h>
 #include "procfg.hpp"
@@ -556,6 +557,9 @@ edit_language_string( LanguageString& l )
 static void
 edit_properties()
 {
+   char parent[9];                                     // PB-X
+   snprintf(parent, sizeof parent, "%s", pbx_lang_parent(lang_file));
+
    Field frm[]=
       {
          { FRM_STRING  , lang_file.name   , 0,0 , 0         , 40 , 41, 17,2 },
@@ -564,7 +568,8 @@ edit_properties()
          { FRM_FUNCTION, &lang_file.flags , 0,flag_select ,0, 26 , 26, 17,7 },
          { FRM_STRING  , lang_file.menuPath, 0,0 , FRM_UPPER , 60 , 45, 17,9 },
          { FRM_STRING  , lang_file.txtPath, 0,0 , FRM_UPPER , 60 , 45, 17,10 },
-         { FRM_STRING  , lang_file.questPath, 0,0 , FRM_UPPER , 60 , 45, 17,11 }
+         { FRM_STRING  , lang_file.questPath, 0,0 , FRM_UPPER , 60 , 45, 17,11 },
+         { FRM_STRING  , parent           , 0,0 , FRM_UPPER , 8  , 9 , 17,13 }   // PB-X
        //{ FRM_STRING  , lang_file.copyright , 0,0 , 0         , 80 , 45, 17,13 }
       };
 
@@ -580,7 +585,7 @@ edit_properties()
                  0x31 );
 
    w.define( frm,
-             7,
+             8,                 // PB-X: + Falls back to
              0x31,
              0x4E );
 
@@ -596,12 +601,16 @@ edit_properties()
           "         Flags:\n\n"
           "     Menu Path:\n"
           "     Text Path:\n"
-          "   Quest. Path:";
+          "   Quest. Path:\n\n"
+          " Falls back to:";   // PB-X
         //"     Copyright:";
 
+   tsw_showfooter("Falls back to: the language whose menus/screens are used when this one hasn't got them", BAR_NORM, BAR_HIGH);
    tsw_cursoron();
    w.process();
    tsw_cursoroff();
+
+   pbx_set_lang_parent(lang_file, parent);             // PB-X
 
    if(strlen(lang_file.menuPath) >= 3)
       append_backspace(lang_file.menuPath);

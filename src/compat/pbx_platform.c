@@ -86,6 +86,80 @@ void pbx_map_drive(char drive, const char *hostDir)
     }
 }
 
+/* ------------------------------------------------------------------ */
+/* PB-X data directory: when <system dir>\DATA\ exists, the data files  */
+/* (CONFIG.PRO, *.PB, ...) live there.  A path to such a file in the    */
+/* system directory goes to DATA\ - unless only the old place has it,   */
+/* so an install that hasn't moved its files keeps working.  PEX files  */
+/* and everything else see the same files, whatever path they use.      */
+/* ------------------------------------------------------------------ */
+#if defined(PBX_WINDOWS)
+  #define PBX_PATHSEP '\\'
+#else
+  #define PBX_PATHSEP '/'
+  #include <strings.h>
+#endif
+static char data_sys[1024];     /* host system dir, with separator */
+static char data_dir[1024];     /* host DATA dir, with separator   */
+static int  data_on = 0;
+
+static int path_exists(const char *p)
+{
+    struct stat st;
+#if !defined(PBX_WINDOWS)
+    char buf[4096];
+    snprintf(buf, sizeof buf, "%s", p);
+    pbx_resolve_case(buf, sizeof buf);
+    return stat(buf, &st) == 0;
+#else
+    return stat(p, &st) == 0;
+#endif
+}
+
+static int is_data_name(const char *name)
+{
+    static const char *ext[] = { "PRO", "PB", "PBX", "BAK", "DAT", "INI", NULL };
+    const char *dot = strrchr(name, '.');
+    int i;
+    if (!dot || strchr(name, '\\') || strchr(name, '/'))
+        return 0;
+    for (i = 0; ext[i]; i++)
+        if (!strcasecmp(dot + 1, ext[i]))
+            return 1;
+    return 0;
+}
+
+int pbx_set_data_dir(const char *sysPath)
+{
+    char host[1024], probe[1100];
+    size_t l;
+    data_on = 0;
+    pbx_host_path(sysPath, host, sizeof host);
+    l = strlen(host);
+    if (l && host[l - 1] != '\\' && host[l - 1] != '/')
+        snprintf(host + l, sizeof host - l, "%c", PBX_PATHSEP);
+    snprintf(probe, sizeof probe, "%sDATA", host);
+    if (!path_exists(probe))
+        return 0;
+    snprintf(data_sys, sizeof data_sys, "%s", host);
+    snprintf(data_dir, sizeof data_dir, "%sDATA%c", host, PBX_PATHSEP);
+    data_on = 1;
+    return 1;
+}
+
+const char *pbx_data_dir(void) { return data_on ? data_dir : NULL; }
+
+static void data_redirect(char *out, size_t size)
+{
+    size_t l = strlen(data_sys);
+    char cand[4096];
+    if (!data_on || strncasecmp(out, data_sys, l) || !is_data_name(out + l))
+        return;
+    snprintf(cand, sizeof cand, "%s%s", data_dir, out + l);
+    if (path_exists(cand) || !path_exists(out))
+        snprintf(out, size, "%s", cand);
+}
+
 char *pbx_host_path(const char *in, char *out, size_t size)
 {
     const char *rest = in;
@@ -126,6 +200,7 @@ native:
                 *p = '\\';
     }
 #endif
+    data_redirect(out, size);
     return out;
 }
 

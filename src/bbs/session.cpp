@@ -18,6 +18,7 @@
 
 #include "proboard.hpp"
 #include "session.hpp"
+#include "pbx_platform.h"
 
 /* ---- globals (from 2.22 proboard.cpp) ------------------------------- */
 
@@ -157,6 +158,7 @@ pbx_session_start(const char *sysPath, long baud)
 
    strncpy(syspath, sysPath, sizeof syspath - 1);
    syspath[sizeof syspath - 1] = '\0';
+   pbx_set_data_dir(syspath);          // PB-X: <system>\DATA\ when it exists
 
    FN_BINLOG_PB   (syspath, "BINLOG.PB"   );
    FN_TIMELOG_PRO (syspath, "TIMELOG.PRO" );
