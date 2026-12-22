@@ -49,6 +49,10 @@ MailCfg::load(const PbxSettings& st, const std::string& dataDir, std::string& er
    minLevel = atoi(st.get(E, "MinLevel", "0").c_str());
    smtpPort = atoi(st.get(E, "SmtpPort", "0").c_str());
    pop3Port = atoi(st.get(E, "Pop3Port", "0").c_str());
+   submissionPort = atoi(st.get(E, "SubmissionPort", "0").c_str());
+   smtpsPort = atoi(st.get(E, "SmtpsPort", "0").c_str());
+   pop3sPort = atoi(st.get(E, "Pop3sPort", "0").c_str());
+   authNeedsTls = yes(st.get(E, "LoginNeedsTLS"), true);
    listen = st.get(E, "Listen");
    certFile = st.get(E, "CertFile");
    keyFile = st.get(E, "KeyFile");

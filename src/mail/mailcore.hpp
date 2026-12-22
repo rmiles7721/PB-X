@@ -19,6 +19,10 @@ struct MailCfg
    int         mailArea = 0;            // PB-X message area that holds email
    int         minLevel = 0;            // users below this level have no address
    int         smtpPort = 0, pop3Port = 0;
+   int         submissionPort = 0;      // 587: mail programs send here (STARTTLS, log in first) - RFC 6409
+   int         smtpsPort = 0;           // 465: the same with TLS from the start - RFC 8314
+   int         pop3sPort = 0;           // 995: POP3 with TLS from the start
+   bool        authNeedsTls = true;     // logins (SASL PLAIN/LOGIN, POP3 USER/PASS) only on encrypted connections
    std::string listen;                  // address to listen on (empty = all)
    std::string certFile, keyFile;       // STARTTLS / STLS when both are set
    long        maxSizeKB = 10240;

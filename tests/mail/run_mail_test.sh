@@ -9,7 +9,8 @@ rm -rf "$D"; mkdir -p "$D/relay"
 "$SN" adduser "$D/pb" "Joe Sysop" secret 100
 "$SN" adduser "$D/pb" "Captain Obvious" pw2 30
 "$SN" adduser "$D/pb" "Low Level" pw3 5
-SP=$((22000 + $$ % 3000)); PP=$((SP + 1)); RP=$((SP + 2))
+SP=$((22000 + $$ % 3000)); PP=$((SP + 1)); RP=$((SP + 2)); SUB=$((SP + 4)); SMTPS=$((SP + 5)); POP3S=$((SP + 6))
+export MAIL_CA="$D/cert.pem" MAIL_PORTS="$SUB $SMTPS $POP3S"
 cd "$D"
 openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 2 -subj "/CN=test.bbs" > /dev/null 2>&1
 cat > pb/PBX.INI <<INI
@@ -19,6 +20,9 @@ MailArea = 1
 MinLevel = 25
 SmtpPort = $SP
 Pop3Port = $PP
+SubmissionPort = $SUB
+SmtpsPort = $SMTPS
+Pop3sPort = $POP3S
 Listen = 127.0.0.1
 CertFile = $D/cert.pem
 KeyFile = $D/key.pem
@@ -63,6 +67,7 @@ grep -q "Thanks Ann" relay/$R || fail "reply text"
 "$MAIL" -D"$D/pb" send > send2.txt 2>&1 || true
 "$SN" dump "$D/pb" 1 | grep -q "from=\[Mail system\] to=\[Joe Sysop\] subj=\[Not delivered: Will bounce\]" || { cat send2.txt; fail "bounce"; }
 $C tls $SP $PP "$D/cert.pem" || fail tls
+$C ports $SP $PP || fail ports
 echo "pbxmail test (email 1) passed"
 # ---- Email 2: the catch-all mailbox (IMAP), attachments, forwarding ----
 IP=$((SP + 3))

@@ -119,12 +119,16 @@ authenticate(NetConn& c, const std::string& args, bool smtp)
    return u;
 }
 
+enum { SM_MX = 0, SM_SUBMISSION = 1, SM_SMTPS = 2 };
+
 static void
-smtpSession(long long sock, std::string peer)
+smtpSession(long long sock, std::string peer, int mode)
 {
    NetConn c;
    c.attach(sock, 300);
    c.setPeer(peer);
+   if(mode == SM_SMTPS && !c.startServerTls(g_mail.certFile, g_mail.keyFile)) { mail_log("SMTPS %s: %s", peer.c_str(), c.error().c_str()); return; }
+   bool mustAuth = mode != SM_MX;               /* RFC 6409: submission is for logged-in users */
    std::string l, from, authUser;
    std::vector<std::pair<std::string, std::string>> rcpt;      // address, local user ("" = relay)
    bool helo = false;
@@ -141,7 +145,7 @@ smtpSession(long long sock, std::string peer)
          c.writeLine("250-SIZE " + std::to_string(g_mail.maxSizeKB * 1024));
          c.writeLine("250-8BITMIME");
          if(tlsReady() && !c.isTls()) c.writeLine("250-STARTTLS");
-         c.writeLine("250-AUTH PLAIN LOGIN");
+         if(c.isTls() || !g_mail.authNeedsTls) c.writeLine("250-AUTH PLAIN LOGIN");
          c.writeLine("250 ENHANCEDSTATUSCODES");
       }
       else if(u == "starttls" && tlsReady() && !c.isTls())
@@ -153,12 +157,14 @@ smtpSession(long long sock, std::string peer)
       else if(u == "auth")
       {
          if(!authUser.empty()) { c.writeLine("503 5.5.1 Already authenticated"); continue; }
+         if(!c.isTls() && g_mail.authNeedsTls) { c.writeLine("538 5.7.11 Encryption required for requested authentication mechanism"); continue; }
          authUser = authenticate(c, arg, true);
          c.writeLine(authUser.empty() ? "535 5.7.8 Authentication failed" : "235 2.7.0 Authentication successful");
       }
       else if(u == "mail")
       {
          if(!helo) { c.writeLine("503 5.5.1 EHLO first"); continue; }
+         if(mustAuth && authUser.empty()) { c.writeLine("530 5.7.0 Authentication required"); continue; }
          from = pathArg(arg);
          rcpt.clear();
          c.writeLine("250 2.1.0 OK");
@@ -218,11 +224,12 @@ smtpSession(long long sock, std::string peer)
 }
 
 static void
-pop3Session(long long sock, std::string peer)
+pop3Session(long long sock, std::string peer, bool implicitTls)
 {
    NetConn c;
    c.attach(sock, 600);
    c.setPeer(peer);
+   if(implicitTls && !c.startServerTls(g_mail.certFile, g_mail.keyFile)) { mail_log("POP3S %s: %s", peer.c_str(), c.error().c_str()); return; }
    std::string l, user, authed;
    std::vector<BbsMail> box;
    std::vector<bool> del;
@@ -235,7 +242,9 @@ pop3Session(long long sock, std::string peer)
       if(u == "capa")
       {
          c.writeLine("+OK Capability list follows");
-         c.writeLine("USER"); c.writeLine("UIDL"); c.writeLine("TOP"); c.writeLine("SASL PLAIN LOGIN");
+         bool loginOk = c.isTls() || !g_mail.authNeedsTls;
+         if(loginOk) { c.writeLine("USER"); c.writeLine("SASL PLAIN LOGIN"); }
+         c.writeLine("UIDL"); c.writeLine("TOP");
          if(tlsReady() && !c.isTls()) c.writeLine("STLS");
          c.writeLine(".");
          continue;
@@ -257,6 +266,8 @@ pop3Session(long long sock, std::string peer)
             if(!c.startServerTls(g_mail.certFile, g_mail.keyFile)) return;
             continue;
          }
+         if((u == "user" || u == "pass" || u == "auth") && !c.isTls() && g_mail.authNeedsTls)
+         { c.writeLine("-ERR [SYS/PERM] Encryption required - use STLS first"); continue; }
          if(u == "user") { user = arg; c.writeLine("+OK"); continue; }
          if(u == "pass")
          {
@@ -379,19 +390,25 @@ bool
 mail_serve(const std::function<void()>& tick)
 {
    netconn_startup();
-   struct L { long long s; bool smtp; };
+   enum { K_SMTP, K_SUB, K_SMTPS, K_POP3, K_POP3S };
+   struct L { long long s; int kind; };
    std::vector<L> ls;
-   if(g_mail.smtpPort > 0)
+   struct P { int port; int kind; const char *what; bool needTls; };
+   P ports[] = { { g_mail.smtpPort, K_SMTP, "SMTP", false }, { g_mail.submissionPort, K_SUB, "SMTP submission", false },
+                 { g_mail.smtpsPort, K_SMTPS, "SMTPS (TLS)", true }, { g_mail.pop3Port, K_POP3, "POP3", false },
+                 { g_mail.pop3sPort, K_POP3S, "POP3S (TLS)", true } };
+   int wanted = 0;
+   for(P& p : ports)
    {
-      for(long long s : listenOn(g_mail.smtpPort)) ls.push_back({ s, true });
-      mail_log("SMTP server on port %d%s", g_mail.smtpPort, tlsReady() ? " (STARTTLS)" : "");
+      if(p.port <= 0) continue;
+      wanted++;
+      if(p.needTls && !tlsReady()) { mail_log("!%s port %d needs CertFile and KeyFile - not started", p.what, p.port); continue; }
+      std::vector<long long> got = listenOn(p.port);
+      if(got.empty()) { mail_log("!can't listen on port %d (%s)", p.port, p.what); continue; }
+      for(long long s : got) ls.push_back({ s, p.kind });
+      mail_log("%s on port %d%s", p.what, p.port, p.needTls ? "" : tlsReady() ? (p.kind >= K_POP3 ? " (STLS)" : " (STARTTLS)") : "");
    }
-   if(g_mail.pop3Port > 0)
-   {
-      for(long long s : listenOn(g_mail.pop3Port)) ls.push_back({ s, false });
-      mail_log("POP3 server on port %d%s", g_mail.pop3Port, tlsReady() ? " (STLS)" : "");
-   }
-   if(ls.empty() && (g_mail.smtpPort > 0 || g_mail.pop3Port > 0)) { mail_log("!can't listen on the mail ports"); return false; }
+   if(ls.empty() && wanted) { mail_log("!can't listen on the mail ports"); return false; }
    while(!g_mailStop)
    {
       fd_set rs;
@@ -410,8 +427,14 @@ mail_serve(const std::function<void()>& tick)
             long long c = (long long)accept((int)x.s, (struct sockaddr *)&sa, &sl);
             if(c < 0) continue;
             std::string peer = peerOf(sa);
-            if(x.smtp) std::thread(smtpSession, c, peer).detach();
-            else std::thread(pop3Session, c, peer).detach();
+            switch(x.kind)
+            {
+               case K_SMTP:  std::thread(smtpSession, c, peer, (int)SM_MX).detach(); break;
+               case K_SUB:   std::thread(smtpSession, c, peer, (int)SM_SUBMISSION).detach(); break;
+               case K_SMTPS: std::thread(smtpSession, c, peer, (int)SM_SMTPS).detach(); break;
+               case K_POP3:  std::thread(pop3Session, c, peer, false).detach(); break;
+               case K_POP3S: std::thread(pop3Session, c, peer, true).detach(); break;
+            }
          }
       tick();
    }
