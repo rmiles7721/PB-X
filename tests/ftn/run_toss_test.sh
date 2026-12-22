@@ -22,12 +22,13 @@ Uplink = Yes
 [Link 2:250/3]
 Name = Downlink zip
 Route = 2:*
+AreaFixPassword = AFPW
 [Link 2:250/4]
 Name = Downlink filebox
 Packer = None
 FileBox = Hold
 INI
-printf 'Test BBS ! Joe Sysop\r\n#2 TEST.ECHO 2:250/2 3 4\r\n' > AREAS.BBS
+printf 'Test BBS ! Joe Sysop\r\n#2 TEST.ECHO 2:250/2 3 4\r\n#0 OTHER.ECHO 2:250/2\r\n' > AREAS.BBS
 mkdir -p FTN/IN
 $P make FTN/IN/00000001.pkt 2:250/2 2:250/1 pw echo:TEST.ECHO:aaaa0001:First echo:NOSUCH.ECHO:aaaa0002:Unknown "net:2:250/1:For us" net:2:999/9.3:Transit
 "$TOSS" toss > ../run1.txt 2>&1 || true
@@ -95,4 +96,25 @@ ls FTN/FILEBOX/fidonet_z2n250n4/*.pkt >/dev/null || fail "filebox link"
 "$SN" dump "$D/pb" 2 | grep "subj=\[Local echo\]" | grep -q "attr=0020024" || fail "echo marked sent"
 "$TOSS" scan -all > ../run4.txt 2>&1
 grep -q "scanned: 0 echomail, 0 netmail" ../run4.txt || fail "sent twice"
-echo "pbxtoss toss/scan test passed"
+# AreaFix (FSC-0057)
+rm -f FTN/OUT/fidonet/* FTN/FILEBOX/*/*
+$P make FTN/IN/00000004.pkt 2:250/3 2:250/1 "" "areafix:2:250/1:afpw -Q:+OTHER.ECHO|-TEST.ECHO|BOGUS.*|%LIST"
+$P make FTN/IN/00000005.pkt 2:250/4 2:250/1 "" "areafix:2:250/1:wrong:+OTHER.ECHO"
+"$TOSS" toss > ../run5.txt 2>&1 || true
+cat ../run5.txt AREAS.BBS
+grep -q "2 AreaFix" ../run5.txt || fail "areafix count"
+grep -q "^#2 *TEST.ECHO *2:250/2 2:250/4" AREAS.BBS || fail "unsubscribed"
+grep -q "^#0 *OTHER.ECHO *2:250/2 2:250/3" AREAS.BBS || fail "subscribed"
+[ -f AREAS.BBS.bak ] || fail "backup"
+B=$(sed 's/^\^//' FTN/OUT/fidonet/00fa0003.flo | head -1)
+$P read "$B" > ../af.txt; cat ../af.txt
+grep -q "from=\[AreaFix\] to=\[Down Sysop\] subj=\[AreaFix reply\]" ../af.txt || fail "reply"
+grep -q "  OTHER.ECHO: subscribed" ../af.txt || fail "reply text"
+grep -q "  TEST.ECHO: unsubscribed" ../af.txt || fail "reply unsub"
+grep -q "  BOGUS.\*: no such echo here" ../af.txt || fail "reply unknown"
+grep -q "  \* OTHER.ECHO" ../af.txt || fail "list"
+grep -q "  ^AREPLY: 2:250/3 00000002" ../af.txt || fail "REPLY kludge"
+grep -q "refused" ../run5.txt || fail "wrong password refused"
+ls FTN/FILEBOX/fidonet_z2n250n4/*.pkt > /dev/null || fail "reply to 250/4 goes direct (its filebox)"
+"$SN" dump "$D/pb" 1 | grep -q "afpw" && fail "AreaFix password kept in the netmail area"
+echo "pbxtoss toss/scan/areafix test passed"

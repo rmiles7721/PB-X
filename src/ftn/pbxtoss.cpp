@@ -100,8 +100,8 @@ cmdToss(FtnConfig& c, const std::string& sysDos, bool doToss, bool doScan, bool 
    if(doToss)
    {
       snprintf(b, sizeof b, "tossed: %d packet(s) (%d bad), %d bundle(s); %d echomail, %d netmail; "
-               "%d forwarded, %d routed, %d dupe(s), %d bad", s.packets, s.badPackets, s.bundles,
-               s.echomail, s.netmail, s.forwarded, s.routed, s.dupes, s.bad);
+               "%d forwarded, %d routed, %d dupe(s), %d bad, %d AreaFix", s.packets, s.badPackets, s.bundles,
+               s.echomail, s.netmail, s.forwarded, s.routed, s.dupes, s.bad, s.areafix);
       say(b);
    }
    if(doScan)

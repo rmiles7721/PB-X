@@ -3,6 +3,7 @@
  */
 #include "tosser.hpp"
 #include "ftnarc.hpp"
+#include "areafix.hpp"
 #include "proboard.hpp"
 #include "msgbase.hpp"
 #include "pbx_platform.h"
@@ -279,6 +280,7 @@ struct Tosser
       FtnAddr boss = m.dest; boss.point = 0;
       if(c.isOurs(m.dest) || (m.dest.point == 0 && c.isOurs(boss)))
       {
+         if(ftn_is_areafix(m)) { ftn_areafix(c, out, m, log); st.areafix++; return; }   /* not kept: it holds a password */
          if(!c.netmailArea) { bad(m, "netmail for us, but no NetmailArea in FTN.INI"); return; }
          uint32_t a = MSGATTR_NETMAIL | MSGATTR_SENT;
          if(m.attr & FA_PRIVATE) a |= MSGATTR_PRIVATE;

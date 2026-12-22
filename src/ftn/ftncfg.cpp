@@ -200,14 +200,15 @@ FtnConfig::echoForArea(int area) const
    return nullptr;
 }
 
-/* Netmail routing, Mystic A47 order: Route= patterns, a direct link,
-   then the boss of a point, a link in the same net, the same zone. */
+/* Netmail routing: a direct link first (mail for a link goes to it), then
+   Route= patterns, then (as Mystic A47) the boss of a point, a link in the
+   same net, a link in the same zone. */
 const FtnLink *
 FtnConfig::routeFor(const FtnAddr& dest) const
 {
+   if(const FtnLink *l = link(dest)) if(l->active) return l;
    for(const FtnLink& l : links)
       if(l.active) for(const std::string& r : l.routes) if(ftn_match(r, dest)) return &l;
-   if(const FtnLink *l = link(dest)) if(l->active) return l;
    FtnAddr boss = dest; boss.point = 0;
    if(const FtnLink *l = link(boss)) if(l->active) return l;
    for(const FtnLink& l : links) if(l.active && l.addr.zone == dest.zone && l.addr.net == dest.net && !l.addr.point) return &l;

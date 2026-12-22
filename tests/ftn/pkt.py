@@ -35,6 +35,12 @@ def make(out, frm, to, pw, specs):
                     ' * Origin: Sender (%d:%d/%d)\rSEEN-BY: %d/%d\r\x01PATH: %d/%d\r') % (
                     tag, o[0], o[1], o[2], mid, frm, o[0], o[1], o[2], o[1], o[2], o[1], o[2])
             b += message(o, d, 'Sender', 'All', subj, text)
+        elif k[0] == 'areafix':          # areafix:DEST:password:line|line|...
+            dest, pw, lines = k[1].rsplit(':', 2)
+            dd = addr(dest)
+            text = '\x01INTL %d:%d/%d %d:%d/%d\r\x01MSGID: %d:%d/%d 00000002\r%s\r--- test\r' % (
+                dd[0], dd[1], dd[2], o[0], o[1], o[2], o[0], o[1], o[2], '\r'.join(lines.split('|')))
+            b += message(o, dd, 'Down Sysop', 'AreaFix', pw, text, 1)
         else:
             dest, subj = k[1].rsplit(':', 1)
             dd = addr(dest)

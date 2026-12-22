@@ -1,0 +1,188 @@
+/*
+ * areafix.cpp - AreaFix (see areafix.hpp)
+ *
+ * FSC-0057.003: the request is a netmail To "AreaFix" (or "AreaMgr"), the
+ * subject is the link's AreaFix password, optionally followed by switches
+ * (-L list, -Q query, -U unlinked, -H help).  Each line of the text:
+ *    TAG or +TAG   link (wildcards * and ? allowed)
+ *    -TAG          unlink
+ *    %LIST %QUERY %LINKED %UNLINKED %HELP
+ * Text after a tear line ("---") is ignored.
+ */
+#include "areafix.hpp"
+#include <cstdio>
+#include <cstring>
+#include <ctime>
+
+static std::string
+upper(std::string s)
+{
+   for(char& c : s) c = char(toupper((unsigned char)c));
+   return s;
+}
+
+static std::string
+trim(const std::string& s)
+{
+   size_t a = 0, b = s.size();
+   while(a < b && isspace((unsigned char)s[a])) a++;
+   while(b > a && isspace((unsigned char)s[b - 1])) b--;
+   return s.substr(a, b - a);
+}
+
+static bool
+wild(const char *p, const char *s)
+{
+   for(; *p; p++, s++)
+   {
+      if(*p == '*')
+      {
+         while(*p == '*') p++;
+         if(!*p) return true;
+         for(; *s; s++) if(wild(p, s)) return true;
+         return false;
+      }
+      if(!*s) return false;
+      if(*p != '?' && toupper((unsigned char)*p) != toupper((unsigned char)*s)) return false;
+   }
+   return !*s;
+}
+
+bool
+ftn_is_areafix(const FtnMsg& m)
+{
+   std::string t = upper(trim(m.to));
+   return m.area.empty() && (t == "AREAFIX" || t == "AREAMGR" || t == "AREALINK" || t == "ECHOMGR");
+}
+
+static bool
+linked(const FtnEcho& e, const FtnAddr& a)
+{
+   for(const FtnAddr& x : e.links) if(x == a) return true;
+   return false;
+}
+
+static const char *HELP[] = {
+   "Send a netmail to AreaFix at this system, with your AreaFix password as",
+   "the subject.  One request per line:",
+   "",
+   "  ECHOTAG  or  +ECHOTAG   subscribe (* and ? wildcards are allowed)",
+   "  -ECHOTAG                unsubscribe",
+   "  %LIST                   every echo this system carries",
+   "  %QUERY  or  %LINKED     the echoes you are subscribed to",
+   "  %UNLINKED               the echoes you are not subscribed to",
+   "  %HELP                   this text",
+   "",
+   "The subject may also carry the switches -L, -Q, -U and -H.",
+   nullptr };
+
+bool
+ftn_areafix(FtnConfig& c, FtnOutbound& out, const FtnMsg& m, const std::function<void(const std::string&)>& log)
+{
+   FtnAddr from = m.orig;
+   if(from.domain.empty()) from.domain = c.domainFor(from.zone);
+   FtnLink *l = c.link(from);
+   std::vector<std::string> reply;
+   bool changed = false;
+
+   /* subject: password [switches] */
+   std::string subj = trim(m.subj), pw = subj, sw;
+   size_t sp = subj.find(' ');
+   if(sp != std::string::npos) { pw = subj.substr(0, sp); sw = upper(subj.substr(sp + 1)); }
+
+   if(!l || l->areafixPw.empty() || upper(pw) != upper(l->areafixPw) || !l->active)
+   {
+      log("  AreaFix: refused request from " + from.str() + " (" + (l ? "wrong password" : "not a link") + ")");
+      reply.push_back("Your AreaFix request was refused: " +
+                      std::string(l ? "the password is wrong or AreaFix is off for your link." : "your system is not a link of this one."));
+   }
+   else
+   {
+      std::vector<std::string> cmds;
+      for(const std::string& w : { std::string("-L"), std::string("-Q"), std::string("-U"), std::string("-H") })
+         if(sw.find(w) != std::string::npos)
+            cmds.push_back(w == "-L" ? "%LIST" : w == "-Q" ? "%QUERY" : w == "-U" ? "%UNLINKED" : "%HELP");
+      for(const std::string& line : m.body)
+      {
+         std::string t = trim(line);
+         if(t.compare(0, 3, "---") == 0) break;
+         if(t.empty() || t.compare(0, 9, " * Origin") == 0) continue;
+         cmds.push_back(t);
+      }
+      for(std::string t : cmds)
+      {
+         std::string u = upper(t);
+         size_t s = u.find(' ');
+         std::string word = s == std::string::npos ? u : u.substr(0, s);
+         if(word == "%HELP") { for(const char **h = HELP; *h; h++) reply.push_back(*h); reply.push_back(""); continue; }
+         if(word == "%LIST" || word == "%QUERY" || word == "%LINKED" || word == "%UNLINKED")
+         {
+            reply.push_back(word == "%LIST" ? "Echoes carried here (* = you are subscribed):" :
+                            word == "%UNLINKED" ? "Echoes you are not subscribed to:" : "Echoes you are subscribed to:");
+            int n = 0;
+            for(const FtnEcho& e : c.echoes)
+            {
+               bool in = linked(e, from);
+               if((word == "%QUERY" || word == "%LINKED") && !in) continue;
+               if(word == "%UNLINKED" && in) continue;
+               reply.push_back(std::string(word == "%LIST" && in ? " * " : "   ") + e.tag);
+               n++;
+            }
+            reply.push_back("(" + std::to_string(n) + ")");
+            reply.push_back("");
+            continue;
+         }
+         if(word[0] == '%') { reply.push_back(t + ": not a command here (send %HELP)"); continue; }
+         bool del = word[0] == '-';
+         std::string pat = (word[0] == '-' || word[0] == '+') ? word.substr(1) : word;
+         if(pat.empty()) continue;
+         int hits = 0;
+         for(FtnEcho& e : c.echoes)
+         {
+            if(!wild(pat.c_str(), e.tag.c_str())) continue;
+            hits++;
+            bool in = linked(e, from);
+            if(del && in)
+            {
+               for(size_t i = 0; i < e.links.size(); i++) if(e.links[i] == from) { e.links.erase(e.links.begin() + i); break; }
+               reply.push_back(e.tag + ": unsubscribed");
+               changed = true;
+            }
+            else if(!del && !in)
+            {
+               e.links.push_back(from);
+               reply.push_back(e.tag + ": subscribed");
+               changed = true;
+            }
+            else reply.push_back(e.tag + (del ? ": you were not subscribed" : ": already subscribed"));
+         }
+         if(!hits) reply.push_back(pat + ": no such echo here");
+      }
+      if(changed && !c.saveAreas()) { reply.push_back("(could not save the changes - the sysop has been told)"); log("!AreaFix: can't save AREAS.BBS"); changed = false; }
+      log("  AreaFix: request from " + from.str() + (changed ? ", subscriptions changed" : ""));
+   }
+
+   /* the answer */
+   FtnMsg r;
+   r.orig = c.akaFor(from);
+   r.dest = from;
+   r.from = "AreaFix";
+   r.to = m.from.empty() ? "Sysop" : m.from;
+   r.subj = "AreaFix reply";
+   r.when = time(NULL);
+   r.attr = FA_PRIVATE;
+   char id[16];
+   snprintf(id, sizeof id, "%08x", ftn_serial(c.workDir));
+   r.kludges.push_back("MSGID: " + r.orig.str() + " " + id);
+   std::string rid = m.kludge("MSGID");
+   if(!rid.empty()) r.kludges.push_back("REPLY: " + rid);
+   r.kludges.push_back("PID: PB-X pbxtoss");
+   r.kludges.push_back("TZUTC: " + ftn_tzutc(r.when));
+   r.kludges.push_back("CHRS: CP437 2");
+   r.body = reply;
+   r.body.push_back("");
+   r.body.push_back("--- PB-X pbxtoss AreaFix");
+   if(const FtnLink *rt = c.routeFor(from)) out.netmail(*rt, r);
+   else log("!AreaFix: no route back to " + from.str());
+   return changed;
+}

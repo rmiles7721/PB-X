@@ -159,8 +159,8 @@ Shadowscope BBS ! Richard Miles
   the echo tag, then the links (short forms as in SEEN-BY: `1/3` and `3`
   follow the address before them).
 
-Netmail routing follows Mystic's order: `Route` patterns, a direct link,
-the boss of a point, a link in the same net, then in the same zone.
+Netmail routing: a direct link first, then the `Route` patterns, then (as
+Mystic does) the boss of a point, a link in the same net, then in the same zone.
 
 `pbxtoss config` checks all three files and lists the links (passwords
 shown only as "set").

@@ -11,7 +11,7 @@
 struct TossStats
 {
    int packets = 0, badPackets = 0, bundles = 0, echomail = 0, netmail = 0,
-       forwarded = 0, routed = 0, dupes = 0, bad = 0;
+       forwarded = 0, routed = 0, dupes = 0, bad = 0, areafix = 0;
 };
 
 /* the dupe database: FTN\DUPES.DAT (8-byte hash + 4-byte time per record) */
