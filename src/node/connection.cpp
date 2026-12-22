@@ -179,6 +179,9 @@ TelnetConnection::TelnetConnection(intptr_t s) : sock(s)
          inet_ntop(AF_INET6, &((struct sockaddr_in6 *)&a)->sin6_addr, host, sizeof host);
    }
    peerName = host;
+   /* an IPv4 caller on pbxd's dual-stack socket: ::ffff:1.2.3.4 -> 1.2.3.4 */
+   if(peerName.compare(0, 7, "::ffff:") == 0 && peerName.find('.') != std::string::npos)
+      peerName = peerName.substr(7);
 
    int one = 1;
    setsockopt((int)sock, IPPROTO_TCP, TCP_NODELAY, (const char *)&one, sizeof one);

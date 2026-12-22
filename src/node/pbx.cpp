@@ -189,6 +189,8 @@ main(int argc, char **argv)
                if(e > p && list.compare(p, e - p, peer) == 0) t->setRloginTrusted(true);
                p = e + 1;
             }
+            if(!t->rloginTrusted())
+               fprintf(stderr, "pbx: rlogin from %s - not in TrustedHosts\n", peer.c_str());
          }
       }
       conn.reset(t);
