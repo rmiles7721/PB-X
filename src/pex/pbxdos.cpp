@@ -633,26 +633,134 @@ static bool endProgram(int code, bool keepResident = false)
 /* screen (INT 10h) and output                                         */
 /* ------------------------------------------------------------------ */
 
+/* The text screen at B800 (80x25), kept like a real one: Doorway and
+   other "direct screen" door shells read it and send it to the caller.
+   BIOS output (INT 10h) is plain teletype; DOS console output also goes
+   through an ANSI.SYS-style interpreter. */
+static void syncCursor()
+{
+   if(curX < 0) curX = 0; if(curX > 79) curX = 79;
+   if(curY < 0) curY = 0; if(curY > 24) curY = 24;
+   ww(0x450, uint16_t((curY << 8) | curX));               /* BIOS cursor, page 0 */
+}
+
+static void scrollWin(int lines, int top, int left, int bottom, int right, uint8_t attr, bool up)
+{
+   if(top < 0) top = 0; if(left < 0) left = 0; if(bottom > 24) bottom = 24; if(right > 79) right = 79;
+   if(top > bottom || left > right) return;
+   int h = bottom - top + 1;
+   if(lines <= 0 || lines > h) lines = h;                   /* 0 = clear the window */
+   auto cell = [](int y, int x) { return linear(0xB800, uint16_t((y * 80 + x) * 2)); };
+   if(up)
+      for(int y = top; y <= bottom; y++)
+         for(int x = left; x <= right; x++)
+         {
+            int from = y + lines;
+            if(from <= bottom) { wb(cell(y, x), mem.b(cell(from, x))); wb(cell(y, x) + 1, mem.b(cell(from, x) + 1)); }
+            else { wb(cell(y, x), ' '); wb(cell(y, x) + 1, attr); }
+         }
+   else
+      for(int y = bottom; y >= top; y--)
+         for(int x = left; x <= right; x++)
+         {
+            int from = y - lines;
+            if(from >= top) { wb(cell(y, x), mem.b(cell(from, x))); wb(cell(y, x) + 1, mem.b(cell(from, x) + 1)); }
+            else { wb(cell(y, x), ' '); wb(cell(y, x) + 1, attr); }
+         }
+}
+
+static void lineFeed()
+{
+   if(curY < 24) curY++;
+   else scrollWin(1, 0, 0, 24, 79, 7, true);
+}
+
 static void screenChar(uint8_t c, bool toCaller)
 {
    if(toCaller && g_stdio) caller_out((const char *)&c, 1);
    switch(c)
    {
-      case 13: curX = 0; return;
-      case 10: if(++curY > 24) curY = 24; return;
-      case 8: if(curX) curX--; return;
+      case 13: curX = 0; syncCursor(); return;
+      case 10: lineFeed(); syncCursor(); return;
+      case 8: if(curX) curX--; syncCursor(); return;
       case 7: return;
+      case 9: curX = (curX + 8) & ~7; if(curX > 79) { curX = 0; lineFeed(); } syncCursor(); return;
    }
    uint32_t a = linear(0xB800, uint16_t((curY * 80 + curX) * 2));
    wb(a, c); wb(a + 1, uint8_t(scrAttr));
-   if(++curX >= 80) { curX = 0; if(++curY > 24) curY = 24; }
+   if(++curX >= 80) { curX = 0; lineFeed(); }
+   syncCursor();
+}
+
+/* ANSI.SYS for DOS console output */
+static int g_ansiState = 0;                   /* 0 text, 1 ESC, 2 ESC[ */
+static std::string g_ansiArgs;
+static int g_savedX = 0, g_savedY = 0;
+static const uint8_t ansiToPc[8] = { 0, 4, 2, 6, 1, 5, 3, 7 };
+
+static void ansiChar(uint8_t c)
+{
+   if(g_ansiState == 0)
+   {
+      if(c == 27) { g_ansiState = 1; return; }
+      screenChar(c, false);
+      return;
+   }
+   if(g_ansiState == 1)
+   {
+      if(c == '[') { g_ansiState = 2; g_ansiArgs.clear(); return; }
+      g_ansiState = 0; screenChar(27, false); screenChar(c, false); return;
+   }
+   if((c >= '0' && c <= '9') || c == ';' || c == '?' || c == '=') { if(g_ansiArgs.size() < 64) g_ansiArgs += char(c); return; }
+   g_ansiState = 0;
+   std::vector<int> n;
+   { std::string a = g_ansiArgs; size_t p = 0;
+     while(true) { size_t e = a.find(';', p); std::string t = a.substr(p, e == std::string::npos ? std::string::npos : e - p);
+                   while(!t.empty() && (t[0] == '?' || t[0] == '=')) t.erase(0, 1);
+                   n.push_back(t.empty() ? -1 : atoi(t.c_str())); if(e == std::string::npos) break; p = e + 1; } }
+   auto arg = [&](size_t i, int def) { return (i < n.size() && n[i] >= 0) ? n[i] : def; };
+   switch(c)
+   {
+      case 'H': case 'f': curY = arg(0, 1) - 1; curX = arg(1, 1) - 1; break;
+      case 'A': curY -= arg(0, 1); break;
+      case 'B': curY += arg(0, 1); break;
+      case 'C': curX += arg(0, 1); break;
+      case 'D': curX -= arg(0, 1); break;
+      case 's': g_savedX = curX; g_savedY = curY; break;
+      case 'u': curX = g_savedX; curY = g_savedY; break;
+      case 'J':
+         if(arg(0, 0) == 2) { scrollWin(0, 0, 0, 24, 79, uint8_t(scrAttr), true); curX = curY = 0; }
+         else if(arg(0, 0) == 0) { scrollWin(0, curY, curX, curY, 79, uint8_t(scrAttr), true); if(curY < 24) scrollWin(0, curY + 1, 0, 24, 79, uint8_t(scrAttr), true); }
+         else { scrollWin(0, curY, 0, curY, curX, uint8_t(scrAttr), true); if(curY > 0) scrollWin(0, 0, 0, curY - 1, 79, uint8_t(scrAttr), true); }
+         break;
+      case 'K':
+         if(arg(0, 0) == 0) scrollWin(0, curY, curX, curY, 79, uint8_t(scrAttr), true);
+         else if(arg(0, 0) == 1) scrollWin(0, curY, 0, curY, curX, uint8_t(scrAttr), true);
+         else scrollWin(0, curY, 0, curY, 79, uint8_t(scrAttr), true);
+         break;
+      case 'm':
+         if(n.empty()) n.push_back(0);
+         for(int v : n)
+         {
+            if(v <= 0) scrAttr = 7;
+            else if(v == 1) scrAttr |= 0x08;
+            else if(v == 5) scrAttr |= 0x80;
+            else if(v == 7) scrAttr = ((scrAttr & 0x07) << 4) | ((scrAttr & 0x70) >> 4) | (scrAttr & 0x88);
+            else if(v == 22) scrAttr &= ~0x08;
+            else if(v >= 30 && v <= 37) scrAttr = (scrAttr & 0xF8) | ansiToPc[v - 30];
+            else if(v >= 40 && v <= 47) scrAttr = (scrAttr & 0x8F) | (ansiToPc[v - 40] << 4);
+         }
+         break;
+      default: break;                                        /* 6n, h, l ...: nothing on the screen */
+   }
+   syncCursor();
 }
 
 static FILE *g_redir = nullptr;          /* batch line with >file or >>file */
 static void stdoutWrite(const uint8_t *p, size_t n)
 {
    if(g_redir) { fwrite(p, 1, n, g_redir); return; }
-   for(size_t i = 0; i < n; i++) screenChar(p[i], false);
+   for(size_t i = 0; i < n; i++) ansiChar(p[i]);
    if(g_stdio) caller_out((const char *)p, n);
 }
 
@@ -873,12 +981,14 @@ static bool int10()
 {
    switch(AH())
    {
-      case 0x00: curX = curY = 0; return true;
+      case 0x00: scrollWin(0, 0, 0, 24, 79, 7, true); curX = curY = 0; syncCursor(); return true;
       case 0x01: return true;
-      case 0x02: curY = cpu.r8(6); curX = cpu.r8(2); return true;
+      case 0x02: curY = cpu.r8(6); curX = cpu.r8(2); syncCursor(); return true;
       case 0x03: cpu.setr8(6, uint8_t(curY)); cpu.setr8(2, uint8_t(curX)); cpu.r[C::CX] = 0x0607; return true;
       case 0x05: return true;
-      case 0x06: case 0x07: return true;
+      case 0x06: case 0x07:                                    /* scroll a window up / down */
+         scrollWin(AL(), cpu.r8(5), cpu.r8(1), cpu.r8(6), cpu.r8(2), cpu.r8(7), AH() == 0x06);
+         return true;
       case 0x08: { uint32_t a = linear(0xB800, uint16_t((curY * 80 + curX) * 2)); AX() = uint16_t(mem.b(a) | (mem.b(a + 1) << 8)); return true; }
       case 0x09: case 0x0A:
       {
