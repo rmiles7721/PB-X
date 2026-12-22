@@ -1,0 +1,4 @@
+libx86emu (https://github.com/wfeldt/libx86emu, commit ce81129), used by pbxdos
+for 386 instructions.  Licence: LICENSE (permissive, GPL-compatible).
+PB-X changes: include/x86emu_int.h WITH_IOPL 0 and mem.c without <sys/io.h>
+- PB-X never does real port I/O; every port goes to pbxdos's handler.

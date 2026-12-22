@@ -27,6 +27,7 @@
  * port code (no FOSSIL) need DOSBox-X instead (C:\PB\BATS\PBXNF.BAT).
  */
 #include "cpu86.h"
+#include "x86emu.h"
 #include <stdio.h>
 #include <stdarg.h>
 #include <algorithm>
@@ -1576,6 +1577,153 @@ static int runBatch(const std::string& dosPath, std::vector<std::string> args, i
    return errorLevel;
 }
 
+/* ------------------------------------------------------------------ */
+/* 386 instructions: libx86emu (src/ext/libx86emu)                     */
+/*                                                                      */
+/* The 8086/286 core (cpu86) runs a program until it meets an          */
+/* instruction it doesn't have (a 386 one: 66h/67h prefixes, FS/GS,    */
+/* 0Fh opcodes ...).  Then the program goes on in libx86emu from that  */
+/* very instruction, with the same memory, and every program after it  */
+/* in this run uses libx86emu too.  The DOS/BIOS side is unchanged:    */
+/* interrupts are handed to the same code through `cpu` (its           */
+/* registers are copied over and back).                                */
+/* ------------------------------------------------------------------ */
+static x86emu_t *g_emu = nullptr;
+static bool g_use386 = false;
+static std::string g_emuError;
+static x86emu_memio_handler_t g_vmMemio = nullptr;
+
+static void toEmu()
+{
+   auto& x = g_emu->x86;
+   x.R_EAX = (x.R_EAX & 0xFFFF0000u) | cpu.r[C::AX];
+   x.R_ECX = (x.R_ECX & 0xFFFF0000u) | cpu.r[C::CX];
+   x.R_EDX = (x.R_EDX & 0xFFFF0000u) | cpu.r[C::DX];
+   x.R_EBX = (x.R_EBX & 0xFFFF0000u) | cpu.r[C::BX];
+   x.R_ESP = cpu.r[C::SP];                 /* real mode: 16-bit stack */
+   x.R_EBP = (x.R_EBP & 0xFFFF0000u) | cpu.r[C::BP];
+   x.R_ESI = (x.R_ESI & 0xFFFF0000u) | cpu.r[C::SI];
+   x.R_EDI = (x.R_EDI & 0xFFFF0000u) | cpu.r[C::DI];
+   x86emu_set_seg_register(g_emu, x.R_ES_SEL, cpu.s[C::ES]);
+   x86emu_set_seg_register(g_emu, x.R_CS_SEL, cpu.s[C::CS]);
+   x86emu_set_seg_register(g_emu, x.R_SS_SEL, cpu.s[C::SS]);
+   x86emu_set_seg_register(g_emu, x.R_DS_SEL, cpu.s[C::DS]);
+   x.R_EIP = cpu.ip;
+   x.R_EFLG = (x.R_EFLG & 0xFFFF0000u) | cpu.flags;
+}
+
+static void fromEmu()
+{
+   auto& x = g_emu->x86;
+   cpu.r[C::AX] = uint16_t(x.R_EAX); cpu.r[C::CX] = uint16_t(x.R_ECX);
+   cpu.r[C::DX] = uint16_t(x.R_EDX); cpu.r[C::BX] = uint16_t(x.R_EBX);
+   cpu.r[C::SP] = uint16_t(x.R_ESP); cpu.r[C::BP] = uint16_t(x.R_EBP);
+   cpu.r[C::SI] = uint16_t(x.R_ESI); cpu.r[C::DI] = uint16_t(x.R_EDI);
+   cpu.s[C::ES] = x.R_ES; cpu.s[C::CS] = x.R_CS; cpu.s[C::SS] = x.R_SS; cpu.s[C::DS] = x.R_DS;
+   cpu.ip = uint16_t(x.R_EIP);
+   cpu.flags = uint16_t(x.R_EFLG);
+}
+
+static void emuFail(const std::string& why)
+{
+   char where[32];
+   snprintf(where, sizeof where, " at %04X:%04X", g_emu->x86.saved_cs, unsigned(g_emu->x86.saved_eip));
+   g_emuError = why + where;
+   x86emu_stop(g_emu);
+}
+
+static int emuIntr(x86emu_t *e, u8 n, unsigned type)
+{
+   if((type & 0xFF) == INTR_TYPE_FAULT)
+   {
+      emuFail(n == 6 ? "invalid instruction" : "CPU fault " + std::to_string(n));
+      return 1;
+   }
+   if(type & INTR_MODE_RESTART) e->x86.R_EIP = e->x86.saved_eip;    /* divide error: at the DIV */
+   fromEmu();
+   bool ok = cpu.onInterrupt(cpu, n);
+   toEmu();
+   if(!ok || cpu.status == C::ERROR) { emuFail(cpu.error.empty() ? "unhandled interrupt" : cpu.error); return 1; }
+   if(g_exitRequested >= 0 || g_gone) x86emu_stop(e);
+   return 1;
+}
+
+static unsigned emuMemio(x86emu_t *e, u32 addr, u32 *val, unsigned type)
+{
+   unsigned kind = type & ~0xFFu, bits = type & 0xFF;
+   int n = bits == X86EMU_MEMIO_32 ? 4 : bits == X86EMU_MEMIO_16 ? 2 : 1;
+   if(kind == X86EMU_MEMIO_I)
+   {
+      uint32_t v = 0;
+      for(int i = 0; i < n; i++) v |= uint32_t(portIn(uint16_t(addr + i))) << (8 * i);
+      *val = v;
+      return 0;
+   }
+   if(kind == X86EMU_MEMIO_O)
+   {
+      for(int i = 0; i < n; i++) portOut(uint16_t(addr + i), uint8_t(*val >> (8 * i)));
+      return 0;
+   }
+   return g_vmMemio(e, addr, val, type);
+}
+
+/* x87 instructions: libx86emu skips them, which would give wrong
+   results, so the door goes to DOSBox-X instead */
+static int emuCodeCheck(x86emu_t *e)
+{
+   uint32_t a = e->x86.R_CS_BASE + e->x86.R_EIP;
+   for(int i = 0; i < 6; i++)
+   {
+      uint8_t op = mem.b(a + i);
+      if(op == 0x26 || op == 0x2E || op == 0x36 || op == 0x3E || op == 0x64 || op == 0x65
+         || op == 0x66 || op == 0x67 || op == 0xF0 || op == 0xF2 || op == 0xF3) continue;
+      if(op >= 0xD8 && op <= 0xDF) { g_emuError = "floating-point (x87) instruction"; return 1; }
+      return 0;
+   }
+   return 0;
+}
+
+static void emuStart()
+{
+   if(g_emu) return;
+   g_emu = x86emu_new(X86EMU_PERM_R | X86EMU_PERM_W | X86EMU_PERM_X, 0);
+   for(uint32_t a = 0; a < Memory::SIZE; a += X86EMU_PAGE_SIZE)
+      x86emu_set_page(g_emu, a, mem.at(a));                 /* the same memory as cpu86 */
+   x86emu_set_perm(g_emu, 0, Memory::SIZE - 1, X86EMU_PERM_R | X86EMU_PERM_W | X86EMU_PERM_X | X86EMU_PERM_VALID);
+   g_vmMemio = x86emu_set_memio_handler(g_emu, emuMemio);
+   x86emu_set_intr_handler(g_emu, emuIntr);
+   x86emu_set_code_handler(g_emu, emuCodeCheck);
+   g_use386 = true;
+}
+
+/* the 18.2 Hz timer (INT 8, then INT 1Ch) */
+static void timerTick(std::chrono::steady_clock::time_point& lastTick)
+{
+   const auto tick = std::chrono::microseconds(54925);
+   auto now = std::chrono::steady_clock::now();
+   if(now - lastTick >= tick && cpu.flag(C::IF))
+   {
+      lastTick += tick;
+      if(now - lastTick > tick * 10) lastTick = now;
+      if(isStub(8))
+      {
+         flagsOnStack = false;
+         handle(8);
+         if(!isStub(0x1C)) guestInt(0x1C);
+      }
+      else guestInt(8);
+   }
+}
+
+static void cpuFailed(const std::string& why)
+{
+   logf("CPU stopped: %s", why.c_str());
+   std::string m = "\r\n[pbxdos: " + why + " - this door needs DOSBox]\r\n";
+   caller_out(m.data(), m.size());
+   g_exitRequested = 255;
+   g_cpuFailed = true;
+}
+
 /* run one program to its end; returns its exit code */
 static int runProgram(const std::string& dos, const std::string& tail)
 {
@@ -1583,20 +1731,25 @@ static int runProgram(const std::string& dos, const std::string& tail)
    if(!loadProgram(dos, tail, err)) { say(err + "\r\n"); logf("%s", err.c_str()); errorLevel = 1; return 1; }
    g_exitRequested = -1;
    auto lastTick = std::chrono::steady_clock::now();
-   const auto tick = std::chrono::microseconds(54925);
    uint64_t n = 0;
-   while(g_exitRequested < 0)
+   while(g_exitRequested < 0 && !g_use386)
    {
       cpu.step();
       if(cpu.status != C::RUNNING)
       {
          if(cpu.status == C::ERROR)
          {
-            logf("CPU stopped: %s at %04X:%04X", cpu.error.c_str(), cpu.s[C::CS], cpu.ip);
-            std::string m = "\r\n[pbxdos: " + cpu.error + " - this door needs DOSBox]\r\n";
-            caller_out(m.data(), m.size());
-            g_exitRequested = 255;
-            g_cpuFailed = true;
+            /* a 386 instruction: go on in libx86emu from it */
+            if(cpu.error.compare(0, 18, "unsupported opcode") == 0 || cpu.error.compare(0, 22, "string port I/O instru") == 0)
+            {
+               logf("%s - going on with the 386 emulator", cpu.error.c_str());
+               cpu.ip = cpu.instrStart();
+               cpu.status = C::RUNNING;
+               cpu.error.clear();
+               emuStart();
+               break;
+            }
+            cpuFailed(cpu.error);
             break;
          }
          cpu.status = C::RUNNING;
@@ -1604,20 +1757,19 @@ static int runProgram(const std::string& dos, const std::string& tail)
       if((++n & 0x3FF) == 0)
       {
          if(g_gone) { logf("caller gone"); g_exitRequested = 254; break; }
-         auto now = std::chrono::steady_clock::now();
-         if(now - lastTick >= tick && cpu.flag(C::IF))
-         {
-            lastTick += tick;
-            if(now - lastTick > tick * 10) lastTick = now;
-            if(isStub(8))
-            {
-               flagsOnStack = false;
-               handle(8);
-               if(!isStub(0x1C)) guestInt(0x1C);
-            }
-            else guestInt(8);
-         }
+         timerTick(lastTick);
       }
+   }
+   while(g_exitRequested < 0 && g_use386)
+   {
+      toEmu();
+      g_emu->max_instr = g_emu->x86.R_TSC + 1024;
+      x86emu_run(g_emu, X86EMU_RUN_MAX_INSTR);
+      fromEmu();
+      if(!g_emuError.empty()) { cpuFailed(g_emuError); break; }
+      if(g_exitRequested >= 0) break;
+      if(g_gone) { logf("caller gone"); g_exitRequested = 254; break; }
+      timerTick(lastTick);
    }
    int code = g_exitRequested;
    /* drop whatever the program left running (TSRs keep their memory) */

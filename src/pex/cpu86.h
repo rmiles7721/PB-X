@@ -77,6 +77,9 @@ public:
    std::string error;              /* why it stopped with ERROR      */
    uint64_t    executed = 0;       /* instructions executed          */
 
+   /* Where the last instruction started (its first prefix byte) */
+   uint16_t instrStart() const { return startIP; }
+
    /* Execute one instruction. */
    void step();
 

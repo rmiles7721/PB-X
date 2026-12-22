@@ -37,6 +37,17 @@ C:\MYSTIC\TEMPn.
 An 8086/80286 CPU with DOS 5 services, EXEC, a batch-file interpreter, the
 BIOS timer, keyboard and text screen, and a FOSSIL driver (INT 14h) wired to
 the caller.  `-S` sends screen output (DOS / BIOS teletype) to the caller as
-well (stdio doors).  It stops with errorlevel 255 when a door needs what it
-doesn't have (386 instructions, x87, a DOS extender); PBXNF.BAT then uses
-DOSBox-X.  Tested: Acey Deucey (Sunrise Doors), Gotham Runner through FIX200.
+well (stdio doors).
+
+386 instructions: when a door uses one (32-bit registers, the 66h/67h
+prefixes, FS/GS, 0Fh opcodes) the door carries on from that instruction in
+libx86emu (src/ext/libx86emu, permissive licence), with the same memory and
+the same DOS/BIOS code, and stays there for the rest of the run.  Doors that
+never use one run on the 8086/286 core exactly as before.
+
+It stops with errorlevel 255 when a door needs what it still doesn't have
+(x87 floating point, a DOS extender / protected mode); PBXNF.BAT then uses
+DOSBox-X.  Batch files: `>file` and `>>file` redirection, %DATE% and %TIME%.
+Tested: Acey Deucey (Sunrise Doors), Gotham Runner through FIX200, 386 test
+programs (32-bit arithmetic, MOVZX, IMUL, SHLD, BSF, SETcc, FS, PUSHAD, a
+hooked INT 1Ch timer, divide error).

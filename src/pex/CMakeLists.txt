@@ -15,6 +15,7 @@ target_link_libraries(pexrun PRIVATE pex pb2)
 # pbxdos: runs 16-bit DOS doors (FOSSIL to the caller) on the same CPU core
 add_executable(pbxdos pbxdos.cpp cpu86.cpp pex_loader.cpp)
 target_include_directories(pbxdos PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(pbxdos PRIVATE x86emu)        # 386 instructions (src/ext/libx86emu)
 if(WIN32)
   target_link_libraries(pbxdos PRIVATE ws2_32)
 endif()
