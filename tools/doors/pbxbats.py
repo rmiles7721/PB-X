@@ -316,6 +316,8 @@ if not errorlevel 255 goto end
 ; DOSBox-X straight away instead of trying pbxdos first.  One name per line.
 ; TW2002: needs a real maths coprocessor (exits with a message under pbxdos).
 TW2002.BAT
+; BRONXNF: "Out of stack space" under pbxdos (22 Dec 2026).
+BRONXNF.BAT
 ; D.D.O. F/X (Locatha) doors: under pbxdos they rewrite their .KEY file wrongly
 ; and quit without a word (22 Dec 2026).
 BJACK2.BAT

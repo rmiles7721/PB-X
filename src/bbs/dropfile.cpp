@@ -147,7 +147,8 @@ void doorsys(const std::string& dir, const Caller& c)
    line(f, c.baud); line(f, 8); line(f, c.node); line(f, c.baud);
    line(f, "Y"); line(f, "Y"); line(f, "Y"); line(f, "Y");
    line(f, c.name); line(f, c.city); line(f, c.voice); line(f, c.data);
-   line(f, "");                                       /* 14: password */
+   line(f, "X");                                      /* 14: password - never the real one; some doors
+                                                         (Worldwide Programming) stop on an empty line */
    line(f, c.level); line(f, c.calls); line(f, mdy(c.lastOn));
    line(f, long(c.minutesLeft) * 60); line(f, c.minutesLeft);
    line(f, c.ansi ? "GR" : "NG");

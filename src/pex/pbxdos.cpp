@@ -1707,6 +1707,8 @@ static int runCommand(std::string line, std::vector<std::string>& args, int dept
    if(uc == "REM" || uc == "::" || uc == "CTTY" || uc == "BREAK" || uc == "VERIFY" || uc == "PROMPT" || uc == "TITLE"
       || uc == "MODE" || uc == "SHARE" || uc == "SMARTDRV" || uc == "LOADHIGH" || uc == "LH") return 0;
    if(uc.size() == 2 && uc[1] == ':' && isalpha((unsigned char)uc[0])) { curDrive = uc[0] - 'A'; return 0; }
+   if(uc.size() == 3 && uc[1] == ':' && uc[2] == '\\' && isalpha((unsigned char)uc[0]))   /* "C:\" alone: not a command - */
+   { logf("batch line \"%s\" skipped", cmd.c_str()); return 0; }                          /* skip it (BIGSTATE.BAT) */
    if(uc == "ECHO" || uc == "ECHO." )
    {
       std::string u = upper(rest);
