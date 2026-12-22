@@ -69,9 +69,12 @@ struct FtnConfig
    std::map<std::string, int> domainZone;   // domain -> its first zone (BSO: <Outbound>\<domain> holds it)
    std::vector<FtnLink> links;
    std::vector<FtnEcho> echoes;
+   std::vector<FtnEcho> fileEchoes;  // FILEECHO.BBS: #<file area> TAG <links>  (TIC, FTS-5006)
+   std::string fileEchoFile;
    std::vector<std::string> errors;  // problems found while loading (shown by "pbxtoss config")
 
-   bool load(const char *sysPath);   // false: FTN.INI missing (errors[] says why)
+   bool load(const char *sysPath);
+   void loadList(const std::string& path, std::vector<FtnEcho>& list, const std::string& what);   // false: FTN.INI missing (errors[] says why)
    bool saveAreas() const;           // rewrite AREAS.BBS (AreaFix)
 
    std::string domainFor(int zone) const;
@@ -81,6 +84,8 @@ struct FtnConfig
    const FtnEcho *echo(const std::string& tag) const;
    FtnEcho *echo(const std::string& tag);
    const FtnEcho *echoForArea(int area) const;
+   FtnEcho *fileEcho(const std::string& tag);
+   bool saveFileEchoes() const;
    const FtnLink *routeFor(const FtnAddr& dest) const;   // netmail: direct link, Route=, then same net/zone
    std::string fileBoxOf(const FtnLink& l) const;     // host path
    bool isOurs(const FtnAddr& a) const;

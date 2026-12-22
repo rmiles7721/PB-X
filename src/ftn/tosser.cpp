@@ -4,6 +4,7 @@
 #include "tosser.hpp"
 #include "ftnarc.hpp"
 #include "areafix.hpp"
+#include "tic.hpp"
 #include "proboard.hpp"
 #include "msgbase.hpp"
 #include "pbx_platform.h"
@@ -379,6 +380,12 @@ ftn_toss(FtnConfig& c, FtnOutbound& out, const std::function<void(const std::str
    t.dupes.load(c.workDir + SEP + "DUPES.DAT", c.dupeDays);
    t.dir(c.inbound, true);
    if(c.unsecure != c.inbound) t.dir(c.unsecure, false);
+   for(int pass = 0; pass < 2; pass++)
+   {
+      if(pass && c.unsecure == c.inbound) break;
+      TicStats ts = ftn_tic_toss(c, pass ? c.unsecure : c.inbound, !pass, log);
+      t.st.tics += ts.received; t.st.badTics += ts.bad;
+   }
    t.dupes.save();
    return t.st;
 }

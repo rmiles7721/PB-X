@@ -235,11 +235,54 @@ sysdir(const char *s)
    return r;
 }
 
+void
+FtnConfig::loadList(const std::string& path, std::vector<FtnEcho>& list, const std::string& what)
+{
+   /* AREAS.BBS:  first line "BBS name ! Sysop", then  [#area] TAG link link ...
+      (a line may start with a path instead of #n - other tossers' style -
+      then the area is looked up by tag).  ';' lines are comments. */
+   FILE *f = fopen(path.c_str(), "rt");
+   if(f)
+   {
+      char buf[4096];
+      bool first = true;
+      while(fgets(buf, sizeof buf, f))
+      {
+         std::string t = trim(buf);
+         if(first) { first = false; if(t.find('!') != std::string::npos) continue; }
+         if(t.empty() || t[0] == ';' || t[0] == '-') continue;
+         std::vector<std::string> w = words(t);
+         if(w.size() < 2) continue;
+         FtnEcho e;
+         size_t i = 0;
+         if(w[0][0] == '#') { e.area = atoi(w[0].c_str() + 1); i = 1; }
+         else if(w[0] == "P" || w[0] == "p" || w[0].find_first_of(":\\/") != std::string::npos) i = 1;
+         if(i >= w.size()) continue;
+         e.tag = upper(w[i++]);
+         FtnAddr prev;
+         bool havePrev = false;
+         for(; i < w.size(); i++)
+         {
+            FtnAddr a;
+            if(!a.parse(w[i], havePrev ? &prev : nullptr)) { errors.push_back(what + " " + e.tag + ": bad link " + w[i]); continue; }
+            if(w[i].find('@') == std::string::npos) a.domain = domainFor(a.zone);
+            e.links.push_back(a);
+            prev = a; havePrev = true;
+         }
+         bool dup = false;
+         for(const FtnEcho& x : list) if(x.tag == e.tag) dup = true;
+         if(dup) { errors.push_back(what + ": " + e.tag + " is listed twice"); continue; }
+         list.push_back(e);
+      }
+      fclose(f);
+   }
+}
+
 bool
 FtnConfig::load(const char *sp)
 {
    sysPath = sysdir(sp);
-   errors.clear(); links.clear(); echoes.clear(); akas.clear(); zoneDomain.clear(); domainZone.clear();
+   errors.clear(); links.clear(); echoes.clear(); fileEchoes.clear(); akas.clear(); zoneDomain.clear(); domainZone.clear();
 
    {
       char host[1024];
@@ -358,65 +401,64 @@ FtnConfig::load(const char *sp)
       links.push_back(l);
    }
 
-   /* AREAS.BBS:  first line "BBS name ! Sysop", then  [#area] TAG link link ...
-      (a line may start with a path instead of #n - other tossers' style -
-      then the area is looked up by tag).  ';' lines are comments. */
-   FILE *f = fopen(areasFile.c_str(), "rt");
-   if(f)
+   loadList(areasFile, echoes, "AREAS.BBS");
    {
-      char buf[4096];
-      bool first = true;
-      while(fgets(buf, sizeof buf, f))
+      std::string fe = ini.get(F, "FileEchoesFile");
+      if(fe.empty())
       {
-         std::string t = trim(buf);
-         if(first) { first = false; if(t.find('!') != std::string::npos) continue; }
-         if(t.empty() || t[0] == ';' || t[0] == '-') continue;
-         std::vector<std::string> w = words(t);
-         if(w.size() < 2) continue;
-         FtnEcho e;
-         size_t i = 0;
-         if(w[0][0] == '#') { e.area = atoi(w[0].c_str() + 1); i = 1; }
-         else if(w[0] == "P" || w[0] == "p" || w[0].find_first_of(":\\/") != std::string::npos) i = 1;
-         if(i >= w.size()) continue;
-         e.tag = upper(w[i++]);
-         FtnAddr prev;
-         bool havePrev = false;
-         for(; i < w.size(); i++)
-         {
-            FtnAddr a;
-            if(!a.parse(w[i], havePrev ? &prev : nullptr)) { errors.push_back("AREAS.BBS " + e.tag + ": bad link " + w[i]); continue; }
-            if(w[i].find('@') == std::string::npos) a.domain = domainFor(a.zone);
-            e.links.push_back(a);
-            prev = a; havePrev = true;
-         }
-         if(echo(e.tag)) { errors.push_back("AREAS.BBS: " + e.tag + " is listed twice"); continue; }
-         echoes.push_back(e);
+         fileEchoFile = areasFile;
+         size_t sl = fileEchoFile.find_last_of("/\\");
+         fileEchoFile = (sl == std::string::npos ? std::string() : fileEchoFile.substr(0, sl + 1)) + "FILEECHO.BBS";
       }
-      fclose(f);
+      else fileEchoFile = ftn_host(*this, fe);
    }
+   loadList(fileEchoFile, fileEchoes, "FILEECHO.BBS");
+   for(const FtnEcho& e : fileEchoes)
+      for(const FtnAddr& a : e.links)
+         if(!link(a)) errors.push_back("FILEECHO.BBS " + e.tag + ": " + a.str() + " has no [Link] section");
    for(const FtnEcho& e : echoes)
       for(const FtnAddr& a : e.links)
          if(!link(a)) errors.push_back("AREAS.BBS " + e.tag + ": " + a.str() + " has no [Link] section");
    return true;
 }
 
-bool
-FtnConfig::saveAreas() const
+static bool
+saveList(const std::string& path, const std::vector<FtnEcho>& list, const std::string& head, const char *what)
 {
-   std::string tmp = areasFile + ".new";
+   std::string tmp = path + ".new";
    FILE *f = fopen(tmp.c_str(), "wt");
    if(!f) return false;
-   fprintf(f, "%s ! %s\n", bbsName.c_str(), sysopName.c_str());
-   fprintf(f, "; PB-X echomail areas: #<message area> TAG <links>  (pbxtoss, AreaFix)\n");
-   for(const FtnEcho& e : echoes)
+   fprintf(f, "%s\n", head.c_str());
+   fprintf(f, "; PB-X %s: #<area> TAG <links>  (pbxtoss, AreaFix)\n", what);
+   for(const FtnEcho& e : list)
    {
       fprintf(f, "#%-4d %-30s", e.area, e.tag.c_str());
       for(const FtnAddr& a : e.links) fprintf(f, " %s", a.str().c_str());
       fprintf(f, "\n");
    }
    if(fclose(f) != 0) return false;
-   std::string bak = areasFile + ".bak";
+   std::string bak = path + ".bak";
    remove(bak.c_str());
-   rename(areasFile.c_str(), bak.c_str());
-   return rename(tmp.c_str(), areasFile.c_str()) == 0;
+   rename(path.c_str(), bak.c_str());
+   return rename(tmp.c_str(), path.c_str()) == 0;
+}
+
+bool
+FtnConfig::saveAreas() const
+{
+   return saveList(areasFile, echoes, bbsName + " ! " + sysopName, "echomail areas");
+}
+
+bool
+FtnConfig::saveFileEchoes() const
+{
+   return saveList(fileEchoFile, fileEchoes, bbsName + " ! " + sysopName, "file echoes");
+}
+
+FtnEcho *
+FtnConfig::fileEcho(const std::string& tag)
+{
+   std::string t = upper(tag);
+   for(FtnEcho& e : fileEchoes) if(e.tag == t) return &e;
+   return nullptr;
 }

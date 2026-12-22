@@ -7,6 +7,7 @@
  *   pbxtoss scan [-all]   new local echomail/netmail -> outbound (-all: every echo,
  *                         not only the ones in ECHOTOSS.LOG)
  *   pbxtoss all           toss, then scan
+ *   pbxtoss hatch <TAG> <file> [description] [-r <replaces>]   send a file into a file echo
  *
  * (toss, scan, areafix, tic: later steps - see docs/FTN.md)
  * Settings: DATA\FTN.INI, DATA\AREAS.BBS, AKA.PRO.  GPLv3, part of PB-X.
@@ -25,6 +26,7 @@
 #include "ftnout.hpp"
 #include "tosser.hpp"
 #include "scanner.hpp"
+#include "tic.hpp"
 #include "proboard.hpp"
 #include "session.hpp"
 #include <cstdarg>
@@ -100,8 +102,8 @@ cmdToss(FtnConfig& c, const std::string& sysDos, bool doToss, bool doScan, bool 
    if(doToss)
    {
       snprintf(b, sizeof b, "tossed: %d packet(s) (%d bad), %d bundle(s); %d echomail, %d netmail; "
-               "%d forwarded, %d routed, %d dupe(s), %d bad, %d AreaFix", s.packets, s.badPackets, s.bundles,
-               s.echomail, s.netmail, s.forwarded, s.routed, s.dupes, s.bad, s.areafix);
+               "%d forwarded, %d routed, %d dupe(s), %d bad, %d AreaFix; %d TIC file(s), %d bad", s.packets, s.badPackets, s.bundles,
+               s.echomail, s.netmail, s.forwarded, s.routed, s.dupes, s.bad, s.areafix, s.tics, s.badTics);
       say(b);
    }
    if(doScan)
@@ -111,7 +113,7 @@ cmdToss(FtnConfig& c, const std::string& sysDos, bool doToss, bool doScan, bool 
       say(b);
    }
    busy(c, false);
-   return s.badPackets || s.bad || sc.noRoute ? 1 : 0;
+   return s.badPackets || s.bad || s.badTics || sc.noRoute ? 1 : 0;
 }
 
 static int
@@ -216,7 +218,7 @@ main(int argc, char **argv)
       else if(a == "-h" || a == "-?" || a == "/?")
       {
          printf("pbxtoss %s - PB-X FidoNet tosser/scanner\n"
-                "usage: pbxtoss [-D<dir>] config | toss | scan [-all] | all | dump [-v] <pkt>...\n"
+                "usage: pbxtoss [-D<dir>] config | toss | scan [-all] | all | hatch <TAG> <file> [desc] [-r old] | dump [-v] <pkt>...\n"
                 "settings: DATA\\FTN.INI, AREAS.BBS, AKA.PRO; see docs/FTN.md\n", REVISION);
          return 0;
       }
@@ -270,6 +272,23 @@ main(int argc, char **argv)
    if(command == "toss") return cmdToss(cfg, sysDos, true, false, false);
    if(command == "scan") return cmdToss(cfg, sysDos, false, true, all);
    if(command == "all")  return cmdToss(cfg, sysDos, true, true, all);
+   if(command == "hatch" && args.size() >= 2)
+   {
+      std::string desc, rep;
+      for(size_t i = 2; i < args.size(); i++)
+      {
+         if(args[i] == "-r" && i + 1 < args.size()) { rep = args[++i]; continue; }
+         desc += (desc.empty() ? "" : " ") + args[i];
+      }
+      g_log = cfg.logFile;
+      for(const std::string& d : { cfg.workDir, cfg.outbound, cfg.temp }) ftn_mkdirs(d);
+      static QuietConsole console;
+      pbx_session_console = &console;
+      strcpy(syspath, sysDos.c_str());
+      readconfig();
+      pbx_session_start(sysDos.c_str());
+      return ftn_tic_hatch(cfg, args[0], args[1], desc, rep, say) ? 0 : 1;
+   }
    fprintf(stderr, "pbxtoss: unknown command %s\n", command.c_str());
    return 2;
 }

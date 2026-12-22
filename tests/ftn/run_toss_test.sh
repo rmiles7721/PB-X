@@ -18,6 +18,7 @@ Domain = fidonet 2
 [Link 2:250/2]
 Name = Uplink
 PacketPassword = PW
+TicPassword = TICPW
 Uplink = Yes
 [Link 2:250/3]
 Name = Downlink zip
@@ -117,4 +118,44 @@ grep -q "  ^AREPLY: 2:250/3 00000002" ../af.txt || fail "REPLY kludge"
 grep -q "refused" ../run5.txt || fail "wrong password refused"
 ls FTN/FILEBOX/fidonet_z2n250n4/*.pkt > /dev/null || fail "reply to 250/4 goes direct (its filebox)"
 "$SN" dump "$D/pb" 1 | grep -q "afpw" && fail "AreaFix password kept in the netmail area"
-echo "pbxtoss toss/scan/areafix test passed"
+# TIC file echoes (FTS-5006): area 1 = FILES\, echo TEST.FILES linked to 2, 3, 4
+rm -f FTN/OUT/fidonet/* FTN/FILEBOX/*/*
+mkdir -p FILES
+python3 - <<'PY'
+import struct
+r = b'Files'.ljust(80, b'\0') + b'\0'*80 + b'C:\\PB\\FILES\\'.ljust(80, b'\0') + struct.pack('<H', 0)
+open('FILECFG.PRO', 'wb').write(r.ljust(266, b'\0'))
+import zlib
+data = b'hello from a file echo\r\n'
+open('FTN/IN/HELLO.TXT', 'wb').write(data)
+crc = '%08X' % (zlib.crc32(data) & 0xffffffff)
+open('FTN/IN/a1b2c3d4.tic', 'w').write('Area TEST.FILES\nOrigin 2:250/9\nFrom 2:250/2\nFile HELLO.TXT\nDesc A greeting\nLDesc A greeting\nLDesc second line\nSize %d\nCrc %s\nPath 2:250/9 1 x\nSeenby 2:250/9\nSeenby 2:250/2\nPw ticpw\n' % (len(data), crc))
+open('FTN/IN/BAD.TXT', 'wb').write(b'damaged')
+open('FTN/IN/a1b2c3d5.tic', 'w').write('Area TEST.FILES\nFrom 2:250/2\nFile BAD.TXT\nCrc 12345678\nPw TICPW\n')
+PY
+printf 'B ! S\r\n#1 TEST.FILES 2:250/2 3 4\r\n' > FILEECHO.BBS
+"$TOSS" toss > ../run6.txt 2>&1 || true
+cat ../run6.txt
+grep -q "1 TIC file(s), 1 bad" ../run6.txt || fail "tic counts"
+cmp FILES/HELLO.TXT /dev/stdin <<X || fail "file in the area"
+hello from a file echo
+X
+grep -q '^HELLO.TXT  [0-9-]*  24 \[0\] A greeting' FILES/FILES.BBS || fail "file list"
+grep -q '| second line' FILES/FILES.BBS || fail "file list 2nd line"
+grep -aq "HELLO.TXT" FILESIDX.PB || fail "index"
+[ -f FTN/IN/a1b2c3d5.bad ] || fail "bad crc tic"
+grep -q "^.*FILES/HELLO.TXT$" FTN/OUT/fidonet/00fa0003.flo || fail "file attached for 3 (not deleted)"
+T=$(grep "\.tic$" FTN/OUT/fidonet/00fa0003.flo | sed 's/^\^//')
+cat "$T"
+grep -q "^From 2:250/1" "$T" && grep -q "^Seenby 2:250/3" "$T" && grep -q "^Path 2:250/1 " "$T" && grep -q "^Origin 2:250/9" "$T" || fail "forwarded TIC"
+grep -q "^Pw" "$T" && fail "Pw for a link without a TIC password"
+ls FTN/FILEBOX/fidonet_z2n250n4/HELLO.TXT FTN/FILEBOX/fidonet_z2n250n4/*.tic > /dev/null || fail "filebox tic"
+[ ! -e FTN/OUT/fidonet/00fa0002.flo ] || fail "sent back to the sender"
+# hatch
+echo "new release" > ../NEWFILE.ZIP
+rm -f FTN/OUT/fidonet/*
+"$TOSS" hatch TEST.FILES ../NEWFILE.ZIP "Our new file" > ../run7.txt 2>&1 || { cat ../run7.txt; fail "hatch"; }
+cat ../run7.txt
+[ -f FILES/NEWFILE.ZIP ] || fail "hatched file in the area"
+grep -c "NEWFILE.ZIP" FTN/OUT/fidonet/00fa0002.flo FTN/OUT/fidonet/00fa0003.flo | grep -q ":1" || fail "hatched to links"
+echo "pbxtoss toss/scan/areafix/tic test passed"
