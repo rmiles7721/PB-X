@@ -339,6 +339,9 @@ mkdir "{dosc}\\APPS" 2>nul
 for %%n in (0 1 2 3 4 5 6 7 8 9 10) do mkdir "{dosc}\\MYSTIC\\TEMP%%n" 2>nul
 if not exist "{dosc}\\BBS" mklink /D "{dosc}\\BBS" Q:\\
 if not exist "{dosc}\\MYSTIC\\DOORS" mklink /D "{dosc}\\MYSTIC\\DOORS" Q:\\doors
+rem C:\\BBS on this PC = the BBS PC's C:\\BBS (Q:\\), for PPE configs and other
+rem programs that hold C:\\BBS paths.  Reads and writes go to the live files.
+if not exist C:\\BBS mklink /D C:\\BBS Q:\\
 copy /y Q:\\doors\\doorway\\BNU.COM "{dosc}\\APPS\\" >nul
 copy /y Q:\\doors\\doorway\\BNU.SYS "{dosc}\\APPS\\" >nul
 dir "{dosc}"
