@@ -1,3 +1,5 @@
+#include <string>
+#include <vector>
 #define Use_MsgBase
 
 #include <stdlib.h>
@@ -618,7 +620,34 @@ JamMsgBase::appendMsg(Message& msg)
    f_jdx.seek(next_num * sizeof(JamIndex));
    f_jdx.write(&j_idx , sizeof(JamIndex));
 
-   char *subfields = new char[1024];   // PB-X: was byte* = new char[]
+   /* PB-X: read MSGTMP first.  Kludge lines (^A...CR) go into JAM
+      subfields (MSGID, REPLYID, PID, FLAGS, TZUTC, or FTSKLUDGE), as the
+      JAM spec wants, instead of into the message text. */
+   std::string text;
+   std::vector<std::string> kludges;
+   {
+      File f_txt;
+      if(f_txt.open("MSGTMP",fmode_read,512))
+      {
+         std::string kl;
+         bool inKludge = false;
+         for(;;)
+         {
+            int c = f_txt.readByte();
+            if(c < 0) break;
+            if(byte(c) == 0x8D || char(c) == '\n') continue;
+            if(c == 1 && (text.empty() || text.back() == '\r')) { inKludge = true; kl.clear(); continue; }
+            if(inKludge)
+            {
+               if(c == '\r') { if(!kl.empty()) kludges.push_back(kl); inKludge = false; }
+               else kl += char(c);
+               continue;
+            }
+            text += char(c);
+         }
+         if(inKludge && !kl.empty()) kludges.push_back(kl);
+      }
+   }
 
    CLEAR_OBJECT( j_hdr );
    CLEAR_OBJECT( j_ext_hdr );
@@ -634,32 +663,35 @@ JamMsgBase::appendMsg(Message& msg)
    Message2JamMsg(&j_hdr,&j_ext_hdr,&msg);
 
    strcpy(j_ext_hdr.pid,PID_STRING_JAM);
+   for(auto& k : kludges)
+      if(!strncmp(k.c_str(), "PID: ", 5)) { strncpy(j_ext_hdr.pid, k.c_str() + 5, 79); j_ext_hdr.pid[79] = 0; }
 
-   j_hdr.subFieldLen = ExtHeader2SubFields(subfields, j_ext_hdr);
+   size_t extra = 0;
+   for(auto& k : kludges) extra += sizeof(JamSubField) + k.size();
+   char *subfields = new char[1024 + extra];   // PB-X: was byte* = new char[1024]
 
-   File f_txt;
-
-   if(f_txt.open("MSGTMP",fmode_read,512))
+   dword total = ExtHeader2SubFields(subfields, j_ext_hdr);
+   for(auto& k : kludges)
    {
-      f_jdt.seek( j_hdr.offset );
-
-      int len;   // PB-X: was declared in for()
-      for(len = 0;;)
-      {
-         int c = f_txt.readByte();
-
-         if(c < 0)
-            break;
-
-         if(char(c) == '' || char(c) == '\n')
-            continue;
-
-         f_jdt << char(c);
-         len++;
-      }
-
-      j_hdr.txtLen = len;
+      word id = JAMID_FTSKLUDGE;
+      std::string data = k;
+      if(!strncmp(k.c_str(), "MSGID: ", 7))      { id = JAMID_MSGID;     data = k.substr(7); }
+      else if(!strncmp(k.c_str(), "REPLY: ", 7)) { id = JAMID_REPLYID;   data = k.substr(7); }
+      else if(!strncmp(k.c_str(), "PID: ", 5))   continue;                         /* in the PID field */
+      else if(!strncmp(k.c_str(), "FLAGS ", 6))  { id = JAMID_FLAGS;     data = k.substr(6); }
+      else if(!strncmp(k.c_str(), "TZUTC: ", 7)) { id = JAMID_TZUTCINFO; data = k.substr(7); }
+      JamSubField sf;
+      sf.loId = id; sf.hiId = 0; sf.datLen = dword(data.size());
+      memcpy(subfields + total, &sf, sizeof sf);
+      total += sizeof sf;
+      memcpy(subfields + total, data.data(), data.size());
+      total += dword(data.size());
    }
+   j_hdr.subFieldLen = total;
+
+   f_jdt.seek( j_hdr.offset );
+   if(!text.empty()) f_jdt.write((void *)text.data(), text.size());
+   j_hdr.txtLen = text.size();
 
    f_jhr.seek ( j_idx.offset );
    f_jhr.write( &j_hdr , sizeof(JamHeader));

@@ -32,6 +32,9 @@
 #include "pbx_settings.hpp"
 #include "pbx_access.hpp"
 #include <map>
+#ifndef _WIN32
+#include <sys/wait.h>
+#endif
 #include "pbx_platform.h"
 #include "pbx_addons.hpp"
 #include <mutex>
@@ -672,6 +675,149 @@ startServices(const PbxSettings& st)
    atexit(stopServices);
 }
 
+/* PB-X: scheduled programs.  ProBoard's own events (EVENTS.PRO, made in
+   pbxcfg's Events) of type "Command" run here at their time on their days,
+   since PB-X has no node sitting idle to run them; and PBX.INI
+   [Schedule] Every = <minutes> <command> runs a program every so many
+   minutes (e.g. pbxnews).  Each runs in the system folder with no window;
+   one that is still running isn't started again. */
+struct Scheduled
+{
+   std::string cmd;
+   int         every = 0;          /* minutes ([Schedule]); 0 = EVENTS.PRO */
+   time_t      last  = 0;
+#ifdef _WIN32
+   HANDLE      proc  = NULL;
+#else
+   pid_t       proc  = 0;
+#endif
+};
+static std::vector<Scheduled> g_sched;
+static std::map<std::string, Scheduled> g_eventRuns;   /* EVENTS.PRO, by command */
+
+static bool
+schedRunning(Scheduled& s)
+{
+#ifdef _WIN32
+   if(!s.proc) return false;
+   if(WaitForSingleObject(s.proc, 0) == WAIT_OBJECT_0) { CloseHandle(s.proc); s.proc = NULL; return false; }
+   return true;
+#else
+   if(s.proc <= 0) return false;
+   if(waitpid(s.proc, NULL, WNOHANG) != 0) { s.proc = 0; return false; }
+   return true;
+#endif
+}
+
+static void
+schedStart(Scheduled& s, const char *why)
+{
+   if(schedRunning(s)) { logLine("%s: %s still running - not started again", why, s.cmd.c_str()); return; }
+#ifdef _WIN32
+   std::string line = "cmd.exe /C " + s.cmd;
+   STARTUPINFOA si; PROCESS_INFORMATION pi;
+   memset(&si, 0, sizeof si); si.cb = sizeof si;
+   if(CreateProcessA(NULL, &line[0], NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL,
+                     sysDir.empty() ? NULL : sysDir.c_str(), &si, &pi))
+   {
+      CloseHandle(pi.hThread);
+      s.proc = pi.hProcess;
+      logLine("%s: started %s", why, s.cmd.c_str());
+   }
+   else logLine("%s: could not start %s", why, s.cmd.c_str());
+#else
+   pid_t p = fork();
+   if(p == 0)
+   {
+      if(!sysDir.empty() && chdir(sysDir.c_str())) _exit(127);
+      execl("/bin/sh", "sh", "-c", s.cmd.c_str(), (char *)NULL);
+      _exit(127);
+   }
+   if(p > 0) { s.proc = p; logLine("%s: started %s", why, s.cmd.c_str()); }
+   else logLine("%s: could not start %s", why, s.cmd.c_str());
+#endif
+}
+
+static void
+loadSchedule(const PbxSettings& st)
+{
+   for(std::string line : st.getAll("Schedule", "Every"))
+   {
+      size_t p = 0;
+      while(p < line.size() && isspace((unsigned char)line[p])) p++;
+      int mins = atoi(line.c_str() + p);
+      while(p < line.size() && !isspace((unsigned char)line[p])) p++;
+      while(p < line.size() && isspace((unsigned char)line[p])) p++;
+      if(mins < 1 || p >= line.size()) { logLine("PBX.INI [Schedule] Every = %s: needs <minutes> <command>", line.c_str()); continue; }
+      Scheduled s;
+      s.every = mins;
+      s.cmd = line.substr(p);
+      s.last = time(nullptr) - (time_t)mins * 60 + 60;          /* first run a minute after start */
+      g_sched.push_back(s);
+      logLine("schedule: every %d minutes: %s", mins, s.cmd.c_str());
+   }
+}
+
+#pragma pack(push, 1)
+struct PbEvent
+{
+   int16_t type;              /* 0 errorlevel, 1 command */
+   int16_t errorlevel;
+   char    command[80];
+   uint8_t start[3];          /* hour, minute, second */
+   int16_t duration;
+   uint8_t empty;
+   uint8_t days;              /* bit 0 = Monday ... bit 6 = Sunday */
+   uint8_t node;
+   uint8_t enabled;
+};
+#pragma pack(pop)
+static_assert(sizeof(PbEvent) == 93, "EVENTS.PRO record");
+
+static void
+checkSchedule()
+{
+   static time_t lastMinute = 0;
+   time_t now = time(nullptr);
+   for(auto& s : g_sched)
+      if(now - s.last >= (time_t)s.every * 60) { s.last = now; schedStart(s, "schedule"); }
+
+   if(now / 60 == lastMinute) return;
+   lastMinute = now / 60;
+
+   /* EVENTS.PRO (in DATA\ when there is one) */
+   std::string path = std::string(pbx_data_dir() ? pbx_data_dir() : sysDir.c_str());
+   if(!path.empty() && path.back() != '/' && path.back() != '\\')
+#ifdef _WIN32
+      path += '\\';
+#else
+      path += '/';
+#endif
+   FILE *f = fopen((path + "EVENTS.PRO").c_str(), "rb");
+   if(!f) f = fopen((sysDir + "EVENTS.PRO").c_str(), "rb");
+   if(!f) return;
+   struct tm lt = *localtime(&now);
+   int wd = (lt.tm_wday + 6) % 7;                               /* 0 = Monday */
+   PbEvent e;
+   static bool warned = false;
+   while(fread(&e, sizeof e, 1, f) == 1)
+   {
+      if(!e.enabled || !(e.days & (1 << wd)) || e.start[0] != lt.tm_hour || e.start[1] != lt.tm_min) continue;
+      if(e.type != 1)
+      {
+         if(!warned) logLine("event at %02d:%02d is an errorlevel event - PB-X runs only Command events", e.start[0], e.start[1]);
+         warned = true;
+         continue;
+      }
+      std::string cmd(e.command, strnlen(e.command, sizeof e.command));
+      if(cmd.empty()) continue;
+      Scheduled& s = g_eventRuns[cmd];
+      s.cmd = cmd;
+      schedStart(s, "event");
+   }
+   fclose(f);
+}
+
 /* PB-X: add-ons (PBX.INI [Addons], src/addon/pbx_addon.h).  Their log
    lines may come from their own threads, so they queue up here and the
    main loop writes them. */
@@ -851,6 +997,7 @@ main(int argc, char **argv)
 
    startServices(settings);
    startAddons(settings);
+   loadSchedule(settings);
 
    time_t lastDraw = 0;
    for(;;)
@@ -867,6 +1014,7 @@ main(int argc, char **argv)
       int ready = select(int(maxfd + 1), &rs, NULL, NULL, &tv);
       reap();
       flushAddonLog();
+      checkSchedule();
       if(ready > 0)
          for(auto& s : services)
          {

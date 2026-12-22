@@ -806,6 +806,7 @@ main(int argc,char *argv[])
       KEY_SF5 ,           // [F4] Validate Template Editor
       KEY_SF6 ,           // [F4] Validate Template Editor
       KEY_SF7 ,           // PB-X Settings
+      KEY_SF8 ,           // PB-X News (Usenet)
       KEY_SF9             // [F4] Validate Template Editor
    };
 
@@ -828,6 +829,7 @@ main(int argc,char *argv[])
       { KEY_SF5   ,  2, 4, " F5 - Language Editor"            },
       { KEY_SF6   ,  2, 4, " F6 - Validate Template Editor"   },
       { KEY_SF7   ,  2, 4, " F7 - PB-X Settings"              },
+      { KEY_SF8   ,  2, 4, " F8 - News (Usenet)"              },
       { KEY_SF9   ,  2, 4, " F9 - About ProCFG"               },
       { 0         ,  0, 0, NULL                                  }
    };
@@ -901,7 +903,7 @@ main(int argc,char *argv[])
    menu.ShadowColor( 0x10 );
 
    menu.open( 23,
-              4,                  // PB-X: was 5 (one more item)
+              3,                  // PB-X: was 5 (two more items)
               58,
               23,
               0x70,
@@ -1078,7 +1080,8 @@ main(int argc,char *argv[])
          case 15: select_language( TRUE                     ); break;
          case 16: editTemplate   ( syspath                  ); break;
          case 17: edit_pbx_settings(                        ); break;   // PB-X
-         case 18: showAbout      (                          ); break;
+         case 18: edit_news_settings(                       ); break;   // PB-X
+         case 19: showAbout      (                          ); break;
       }
 
       if(argc > 2)

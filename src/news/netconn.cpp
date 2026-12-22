@@ -1,0 +1,263 @@
+/*
+ * netconn.cpp - see netconn.hpp
+ */
+#include <cstring>
+#include <cstdio>
+#include <string>
+#include "netconn.hpp"
+
+#ifdef _WIN32
+#  include <winsock2.h>
+#  include <ws2tcpip.h>
+   typedef int socklen_t;
+#  define CLOSESOCK closesocket
+#else
+#  include <sys/socket.h>
+#  include <sys/time.h>
+#  include <netdb.h>
+#  include <unistd.h>
+#  include <netinet/in.h>
+#  define CLOSESOCK ::close
+#endif
+
+#include "mbedtls/ssl.h"
+#include "mbedtls/net_sockets.h"
+#include "mbedtls/entropy.h"
+#include "mbedtls/ctr_drbg.h"
+#include "mbedtls/error.h"
+#include "mbedtls/x509_crt.h"
+#include "psa/crypto.h"
+
+void
+netconn_startup()
+{
+#ifdef _WIN32
+   static bool done = false;
+   if(!done) { WSADATA w; WSAStartup(MAKEWORD(2, 2), &w); done = true; }
+#endif
+}
+
+struct NetConn::Tls
+{
+   mbedtls_ssl_context      ssl;
+   mbedtls_ssl_config       conf;
+   mbedtls_entropy_context  entropy;
+   mbedtls_ctr_drbg_context drbg;
+   mbedtls_x509_crt         ca;
+   Tls()
+   {
+      mbedtls_ssl_init(&ssl);
+      mbedtls_ssl_config_init(&conf);
+      mbedtls_entropy_init(&entropy);
+      mbedtls_ctr_drbg_init(&drbg);
+      mbedtls_x509_crt_init(&ca);
+   }
+   ~Tls()
+   {
+      mbedtls_ssl_free(&ssl);
+      mbedtls_ssl_config_free(&conf);
+      mbedtls_ctr_drbg_free(&drbg);
+      mbedtls_entropy_free(&entropy);
+      mbedtls_x509_crt_free(&ca);
+   }
+};
+
+NetConn::NetConn() : sock(-1), timeout(60), useTls(false), bufPos(0), tls(nullptr) {}
+NetConn::~NetConn() { close(); }
+
+static std::string
+tlsError(int r)
+{
+   char b[200];
+   mbedtls_strerror(r, b, sizeof b);
+   return std::string(b) + " (" + std::to_string(r) + ")";
+}
+
+int
+netconn_send_cb(void *ctx, const unsigned char *p, size_t n)
+{
+   NetConn *c = (NetConn *)ctx;
+   int r = c->rawSend((const char *)p, (int)n);
+   return r < 0 ? MBEDTLS_ERR_NET_SEND_FAILED : r;
+}
+
+int
+netconn_recv_cb(void *ctx, unsigned char *p, size_t n, unsigned int)
+{
+   NetConn *c = (NetConn *)ctx;
+   int r = c->rawRecv((char *)p, (int)n);
+   if(r == 0) return MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY;
+   if(r == -2) return MBEDTLS_ERR_SSL_TIMEOUT;
+   return r < 0 ? MBEDTLS_ERR_NET_RECV_FAILED : r;
+}
+
+/* -1 error, -2 timeout, 0 closed, else bytes */
+int
+NetConn::rawRecv(char *p, int n)
+{
+   fd_set rs;
+   FD_ZERO(&rs);
+   FD_SET((unsigned)sock, &rs);
+   struct timeval tv = { timeout, 0 };
+   int r = select(int(sock + 1), &rs, NULL, NULL, &tv);
+   if(r == 0) return -2;
+   if(r < 0) return -1;
+   r = recv((int)sock, p, n, 0);
+   return r < 0 ? -1 : r;
+}
+
+int
+NetConn::rawSend(const char *p, int n)
+{
+   int r = send((int)sock, p, n, 0);
+   return r < 0 ? -1 : r;
+}
+
+bool
+NetConn::open(const std::string& host, int port, bool wantTls, int timeoutSec,
+              bool verify, const std::string& caFile)
+{
+   close();
+   netconn_startup();
+   timeout = timeoutSec > 0 ? timeoutSec : 60;
+   err.clear();
+
+   struct addrinfo hints, *res = nullptr;
+   memset(&hints, 0, sizeof hints);
+   hints.ai_family = AF_UNSPEC;
+   hints.ai_socktype = SOCK_STREAM;
+   char ps[16];
+   snprintf(ps, sizeof ps, "%d", port);
+   if(getaddrinfo(host.c_str(), ps, &hints, &res) != 0 || !res)
+   {
+      err = "can't find " + host;
+      return false;
+   }
+   for(struct addrinfo *a = res; a; a = a->ai_next)
+   {
+      long long s = (long long)socket(a->ai_family, a->ai_socktype, a->ai_protocol);
+      if(s < 0) continue;
+      if(connect((int)s, a->ai_addr, (socklen_t)a->ai_addrlen) == 0) { sock = s; break; }
+      CLOSESOCK((int)s);
+   }
+   freeaddrinfo(res);
+   if(sock < 0) { err = "can't connect to " + host + " port " + ps; return false; }
+
+   useTls = wantTls;
+   if(!useTls) return true;
+
+   psa_crypto_init();
+   tls = new Tls;
+   const char *pers = "pbxnews";
+   int r;
+   if((r = mbedtls_ctr_drbg_seed(&tls->drbg, mbedtls_entropy_func, &tls->entropy,
+                                 (const unsigned char *)pers, strlen(pers))) != 0 ||
+      (r = mbedtls_ssl_config_defaults(&tls->conf, MBEDTLS_SSL_IS_CLIENT, MBEDTLS_SSL_TRANSPORT_STREAM,
+                                       MBEDTLS_SSL_PRESET_DEFAULT)) != 0)
+   {
+      err = "TLS setup: " + tlsError(r);
+      close();
+      return false;
+   }
+   mbedtls_ssl_conf_rng(&tls->conf, mbedtls_ctr_drbg_random, &tls->drbg);
+   if(verify && !caFile.empty() && mbedtls_x509_crt_parse_file(&tls->ca, caFile.c_str()) >= 0)
+   {
+      mbedtls_ssl_conf_ca_chain(&tls->conf, &tls->ca, NULL);
+      mbedtls_ssl_conf_authmode(&tls->conf, MBEDTLS_SSL_VERIFY_REQUIRED);
+   }
+   else
+      mbedtls_ssl_conf_authmode(&tls->conf, MBEDTLS_SSL_VERIFY_NONE);
+   if((r = mbedtls_ssl_setup(&tls->ssl, &tls->conf)) != 0 ||
+      (r = mbedtls_ssl_set_hostname(&tls->ssl, host.c_str())) != 0)
+   {
+      err = "TLS setup: " + tlsError(r);
+      close();
+      return false;
+   }
+   mbedtls_ssl_set_bio(&tls->ssl, this, netconn_send_cb, NULL, netconn_recv_cb);
+   while((r = mbedtls_ssl_handshake(&tls->ssl)) != 0)
+   {
+      if(r == MBEDTLS_ERR_SSL_WANT_READ || r == MBEDTLS_ERR_SSL_WANT_WRITE) continue;
+      err = "TLS handshake with " + host + ": " + tlsError(r);
+      close();
+      return false;
+   }
+   return true;
+}
+
+void
+NetConn::close()
+{
+   if(tls)
+   {
+      if(sock >= 0) mbedtls_ssl_close_notify(&tls->ssl);
+      delete tls;
+      tls = nullptr;
+   }
+   if(sock >= 0) { CLOSESOCK((int)sock); sock = -1; }
+   buf.clear();
+   bufPos = 0;
+}
+
+int
+NetConn::recvSome(char *p, int n)
+{
+   if(!tls) return rawRecv(p, n);
+   for(;;)
+   {
+      int r = mbedtls_ssl_read(&tls->ssl, (unsigned char *)p, (size_t)n);
+      if(r > 0) return r;
+      if(r == MBEDTLS_ERR_SSL_WANT_READ || r == MBEDTLS_ERR_SSL_WANT_WRITE) continue;
+#ifdef MBEDTLS_ERR_SSL_RECEIVED_NEW_SESSION_TICKET
+      if(r == MBEDTLS_ERR_SSL_RECEIVED_NEW_SESSION_TICKET) continue;
+#endif
+      if(r == 0 || r == MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY) return 0;
+      if(r == MBEDTLS_ERR_SSL_TIMEOUT) return -2;
+      err = "TLS read: " + tlsError(r);
+      return -1;
+   }
+}
+
+bool
+NetConn::writeAll(const std::string& s)
+{
+   if(sock < 0) return false;
+   size_t done = 0;
+   while(done < s.size())
+   {
+      int r;
+      if(tls)
+      {
+         r = mbedtls_ssl_write(&tls->ssl, (const unsigned char *)s.data() + done, s.size() - done);
+         if(r == MBEDTLS_ERR_SSL_WANT_READ || r == MBEDTLS_ERR_SSL_WANT_WRITE) continue;
+      }
+      else
+         r = rawSend(s.data() + done, int(s.size() - done));
+      if(r <= 0) { err = "connection lost while sending"; return false; }
+      done += (size_t)r;
+   }
+   return true;
+}
+
+bool
+NetConn::readLine(std::string& line)
+{
+   line.clear();
+   for(;;)
+   {
+      size_t nl = buf.find('\n', bufPos);
+      if(nl != std::string::npos)
+      {
+         line = buf.substr(bufPos, nl - bufPos);
+         bufPos = nl + 1;
+         if(!line.empty() && line.back() == '\r') line.pop_back();
+         if(bufPos > 65536) { buf.erase(0, bufPos); bufPos = 0; }
+         return true;
+      }
+      char tmp[16384];
+      int r = recvSome(tmp, sizeof tmp);
+      if(r == -2) { err = "timed out waiting for the server"; return false; }
+      if(r <= 0) { if(err.empty()) err = "connection closed by the server"; return false; }
+      buf.append(tmp, r);
+   }
+}

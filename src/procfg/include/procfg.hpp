@@ -231,6 +231,7 @@ void KeyItem( Window &w,
               char   *pDesc );
 
 void edit_pbx_settings();   // PB-X: PBX.INI (editpbx.cpp)
+void edit_news_settings();  // PB-X: PBX.INI [News] for pbxnews (editpbx.cpp)
 
 /*---------------------------] END OF THE CODE [---------------------------*/
 

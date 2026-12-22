@@ -83,3 +83,12 @@ if(NOT WIN32)
            COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/addon/run_tgrelay_test.sh
                    $<TARGET_FILE:smoke_addon> $<TARGET_FILE:tgrelay> ${PBX_TEST_DIR}/tgrelay)
 endif()
+
+# pbxnews (Usenet gateway) against a mock NNTP server
+add_executable(smoke_news smoke_news.cpp)
+target_link_libraries(smoke_news PRIVATE pbbs)
+if(NOT WIN32)
+  add_test(NAME smoke_pbxnews
+           COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/news/run_news_test.sh
+                   $<TARGET_FILE:pbxnews> $<TARGET_FILE:smoke_news> ${PBX_TEST_DIR}/news)
+endif()

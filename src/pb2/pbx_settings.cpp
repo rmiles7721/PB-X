@@ -70,6 +70,44 @@ PbxSettings::set(const char *section, const char *key, const std::string& value)
    lines.push_back(l);
 }
 
+void
+PbxSettings::setAll(const char *section, const char *key, const std::vector<std::string>& values)
+{
+   int pos = -1;
+   for(size_t i = 0; i < lines.size(); )
+   {
+      if(!lines[i].key.empty() && same(lines[i].section, section) && same(lines[i].key, key))
+      {
+         if(pos < 0) pos = int(i);
+         lines.erase(lines.begin() + i);
+         continue;
+      }
+      i++;
+   }
+   if(pos < 0)
+   {
+      for(const std::string& v : values) { set(section, key, v); pos = -2; break; }
+      if(pos == -2)
+      {
+         /* set() added the first one; put the rest right after it */
+         for(size_t i = 0; i < lines.size(); i++)
+            if(!lines[i].key.empty() && same(lines[i].section, section) && same(lines[i].key, key)) { pos = int(i) + 1; break; }
+         for(size_t k = 1; k < values.size(); k++)
+         {
+            Line l; l.section = section; l.key = key; l.value = values[k];
+            l.raw = std::string(key) + " = " + values[k];
+            lines.insert(lines.begin() + pos++, l);
+         }
+      }
+      return;
+   }
+   for(const std::string& v : values)
+   {
+      Line l; l.section = section; l.key = key; l.value = v; l.raw = std::string(key) + " = " + v;
+      lines.insert(lines.begin() + pos++, l);
+   }
+}
+
 bool
 PbxSettings::load(const char *sysPath)
 {

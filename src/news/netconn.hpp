@@ -1,0 +1,47 @@
+/*
+ * netconn.hpp - a TCP client connection (IPv4 or IPv6), optionally TLS
+ * (Mbed TLS), with line reading - for pbxnews (NNTP).
+ */
+#pragma once
+#include <string>
+
+class NetConn
+{
+public:
+   NetConn();
+   ~NetConn();
+
+   /* connect to host:port (any address family); tls: negotiate TLS
+      right away (NNTPS, port 563).  verify: check the server's
+      certificate against caFile (PEM; empty = don't check, as
+      Synchronet's NewsLink).  false + error() if it fails. */
+   bool open(const std::string& host, int port, bool tls, int timeoutSec,
+             bool verify = false, const std::string& caFile = "");
+   void close();
+   bool isOpen() const { return sock >= 0; }
+
+   bool writeAll(const std::string& s);
+   bool writeLine(const std::string& s) { return writeAll(s + "\r\n"); }
+   /* one line without its CR LF; false on timeout / closed */
+   bool readLine(std::string& line);
+
+   const std::string& error() const { return err; }
+
+private:
+   long long   sock;
+   int         timeout;
+   bool        useTls;
+   std::string err;
+   std::string buf;
+   size_t      bufPos;
+   struct Tls;
+   Tls        *tls;
+
+   int  rawRecv(char *p, int n);
+   int  rawSend(const char *p, int n);
+   int  recvSome(char *p, int n);
+   friend int netconn_send_cb(void *, const unsigned char *, size_t);
+   friend int netconn_recv_cb(void *, unsigned char *, size_t, unsigned int);
+};
+
+void netconn_startup();     /* WSAStartup on Windows */
