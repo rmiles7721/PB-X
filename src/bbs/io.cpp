@@ -23,8 +23,11 @@ static void pipe_color(byte attr)
 
 // PB-X: Mystic information codes in display files.  Returns false for a
 //       code PB-X doesn't know, so the text is shown unchanged.
-static bool pipe_info(int a, int b, String &v)
+static bool pipe_info(int a, int b, String &v, bool actions = true)
 {
+   if(!actions && (a=='C'&&b=='L' || a=='P'&&b=='A' || a=='P'&&b=='N' || a=='D'&&b=='E' || a=='B'&&b=='E'))
+      return false;
+
    Date dd(TODAY);
    Time tt(NOW);
 
@@ -446,6 +449,28 @@ fossilio::send(char *str,char *hotkeys_in)
          wait("P\r");
 
       c = *str;
+
+      // PB-X: pipe colours and information codes in prompts and other
+      //       text (no clear/pause/delay codes here: see sendfile)
+      if(c=='|' && str[1] && str[2])
+      {
+         int a = str[1], b = str[2];
+         if(a>='0' && a<='9' && b>='0' && b<='9' && (a-'0')*10+(b-'0') < 24)
+         {
+            int n = (a-'0')*10 + (b-'0');
+            byte cur = SCREEN.attrib();
+            pipe_color(n < 16 ? byte((cur & 0x70) | n) : byte((cur & 0x0F) | ((n-16) << 4)));
+            str += 2;
+            continue;
+         }
+         String v;
+         if(a>='A' && a<='Z' && b>='A' && b<='Z' && pipe_info(a, b, v, false))
+         {
+            str += 2;
+            for(const char *p = v; *p; p++) (*this) << *p;
+            continue;
+         }
+      }
 
       if(c=='\t')
       {

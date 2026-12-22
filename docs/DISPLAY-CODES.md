@@ -47,3 +47,10 @@ For a screen `NAME`, a caller narrower than 80 columns gets `NAME.C40.ANS`
 and a caller 132 columns or wider gets `NAME.C132.ANS` when that file
 exists (Mystic names them the same way); otherwise `NAME.ANS`.  Size
 variants follow the language fallback chain too.
+
+## In prompts and other text
+
+Colour codes and the information codes also work in language prompts,
+menu prompts and any other text PB-X shows (message text included, as in
+Mystic).  The action codes (`|CL`, `|PA`, `|PN`, `|DE`, `|BE`) and `|DI`
+only work in display files.
