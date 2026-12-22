@@ -10,7 +10,7 @@ rm -rf "$D"; mkdir -p "$D/relay"
 "$SN" adduser "$D/pb" "Captain Obvious" pw2 30
 "$SN" adduser "$D/pb" "Low Level" pw3 5
 SP=$((22000 + $$ % 3000)); PP=$((SP + 1)); RP=$((SP + 2)); SUB=$((SP + 4)); SMTPS=$((SP + 5)); POP3S=$((SP + 6))
-IMAPP=$((SP + 7)); IMAPS=$((SP + 8)); SPAMD=$((SP + 9)); CLAMD=$((SP + 10)); RSPAMD=$((SP + 11))
+IMAPP=$((SP + 7)); IMAPS=$((SP + 8)); SPAMD=$((SP + 9)); CLAMD=$((SP + 10)); RSPAMD=$((SP + 11)); JMAPS=$((SP + 12)); JMAPP=$((SP + 13))
 export MAIL_CA="$D/cert.pem" MAIL_PORTS="$SUB $SMTPS $POP3S" MAIL_IMAP="$IMAPP $IMAPS"
 cd "$D"
 openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 2 -subj "/CN=test.bbs" > /dev/null 2>&1
@@ -26,6 +26,8 @@ SmtpsPort = $SMTPS
 Pop3sPort = $POP3S
 ImapServerPort = $IMAPP
 ImapsPort = $IMAPS
+JmapsPort = $JMAPS
+JmapPort = $JMAPP
 Listen = 127.0.0.1
 CertFile = $D/cert.pem
 KeyFile = $D/key.pem
@@ -145,6 +147,13 @@ assert 'My answer from home.' in t and 'original text' not in t, t
 assert m['In-Reply-To'] == '<fwd2@example.com>', m['In-Reply-To']
 PY
 $C imap $SP $PP || fail imap
+python3 "$HERE/jmap_client.py" $JMAPS $JMAPP || fail jmap
+sleep 2
+JR=$(grep -l "Subject: Sent by JMAP" relay/*.eml | head -1)
+[ -n "$JR" ] || fail "JMAP mail relayed"
+grep -q "X-Env-To: <jfriend@example.com>" $JR || fail "JMAP envelope"
+grep -q "^Bcc:" $JR && fail "JMAP Bcc sent"
+grep -q 'filename="note.txt"' $JR || fail "JMAP attachment"
 # Rspamd (for the catch-all fetch): reject -> BBS-Rejected, spam -> tagged
 sed -i "s/^SpamFilter = SpamAssassin/SpamFilter = Rspamd/; s/^SpamHost = .*/SpamHost = 127.0.0.1:$RSPAMD/" pb/PBX.INI
 python3 - imap/INBOX <<'PY'

@@ -1,3 +1,3 @@
 # pbxmail - PB-X mail server (SMTP, POP3, relay, IMAP fetch)
-add_executable(pbxmail pbxmail.cpp mailcore.cpp servers.cpp imap.cpp forward.cpp imapd.cpp filter.cpp)
+add_executable(pbxmail pbxmail.cpp mailcore.cpp servers.cpp imap.cpp forward.cpp imapd.cpp filter.cpp jmap.cpp)
 target_link_libraries(pbxmail PRIVATE pbbs pbxnet)

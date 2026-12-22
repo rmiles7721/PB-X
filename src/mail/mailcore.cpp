@@ -55,6 +55,9 @@ MailCfg::load(const PbxSettings& st, const std::string& dataDir, std::string& er
    pop3sPort = atoi(st.get(E, "Pop3sPort", "0").c_str());
    imapPortS = atoi(st.get(E, "ImapServerPort", "0").c_str());
    imapsPort = atoi(st.get(E, "ImapsPort", "0").c_str());
+   jmapPort = atoi(st.get(E, "JmapPort", "0").c_str());
+   jmapsPort = atoi(st.get(E, "JmapsPort", "0").c_str());
+   jmapUrl = trim(st.get(E, "JmapUrl"));
    authNeedsTls = yes(st.get(E, "LoginNeedsTLS"), true);
    listen = st.get(E, "Listen");
    certFile = st.get(E, "CertFile");

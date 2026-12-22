@@ -65,6 +65,7 @@ b64e(const std::string& s)
 
 bool mail_tls_ready();
 void imap_session(long long sock, std::string peer, bool tls);
+void jmap_session(long long sock, std::string peer, bool tls);
 
 static bool
 tlsReady()
@@ -416,14 +417,15 @@ bool
 mail_serve(const std::function<void()>& tick)
 {
    netconn_startup();
-   enum { K_SMTP, K_SUB, K_SMTPS, K_POP3, K_POP3S, K_IMAP, K_IMAPS };
+   enum { K_SMTP, K_SUB, K_SMTPS, K_POP3, K_POP3S, K_IMAP, K_IMAPS, K_JMAP, K_JMAPS };
    struct L { long long s; int kind; };
    std::vector<L> ls;
    struct P { int port; int kind; const char *what; bool needTls; };
    P ports[] = { { g_mail.smtpPort, K_SMTP, "SMTP", false }, { g_mail.submissionPort, K_SUB, "SMTP submission", false },
                  { g_mail.smtpsPort, K_SMTPS, "SMTPS (TLS)", true }, { g_mail.pop3Port, K_POP3, "POP3", false },
                  { g_mail.pop3sPort, K_POP3S, "POP3S (TLS)", true }, { g_mail.imapPortS, K_IMAP, "IMAP", false },
-                 { g_mail.imapsPort, K_IMAPS, "IMAPS (TLS)", true } };
+                 { g_mail.imapsPort, K_IMAPS, "IMAPS (TLS)", true }, { g_mail.jmapPort, K_JMAP, "JMAP (HTTP)", false },
+                 { g_mail.jmapsPort, K_JMAPS, "JMAP (HTTPS)", true } };
    int wanted = 0;
    for(P& p : ports)
    {
@@ -433,7 +435,7 @@ mail_serve(const std::function<void()>& tick)
       std::vector<long long> got = listenOn(p.port);
       if(got.empty()) { mail_log("!can't listen on port %d (%s)", p.port, p.what); continue; }
       for(long long s : got) ls.push_back({ s, p.kind });
-      mail_log("%s on port %d%s", p.what, p.port, p.needTls ? "" : tlsReady() ? (p.kind == K_POP3 ? " (STLS)" : " (STARTTLS)") : "");
+      mail_log("%s on port %d%s", p.what, p.port, p.needTls ? "" : tlsReady() ? (p.kind == K_POP3 ? " (STLS)" : p.kind == K_JMAP ? "" : " (STARTTLS)") : "");
    }
    if(ls.empty() && wanted) { mail_log("!can't listen on the mail ports"); return false; }
    while(!g_mailStop)
@@ -463,12 +465,20 @@ mail_serve(const std::function<void()>& tick)
                case K_POP3S: std::thread(pop3Session, c, peer, true).detach(); break;
                case K_IMAP:  std::thread(imap_session, c, peer, false).detach(); break;
                case K_IMAPS: std::thread(imap_session, c, peer, true).detach(); break;
+               case K_JMAP:  std::thread(jmap_session, c, peer, false).detach(); break;
+               case K_JMAPS: std::thread(jmap_session, c, peer, true).detach(); break;
             }
          }
       tick();
    }
    for(auto& x : ls) CLOSESOCK((int)x.s);
    return true;
+}
+
+std::string
+mail_unb64(const std::string& s)
+{
+   return unb64(s);
 }
 
 bool

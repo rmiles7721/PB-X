@@ -38,6 +38,9 @@ Pop3Port        = 110          ; STLS
 Pop3sPort       = 995          ; TLS from the start
 ImapServerPort  = 143          ; STARTTLS
 ImapsPort       = 993          ; TLS from the start
+JmapsPort       = 443          ; JMAP over HTTPS
+JmapPort        = 0            ; JMAP over plain HTTP, only behind a TLS proxy or tunnel
+JmapUrl         =              ; the address mail programs use, e.g. https://mail.shadowscope.com (empty: from the request)
 Listen          =              ; one address to listen on (empty = all, IPv4 and IPv6)
 CertFile        = C:\PB\MAIL\cert.pem   ; PEM certificate (with its chain) for TLS
 KeyFile         = C:\PB\MAIL\key.pem    ; its private key
@@ -118,6 +121,24 @@ VirusHost       = 127.0.0.1:3310
   - Folders can't be created. A copy saved to Sent is accepted and dropped, because the BBS already has it.
 - **Logging in.** The user name can be the BBS name, the alias, the address, or the part of the address before the @. The password is the BBS password. With `LoginNeedsTLS = Yes`, logins only work on encrypted connections (STARTTLS/STLS, or ports 465, 993 and 995).
 
+## JMAP (RFC 8620 / RFC 8621)
+
+JMAP is the newer JSON-over-HTTPS way to read and send mail.
+
+- **Addresses.** Clients find it at `https://<host>/.well-known/jmap`. The API is `/jmap/api/`, plus `/jmap/upload/`, `/jmap/download/` and push (`/jmap/eventsource/`).
+- **Logging in.** HTTP Basic with the BBS name, alias or address and the BBS password. `LoginNeedsTLS` applies, so on `JmapPort` (plain HTTP) logins are refused unless it's `No`.
+- **Mailboxes.**
+  - Inbox, Sent and Trash work as they do in IMAP.
+  - **Drafts** are kept in `DATA\MAIL\JMAP\<user>\`.
+  - Keywords `$seen`, `$answered` and `$flagged` are shared with IMAP and the BBS.
+- **Sending** (EmailSubmission).
+  - Mail to BBS users is delivered here; other mail is queued for the relay.
+  - The Bcc line is taken out.
+  - You can only send as your own address (`forbiddenFrom`).
+- **Methods.**
+  - Supported: Core/echo; Mailbox/get, /query, /changes; Email/get, /query, /set, /import, /changes; Thread/get, /changes; SearchSnippet/get; Identity/get, /changes; EmailSubmission/get, /query, /set, /changes. Result references (`#ids`) work.
+  - A `/changes` call from an older state answers `cannotCalculateChanges`, and the client fetches again.
+
 ## Forwarding to callers' own email
 
 `DATA\MAIL\FORWARD.TXT`, one line per user:
@@ -147,11 +168,10 @@ Captain Obvious = captain@gmail.com
 
 ## Not yet
 
-- **JMAP:** next on the list.
 - **Sending straight to other servers on port 25, with MTA-STS and DANE:** on the list for before release. Until then everything goes through the relay, and the web host does these checks.
 
 ## Standards
 
-RFC 5321 (SMTP), 5322 (message format), 2045-2047 (MIME), 3207 (STARTTLS), 4954 (SMTP AUTH), 6409 (submission), 8314 (implicit TLS), 1939 (POP3), 2595 (STLS), 9051/3501 (IMAP4rev1), 2177 (IDLE), 7888 (LITERAL+), 2971 (ID), 2342 (NAMESPACE), 3691 (UNSELECT), 6851 (MOVE).
+RFC 8620 and 8621 (JMAP), RFC 5321 (SMTP), 5322 (message format), 2045-2047 (MIME), 3207 (STARTTLS), 4954 (SMTP AUTH), 6409 (submission), 8314 (implicit TLS), 1939 (POP3), 2595 (STLS), 9051/3501 (IMAP4rev1), 2177 (IDLE), 7888 (LITERAL+), 2971 (ID), 2342 (NAMESPACE), 3691 (UNSELECT), 6851 (MOVE).
 
 Tests: ctest `smoke_pbxmail` (tests/mail: mock relay, IMAP mailbox and filters).
