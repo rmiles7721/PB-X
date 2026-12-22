@@ -164,6 +164,12 @@ int login()
                          rlogin_pw_ok = pw[ 0 ]  &&  ( user.passWord[ 0 ]
                                           ?  ! stricmp( user.passWord, pw )
                                           :  RaCrc( (char *) pw ) == user.passWordCRC );
+                         if ( ! rlogin_pw_ok  &&  pbx_session_console->rloginTrusted() )
+                         {
+                              rlogin_pw_ok = true;
+                              LOG( "rlogin user %s (trusted host %s)", user.name, pbx_session_console->peerAddress().c_str() );
+                         }
+                         else
                          LOG( "rlogin user %s%s", user.name, rlogin_pw_ok ? " (password given)" : "" );
                     }
                }

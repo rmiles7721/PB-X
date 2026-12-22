@@ -25,6 +25,7 @@ struct PbxSettings
    int         charset       = 2;         // 0 CP437, 1 UTF-8, 2 Auto (find out)
    bool        rloginEnabled = false;
    int         rloginPort    = 513;
+   std::string rloginTrusted;             // TrustedHosts: addresses that log in without a password
    int         firstNode     = 1;
    int         numNodes      = 4;
 

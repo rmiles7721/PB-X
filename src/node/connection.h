@@ -64,6 +64,8 @@ public:
    std::string peerAddress()  override { return peerName; }
    std::string rloginClientUser() override { return rClient; }
    std::string rloginServerUser() override { return rUser; }
+   bool        rloginTrusted() override    { return rTrusted; }
+   void        setRloginTrusted(bool t)    { rTrusted = t; }
    int         termCols()     override { return cols; }
    int         termRows()     override { return rows; }
    int  width()  const { return cols; }
@@ -95,6 +97,7 @@ private:
    bool        utf8 = false;
    bool        rlogin = false;
    std::string rUser, rTerm, rClient;
+   bool rTrusted = false;
    int         u8need = 0;        /* UTF-8 typing: bytes still to come */
    unsigned    u8cp = 0;
 

@@ -36,6 +36,9 @@ public:
       server-user); empty for other callers */
    virtual std::string rloginClientUser() { return ""; }
    virtual std::string rloginServerUser() { return ""; }
+   /* PB-X: rlogin from a trusted host (PBX.INI [RLogin] TrustedHosts):
+      a known user name logs in without a password */
+   virtual bool        rloginTrusted()    { return false; }
    virtual int         termCols()       { return 80; }
    virtual int         termRows()       { return 24; }
 };

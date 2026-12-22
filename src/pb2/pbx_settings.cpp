@@ -118,6 +118,7 @@ PbxSettings::load(const char *sysPath)
    }
    if(!(v = get("RLogin", "Enabled")).empty()) rloginEnabled = yes(v);
    if(!(v = get("RLogin", "Port")).empty())    rloginPort    = atoi(v.c_str());
+   rloginTrusted = get("RLogin", "TrustedHosts");
    if(!(v = get("Nodes", "First")).empty())    firstNode     = atoi(v.c_str());
    if(!(v = get("Nodes", "Count")).empty())    numNodes      = atoi(v.c_str());
    themes = getAll("Themes", "Theme");
@@ -142,8 +143,13 @@ PbxSettings::save() const
    fprintf(f, "[Telnet]\nEnabled = %s\nPort    = %d\n", telnetEnabled ? "Yes" : "No", telnetPort);
    fprintf(f, "; Charset: Auto (test each caller), UTF-8 or CP437\nCharset = %s\n\n",
            charset == 1 ? "UTF-8" : charset == 0 ? "CP437" : "Auto");
-   fprintf(f, "[RLogin]\nEnabled = %s\nPort    = %d\n\n",
+   fprintf(f, "[RLogin]\nEnabled = %s\nPort    = %d\n",
            rloginEnabled ? "Yes" : "No", rloginPort);
+   if(!rloginTrusted.empty())
+      fprintf(f, "; TrustedHosts: addresses (space or comma separated) whose rlogin callers\n"
+                 "; log in by user name alone, without a password\nTrustedHosts = %s\n",
+              rloginTrusted.c_str());
+   fprintf(f, "\n");
    fprintf(f, "[Nodes]\nFirst = %d\nCount = %d\n\n", firstNode, numNodes);
    fprintf(f, "[Themes]\n; The theme picker at login: one Theme line per language (NAME.PBL),\n"
               "; in the order they are listed.  No Theme lines: every language.\n"

@@ -177,6 +177,19 @@ main(int argc, char **argv)
          PbxSettings st;
          st.load(sysDir.c_str());
          t->setCharset(st.charset);
+         /* PB-X: rlogin from a TrustedHosts address: no password */
+         if(rloginCall && !st.rloginTrusted.empty())
+         {
+            std::string list = st.rloginTrusted, peer = t->peerAddress();
+            for(char& c : list) if(c == ',' || c == ';') c = ' ';
+            size_t p = 0;
+            while(p < list.size())
+            {
+               size_t e = list.find(' ', p); if(e == std::string::npos) e = list.size();
+               if(e > p && list.compare(p, e - p, peer) == 0) t->setRloginTrusted(true);
+               p = e + 1;
+            }
+         }
       }
       conn.reset(t);
       pbArgs.push_back((char *)"-B38400");
