@@ -44,6 +44,13 @@ struct MailCfg
    int         attachKeepDays = 30;
    std::string forwardFile;
    int         forwardNetmailArea = 0;   // netmail area whose new mail is forwarded too             // FORWARD.TXT: <user name> = <address>
+   /* filters (filter.cpp) */
+   std::string spamFilter = "None";     // None / SpamAssassin / Rspamd
+   std::string spamHost;                // host:port (spamd 783, rspamd 11333)
+   double      spamRejectScore = 0;     // >0: refuse mail scoring this much or more
+   std::string spamSubject = "[SPAM]";
+   std::string virusFilter = "None";    // None / ClamAV
+   std::string virusHost;               // clamd host:port (3310)
    std::string workDir;                 // DATA\MAIL (host)
    std::string logFile;
    bool        load(const PbxSettings& st, const std::string& dataDir, std::string& err);
@@ -90,6 +97,17 @@ std::vector<std::pair<std::string, std::string>> mail_attachments_of(long num);
 /* a MIME message: head lines (CRLF ended), UTF-8 text, files */
 std::string mail_mime(const std::string& head, const std::vector<std::string>& textUtf8, const std::vector<std::pair<std::string, std::string>>& files);
 std::string mail_b64_lines(const std::string& s);
+
+/* ---- filters (filter.cpp) ------------------------------------------- */
+struct FilterResult
+{
+   bool checked = false, spam = false, virus = false, reject = false, tempfail = false;
+   double score = 0, required = 0;
+   std::string virusName;
+};
+FilterResult mail_filter(const std::vector<std::string>& lines, const std::string& ip, const std::string& from,
+                         const std::vector<std::string>& rcpts, const std::string& helo, bool spamCheck);
+void mail_tag_spam(std::vector<std::string>& lines, const FilterResult& r);
 
 /* ---- sending -------------------------------------------------------- */
 /* send through the relay; false + err (permanent: a 5xx answer) */

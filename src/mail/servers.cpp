@@ -132,7 +132,7 @@ smtpSession(long long sock, std::string peer, int mode)
    c.setPeer(peer);
    if(mode == SM_SMTPS && !c.startServerTls(g_mail.certFile, g_mail.keyFile)) { mail_log("SMTPS %s: %s", peer.c_str(), c.error().c_str()); return; }
    bool mustAuth = mode != SM_MX;               /* RFC 6409: submission is for logged-in users */
-   std::string l, from, authUser;
+   std::string l, from, authUser, heloName = "unknown";
    std::vector<std::pair<std::string, std::string>> rcpt;      // address, local user ("" = relay)
    bool helo = false;
    c.writeLine("220 " + g_mail.domain + " ESMTP PB-X pbxmail");
@@ -143,6 +143,7 @@ smtpSession(long long sock, std::string peer, int mode)
       if(u == "ehlo" || u == "helo")
       {
          helo = true; from.clear(); rcpt.clear();
+         if(!arg.empty()) heloName = arg.substr(0, 100);
          if(u == "helo") { c.writeLine("250 " + g_mail.domain); continue; }
          c.writeLine("250-" + g_mail.domain + " hello " + peer);
          c.writeLine("250-SIZE " + std::to_string(g_mail.maxSizeKB * 1024));
@@ -204,7 +205,29 @@ smtpSession(long long sock, std::string peer, int mode)
          if(tooBig) { c.writeLine("552 5.3.4 Message too big"); rcpt.clear(); continue; }
          /* RFC 5321 4.4: a Received line */
          time_t now = time(NULL);
-         lines.insert(lines.begin(), "Received: from " + peer + " by " + g_mail.domain + " (PB-X pbxmail); " + format_date(now));
+         lines.insert(lines.begin(), "Received: from " + heloName + " (" + peer + ") by " + g_mail.domain + " (PB-X pbxmail); " + format_date(now));
+         /* spam and virus checks (no spam check for our own logged-in users) */
+         {
+            std::vector<std::string> to;
+            for(auto& r : rcpt) to.push_back(r.first);
+            FilterResult fr = mail_filter(lines, peer, from, to, heloName, authUser.empty());
+            if(fr.virus)
+            {
+               mail_log("SMTP %s: virus %s from %s refused", peer.c_str(), fr.virusName.c_str(), from.c_str());
+               c.writeLine("554 5.7.1 Message refused: it contains a virus (" + fr.virusName + ")");
+               rcpt.clear(); from.clear();
+               continue;
+            }
+            if(fr.reject)
+            {
+               mail_log("SMTP %s: spam (score %.1f) from %s refused", peer.c_str(), fr.score, from.c_str());
+               c.writeLine("550 5.7.1 Message refused as spam");
+               rcpt.clear(); from.clear();
+               continue;
+            }
+            if(fr.tempfail) { c.writeLine("451 4.7.1 Try again later"); rcpt.clear(); from.clear(); continue; }
+            if(fr.checked) mail_tag_spam(lines, fr);
+         }
          std::string err;
          bool all = true, queued = false;
          for(auto& r : rcpt)

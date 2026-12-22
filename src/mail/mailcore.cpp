@@ -82,6 +82,12 @@ MailCfg::load(const PbxSettings& st, const std::string& dataDir, std::string& er
    imapRejected = st.get(E, "ImapRejectedFolder", "BBS-Rejected");
    imapPoll = atoi(st.get(E, "ImapPollSeconds", "120").c_str());
    attachKeepDays = atoi(st.get(E, "AttachKeepDays", "30").c_str());
+   spamFilter = st.get(E, "SpamFilter", "None");
+   spamHost = st.get(E, "SpamHost");
+   spamRejectScore = atof(st.get(E, "SpamRejectScore", "0").c_str());
+   spamSubject = st.get(E, "SpamSubjectTag", "[SPAM]");
+   virusFilter = st.get(E, "VirusFilter", "None");
+   virusHost = st.get(E, "VirusHost");
    forwardNetmailArea = atoi(st.get(E, "ForwardNetmailArea", "0").c_str());
    workDir = dataDir + "MAIL";
    pbx_mkdir(workDir.c_str());

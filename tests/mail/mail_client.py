@@ -136,3 +136,12 @@ elif step == 'imap':
     raw.sendall(b'DONE\r\n'); ok('OK' in tagged('a3')[-1], 'idle done')
     raw.sendall(b'a4 LOGOUT\r\n'); tagged('a4')
     print('imap ok')
+elif step == 'filter':
+    eicar = 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'
+    s = smtplib.SMTP('127.0.0.1', sp)
+    s.sendmail('spammer@example.com', ['joe.sysop@test.bbs'], 'From: spammer@example.com\r\nSubject: Cheap pills\r\n\r\nBuy VIAGRA now\r\n')
+    for body, code in ((eicar, 554), ('MEGASPAM here', 550)):
+        try: s.sendmail('bad@example.com', ['joe.sysop@test.bbs'], 'Subject: x\r\n\r\n' + body + '\r\n'); ok(False, 'accepted ' + body)
+        except smtplib.SMTPDataError as e: ok(e.smtp_code == code, 'got %d for %s' % (e.smtp_code, body))
+    s.sendmail('friend@example.com', ['joe.sysop@test.bbs'], 'From: friend@example.com\r\nSubject: Clean one\r\n\r\nhello\r\n')
+    s.quit(); print('filter ok')

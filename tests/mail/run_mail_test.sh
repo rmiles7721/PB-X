@@ -10,7 +10,7 @@ rm -rf "$D"; mkdir -p "$D/relay"
 "$SN" adduser "$D/pb" "Captain Obvious" pw2 30
 "$SN" adduser "$D/pb" "Low Level" pw3 5
 SP=$((22000 + $$ % 3000)); PP=$((SP + 1)); RP=$((SP + 2)); SUB=$((SP + 4)); SMTPS=$((SP + 5)); POP3S=$((SP + 6))
-IMAPP=$((SP + 7)); IMAPS=$((SP + 8))
+IMAPP=$((SP + 7)); IMAPS=$((SP + 8)); SPAMD=$((SP + 9)); CLAMD=$((SP + 10)); RSPAMD=$((SP + 11))
 export MAIL_CA="$D/cert.pem" MAIL_PORTS="$SUB $SMTPS $POP3S" MAIL_IMAP="$IMAPP $IMAPS"
 cd "$D"
 openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 2 -subj "/CN=test.bbs" > /dev/null 2>&1
@@ -34,10 +34,16 @@ RelayTLS = No
 RelayUser = relay
 RelayPassword = rp
 RetryMinutes = 1
+SpamFilter = SpamAssassin
+SpamHost = 127.0.0.1:$SPAMD
+SpamRejectScore = 25
+VirusFilter = ClamAV
+VirusHost = 127.0.0.1:$CLAMD
 INI
+python3 "$HERE/mock_filters.py" $SPAMD $CLAMD $RSPAMD & FILT=$!
 python3 "$HERE/mock_relay.py" $RP "$D/relay" & RELAY=$!
 "$MAIL" -D"$D/pb" server > "$D/server.txt" 2>&1 & SRV=$!
-trap 'kill $RELAY $SRV 2>/dev/null || true' EXIT
+trap 'kill $RELAY $SRV $FILT 2>/dev/null || true' EXIT
 sleep 1
 C="python3 $HERE/mail_client.py"
 $C inbound $SP $PP || fail inbound
@@ -71,13 +77,18 @@ grep -q "Thanks Ann" relay/$R || fail "reply text"
 "$SN" dump "$D/pb" 1 | grep -q "from=\[Mail system\] to=\[Joe Sysop\] subj=\[Not delivered: Will bounce\]" || { cat send2.txt; fail "bounce"; }
 $C tls $SP $PP "$D/cert.pem" || fail tls
 $C ports $SP $PP || fail ports
+$C filter $SP $PP || fail filter
+"$SN" dump "$D/pb" 1 > area4.txt
+grep -q "to=\[Joe Sysop\] subj=\[\[SPAM\] Cheap pills\]" area4.txt || fail "spam tagged"
+grep -q "to=\[Joe Sysop\] subj=\[Clean one\]" area4.txt || fail "clean mail"
+grep -q "virus Eicar-Test-Signature" pb/MAIL/PBXMAIL.LOG || fail "virus logged"
 echo "pbxmail test (email 1) passed"
 # ---- Email 2: the catch-all mailbox (IMAP), attachments, forwarding ----
 IP=$((SP + 3))
 mkdir -p imap/INBOX
 python3 "$HERE/make_inbox.py" imap/INBOX
 python3 "$HERE/mock_imap.py" $IP "$D/imap" & IMAP=$!
-trap 'kill $RELAY $SRV $IMAP 2>/dev/null || true' EXIT
+trap 'kill $RELAY $SRV $IMAP $FILT 2>/dev/null || true' EXIT
 cat >> pb/PBX.INI <<INI
 Imap = 127.0.0.1:$IP
 ImapTLS = No
@@ -134,6 +145,16 @@ assert 'My answer from home.' in t and 'original text' not in t, t
 assert m['In-Reply-To'] == '<fwd2@example.com>', m['In-Reply-To']
 PY
 $C imap $SP $PP || fail imap
+# Rspamd (for the catch-all fetch): reject -> BBS-Rejected, spam -> tagged
+sed -i "s/^SpamFilter = SpamAssassin/SpamFilter = Rspamd/; s/^SpamHost = .*/SpamHost = 127.0.0.1:$RSPAMD/" pb/PBX.INI
+python3 - imap/INBOX <<'PY'
+import sys
+open(sys.argv[1] + '/20.eml', 'w').write('From: a@example.com\r\nTo: joe.sysop@test.bbs\r\nSubject: rs reject\r\n\r\nRSPAMD-REJECT\r\n')
+open(sys.argv[1] + '/21.eml', 'w').write('From: a@example.com\r\nTo: joe.sysop@test.bbs\r\nSubject: rs spam\r\n\r\nRSPAMD-SPAM\r\n')
+PY
+"$MAIL" -D"$D/pb" fetch > fetch3.txt 2>&1; cat fetch3.txt
+[ -f imap/BBS-Rejected/20.eml ] || fail "rspamd reject"
+"$SN" dump "$D/pb" 1 | grep -q "subj=\[\[SPAM\] rs spam\]" || fail "rspamd tag"
 # old attachments are removed
 python3 - "$D/pb" <<'PY'
 import sys

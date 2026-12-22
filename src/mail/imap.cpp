@@ -210,6 +210,19 @@ mail_fetch()
          im.move(uid, replies ? done : rejected);
          continue;
       }
+      {
+         std::string fromA, fn;
+         mail_name_addr(a.get("From"), fn, fromA);
+         FilterResult fr = mail_filter(ls, "", fromA, rc, "", true);
+         if(fr.virus || fr.reject)
+         {
+            mail_log("fetch: uid %s \"%s\": %s - moved to %s", uid.c_str(), subj.c_str(),
+                     fr.virus ? ("virus " + fr.virusName).c_str() : "spam", rejected.c_str());
+            im.move(uid, rejected);
+            continue;
+         }
+         if(fr.checked) mail_tag_spam(ls, fr);
+      }
       bool ok = false;
       std::string err;
       for(const std::string& u : users)
