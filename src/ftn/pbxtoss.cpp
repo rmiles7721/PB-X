@@ -1,0 +1,127 @@
+/*
+ * pbxtoss.cpp - PB-X FidoNet tosser / scanner
+ *
+ *   pbxtoss config        check FTN.INI / AREAS.BBS / AKA.PRO, list links (no passwords)
+ *
+ * (toss, scan, areafix, tic: later steps - see docs/FTN.md)
+ * Settings: DATA\FTN.INI, DATA\AREAS.BBS, AKA.PRO.  GPLv3, part of PB-X.
+ */
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <cctype>
+#include <string>
+#include <vector>
+#include <unistd.h>
+#include "pbx_platform.h"
+#include "ftncfg.hpp"
+
+static const char *REVISION = "0.1";
+#ifdef _WIN32
+static const char PBX_SEP = '\\';
+#else
+static const char PBX_SEP = '/';
+#endif
+
+static std::string
+lower(std::string s)
+{
+   for(char& c : s) c = char(tolower((unsigned char)c));
+   return s;
+}
+
+static int
+cmdConfig(const FtnConfig& c)
+{
+   printf("FTN.INI   %s\nAREAS.BBS %s\n", c.iniPath.c_str(), c.areasFile.c_str());
+   printf("Inbound   %s\nUnsecure  %s\nOutbound  %s\nFileBoxes %s\nTemp      %s\nLog       %s\n",
+          c.inbound.c_str(), c.unsecure.c_str(), c.outbound.c_str(), c.fileBoxes.c_str(),
+          c.temp.c_str(), c.logFile.c_str());
+   printf("Netmail area %d, bad area %d, dupe area %d, dupes kept %d days, packer %s\n",
+          c.netmailArea, c.badArea, c.dupeArea, c.dupeDays, c.defPacker.c_str());
+   printf("\nAddresses (AKA.PRO):\n");
+   for(size_t i = 0; i < c.akas.size(); i++)
+      printf("  %2u  %s\n", unsigned(i), c.akas[i].str(false, true).c_str());
+   printf("\nLinks:\n");
+   for(const FtnLink& l : c.links)
+   {
+      int n = 0;
+      for(const FtnEcho& e : c.echoes) for(const FtnAddr& a : e.links) if(a == l.addr) n++;
+      printf("  %-24s %-28s %s\n", l.addr.str(false, true).c_str(), l.name.c_str(), l.active ? "" : "(inactive)");
+      printf("      host %s, our aka %s, packer %s, CRAM-MD5 %s, filebox %s%s%s\n",
+             l.host.empty() ? "(none: we don't call)" : l.host.c_str(),
+             c.akaFor(l.addr).str(false, true).c_str(), l.packer.c_str(),
+             l.md5 == MD5_REQUIRED ? "required" : l.md5 ? "yes" : "no",
+             l.fileBox == FB_HOLD ? "hold" : l.fileBox == FB_CRASH ? "crash" : "no",
+             l.fileBox ? " " : "", l.fileBox ? c.fileBoxOf(l).c_str() : "");
+      std::string r;
+      for(const std::string& x : l.routes) r += " " + x;
+      printf("      passwords: session %s, packet %s, areafix %s, tic %s; uplink %s; echoes %d%s%s\n",
+             l.sessionPw.empty() ? "-" : "set", l.pktPw.empty() ? "-" : "set",
+             l.areafixPw.empty() ? "-" : "set", l.ticPw.empty() ? "-" : "set",
+             l.uplink ? "yes" : "no", n, r.empty() ? "" : "; routes", r.c_str());
+   }
+   int local = 0;
+   for(const FtnEcho& e : c.echoes) if(e.area) local++;
+   printf("\nEchoes: %u (%d with a message area)\n", unsigned(c.echoes.size()), local);
+   if(c.errors.empty()) printf("\nNo problems found.\n");
+   else
+   {
+      printf("\nProblems:\n");
+      for(const std::string& e : c.errors) printf("  %s\n", e.c_str());
+   }
+   return c.errors.empty() ? 0 : 1;
+}
+
+int
+main(int argc, char **argv)
+{
+   std::string sysDir, sysDos, command;
+   std::vector<std::string> args;
+   for(int i = 1; i < argc; i++)
+   {
+      std::string a = argv[i];
+      if(a.size() > 2 && (a[0] == '-' || a[0] == '/') && toupper((unsigned char)a[1]) == 'D') sysDir = a.substr(2);
+      else if(a.size() > 2 && a[0] == '-' && a[1] == 'S') sysDos = a.substr(2);
+      else if(a.size() > 4 && a[0] == '-' && a[1] == 'M')
+      {
+         std::string m = a.substr(2);
+         size_t eq = m.find('=');
+         if(eq == 1 || (eq == 2 && m[1] == ':')) pbx_map_drive(m[0], m.substr(eq + 1).c_str());
+         else if(eq != std::string::npos) pbx_map_dir(m.substr(0, eq).c_str(), m.substr(eq + 1).c_str());
+      }
+      else if(a == "-h" || a == "-?" || a == "/?")
+      {
+         printf("pbxtoss %s - PB-X FidoNet tosser/scanner\n"
+                "usage: pbxtoss [-D<dir>] config\n"
+                "settings: DATA\\FTN.INI, AREAS.BBS, AKA.PRO; see docs/FTN.md\n", REVISION);
+         return 0;
+      }
+      else if(command.empty()) command = lower(a);
+      else args.push_back(a);
+   }
+   if(sysDir.empty())
+   {
+      char cwd[1024];
+      if(getcwd(cwd, sizeof cwd)) sysDir = cwd;
+   }
+   if(!sysDir.empty() && sysDir.back() != '/' && sysDir.back() != '\\') sysDir += PBX_SEP;
+   if(chdir(sysDir.c_str()) != 0) { fprintf(stderr, "pbxtoss: can't change to %s\n", sysDir.c_str()); return 2; }
+#ifdef _WIN32
+   if(sysDos.empty()) sysDos = sysDir;
+#else
+   if(sysDos.empty()) { sysDos = "C:\\PB\\"; pbx_map_dir("C:\\PB", sysDir.c_str()); }
+#endif
+   if(sysDos.back() != '\\') sysDos += '\\';
+   pbx_set_data_dir(sysDos.c_str());
+
+   FtnConfig cfg;
+   bool ok = cfg.load(sysDos.c_str());
+   if(command.empty() || command == "config")
+   {
+      if(!ok) { for(const std::string& e : cfg.errors) fprintf(stderr, "pbxtoss: %s\n", e.c_str()); return 2; }
+      return cmdConfig(cfg);
+   }
+   fprintf(stderr, "pbxtoss: unknown command %s\n", command.c_str());
+   return 2;
+}

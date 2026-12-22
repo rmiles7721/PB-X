@@ -92,3 +92,11 @@ if(NOT WIN32)
            COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/news/run_news_test.sh
                    $<TARGET_FILE:pbxnews> $<TARGET_FILE:smoke_news> ${PBX_TEST_DIR}/news)
 endif()
+
+# FTN library: addresses, FTN.INI / AREAS.BBS / AKA.PRO
+add_executable(smoke_ftn smoke_ftn.cpp)
+target_link_libraries(smoke_ftn PRIVATE pbxftn)
+if(NOT WIN32)
+  add_test(NAME smoke_ftn
+           COMMAND sh -c "rm -rf ${PBX_TEST_DIR}/ftn && mkdir -p ${PBX_TEST_DIR} && cp -r ${CMAKE_CURRENT_SOURCE_DIR}/ftn/sys ${PBX_TEST_DIR}/ftn && $<TARGET_FILE:smoke_ftn> ${PBX_TEST_DIR}/ftn")
+endif()

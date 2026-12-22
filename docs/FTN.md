@@ -98,3 +98,80 @@ This is part of the Phase 0 date audit.
 Their message formats only matter for import (Mystic JAM bases are
 standard JAM; Synchronet's SMB is its own format, LGPL smblib).  On the
 network side the standards above are what every one of them speaks.
+
+## Settings (built-in tosser and mailer)
+
+Three files in the system's DATA folder:
+
+* **AKA.PRO** - ProBoard's own address list (pbxcfg Options > AKAs).  The
+  first one is the main address; a message area's "AKA" is an index into it.
+* **FTN.INI** - everything else.  It holds the link passwords, so it is
+  private: never commit it or post it.
+
+```
+[FTN]
+SysopName   = Richard Miles
+BBSName     = Shadowscope BBS
+Inbound     = FTN\IN                ; relative paths are under the system folder
+Unsecure    = FTN\IN\UNSECURE       ; sessions without a password
+Outbound    = FTN\OUT               ; BSO (FTS-5005): <Outbound>\<domain>\...
+FileBoxes   = FTN\FILEBOX           ; Mystic-style: <domain>_z<z>n<n>n<f>[p<p>]
+Temp        = FTN\TEMP
+Log         = FTN\PBXFTN.LOG
+NetmailArea = 3                     ; message area numbers
+BadArea     =
+DupeArea    =
+DupeDays    = 30
+Packer      = ZIP                   ; default for links: ZIP or None
+
+[Domains]
+Domain = sstest 7777                ; <domain> <zones...>  (5D addresses)
+
+[Link 7777:1/0@sstest]
+Name            = SSTest Hub (Synchronet)
+Active          = Yes
+Aka             =                   ; our address to this link (default: same zone/domain)
+Host            = 192.168.86.10:24556   ; binkp host[:port]; empty = we never call it
+SessionPassword = ...
+PacketPassword  = ...               ; max 8 characters (FTS-0001)
+AreaFixPassword = ...
+TicPassword     = ...
+CramMD5         = Yes               ; Yes / No / Required (FTS-1027)
+Packer          = None              ; ZIP / None (bare .PKT)
+FileBox         = Hold              ; No / Hold / Crash (as Mystic's echomail node)
+FileBoxDir      =                   ; default FileBoxes\<domain>_z<z>n<n>n<f>
+Route           = 7777:*            ; netmail for these addresses goes via this link
+Uplink          = Yes
+MaxPktKB        = 512
+MaxArcKB        = 2048
+IP              = Any               ; Any / 4 / 6
+Flavour         = Normal            ; Normal / Crash / Hold / Direct
+```
+
+* **AREAS.BBS** - the echoes and who gets them:
+
+```
+Shadowscope BBS ! Richard Miles
+#12   SSTEST      7777:1/0 7777:1/3
+```
+
+  `#12` is the PB-X message area (`#0` = passthru, no local area), then
+  the echo tag, then the links (short forms as in SEEN-BY: `1/3` and `3`
+  follow the address before them).
+
+Netmail routing follows Mystic's order: `Route` patterns, a direct link,
+the boss of a point, a link in the same net, then in the same zone.
+
+`pbxtoss config` checks all three files and lists the links (passwords
+shown only as "set").
+
+### Bringing settings over from Mystic
+
+`tools/mystic2pbx/ftn2pbx.py <mystic> <pb-x> [--areas] [--network sstest]
+[--address 7777:1/2] [--host 192.168.86.10:24556]` reads Mystic's
+mystic.dat, echonode.dat, mbases.dat and msgs\*.lnk (never writes them)
+and writes AKA.PRO, FTN.INI and AREAS.BBS (old copies kept as
+`.pre-ftnimport`).  `--areas` adds an empty PB-X JAM area per networked
+base.  `--network` brings over one network only; `--address` gives PB-X
+its own node number there (Mystic's passwords are then left out, they
+belong to Mystic's node).
