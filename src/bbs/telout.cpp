@@ -66,7 +66,10 @@ expand(std::string v)
    for(auto& s : subst)
    {
       size_t p;
-      while((p = v.find(s.k)) != std::string::npos) v.replace(p, strlen(s.k), s.val);
+      /* any case: the converted Mystic menus have @USER@ */
+      for(p = 0; p + strlen(s.k) <= v.size(); )
+         if(strnicmp(v.c_str() + p, s.k, strlen(s.k)) == 0) { v.replace(p, strlen(s.k), s.val); p += s.val.size(); }
+         else p++;
    }
    return v;
 }
