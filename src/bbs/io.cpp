@@ -21,6 +21,29 @@ static void pipe_color(byte attr)
    if(ansi_mode || avatar) io.fullcolor(attr);
 }
 
+// PB-X: Mystic cursor codes |[A## |[B## |[C## |[D## |[X## |[Y## |[K |[0 |[1.
+//       'code' is the letter, n the number (-1 when the code takes none).
+//       Returns the ANSI to send ("" on a non-ANSI terminal).
+static String pipe_cursor(int code, int n)
+{
+   if(!ansi_mode) return "";
+   switch(code)
+   {
+      case 'A': return form("\x1b[%dA", n);
+      case 'B': return form("\x1b[%dB", n);
+      case 'C': return form("\x1b[%dC", n);
+      case 'D': return form("\x1b[%dD", n);
+      case 'X': return form("\x1b[%dG", n);
+      case 'Y': return form("\x1b[%dd", n);
+      case 'K': return "\x1b[K";
+      case '0': return "\x1b[?25l";
+      case '1': return "\x1b[?25h";
+   }
+   return "";
+}
+
+static bool pipe_cursor_takes_number(int code) { return strchr("ABCDXY", code) != NULL; }
+
 // PB-X: Mystic information codes in display files.  Returns false for a
 //       code PB-X doesn't know, so the text is shown unchanged.
 static bool pipe_info(int a, int b, String &v, bool actions = true)
@@ -463,6 +486,22 @@ fossilio::send(char *str,char *hotkeys_in)
             str += 2;
             continue;
          }
+         if(a=='[' && strchr("ABCDXYK01", b))
+         {
+            int n = -1, used = 2;
+            if(pipe_cursor_takes_number(b))
+            {
+               if(isdigit((unsigned char)str[3]) && isdigit((unsigned char)str[4])) { n = (str[3]-'0')*10 + (str[4]-'0'); used = 4; }
+               else used = 0;
+            }
+            if(used)
+            {
+               String v = pipe_cursor(b, n);
+               for(const char *p = v; *p; p++) (*this) << *p;
+               str += used;
+               continue;
+            }
+         }
          if(a=='D' && b=='F')                   // |DFname| shows a display file
          {
             const char *end = strchr(str + 3, '|');
@@ -660,6 +699,28 @@ for(;;)
             baud_cps    = n ? rates[n / 10] / 10 : 0;     // characters per second
             baud_sent   = 0;
             baud_start  = pbx_ticks();
+         }
+         else done = false;
+      }
+      else if(a=='[' && b && strchr("ABCDXYK01", b))
+      {
+         int n = -1;
+         if(pipe_cursor_takes_number(b))
+         {
+            int d1 = f.readByte(), d2 = f.readByte();
+            if(d1>='0' && d1<='9' && d2>='0' && d2<='9') n = (d1-'0')*10 + (d2-'0');
+            else done = false;
+         }
+         if(done) (*this) << (char *)pipe_cursor(b, n);
+      }
+      else if(a=='$' && (b=='D' || b=='X'))           // $D##C / $X##C: repeat C
+      {
+         int d1 = f.readByte(), d2 = f.readByte(), ch = f.readByte();
+         if(d1>='0' && d1<='9' && d2>='0' && d2<='9' && ch >= ' ')
+         {
+            int n = (d1-'0')*10 + (d2-'0');
+            if(b=='X') n -= SCREEN.getX() - 1;
+            for(int i = 0; i < n; i++) (*this) << char(ch);
          }
          else done = false;
       }

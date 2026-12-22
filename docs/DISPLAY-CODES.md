@@ -12,6 +12,19 @@ codes is shown as it is.
 | `|00`-`|15` | text colour (0 black ... 7 grey, 8 dark grey ... 15 white) |
 | `|16`-`|23` | background colour |
 
+## Cursor
+
+| Code | |
+|------|-|
+| `|[A##` `|[B##` `|[C##` `|[D##` | cursor up / down / right / left ## |
+| `|[X##` `|[Y##` | cursor to column / row ## |
+| `|[K` | clear to the end of the line |
+| `|[0` `|[1` | hide / show the cursor |
+| `|$D##C` | the character C, ## times |
+| `|$X##C` | the character C up to column ## |
+
+These send nothing to a caller without ANSI.
+
 ## Speed
 
 `|DI##` sends the rest of the file at a set baud rate (as in Mystic):
