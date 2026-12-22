@@ -7,6 +7,7 @@
  * service account).  Change it later in pbxcfg's user editor if needed.
  *
  *   pbxadduser <dir with USERS.BBS> <CONFIG.PRO> "<Name>" [level]
+ *   pbxadduser --level <dir with USERS.BBS> "<Name>" <level>   (an existing user)
  *
  * Part of PB-X (GPLv3).
  */
@@ -16,8 +17,31 @@
 #include <cstdlib>
 #include <random>
 
+static void setDir(const char *d)
+{
+   /* ProBoard directories carry a trailing backslash (FileName just joins) */
+   static char dir[300];
+   snprintf(dir, sizeof dir, "%s", d);
+   size_t n = strlen(dir);
+   if(n && dir[n - 1] != '\\' && dir[n - 1] != '/' && n + 1 < sizeof dir) { dir[n] = '\\'; dir[n + 1] = '\0'; }
+   _User::setDir(dir);
+}
+
 int main(int argc, char **argv)
 {
+   if(argc == 5 && !strcmp(argv[1], "--level"))
+   {
+      setDir(argv[2]);
+      _User u;
+      char name[36];
+      snprintf(name, sizeof name, "%s", argv[3]);
+      if(!u.search(name)) { fprintf(stderr, "%s isn't a user\n", name); return 1; }
+      unsigned old = u.level;
+      u.level = uint16_t(atoi(argv[4]));
+      if(!u.write(false)) { fprintf(stderr, "couldn't write the user files\n"); return 1; }
+      printf("%s: level %u -> %u (record %ld)\n", u.name, old, unsigned(u.level), (long)u.record);
+      return 0;
+   }
    if(argc < 4)
    {
       fprintf(stderr, "usage: pbxadduser <dir with USERS.BBS> <CONFIG.PRO> \"<Name>\" [level]\n");
