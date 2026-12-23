@@ -7,20 +7,26 @@
 
 
 
+/* PB-X: the Hudson (QuickBBS / RA) files are 16-bit DOS records; ProBoard's
+   'int' was 2 bytes there.  They are written here with exact-width types,
+   packed, so the files are real Hudson files (MSGINFO 406, MSGIDX 3,
+   MSGHDR 187 bytes) that other Hudson programs read. */
+#pragma pack(push,1)
+
 struct HudsonMsgInfo
 {
-     int low;
-     int high;
-     int total;
-     int active[ 200 ];
+     int16_t low;
+     int16_t high;
+     int16_t total;
+     int16_t active[ 200 ];
 };
 
 
 
 struct HudsonMsgIdx
 {
-     int  num;
-     byte area;
+     int16_t num;
+     byte    area;
 };
 
 
@@ -34,32 +40,39 @@ struct HudsonMsgToIdx
 
 struct HudsonMsgHdr
 {
-     int   msgNum;
-     int   prevMsg;
-     int   nextMsg;
-     int   tRead;
-     word  startRec;
-     int   numRecs;
-     int   destNet;
-     int   destNode;
-     int   orgNet;
-     int   orgNode;
-     char  destZone;
-     char  orgZone;
-     int   cost;
-     byte  msgAttr;
-     byte  netAttr;
-     byte  area;
-     char  postTime[ 6 ];
-     char  postDate[ 9 ];
-     char  to  [ 36 ];
-     char  from[ 36 ];
-     char  subj[ 67 ];
-     Date  recvDate;
-     Time  recvTime;
+     int16_t msgNum;
+     int16_t prevMsg;
+     int16_t nextMsg;
+     int16_t tRead;
+     word    startRec;
+     int16_t numRecs;
+     int16_t destNet;
+     int16_t destNode;
+     int16_t orgNet;
+     int16_t orgNode;
+     char    destZone;
+     char    orgZone;
+     int16_t cost;
+     byte    msgAttr;
+     byte    netAttr;
+     byte    area;
+     char    postTime[ 6 ];
+     char    postDate[ 9 ];
+     char    to  [ 36 ];
+     char    from[ 36 ];
+     char    subj[ 67 ];
+     Date    recvDate;          /* ProBoard keeps these in the last 6 bytes of the 73-byte subject */
+     Time    recvTime;
 
      void  operator=( Message& );
 };
+
+#pragma pack(pop)
+
+static_assert(sizeof(HudsonMsgInfo)  == 406, "MSGINFO.BBS record is 406 bytes");
+static_assert(sizeof(HudsonMsgIdx)   ==   3, "MSGIDX.BBS record is 3 bytes");
+static_assert(sizeof(HudsonMsgToIdx) ==  36, "MSGTOIDX.BBS record is 36 bytes");
+static_assert(sizeof(HudsonMsgHdr)   == 187, "MSGHDR.BBS record is 187 bytes");
 
 
 
