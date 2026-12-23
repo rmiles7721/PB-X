@@ -559,3 +559,5 @@
 #define K_MB_ATTACH_ASK                                      pb_lang[ 461 ].hotkeys
 #define S_MB_YOU_GOT_MAIL                                    pb_lang[ 462 ].s
 #define K_MB_YOU_GOT_MAIL                                    pb_lang[ 462 ].hotkeys
+#define S_MC_NO_PERSONAL                                     pb_lang[ 463 ].s
+#define K_MC_NO_PERSONAL                                     pb_lang[ 463 ].hotkeys

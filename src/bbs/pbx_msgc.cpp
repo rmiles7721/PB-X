@@ -951,6 +951,7 @@ void pbx_msgcenter(char *data)
          io << S_MC_PERSONAL_ASK;
          if(io.ask(1)) doScan(2, true, "");
       }
+      else io << S_MC_NO_PERSONAL;
    }
    else if(mode == "mailbox") pbx_mailbox(d);
    else if(mode == "groups") doGroups();

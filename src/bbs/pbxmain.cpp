@@ -483,10 +483,10 @@ node_main(int argc,char *argv[])
    if(pbx_debug_on())
       pbx_debug("login: user \"%s\" record %d (user.record %ld) level %u, sysop name \"%s\", msg area %d group %d, language \"%s\"",
                 user.name, int(user_recnr), long(user.record), unsigned(user.level), cfg.sysopname, int(user.msgArea), int(user.msgGroup), user.language);
-   // PB-X: an rlogin caller goes straight to the game or app it asked for
-   //       (terminal field "xtrn=CODE", PBX.INI [RLogin Doors]) and is hung
-   //       up after it; one with no code skips the logon screens and starts
-   //       in [RLogin] Menu (docs/RLOGIN-DOORS.md)
+   // PB-X: an rlogin caller goes straight to the door, program or menu its
+   //       terminal field names (xtrn=<MENU>_<KEY> or xtrn=<MENU>) with no
+   //       logon screens; no code or an unknown one ends the call
+   //       (docs/RLOGIN-DOORS.md)
    if(pbx_rlogin_session())
    {
       if(pbx_rlogin_run_door()) exit_proboard();

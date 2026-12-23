@@ -87,10 +87,11 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 460, "MB_NO_EMAIL",        7, 15,  0, 0, "",       "|CR|12You don't have an e-mail address on this BBS.|CR|PA" },
    { 461, "MB_ATTACH_ASK",      7, 15, 15, 1, "YN",     "|CR|09Attach a file to this mail? " },
    { 462, "MB_YOU_GOT_MAIL",    7, 15,  0, 0, "",       "|CR|14You've got mail from |15|&1|14!  |07(|&2 new)|CR|PA" },   /* during the call, at the next menu; |AU<sound>| plays a sound */
+   { 463, "MC_NO_PERSONAL",     7, 15,  0, 0, "",       "|CR|13There are no new messages.|CR|CR|PA" },   /* function 82 personal found nothing (Mystic personalscan) */
    { 441, "MC_TAGLINE_ASK",     7, 15, 15, 1, "",       "|CR|09Tagline |08(|15Enter|08=|07use, |15R|08=|07random, |15S|08=|07search, |15N|08=|07none|08)|07: " },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 463;                  /* 0 .. 462 */
+static const int PBX_LANG_PROMPTS = 464;                  /* 0 .. 463: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

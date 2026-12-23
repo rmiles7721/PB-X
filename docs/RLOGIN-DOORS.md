@@ -1,32 +1,16 @@
-# rlogin callers straight to a game
+# rlogin callers straight to a door, program or menu
 
 An rlogin caller (a BBS link, a door server, the door tester) gets no
 screens before the login: no pre-login PEX, LOGINHDR or INTRO.  After the
-login (the account named by rlogin, as before):
+login (the account named by rlogin, as before) the rlogin terminal field
+decides what happens.  Nothing is set up in PB-X for it (sysop 2026-12-23):
 
-* **With a door code** - the rlogin terminal field is `xtrn=CODE`
-  (Synchronet / DoorParty style; anything after `/` is the speed) - PB-X
-  runs that door and ends the call when it returns.  No welcome screens, no
-  mail check, no menus.  A code that isn't set up ends the call (logged).
-* **With no code** the logon screens (WELCOME, SEC<level>, mail check, NEWS,
-  BIRTHDAY) are skipped and the caller starts in `[RLogin] Menu` (empty:
-  TOP, which runs the normal login sequence menus).
+| Terminal field | |
+|---|---|
+| `xtrn=<MENU>_<KEY>` (e.g. `xtrn=doors_l`) | the item with that hotkey in that menu runs, with the caller's access; the call ends when it returns.  These are the same codes the JavaScript `xtrn_area` gives "run a program" items |
+| `xtrn=<MENU>` (e.g. `xtrn=MAIN`) | the caller starts in that menu, with no welcome screens, mail check or login sequence |
+| no `xtrn=`, an unknown door or menu, or no access to the item | the call ends (logged in PROBOARD.LOG) |
 
-## PBX.INI
-
-```
-[RLogin]
-Menu = MAIN
-
-[RLogin Door 1]
-Code     = LORD
-Function = 7
-Data     = *J C:\BBS\doors\lord\start.bat *#
-```
-
-Up to 20 doors (`[RLogin Door 1]` .. `[RLogin Door 20]`).  Function and
-Data are a menu item's: 7 (run a program) with the door command line as in
-the door menus, 81 (JavaScript module), 82 (Message center) ...  The code is
-matched without regard to case.
-
-pbxcfg: Shift-F7, PB-X Settings, "RLogin doors".
+Anything after a `/` in the field (the speed) is ignored; case doesn't
+matter.  The menu is looked up like any menu: the caller's language first,
+then the languages it falls back to, then MENUS.
