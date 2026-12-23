@@ -356,10 +356,17 @@ main(int argc, char **argv)
    }
    if(command == "answer")
    {
-      std::vector<std::string> a = { "-i" };
-      if(!args.empty()) a.push_back("-a" + args[0]);
-      a.push_back(cfgPath(c));
-      return run(a);
+      /* binkd reads the socket and the caller's address from the
+         environment (PBX_BINKD_SOCKET / PBX_BINKD_PEER: README.PBX) */
+      if(!args.empty())
+      {
+#ifdef _WIN32
+         SetEnvironmentVariableA("PBX_BINKD_PEER", args[0].c_str());
+#else
+         setenv("PBX_BINKD_PEER", args[0].c_str(), 1);
+#endif
+      }
+      return run({ cfgPath(c) });
    }
    if(command == "poll")
    {

@@ -467,6 +467,15 @@ int main (int argc, char *argv[])
 
   saved_envp = mkargv (-1, environ);
 
+  /* PB-X: a call pbxd answered (PBX_BINKD_SOCKET): inetd mode on every
+     system (binkd's -i means "install service" on Windows) */
+  if (getenv("PBX_BINKD_SOCKET") && *getenv("PBX_BINKD_SOCKET"))
+  {
+    inetd_flag = 1;
+    if (!remote_addr && getenv("PBX_BINKD_PEER") && *getenv("PBX_BINKD_PEER"))
+      remote_addr = strdup(getenv("PBX_BINKD_PEER"));
+  }
+
 #ifdef WIN32
   if (service_flag==w32_installservice && !configpath)
     Log (0, "%s: invalid command line: config name must be specified", extract_filename(argv[0]));

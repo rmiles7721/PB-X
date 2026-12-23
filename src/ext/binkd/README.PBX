@@ -7,5 +7,7 @@ getw.c, rfc2553.c and snprintf.c are public domain.  perl hooks, zlib/bzip2
 compression and the OS/2, DOS and Amiga files were left out.
 
 PB-X change (2026-12-23): in -i (inetd) mode the socket can be given in the
-environment variable PBX_BINKD_SOCKET (binkd.c), so pbxd can answer the
+environment variable PBX_BINKD_SOCKET (binkd.c), which also turns inetd
+mode on (on Windows -i means "install service"); PBX_BINKD_PEER = the
+caller's address, so pbxd can answer the
 binkp port itself and hand each call to pbxbinkd, as Mystic's MIS does.
