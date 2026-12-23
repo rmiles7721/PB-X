@@ -1,0 +1,57 @@
+/*
+ * pbx_js_int.hpp - PB-X: shared helpers for the JavaScript files
+ * (pbx_js.cpp and the object files pbx_js_*.cpp)
+ */
+#pragma once
+#include <string>
+#include <vector>
+#include <cstdint>
+extern "C" {
+#include "quickjs.h"
+}
+
+#define JSFN(name) static JSValue name(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv)
+#define UNUSED (void)this_val; (void)argc; (void)argv
+
+/* the running script */
+extern JSRuntime  *g_rt;
+extern bool        g_exitRequested;
+extern int         g_exitCode;
+extern std::string g_execDir, g_modsDir, g_scriptDir, g_dataDir;
+extern int         g_attr;
+extern int         g_curX, g_curY;
+
+/* files and values */
+std::string slash(std::string d);
+bool        fileExists(const std::string& p);
+bool        dirExists(const std::string& p);
+std::string hostPath(const std::string& dos);
+std::string jsStr(JSContext *ctx, JSValueConst v);
+int64_t     jsInt(JSContext *ctx, JSValueConst v, int64_t def = 0);
+bool        jsBool(JSContext *ctx, JSValueConst v, bool def = false);
+void        jsLog(int level, const char *fmt, ...);
+
+/* screen and keys */
+void rawOut(const std::string& s);
+void ansiAttr(int a);
+void gotoxy(int x, int y);
+void clearScreen();
+void clearEol();
+void printCtrlA(const std::string& s);
+int  visibleLen(const std::string& s);
+int  rawKey(int timeoutMs);
+int  getKey(int timeoutMs);
+void pauseKey();
+void showFile(const std::string& path, int mode);
+JSValue throwExit(JSContext *ctx);
+
+/* building objects */
+void fn(JSContext *ctx, JSValue obj, const char *name, JSCFunction *f, int n);
+void getset(JSContext *ctx, JSValue obj, const char *name, JSCFunction *get, JSCFunction *set);
+void str(JSContext *ctx, JSValue obj, const char *name, const std::string& v);
+void num(JSContext *ctx, JSValue obj, const char *name, double v);
+
+/* the object files */
+void pbx_js_define_areas(JSContext *ctx, JSValue global);      /* pbx_js_msg.cpp: msg_area */
+void pbx_js_define_msgbase(JSContext *ctx, JSValue global);    /* pbx_js_msg.cpp: MsgBase */
+void pbx_js_define_files(JSContext *ctx, JSValue global);      /* pbx_js_files.cpp: file_area, FileBase */

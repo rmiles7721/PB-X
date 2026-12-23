@@ -44,6 +44,7 @@
 #include "pbx_codes.hpp"
 #include "extprog.hpp"
 #include "pbx_jsplat.hpp"
+#include "pbx_js_int.hpp"
 #ifdef _WIN32
 #  include <direct.h>
 #  include <io.h>
@@ -57,15 +58,15 @@ extern "C" {
 /* state of the running script                                         */
 /* ------------------------------------------------------------------ */
 
-static JSRuntime  *g_rt = nullptr;
-static bool        g_exitRequested = false;
-static int         g_exitCode = 0;
-static std::string g_execDir, g_modsDir, g_scriptDir, g_dataDir;
-static int         g_attr = 7;               /* console.attributes (DOS order) */
-static int         g_curX = 1, g_curY = 1;   /* best guess of the cursor */
+JSRuntime  *g_rt = nullptr;
+bool        g_exitRequested = false;
+int         g_exitCode = 0;
+std::string g_execDir, g_modsDir, g_scriptDir, g_dataDir;
+int         g_attr = 7;               /* console.attributes (DOS order) */
+int         g_curX = 1, g_curY = 1;   /* best guess of the cursor */
 static std::vector<std::string> g_loading;   /* load() nesting, for messages */
 
-static std::string slash(std::string d)
+std::string slash(std::string d)
 {
    if(!d.empty() && d.back() != '\\' && d.back() != '/')
 #ifdef _WIN32
@@ -76,13 +77,13 @@ static std::string slash(std::string d)
    return d;
 }
 
-static bool fileExists(const std::string& p)
+bool fileExists(const std::string& p)
 {
    struct stat st;
    return !p.empty() && stat(p.c_str(), &st) == 0 && !(st.st_mode & S_IFDIR);
 }
 
-static bool dirExists(const std::string& p)
+bool dirExists(const std::string& p)
 {
    struct stat st;
    std::string q = p;
@@ -90,14 +91,14 @@ static bool dirExists(const std::string& p)
    return !q.empty() && stat(q.c_str(), &st) == 0 && (st.st_mode & S_IFDIR);
 }
 
-static std::string hostPath(const std::string& dos)
+std::string hostPath(const std::string& dos)
 {
    char host[1024];
    pbx_host_path(dos.c_str(), host, sizeof host);
    return host;
 }
 
-static std::string jsStr(JSContext *ctx, JSValueConst v)
+std::string jsStr(JSContext *ctx, JSValueConst v)
 {
    size_t n = 0;
    const char *s = JS_ToCStringLen(ctx, &n, v);
@@ -107,7 +108,7 @@ static std::string jsStr(JSContext *ctx, JSValueConst v)
    return r;
 }
 
-static int64_t jsInt(JSContext *ctx, JSValueConst v, int64_t def = 0)
+int64_t jsInt(JSContext *ctx, JSValueConst v, int64_t def)
 {
    if(JS_IsUndefined(v) || JS_IsNull(v)) return def;
    int64_t r = def;
@@ -115,7 +116,7 @@ static int64_t jsInt(JSContext *ctx, JSValueConst v, int64_t def = 0)
    return r;
 }
 
-static bool jsBool(JSContext *ctx, JSValueConst v, bool def = false)
+bool jsBool(JSContext *ctx, JSValueConst v, bool def)
 {
    if(JS_IsUndefined(v)) return def;
    return JS_ToBool(ctx, v) > 0;
@@ -123,7 +124,7 @@ static bool jsBool(JSContext *ctx, JSValueConst v, bool def = false)
 
 
 /* ProBoard's LOG() formats into a 200-byte buffer: keep lines short */
-static void jsLog(int level, const char *fmt, ...)
+void jsLog(int level, const char *fmt, ...)
 {
    char b[512];
    va_list va;
@@ -139,7 +140,7 @@ static void jsLog(int level, const char *fmt, ...)
 /* output                                                              */
 /* ------------------------------------------------------------------ */
 
-static void rawOut(const std::string& s)
+void rawOut(const std::string& s)
 {
    for(unsigned char c : s)
    {
@@ -152,7 +153,7 @@ static void rawOut(const std::string& s)
    }
 }
 
-static void ansiAttr(int a)
+void ansiAttr(int a)
 {
    static const int ansi[8] = { 0, 4, 2, 6, 1, 5, 3, 7 };
    g_attr = a & 0xFF;
@@ -163,7 +164,7 @@ static void ansiAttr(int a)
    for(const char *p = s; *p; p++) io << *p;
 }
 
-static void gotoxy(int x, int y)
+void gotoxy(int x, int y)
 {
    if(x < 1) x = 1;
    if(y < 1) y = 1;
@@ -174,7 +175,7 @@ static void gotoxy(int x, int y)
    for(const char *p = s; *p; p++) io << *p;
 }
 
-static void clearScreen()
+void clearScreen()
 {
    if(ansi_mode) { const char *s = "\x1b[2J\x1b[H"; for(; *s; s++) io << *s; }
    else io << char(12);
@@ -182,15 +183,15 @@ static void clearScreen()
    linecounter(0);
 }
 
-static void clearEol()
+void clearEol()
 {
    if(ansi_mode) { const char *s = "\x1b[K"; for(; *s; s++) io << *s; }
 }
 
-static void pauseKey();
+void pauseKey();
 
 /* Synchronet Ctrl-A codes (www.synchro.net/docs/attr_codes.html) */
-static void printCtrlA(const std::string& s)
+void printCtrlA(const std::string& s)
 {
    static const char fg[] = "krgybmcw";      /* DOS order: k b g c r m y w  */
    static const int  dos[8] = { 0, 4, 2, 6, 1, 5, 3, 7 };   /* k r g y b m c w -> DOS */
@@ -243,7 +244,7 @@ static void printCtrlA(const std::string& s)
    flushPlain();
 }
 
-static int visibleLen(const std::string& s)
+int visibleLen(const std::string& s)
 {
    int n = 0;
    for(size_t i = 0; i < s.size(); i++)
@@ -261,7 +262,7 @@ static int visibleLen(const std::string& s)
 
 static int g_pending = -1;
 
-static int rawKey(int timeoutMs)       /* -1 = none in time */
+int rawKey(int timeoutMs)       /* -1 = none in time */
 {
    if(g_pending >= 0) { int k = g_pending; g_pending = -1; return k; }
    auto start = std::chrono::steady_clock::now();
@@ -277,7 +278,7 @@ static int rawKey(int timeoutMs)       /* -1 = none in time */
 }
 
 /* one key as Synchronet gives it: arrows etc. as KEY_* control characters */
-static int getKey(int timeoutMs)
+int getKey(int timeoutMs)
 {
    int c = rawKey(timeoutMs);
    if(c < 0) return -1;
@@ -324,7 +325,7 @@ static int getKey(int timeoutMs)
    return getKey(timeoutMs);               /* something else: skip it */
 }
 
-static void pauseKey()
+void pauseKey()
 {
    std::string p = "\x01n\x01h[Hit a key] ";
    printCtrlA(p);
@@ -396,7 +397,7 @@ static int interruptHandler(JSContext *, void *)
    return g_exitRequested ? 1 : 0;
 }
 
-static JSValue throwExit(JSContext *ctx)
+JSValue throwExit(JSContext *ctx)
 {
    g_exitRequested = true;
    JSValue e = JS_NewError(ctx);
@@ -409,8 +410,6 @@ static JSValue throwExit(JSContext *ctx)
 /* console                                                             */
 /* ------------------------------------------------------------------ */
 
-#define JSFN(name) static JSValue name(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv)
-#define UNUSED (void)this_val; (void)argc; (void)argv
 
 JSFN(con_print)   { UNUSED; for(int i = 0; i < argc; i++) printCtrlA(jsStr(ctx, argv[i])); return JS_UNDEFINED; }
 JSFN(con_write)   { UNUSED; for(int i = 0; i < argc; i++) rawOut(jsStr(ctx, argv[i])); return JS_UNDEFINED; }
@@ -566,7 +565,7 @@ static bool askYesNo(JSContext *ctx, JSValueConst q, bool defYes)
 JSFN(con_yesno) { UNUSED; return JS_NewBool(ctx, askYesNo(ctx, argc ? argv[0] : JS_UNDEFINED, true)); }
 JSFN(con_noyes) { UNUSED; return JS_NewBool(ctx, !askYesNo(ctx, argc ? argv[0] : JS_UNDEFINED, false)); }
 
-static void showFile(const std::string& path, int mode)
+void showFile(const std::string& path, int mode)
 {
    FILE *f = fopen(path.c_str(), "rb");
    if(!f) return;
@@ -666,12 +665,12 @@ JSFN(con_get_status){ UNUSED; return JS_NewInt32(ctx, ansi_mode ? 1 : 0); }
 /* helpers to build objects                                            */
 /* ------------------------------------------------------------------ */
 
-static void fn(JSContext *ctx, JSValue obj, const char *name, JSCFunction *f, int n)
+void fn(JSContext *ctx, JSValue obj, const char *name, JSCFunction *f, int n)
 {
    JS_SetPropertyStr(ctx, obj, name, JS_NewCFunction(ctx, f, name, n));
 }
 
-static void getset(JSContext *ctx, JSValue obj, const char *name, JSCFunction *get, JSCFunction *set)
+void getset(JSContext *ctx, JSValue obj, const char *name, JSCFunction *get, JSCFunction *set)
 {
    JSAtom a = JS_NewAtom(ctx, name);
    JS_DefinePropertyGetSet(ctx, obj, a,
@@ -681,12 +680,12 @@ static void getset(JSContext *ctx, JSValue obj, const char *name, JSCFunction *g
    JS_FreeAtom(ctx, a);
 }
 
-static void str(JSContext *ctx, JSValue obj, const char *name, const std::string& v)
+void str(JSContext *ctx, JSValue obj, const char *name, const std::string& v)
 {
    JS_SetPropertyStr(ctx, obj, name, JS_NewStringLen(ctx, v.data(), v.size()));
 }
 
-static void num(JSContext *ctx, JSValue obj, const char *name, double v)
+void num(JSContext *ctx, JSValue obj, const char *name, double v)
 {
    JS_SetPropertyStr(ctx, obj, name, JS_NewFloat64(ctx, v));
 }
@@ -814,9 +813,9 @@ JSFN(sys_get_timer) { UNUSED; return JS_NewFloat64(ctx, double(clock()) / CLOCKS
 /* global functions                                                    */
 /* ------------------------------------------------------------------ */
 
-static int runFile(JSContext *ctx, const std::string& path, JSValue *result, JSValueConst scope);
+int runFile(JSContext *ctx, const std::string& path, JSValue *result, JSValueConst scope);
 
-static std::string findScript(std::string name)
+std::string findScript(std::string name)
 {
    if(name.empty()) return "";
    if(fileExists(name)) return name;
@@ -1803,7 +1802,7 @@ static void showError(JSContext *ctx)
 }
 
 /* returns 0, or -1 with the exception left in ctx */
-static int runFile(JSContext *ctx, const std::string& path, JSValue *result, JSValueConst scope)
+int runFile(JSContext *ctx, const std::string& path, JSValue *result, JSValueConst scope)
 {
    FILE *f = fopen(path.c_str(), "rb");
    if(!f) { JS_ThrowReferenceError(ctx, "can't open %s", path.c_str()); return -1; }
@@ -1998,12 +1997,10 @@ static void setupGlobals(JSContext *ctx, const std::string& script)
    JS_SetPropertyStr(ctx, s, "node_list", JS_NewArray(ctx));
    JS_SetPropertyStr(ctx, g, "system", s);
 
-   /* message / file / door areas: not mapped from PB-X yet (empty) */
-   JSValue ma = JS_NewObject(ctx);
-   JS_SetPropertyStr(ctx, ma, "grp_list", JS_NewArray(ctx));
-   JS_SetPropertyStr(ctx, ma, "sub", JS_NewObject(ctx));
-   JS_SetPropertyStr(ctx, ma, "grp", JS_NewObject(ctx));
-   JS_SetPropertyStr(ctx, g, "msg_area", ma);
+   /* message areas and the MsgBase class (pbx_js_msg.cpp) */
+   pbx_js_define_areas(ctx, g);
+   pbx_js_define_msgbase(ctx, g);
+   /* file / door areas: not mapped from PB-X yet (empty) */
    JSValue fa = JS_NewObject(ctx);
    JS_SetPropertyStr(ctx, fa, "lib_list", JS_NewArray(ctx));
    JS_SetPropertyStr(ctx, fa, "dir", JS_NewObject(ctx));
