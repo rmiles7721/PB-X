@@ -13,6 +13,8 @@
  *                  it only FOSSIL output (INT 14h) reaches the caller, as
  *                  with NetFoss / BNU.
  *   -T<n>          idle-time cut-off in minutes (default 10)
+ *   -G<n>          after a hang-up: seconds the program gets to end by itself
+ *                  (default 30); the rest of the batch file then still runs
  *   -V             log what happens to PBXDOS.LOG
  *
  * What the program gets:
@@ -71,6 +73,19 @@ static int   g_telnet = 0;            /* IAC state for a socket caller */
 static bool  g_gone = false;
 static time_t g_lastKey = time(nullptr);
 static int   g_idleMinutes = 10;
+/* PB-X 12-23: after the caller hangs up, the door gets this long to see
+   the carrier drop and end by itself (saving its data) before pbxdos
+   stops it; the rest of the batch file then still runs (cleanup lines),
+   up to twice this long.  -G<seconds> changes it. */
+static int    g_goneGrace = 30;
+static time_t g_goneAt = 0;
+static bool goneExpired(int factor = 1)
+{
+   if(!g_gone) return false;
+   time_t now = time(nullptr);
+   if(!g_goneAt) g_goneAt = now;
+   return difftime(now, g_goneAt) >= double(g_goneGrace) * factor;
+}
 
 static void logf(const char *fmt, ...)
 {
@@ -1908,8 +1923,9 @@ static int runBatch(const std::string& dosPath, std::vector<std::string> args, i
    logf("batch %s", dosPath.c_str());
    bool echo = false, stop = false;
    size_t pc = 0;
-   while(pc < lines.size() && !stop && !g_gone && !g_cpuFailed)
+   while(pc < lines.size() && !stop && !g_cpuFailed)
    {
+      if(goneExpired(2)) { logf("caller gone - rest of %s not run (time limit)", dosPath.c_str()); break; }
       std::string l = expandVars(lines[pc++], args);
       runCommand(l, args, depth, echo, pc, lines, stop);
    }
@@ -1983,7 +1999,7 @@ static int emuIntr(x86emu_t *e, u8 n, unsigned type)
    bool ok = cpu.onInterrupt(cpu, n);
    toEmu();
    if(!ok || cpu.status == C::ERROR) { emuFail(cpu.error.empty() ? "unhandled interrupt" : cpu.error); return 1; }
-   if(g_exitRequested >= 0 || g_gone) x86emu_stop(e);
+   if(g_exitRequested >= 0 || goneExpired()) x86emu_stop(e);
    return 1;
 }
 
@@ -2045,6 +2061,12 @@ static void timerTick(std::chrono::steady_clock::time_point& lastTick)
 {
    const auto tick = std::chrono::microseconds(54925);
    auto now = std::chrono::steady_clock::now();
+   if(now - lastTick >= tick && !g_gone)
+   {
+      /* notice a hang-up even when the program isn't reading keys */
+      static auto lastPoll = now;
+      if(now - lastPoll >= tick) { lastPoll = now; caller_poll(0); if(g_gone) logf("caller hung up"); }
+   }
    if(now - lastTick >= tick && cpu.flag(C::IF))
    {
       lastTick += tick;
@@ -2100,7 +2122,7 @@ static int runProgram(const std::string& dos, const std::string& tail)
       }
       if((++n & 0x3FF) == 0)
       {
-         if(g_gone) { logf("caller gone"); g_exitRequested = 254; break; }
+         if(goneExpired()) { logf("caller gone - the program didn't end within %d s, stopped", g_goneGrace); while(!endProgram(254)) {} g_exitRequested = 254; break; }
          timerTick(lastTick);
          uartIrq();
       }
@@ -2113,7 +2135,7 @@ static int runProgram(const std::string& dos, const std::string& tail)
       fromEmu();
       if(!g_emuError.empty()) { cpuFailed(g_emuError); break; }
       if(g_exitRequested >= 0) break;
-      if(g_gone) { logf("caller gone"); g_exitRequested = 254; break; }
+      if(goneExpired()) { logf("caller gone - the program didn't end within %d s, stopped", g_goneGrace); while(!endProgram(254)) {} g_exitRequested = 254; break; }
       timerTick(lastTick);
       uartIrq();
    }
@@ -2156,6 +2178,7 @@ int main(int argc, char **argv)
             case 'S': g_stdio = true; continue;
             case 'V': g_verbose = true; continue;
             case 'T': g_idleMinutes = atoi(a + 2); continue;
+            case 'G': g_goneGrace = atoi(a + 2) > 0 ? atoi(a + 2) : 30; continue;   /* PB-X 12-23 */
             case 'D': startDir = a + 2; continue;
             case 'M':
             {
