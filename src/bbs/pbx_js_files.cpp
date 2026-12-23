@@ -745,3 +745,10 @@ void pbx_js_define_filebase(JSContext *ctx, JSValue g)
    JS_SetPropertyStr(ctx, ctor, "SORT", so);
    JS_SetPropertyStr(ctx, g, "FileBase", ctor);
 }
+
+bool pbx_js_can_access_dir(const std::string& code)
+{
+   int a = dirByCode(code);
+   FileArea fa;
+   return a && fa.read(a) && check_access(fa.level, fa.flags, fa.flagsNot);
+}

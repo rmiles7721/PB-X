@@ -56,3 +56,5 @@ void pbx_js_define_areas(JSContext *ctx, JSValue global);      /* pbx_js_msg.cpp
 void pbx_js_define_msgbase(JSContext *ctx, JSValue global);    /* pbx_js_msg.cpp: MsgBase */
 void pbx_js_define_files(JSContext *ctx, JSValue global);      /* pbx_js_files.cpp: file_area */
 void pbx_js_define_filebase(JSContext *ctx, JSValue global);   /* pbx_js_files.cpp: FileBase */
+void pbx_js_define_user(JSContext *ctx, JSValue global);       /* pbx_js_user.cpp: user, User */
+bool pbx_js_compare_ars(const std::string& ars);

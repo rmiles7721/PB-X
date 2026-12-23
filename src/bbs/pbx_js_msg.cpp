@@ -853,3 +853,10 @@ void pbx_js_define_msgbase(JSContext *ctx, JSValue g)
    JS_FreeValue(ctx, proto);
    JS_SetPropertyStr(ctx, g, "MsgBase", ctor);
 }
+
+bool pbx_js_can_access_sub(const std::string& code)
+{
+   int a = areaByCode(code);
+   MsgArea ma;
+   return a && ma.read(a) && (check_access(ma.readLevel, ma.readFlags, ma.readFlagsNot) || ma.sysopAccess());
+}

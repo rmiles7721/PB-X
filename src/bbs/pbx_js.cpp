@@ -723,48 +723,6 @@ JSFN(bbs_atcode)
    return JS_NewString(ctx, r.c_str());
 }
 
-JSFN(user_compare_ars) { UNUSED; return JS_TRUE; }
-
-static JSValue makeUser(JSContext *ctx)
-{
-   JSValue u = JS_NewObject(ctx);
-   std::string alias = user.alias[0] ? user.alias : user.name;
-   num(ctx, u, "number", user_recnr + 1);
-   str(ctx, u, "alias", alias);
-   str(ctx, u, "name", user.name);
-   str(ctx, u, "handle", alias);
-   str(ctx, u, "location", user.city);
-   str(ctx, u, "comment", user.comment);
-   str(ctx, u, "phone", user.voicePhone);
-   str(ctx, u, "connection", ansi_mode ? "Telnet" : "Telnet");
-   str(ctx, u, "ip_address", pbx_session_console ? pbx_session_console->peerAddress() : "127.0.0.1");
-   str(ctx, u, "host_name", pbx_session_console ? pbx_session_console->peerAddress() : "localhost");
-   str(ctx, u, "gender", user.sex == 1 ? "M" : user.sex == 2 ? "F" : "?");
-   char bd[16];
-   snprintf(bd, sizeof bd, "%02d/%02d/%02d", user.birthDate.month(), user.birthDate.day(), user.birthDate.year() % 100);
-   str(ctx, u, "birthdate", bd);
-   num(ctx, u, "screen_rows", user.screenLength ? user.screenLength : 24);
-   JSValue sec = JS_NewObject(ctx);
-   num(ctx, sec, "level", user.level);
-   num(ctx, sec, "flags1", 0); num(ctx, sec, "flags2", 0); num(ctx, sec, "flags3", 0); num(ctx, sec, "flags4", 0);
-   num(ctx, sec, "exemptions", 0); num(ctx, sec, "restrictions", 0); num(ctx, sec, "credits", 0);
-   JS_SetPropertyStr(ctx, u, "security", sec);
-   JSValue st = JS_NewObject(ctx);
-   num(ctx, st, "total_logons", user.timesCalled);
-   num(ctx, st, "logons_today", 1);
-   num(ctx, st, "total_posts", user.msgsPosted);
-   num(ctx, st, "files_uploaded", user.numUploads);
-   num(ctx, st, "files_downloaded", user.numDownloads);
-   num(ctx, st, "bytes_uploaded", double(user.kbUploaded) * 1024);
-   num(ctx, st, "bytes_downloaded", double(user.kbDownloaded) * 1024);
-   JS_SetPropertyStr(ctx, u, "stats", st);
-   num(ctx, u, "settings", 0);
-   JS_SetPropertyStr(ctx, u, "is_sysop", JS_NewBool(ctx, !strcasecmp(user.name, (char *)cfg.sysopname) ||
-                                                        (user.alias[0] && !strcasecmp(user.alias, (char *)cfg.sysopname))));
-   fn(ctx, u, "compare_ars", user_compare_ars, 1);
-   return u;
-}
-
 JSFN(sys_datestr)
 {
    UNUSED;
@@ -1949,7 +1907,7 @@ static void setupGlobals(JSContext *ctx, const std::string& script)
    JS_SetPropertyStr(ctx, g, "bbs", b);
 
    /* user */
-   JS_SetPropertyStr(ctx, g, "user", makeUser(ctx));
+   pbx_js_define_user(ctx, g);           /* user and the User class (pbx_js_user.cpp) */
 
    /* system */
    JSValue s = JS_NewObject(ctx);
