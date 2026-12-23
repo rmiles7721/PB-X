@@ -395,9 +395,28 @@ fossilio::send(char *str,char *hotkeys_in)
       strupr(hotkeys);
    }
 
+   int  str_mode = 0;                    // PB-X: OSC / APC / DCS strings go out as they are
+   bool str_esc  = false;
+
    for(;*str;str++)
    {
       byte c=0;
+
+      if(str_mode)
+      {
+         (*this) << (*str);
+         if((*str == '\\' && str_esc) || (*str == 7 && str_mode == ']')) str_mode = 0;
+         str_esc = (*str == 27);
+         continue;
+      }
+      if(*str == 27 && str[1] && strchr("]_P^X", str[1]))
+      {
+         str_mode = str[1];
+         str_esc = false;
+         (*this) << (*str) << str[1];
+         str++;
+         continue;
+      }
 
       if(SCREEN.inEscape())
       {
@@ -614,6 +633,9 @@ if(hotkeys)
 }
 
 linecounter(0);
+
+int  str_mode = 0;                     // PB-X: inside ESC ] / _ / P ... string (its letter)
+bool str_esc  = false;
 bool stop_asked = false;
 for(;;)
    {
@@ -623,7 +645,7 @@ for(;;)
       return c;
    }
    if((c=='S' || c==' ') && stopok) stop_asked = true;   // PB-X: the space bar stops too
-   if(stop_asked && !SCREEN.inEscape())                // PB-X: not in the middle of an escape sequence
+   if(stop_asked && !SCREEN.inEscape() && !str_mode)   // PB-X: not in the middle of an escape sequence / string
 	 {
 	 stopped=1;
     if(ansi_mode) (*this) << "\x1b[0m";                // PB-X: don't leave the file's colours behind
@@ -635,6 +657,30 @@ for(;;)
    int x=f.readByte();
    if(x<0) break;
    if(x==0x1A && eof_at_ctrlz && !avt_compr && !fflag && !kflag) break;   // PB-X
+
+   // PB-X: OSC / APC / DCS / PM / SOS strings (ESC ] _ P ^ X ... ESC \) go
+   //       out as they are: SyncTERM / TAP / TAP+ sound and pictures, fonts.
+   //       Nothing in them is a code.
+   if(str_mode)
+   {
+      (*this) << char(x);
+      if((x == '\\' && str_esc) || (x == 7 && str_mode == ']')) str_mode = 0;
+      str_esc = (x == 27);
+      continue;
+   }
+   if(x == 27 && !avt_compr && !fflag && !kflag)
+   {
+      long here = f.pos();
+      int n = f.readByte();
+      if(n >= 0 && strchr("]_P^X", n))
+      {
+         (*this) << char(27) << char(n);
+         str_mode = n;
+         str_esc = false;
+         continue;
+      }
+      f.seek(here);
+   }
 
    // PB-X: Mystic / Renegade pipe codes (|00-|23 colours, |DI## speed,
    //       |UN |BN |DA ... information codes).  Only known codes are

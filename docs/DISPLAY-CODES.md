@@ -100,6 +100,22 @@ runs the MPL script and `#NAME` the Python script.  (ProBoard's own
 `@pNAME@` / `@aNAME@` have a closing `@`.)  pbxcfg: Shift-F7, "Display
 codes and scripts".
 
+## Sound and music
+
+| Code | |
+|------|-|
+| `|AU<file>|` | play a sound file on the caller's terminal: `<file>` in PBX.INI [Codes] SoundDir (default `SOUNDS\` in the system folder; `.wav` if no extension).  Sent with SyncTERM's audio APCs, as Shadowscope's play_wav.mpy does (store `ESC _ SyncTERM:C;S;snd_<name>;<base64> ESC \`, `A;Load;S=250`, `A;Queue;C=2;S=250`): RGTerm, IcyTerm, SyncTERM, BBSTerm and web terminals play it |
+| `|AU<http(s)://...>|` | TAP+ (TERMinator's `OSC 800`, as RGTerm / IcyTerm play it): `cache;<url>;<name>` then `play;<name>;0;0` |
+| `|AUSTOP|` | stop: SyncTERM channel 2 and every TAP+ channel |
+| `|AM<music>|` | ANSI music: `ESC [ M <music> ^N` |
+
+Only ANSI callers get these.  ANSI music, SyncTERM / TAP / TAP+ strings
+(`ESC ] ... ESC \`, `ESC _ ... ESC \`, also DCS / PM / SOS) already in a
+display file or prompt go out exactly as they are: no codes are read
+inside them.  Doors that make their own sound (DOOMDoor's CTerm APC
+pictures and sound, the DOSBox door, Duke 3D) talk to the terminal
+directly and need nothing from PB-X.
+
 ## Renegade codes
 
 All of Renegade's `%XX` MCI codes (`%UN` `%RN` `%BN` `%TL` `%DA` `%PA`

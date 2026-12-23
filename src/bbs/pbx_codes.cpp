@@ -317,6 +317,86 @@ runCode(int a, int b, const std::string& arg)
 
 int (*pbx_run_js)(const char *args) = NULL;
 
+/* ------------------------------------------------------------ sound */
+/* |AU<file>|  : a sound file (SOUNDS\, .wav if no extension) through
+                 SyncTERM's audio APCs (store, load, queue) - as play_wav.mpy:
+                 RGTerm, IcyTerm, SyncTERM, BBSTerm and web terminals play it
+   |AU<url>|   : an http(s) URL through TAP+ (TERMinator's OSC 800):
+                 cache it, then play it on TAP+ channel 0
+   |AUSTOP|    : stop (both)
+   |AM<music>| : ANSI music (ESC [ M <music> ^N) */
+static std::string
+base64(const std::string& in)
+{
+   static const char t[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+   std::string o;
+   size_t i = 0;
+   for(; i + 2 < in.size(); i += 3)
+   {
+      unsigned v = ((unsigned char)in[i] << 16) | ((unsigned char)in[i + 1] << 8) | (unsigned char)in[i + 2];
+      o += t[v >> 18]; o += t[(v >> 12) & 63]; o += t[(v >> 6) & 63]; o += t[v & 63];
+   }
+   if(i < in.size())
+   {
+      unsigned v = (unsigned char)in[i] << 16;
+      if(i + 1 < in.size()) v |= (unsigned char)in[i + 1] << 8;
+      o += t[v >> 18]; o += t[(v >> 12) & 63];
+      o += i + 1 < in.size() ? t[(v >> 6) & 63] : '=';
+      o += '=';
+   }
+   return o;
+}
+
+static void
+sound(const std::string& arg)
+{
+   const std::string ST = "\x1b\\";
+   if(!ansi_mode) return;
+   std::string a = arg;
+   for(char& c : a) if(c == ';') c = ' ';
+   std::string up = arg;
+   for(char& c : up) c = char(toupper((unsigned char)c));
+   if(up == "STOP")
+   {
+      put("\x1b_SyncTERM:A;Flush;C=2" + ST);
+      put("\x1b]800;stopall" + ST);
+      return;
+   }
+   if(up.compare(0, 7, "HTTP://") == 0 || up.compare(0, 8, "HTTPS://") == 0)
+   {
+      std::string name = arg.substr(arg.find_last_of('/') + 1);
+      size_t q = name.find_first_of("?#");
+      if(q != std::string::npos) name.resize(q);
+      if(name.empty()) return;
+      put("\x1b]800;cache;" + arg + ";" + name + ST);
+      put("\x1b]800;play;" + name + ";0;0" + ST);
+      return;
+   }
+   std::string dir = setting("SoundDir", "");
+   if(dir.empty()) dir = std::string(syspath) + "SOUNDS\\";
+   if(dir.back() != '\\' && dir.back() != '/') dir += '\\';
+   std::string fn = (arg.find(':') != std::string::npos || arg[0] == '\\') ? arg : dir + arg;
+   if(fn.find('.', fn.find_last_of("\\/") + 1) == std::string::npos) fn += ".wav";
+   char host[1024];
+   pbx_host_path(fn.c_str(), host, sizeof host);
+#ifndef _WIN32
+   pbx_resolve_case(host, sizeof host);
+#endif
+   FILE *f = fopen(host, "rb");
+   if(!f) { LOG("|AU%s|: no sound file %s", arg.c_str(), fn.c_str()); return; }
+   std::string data;
+   char b[8192];
+   size_t n;
+   while((n = fread(b, 1, sizeof b, f)) > 0) data.append(b, n);
+   fclose(f);
+   std::string base = fn.substr(fn.find_last_of("\\/") + 1), cname = "snd_";
+   for(char c : base) cname += isalnum((unsigned char)c) || strchr("._-", c) ? c : '_';
+   io.flush();
+   put("\x1b_SyncTERM:C;S;" + cname + ";" + base64(data) + ST);
+   put("\x1b_SyncTERM:A;Load;S=250;" + cname + ST);
+   put("\x1b_SyncTERM:A;Queue;C=2;S=250" + ST);
+}
+
 /* ------------------------------------------------------ text boxes */
 static void
 box(int x1, int y1, int x2, int y2, const std::string& head)
@@ -521,6 +601,17 @@ pbx_mci(const char *s, bool file)
       const char *e = strchr(s + 3, '|');
       if(!e || e == s + 3 || e - (s + 3) > 200) return 0;
       runCode(a, b, std::string(s + 3, size_t(e - (s + 3))));
+      return int(e - s) + 1;
+   }
+
+   /* sound */
+   if((a == 'A' && b == 'U') || (a == 'A' && b == 'M'))
+   {
+      const char *e = strchr(s + 3, '|');
+      if(!e || e == s + 3 || e - (s + 3) > 300) return 0;
+      std::string arg(s + 3, size_t(e - (s + 3)));
+      if(b == 'U') sound(arg);
+      else if(ansi_mode) put("\x1b[M" + arg + "\x0e");
       return int(e - s) + 1;
    }
 
