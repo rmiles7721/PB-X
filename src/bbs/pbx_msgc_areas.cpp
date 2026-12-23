@@ -48,11 +48,24 @@ bool PbxIni::load(const char *name)
    data.clear();
    std::vector<std::string> dirs = pbx_text_dirs;
    if(dirs.empty()) dirs.push_back(cfg.txtpath);
+   /* the size version first, as for screens: NAME.C40.INI for callers
+      narrower than 80 columns, NAME.C132.INI for 132 or wider */
+   std::vector<std::string> names;
+   {
+      int cols = pbx_mc_cols();
+      std::string n = name, base = n, ext;
+      size_t dot = n.rfind('.');
+      if(dot != std::string::npos) { base = n.substr(0, dot); ext = n.substr(dot); }
+      if(cols < 80)   names.push_back(base + ".C40" + ext);
+      if(cols >= 132) names.push_back(base + ".C132" + ext);
+      names.push_back(n);
+   }
+   for(const std::string& nm : names)
    for(const std::string& d : dirs)
    {
       std::string p = d;
       if(!p.empty() && p.back() != '\\' && p.back() != '/') p += '\\';
-      p += name;
+      p += nm;
       File f;
       if(!f.open(p.c_str(), fmode_read)) continue;
       std::string all;

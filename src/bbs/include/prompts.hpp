@@ -517,3 +517,5 @@
 #define K_MC_SET_LASTREAD                                    pb_lang[ 440 ].hotkeys
 #define S_MC_TAGLINE_ASK                                     pb_lang[ 441 ].s
 #define K_MC_TAGLINE_ASK                                     pb_lang[ 441 ].hotkeys
+#define S_MC_PERSONAL_ASK                                    pb_lang[ 442 ].s
+#define K_MC_PERSONAL_ASK                                    pb_lang[ 442 ].hotkeys

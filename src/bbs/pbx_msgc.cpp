@@ -134,7 +134,7 @@ bool pbx_mc_screen(const char *name)
 int pbx_mc_cols()
 {
    int c = pbx_session_console ? pbx_session_console->termCols() : 80;
-   return c < 40 ? 80 : c;
+   return c < 20 ? 80 : c;
 }
 int pbx_mc_rows()
 {
@@ -905,6 +905,29 @@ void pbx_msgcenter(char *data)
    {
       std::string s = trim(pbx_mc_ask(S_MC_SEARCH_FOR, 60, ""));
       if(!s.empty()) doScan(mode == "searchc" ? 0 : mode == "searchg" ? 1 : 2, false, s);
+   }
+   else if(mode == "personal")                    /* login: "You have N new personal message(s)" */
+   {
+      long n = 0;
+      for(int a = 1; a <= MsgArea::highAreaNum(); a++)
+      {
+         MsgArea ma;
+         if(!ma.read(a) || !pbx_mc_can_read(ma)) continue;
+         long lr = ma.lastRead(user_recnr);
+         if(lr >= ma.highMsg()) continue;
+         for(long x : pbx_mc_numbers(a))
+         {
+            if(x <= lr) continue;
+            Message m;
+            if(m.read(x, a) && m.readAccess() && toMe(m)) n++;
+         }
+      }
+      if(n > 0)
+      {
+         pbx_mc_info({ std::to_string(n) });
+         io << S_MC_PERSONAL_ASK;
+         if(io.ask(1)) doScan(2, true, "");
+      }
    }
    else if(mode == "groups") doGroups();
    else if(mode == "areas") pbx_mc_areas();

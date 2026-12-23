@@ -15,7 +15,10 @@ Everything is outside the program, per theme (language):
   `LANG\<theme>\<theme>.TXT`).  A language file made before these prompts
   existed gets PB-X's built-in texts until they are changed.
 * **Settings for the area index and editor**: Mystic's `MSG_INDEX.INI` and
-  `MSG_EDITOR.INI`, in TXTFILES, as Mystic has them.
+  `MSG_EDITOR.INI`, in TXTFILES, as Mystic has them.  Like the screens they
+  have size versions: `NAME.C40.INI` for callers narrower than 80 columns,
+  `NAME.C132.INI` for 132 or wider (Mystic's `msg_editor.c40x50.ini` /
+  `.c132x36.ini` / `msg_index.c40.ini`, renamed).
 
 ## Menu data
 
@@ -27,6 +30,7 @@ Everything is outside the program, per theme (language):
 | `list` | the index of the area, on the first new message |
 | `areas` | the area index (MSG_INDEX) |
 | `groups` | numbered group list (prompts 434, 435) |
+| `personal` | for the login sequence: counts new messages to the caller in every area; with any, prompt 442 ("You have N new personal message(s). Read them now?", Yes = `scanme`); with none, nothing is shown |
 | `post` | To / Subject, then the editor (new netmail uses ProBoard's own questions for the address) |
 | `scan` | new messages in the areas of the caller's group that are in the caller's new scan |
 | `scanall` | the same in every group |
@@ -89,8 +93,8 @@ the message gets the next number.
 | 412 | MC_NEW_MARK |  |
 | 413 | MC_JUMP_TO | 403 |
 | 414 | MC_DELETE_ASK | 402 |
-| 415 | MC_NEWSCAN_ON | 404 |
-| 416 | MC_NEWSCAN_OFF | 405 |
+| 415 | MC_NEWSCAN_ON | 405 (Mystic's 405 = "will be scanned") |
+| 416 | MC_NEWSCAN_OFF | 404 (Mystic's 404 = "will NOT be scanned") |
 | 417 | MC_IGNORE_NEWSCAN | 495 |
 | 418 | MC_FORWARD_AREA | 492 |
 | 419 | MC_MOVE_AREA | 282 |
@@ -116,3 +120,4 @@ the message gets the next number.
 | 439 | MC_FORWARDED_NOTE |  |
 | 440 | MC_SET_LASTREAD |  |
 | 441 | MC_TAGLINE_ASK |  |
+| 442 | MC_PERSONAL_ASK | &1 count (Mystic personalscan) |

@@ -39,8 +39,8 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 412, "MC_NEW_MARK",        7, 15,  0, 2, "",       "*" },
    { 413, "MC_JUMP_TO",         7, 15, 15, 1, "",       "|CR|09Jump to message |07(|151|07-|15|&1|07): " },    /* 403 */
    { 414, "MC_DELETE_ASK",      7, 15, 15, 1, "YN",     "|CR|09Delete this message? " },                         /* 402 */
-   { 415, "MC_NEWSCAN_ON",      7, 15,  0, 0, "",       "|CR|15|&1 |07is now in your new message scan.|CR" },  /* 404 */
-   { 416, "MC_NEWSCAN_OFF",     7, 15,  0, 0, "",       "|CR|15|&1 |07is no longer in your new message scan.|CR" },  /* 405 */
+   { 415, "MC_NEWSCAN_ON",      7, 15,  0, 0, "",       "|CR|15|&1 |07is now in your new message scan.|CR" },  /* Mystic 405 ("will be scanned") */
+   { 416, "MC_NEWSCAN_OFF",     7, 15,  0, 0, "",       "|CR|15|&1 |07is no longer in your new message scan.|CR" },  /* Mystic 404 ("will NOT be scanned") */
    { 417, "MC_IGNORE_NEWSCAN",  7, 15, 15, 1, "YN",     "|CR|09Remove |15|&1 |09from your new message scan? " },  /* 495 */
    { 418, "MC_FORWARD_AREA",    7, 15, 15, 1, "",       "|CR|09Forward to which area |08(|15?|08=|07list|08)|07: " },  /* 492 */
    { 419, "MC_MOVE_AREA",       7, 15, 15, 1, "",       "|CR|09Move to which area |08(|15?|08=|07list|08)|07: " },     /* 282 */
@@ -65,10 +65,11 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 438, "MC_DELETED",         7, 15,  0, 0, "",       "|CR|07Message deleted.|CR" },
    { 439, "MC_FORWARDED_NOTE",  7, 15,  0, 2, "",       "* Forwarded from |&1 by |&2" },
    { 440, "MC_SET_LASTREAD",    7, 15,  0, 0, "",       "|CR|07Last read set to message |15|&1|07.|CR" },
+   { 442, "MC_PERSONAL_ASK",    7, 15, 15, 1, "YN",     "|CR|15You have |14|&1 |15new personal message(s).  |07Read them now? " },   /* Mystic personalscan; |AU<sound>| in it plays a sound */
    { 441, "MC_TAGLINE_ASK",     7, 15, 15, 1, "",       "|CR|09Tagline |08(|15Enter|08=|07use, |15R|08=|07random, |15S|08=|07search, |15N|08=|07none|08)|07: " },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 442;                  /* 0 .. 441 */
+static const int PBX_LANG_PROMPTS = 443;                  /* 0 .. 442 */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)
