@@ -424,7 +424,8 @@ char *menufunctions[]=
           "80 - ANSI editor (sysop)",          // PB-X: pbxdraw
           "81 - Run JavaScript module",        // PB-X: pbx_js (Synchronet API)
           "82 - Message center (Mystic)",      // PB-X: pbx_msgc (docs/MSGCENTER.md)
-          "83 - Node message (Mystic NS)"      // PB-X: pbx_nodemsg (docs/NODEMSG.md)
+          "83 - Node message (Mystic NS)",     // PB-X: pbx_nodemsg (docs/NODEMSG.md)
+          "84 - Validate e-mail (Mystic -V)"   // PB-X: pbx_emailval (docs/EMAILVAL.md)
           };
 
 static void simulate();

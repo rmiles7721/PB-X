@@ -132,6 +132,8 @@ main(int argc, char **argv)
    bool ok = mail_serve([&]
    {
       time_t now = time(NULL);
+      std::string sendNow = g_mail.workDir + SEP + "SENDNOW.SEM";       /* the BBS queued something urgent (a validation code) */
+      if(access(sendNow.c_str(), 0) == 0) { remove(sendNow.c_str()); g_kickQueue = true; }
       if(g_kickQueue || now - lastQueue >= g_mail.retryMinutes * 60L || lastQueue == 0)
       {
          g_kickQueue = false;

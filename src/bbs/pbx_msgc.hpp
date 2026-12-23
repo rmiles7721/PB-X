@@ -59,3 +59,5 @@ void pbx_mc_help(const char *name);                  /* help screen + a key (non
 bool pbx_mc_key_within(int ms);                       /* a key within ms? (it is kept) */
 void pbx_node_message(char *data);                   /* pbx_nodemsg.cpp: function 83 (Mystic NS) */
 void pbx_node_message_check();                       /* at the menu: waiting node messages */
+void pbx_validate_email(char *data);                 /* pbx_emailval.cpp: function 84 (Mystic -V [level]) */
+bool pbx_email_validated();

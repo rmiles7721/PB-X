@@ -98,10 +98,18 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 471, "NS_NO_NODE",         7, 15,  0, 0, "",       "|CR|CR|12Nobody is on node |15|&1|12.|CR|PA" },
    { 472, "NS_RECEIVED",        7, 15,  0, 0, "",       "|CR|CR|14Message from |15|&1|14 (node |15|&2|14):|CR|07|&3|CR|PA" },   /* &1 name, &2 node, &3 text */
    { 473, "NS_SYSTEM",          7, 15,  0, 0, "",       "|CR|CR|14System message:|CR|07|&3|CR|PA" },
+   { 474, "EV_SENDING",         7, 15,  0, 0, "",       "|CR|14Sending validation code to |15|&1 |14... |XX" },   /* function 84 (Mystic -V): Mystic 547 */
+   { 475, "EV_SENT",            7, 15,  0, 0, "",       "Sent|CR" },                                              /* 548 */
+   { 476, "EV_SEND_FAILED",     7, 15,  0, 0, "",       "|12Unable to send|CR|CR|PA" },                          /* 549 */
+   { 477, "EV_ASK_CODE",        7, 15, 15, 1, "",       "|CR|09Enter e-mail validation code: |11" },             /* 550 */
+   { 478, "EV_OK",              7, 15,  0, 0, "",       "|CR|14Your e-mail address has been verified!|CR|CR|PA" },   /* 551 */
+   { 479, "EV_FAILED",          7, 15,  0, 0, "",       "|CR|12E-mail validation failed.|CR|CR|PA" },            /* 552 */
+   { 480, "EV_ASK_EMAIL",       7, 15, 15, 1, "",       "|CR|09Your e-mail address: |11" },
+   { 481, "EV_ALREADY",         7, 15,  0, 0, "",       "|CR|07Your e-mail address |15|&1|07 is already verified.|CR|CR|PA" },
    { 441, "MC_TAGLINE_ASK",     7, 15, 15, 1, "",       "|CR|09Tagline |08(|15Enter|08=|07use, |15R|08=|07random, |15S|08=|07search, |15N|08=|07none|08)|07: " },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 474;                  /* 0 .. 473: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 482;                  /* 0 .. 481: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)
