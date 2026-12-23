@@ -45,3 +45,7 @@ void pbx_mailbox(const std::string& data);           /* pbx_mailbox.cpp: mode "m
 void pbx_mail_notify();                              /* "You've got mail" at the next menu (prompt 462) */
 
 void pbx_msgcenter(char *data);                      /* menu function 82 */
+
+/* pbx_taglines.cpp: Mystic taglines (DATA\TAGLINES.DAT, personal TAGLINES_<n>.DAT) */
+void pbx_add_tagline(const char *msgtmp);            /* after the editor: picker / random / none */
+void pbx_tagline_mode_menu();                        /* function 82 "tagmode" */

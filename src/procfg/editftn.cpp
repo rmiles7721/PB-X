@@ -1445,6 +1445,10 @@ edit_pbx_menu()
       { "List column"                , "ListColumn"  , K_STR, 3 , "3", NULL },
       { "List width"                 , "ListWidth"   , K_STR, 3 , "34", NULL },
    };
+   static const char *tagModes[] = { "On", "Off", "Global", "Personal", NULL };
+   static const Item tags[] = {
+      { "New callers' tagline mode"  , "DefaultMode" , K_CHOICE, 0, "On", tagModes },
+   };
    static const Item draw[] = {
       { "Pictures folder"            , "ArtDir"      , K_STR, 70, "", NULL },
       { "TheDraw fonts (.TDF) folder" , "FontDir"     , K_STR, 70, "", NULL },
@@ -1466,11 +1470,19 @@ edit_pbx_menu()
          { 'R', 6, 6, "     Certificate (Let's Encrypt)" },
          { 'N', 6, 6, "     Get a new certificate now" },
          { 'H', 6, 6, "     Theme picker before login" },
+         { 'I', 6, 6, "     Taglines" },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, "PB-X Settings", 40, 6, 76, 24);
+      int c = pickMenu(items, "PB-X Settings", 40, 5, 76, 24);
       if(c < 1) break;
       if(c == 1) edit_pbx_settings();
+      if(c == 15)
+      {
+         Ini ini;
+         ini.load("PBX.INI");
+         saved(ini, editItems(ini, "Taglines", "Taglines (PBX.INI [Taglines])", tags, sizeof tags / sizeof *tags,
+                              "DATA\\TAGLINES.DAT (one per line).  Callers change theirs with 82 tagmode"));
+      }
       if(c == 14)
       {
          Ini ini;

@@ -121,3 +121,12 @@ the message gets the next number.
 | 440 | MC_SET_LASTREAD |  |
 | 441 | MC_TAGLINE_ASK |  |
 | 442 | MC_PERSONAL_ASK | &1 count (Mystic personalscan) |
+
+## Taglines (Mystic 1.12 A49 style)
+
+After a message is written (Message Center posts and mailbox mail), a tagline can be added as `... <tagline>`.
+
+- `DATA\TAGLINES.DAT`: the global taglines, one per line (Mystic's own file can be copied as is). `DATA\TAGLINES_<n>.DAT`: user n's personal ones (n = user record number + 1).
+- Each caller's mode is in `DATA\USERX\<n>.INI` (`TaglineMode`): **On** = the picker, **Global** / **Personal** = one at random, **Off** = none. New callers get `PBX.INI [Taglines] DefaultMode` (pbxcfg: PB-X Settings > Taglines; default On). Callers change theirs with menu function 82 `tagmode`.
+- The picker uses Mystic's `TAGLINES` screen and `TAGLINES.INI` (Coord1/Coord2 list window, Coord3 search text, [Percent] bar, str1-str13) from the theme. Keys: Up/Down/PgUp/PgDn/Home/End, Enter uses it, Esc none, typing searches (Ctrl-A next match, Ctrl-Y clears), Ctrl-R random, Ctrl-V the other database (str7), Ctrl-K copy to personal (str8), Ctrl-N new (str12/13; into the global list only for the sysop while viewing it), Ctrl-D delete (str9; global only for the sysop, else str11).
+- Without the screen or ANSI: prompt 441 (Enter use, R random, S search, N none).

@@ -36,6 +36,7 @@ int g_pend = -1;
 int rawk(int ms)
 {
    if(g_pend >= 0) { int k = g_pend; g_pend = -1; return k; }
+   if(int c = (unsigned char)io.inputbuffer.getnext()) return c;   /* a key a |#V / |#H pop-up chose */
    auto start = std::chrono::steady_clock::now();
    for(;;)
    {
@@ -954,6 +955,7 @@ void pbx_msgcenter(char *data)
       else io << S_MC_NO_PERSONAL;
    }
    else if(mode == "mailbox") pbx_mailbox(d);
+   else if(mode == "tagmode") pbx_tagline_mode_menu();       /* the caller sets their tagline mode */
    else if(mode == "groups") doGroups();
    else if(mode == "areas") pbx_mc_areas();
    else if(mode == "post") pbx_mc_post(area, nullptr);

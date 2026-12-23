@@ -482,6 +482,7 @@ static long postWith(int area, Message *orig, const std::string& presetTo)
    }
    unlink("MSGTMP");
    if(!pbx_mystic_editor(to, subj, q, orig ? orig->from : "", qd, false)) { io << S_MC_POST_ABORTED; LOG(1, "Msg aborted (Area %d)", target); pbx_mc_key(); return 0; }
+   pbx_add_tagline("MSGTMP");                               /* PB-X: Mystic's taglines (pbx_taglines.cpp) */
    strncpy(msg.subj, subj.c_str(), sizeof msg.subj - 1);
    msg.postDate.today();
    msg.postTime.now();
