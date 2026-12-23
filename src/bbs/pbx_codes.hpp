@@ -12,3 +12,9 @@ extern int pbx_read_max;        /* |IS## for the next text input (0: none) */
 
 /* the JavaScript engine (task 17) puts itself here: run "name args"; -1 = can't */
 extern int (*pbx_run_js)(const char *args);
+
+/* TERMinator TAP+ (OSC 800): one command, sent raw and flushed (ANSI callers) */
+#include <string>
+void pbx_tapplus(const std::string& cmd);
+enum { PBX_TAP_LOGIN, PBX_TAP_DOOR, PBX_TAP_MENU, PBX_TAP_LOGOFF };
+void pbx_tapplus_event(int what);    /* login: [TAP+] Cache lines; others: stopall if set */

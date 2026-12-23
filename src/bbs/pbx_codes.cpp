@@ -317,6 +317,74 @@ runCode(int a, int b, const std::string& arg)
 
 int (*pbx_run_js)(const char *args) = NULL;
 
+/* ------------------------------------------------------------ TAP+ */
+/* TERMinator's TAP+ (OSC 800).  As TERMinator 1.17 reads it: the
+   "ESC ] 800 ;" prefix has to arrive in one piece and a command is at most
+   4096 characters, so each command goes out alone, raw, and flushed.
+   PBX.INI [TAP+]: MediaUrl (put in front of a cache file that isn't a
+   full URL), Cache = ... lines sent at login, StopAllDoor / StopAllMenu /
+   StopAllLogoff (send stopall when a door ends, the menu changes, the
+   caller logs off; default Yes). */
+static std::string
+tapSetting(const char *key, const char *def)
+{
+   PbxSettings st;
+   st.load(syspath);
+   std::string v = st.get("TAP+", key);
+   return v.empty() ? def : v;
+}
+
+/* "cache;<file>[;<alias>]": a file without :// gets MediaUrl in front,
+   and a missing alias is the file's own name */
+static std::string
+tapExpand(std::string cmd)
+{
+   std::string low = cmd.substr(0, 6);
+   for(char& c : low) c = char(tolower((unsigned char)c));
+   if(low != "cache;") return cmd;
+   std::string rest = cmd.substr(6), url = rest, alias;
+   size_t sc = rest.find(';');
+   if(sc != std::string::npos) { url = rest.substr(0, sc); alias = rest.substr(sc + 1); }
+   if(url.find("://") == std::string::npos)
+   {
+      std::string base = tapSetting("MediaUrl", "");
+      if(!base.empty() && base.back() != '/') base += '/';
+      url = base + url;
+   }
+   if(alias.empty())
+   {
+      alias = url.substr(url.find_last_of('/') + 1);
+      size_t q = alias.find_first_of("?#");
+      if(q != std::string::npos) alias.resize(q);
+   }
+   return "cache;" + url + ";" + alias;
+}
+
+void
+pbx_tapplus(const std::string& cmd)
+{
+   if(!ansi_mode || pbx_petscii || !pbx_session_console || cmd.empty() || cmd.size() > 4000) return;
+   io.flush();
+   pbx_session_console->flush();
+   pbx_session_console->outRaw("\x1b]800;" + tapExpand(cmd) + "\x1b\\");
+   pbx_session_console->flush();
+}
+
+void
+pbx_tapplus_event(int what)
+{
+   if(what == PBX_TAP_LOGIN)
+   {
+      PbxSettings st;
+      st.load(syspath);
+      for(const std::string& c : st.getAll("TAP+", "Cache")) pbx_tapplus("cache;" + c);
+      return;
+   }
+   const char *key = what == PBX_TAP_DOOR ? "StopAllDoor" : what == PBX_TAP_MENU ? "StopAllMenu" : "StopAllLogoff";
+   std::string v = tapSetting(key, "Yes");
+   if(!v.empty() && strchr("YyTt1", v[0])) pbx_tapplus("stopall");
+}
+
 /* ------------------------------------------------------------ sound */
 /* |AU<file>|  : a sound file (SOUNDS\, .wav if no extension) through
                  SyncTERM's audio APCs (store, load, queue) - as play_wav.mpy:
@@ -359,7 +427,7 @@ sound(const std::string& arg)
    if(up == "STOP")
    {
       put("\x1b_SyncTERM:A;Flush;C=2" + ST);
-      put("\x1b]800;stopall" + ST);
+      pbx_tapplus("stopall");
       return;
    }
    if(up.compare(0, 7, "HTTP://") == 0 || up.compare(0, 8, "HTTPS://") == 0)
@@ -368,8 +436,8 @@ sound(const std::string& arg)
       size_t q = name.find_first_of("?#");
       if(q != std::string::npos) name.resize(q);
       if(name.empty()) return;
-      put("\x1b]800;cache;" + arg + ";" + name + ST);
-      put("\x1b]800;play;" + name + ";0;0" + ST);
+      pbx_tapplus("cache;" + arg + ";" + name);
+      pbx_tapplus("play;" + name + ";0;0");
       return;
    }
    std::string dir = setting("SoundDir", "");
@@ -627,6 +695,15 @@ pbx_mci(const char *s, bool file)
       const char *e = strchr(s + 3, '|');
       if(!e || e == s + 3 || e - (s + 3) > 200) return 0;
       runCode(a, b, std::string(s + 3, size_t(e - (s + 3))));
+      return int(e - s) + 1;
+   }
+
+   /* TAP+: |TP<command>| (any TAP+ command, e.g. |TPimgshow;logo.png|) */
+   if(a == 'T' && b == 'P')
+   {
+      const char *e = strchr(s + 3, '|');
+      if(!e || e == s + 3 || e - (s + 3) > 2000) return 0;
+      pbx_tapplus(std::string(s + 3, size_t(e - (s + 3))));
       return int(e - s) + 1;
    }
 

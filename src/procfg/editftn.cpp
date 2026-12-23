@@ -1339,15 +1339,23 @@ edit_pbx_menu()
       { "80 column PETSCII port on"  , "Enabled80"   , K_YES, 0 , "No", NULL },
       { "80 column port"             , "Port80"      , K_STR, 5 , "6401", NULL },
    };
+   static const Item tap[] = {
+      { "Media URL (cache files)"    , "MediaUrl"      , K_STR, 79, "", NULL },
+      { "stopall after a door"       , "StopAllDoor"   , K_YES, 0 , "Yes", NULL },
+      { "stopall on a menu change"   , "StopAllMenu"   , K_YES, 0 , "Yes", NULL },
+      { "stopall at logoff"          , "StopAllLogoff" , K_YES, 0 , "Yes", NULL },
+   };
    for(;;)
    {
       menu_item items[] = {
          { 'G', 6, 6, "     General settings" },
          { 'D', 6, 6, "     Display codes and scripts" },
          { 'P', 6, 6, "     PETSCII (Commodore) ports" },
+         { 'T', 6, 6, "     TAP+ (TERMinator) settings" },
+         { 'C', 6, 6, "     TAP+ files cached at login" },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, "PB-X Settings", 40, 14, 76, 18);
+      int c = pickMenu(items, "PB-X Settings", 40, 12, 76, 18);
       if(c < 1) break;
       if(c == 1) edit_pbx_settings();
       if(c == 2)
@@ -1363,6 +1371,17 @@ edit_pbx_menu()
          ini.load("PBX.INI");
          saved(ini, editItems(ini, "PETSCII", "PETSCII ports (PBX.INI [PETSCII])", pet, sizeof pet / sizeof *pet,
                               "Every caller on these ports is PETSCII at that width.  pbxd restart needed"));
+      }
+      if(c == 4 || c == 5)
+      {
+         Ini ini;
+         ini.load("PBX.INI");
+         bool ch = c == 4
+            ? editItems(ini, "TAP+", "TAP+ (PBX.INI [TAP+])", tap, sizeof tap / sizeof *tap,
+                        "Media URL is put in front of cache files that aren't a full http(s) URL")
+            : editList(ini, "TAP+", "Cache", "TAP+ files cached at login (PBX.INI [TAP+] Cache)", 12,
+                       "<file or URL>[;<alias>]  e.g.  lobby.mod   or   http://bbs.com/gfx/logo.png;logo");
+         saved(ini, ch);
       }
    }
 }

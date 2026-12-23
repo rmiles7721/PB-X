@@ -9,6 +9,7 @@
 #include <dos.h>
 #include <stdlib.h>
 #include "proboard.hpp"
+#include "pbx_codes.hpp"
 #include "pbx_lang.hpp"
 
 
@@ -624,6 +625,11 @@ menu_processor()
  for(;;)
    {
     LOG(3,"Menu: %s",curmenu);
+    {                                        // PB-X: TAP+ stopall on a menu change
+       static char lastmenu[80] = "";
+       if(lastmenu[0] && strcmpl(lastmenu, curmenu)) pbx_tapplus_event(PBX_TAP_MENU);
+       strncpy(lastmenu, curmenu, sizeof lastmenu - 1);
+    }
     menuchanged = FALSE;
     updatemenu  = FALSE;
 

@@ -4,6 +4,7 @@
 #include <dos.h>
 #include <tswin.hpp>
 #include "proboard.hpp"
+#include "pbx_codes.hpp"
 #include <string>
 #include "session.hpp"
 static bool rlogin_tried = false, rlogin_pw_ok = false;   // PB-X
@@ -1335,6 +1336,8 @@ void show_intro()
      {
           io << "\fPB-X v" PBX_VERSION "\n\n" << char( 0xFF );
      }
+
+     pbx_tapplus_event( PBX_TAP_LOGIN );     // PB-X: TAP+ files to cache at login
 
 
      rip_send_icons();

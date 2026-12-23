@@ -6,6 +6,7 @@
 #include <dos.h>
 #include <tswin.hpp>
 #include "proboard.hpp"
+#include "pbx_codes.hpp"
 #include "session.hpp"
 
 void
@@ -45,6 +46,11 @@ nomemory()
 extern "C" void
 cleanup()
 {
+   if(!fatal && user_recnr >= 0)                 // PB-X: TAP+ stopall at logoff
+   {
+      try { pbx_tapplus_event(PBX_TAP_LOGOFF); } catch(...) {}
+   }
+
    io.hangup();
 
    // PB-X: add-ons (e.g. Telegram logoff post)

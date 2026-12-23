@@ -29,6 +29,7 @@
 #include <string.h>
 #include <tswin.hpp>
 #include "proboard.hpp"
+#include "pbx_codes.hpp"
 #include "session.hpp"
 #include "extprog.hpp"
 #include "dropfile.hpp"
@@ -248,6 +249,8 @@ shell(char *data)
     LOG("PB-X: could not start \"%s\"", (char *)commandline);
     returnvalue = 0;
    }
+
+ pbx_tapplus_event(PBX_TAP_DOOR);          // PB-X: TAP+ stopall after a door
 
 #ifdef DEBUG_EFL
  LOG("EFLDEBUG: [SP=%04X] After  swapshell()",_SP);
