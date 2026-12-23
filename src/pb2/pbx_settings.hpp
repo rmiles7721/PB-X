@@ -38,6 +38,7 @@ struct PbxSettings
    bool        themeAsk      = true;      // show the picker at login
    std::string themeHeader;               // screen shown above the list
    std::string themePrompt;               // prompt (Mystic |xx colours)
+   std::string themesFolder;              // PB-X: [Themes] Folder - every theme's folder is in here (pbx_themes.hpp)
 
    std::string path;                      // where it was read from / goes
 

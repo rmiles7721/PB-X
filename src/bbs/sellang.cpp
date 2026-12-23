@@ -1,3 +1,6 @@
+#include <vector>
+#include <string>
+#include "pbx_themes.hpp"
 #include <string.h>
 #include "proboard.hpp"
 
@@ -38,15 +41,16 @@ select_language(char *data)
 
    FileName *languages = new FileName[20];
 
-   DirScan scan(FileName(syspath,"*.PBL"));
+   std::vector<std::string> names = pbx_lang_names(syspath);   // PB-X: themes folder too
 
-   int i;   // PB-X: was declared in for()
-   for(i = 0; int(scan) ; scan++ , i<MAX_LANGUAGES)
+   int i = 0;   // PB-X: was declared in for()
+   for(size_t k = 0; k < names.size() && i < 20; k++)
    {
-      if(String(scan.name()) == "_DEFAULT.PBL")
+      std::string nm = names[k];
+      if(nm == "_DEFAULT")
          continue;
 
-      File f(FileName(syspath,scan.name()));
+      File f(pbx_lang_pbl(syspath, nm.c_str()).c_str());
 
       if(f.opened())
       {
@@ -63,8 +67,7 @@ select_language(char *data)
 
          io << form("\7 %3d. \6%s\n",i+1,lf.name);
 
-         languages[i] = scan.name();
-         languages[i++].stripExt();
+         languages[i++] = nm.c_str();
       }
    }
 

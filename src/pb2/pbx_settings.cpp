@@ -193,6 +193,7 @@ PbxSettings::load(const char *sysPath)
    if(!(v = get("Themes", "Ask")).empty())     themeAsk      = yes(v);
    themeHeader = get("Themes", "Header");
    themePrompt = get("Themes", "Prompt");
+   themesFolder = get("Themes", "Folder");
    if(firstNode < 1) firstNode = 1;
    if(numNodes < 1) numNodes = 1;
    if(numNodes > 255) numNodes = 255;
@@ -224,6 +225,9 @@ PbxSettings::save() const
               "Ask    = %s\n", themeAsk ? "Yes" : "No");
    if(!themeHeader.empty()) fprintf(f, "Header = %s\n", themeHeader.c_str());
    if(!themePrompt.empty()) fprintf(f, "Prompt = %s\n", themePrompt.c_str());
+   if(!themesFolder.empty())
+      fprintf(f, "; Folder: where the themes are, one folder each (NAME\\NAME.PBL, MENUS, TXTFILES)\nFolder = %s\n",
+              themesFolder.c_str());
    for(const std::string& t : themes) fprintf(f, "Theme  = %s\n", t.c_str());
 
    /* everything else (other sections, comments in them) as it was */

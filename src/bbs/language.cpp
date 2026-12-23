@@ -1,4 +1,5 @@
 #include "pbx_newprompts.hpp"
+#include "pbx_themes.hpp"
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
@@ -33,7 +34,7 @@ ReadLanguage( char *langname )
       return FALSE;
    }
 
-   FileName fn(syspath , langname , ".PBL");
+   FileName fn(pbx_lang_pbl(syspath, langname).c_str());   // PB-X: <Themes>\NAME\NAME.PBL, or the system folder
 
    /* PB-X: LANG\NAME\NAME.TXT is the text copy of NAME.PBL; whichever was
       changed last is copied into the other one */
@@ -64,6 +65,17 @@ ReadLanguage( char *langname )
       LOG("Error reading language file <%s>" , (char *)fn);
 
       return FALSE;
+   }
+
+   // PB-X: a theme's paths may be empty (MENUS / TXTFILES / QUEST in its
+   //       folder under the themes folder) or a folder name in it
+   {
+      std::string m = pbx_theme_path(syspath, langname, pb_curlang.menuPath, "MENUS");
+      std::string t = pbx_theme_path(syspath, langname, pb_curlang.txtPath, "TXTFILES");
+      std::string q = pbx_theme_path(syspath, langname, pb_curlang.questPath, "QUEST");
+      snprintf(pb_curlang.menuPath, sizeof pb_curlang.menuPath, "%s", m.c_str());
+      snprintf(pb_curlang.txtPath, sizeof pb_curlang.txtPath, "%s", t.c_str());
+      snprintf(pb_curlang.questPath, sizeof pb_curlang.questPath, "%s", q.c_str());
    }
 
    if(strlen(pb_curlang.menuPath) < 3)

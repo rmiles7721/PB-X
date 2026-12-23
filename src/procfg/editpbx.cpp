@@ -29,6 +29,7 @@ edit_pbx_settings()
    char    themes[80];
    char    header[9];
    char    prompt[80];
+   char    tfolder[61];                         // PB-X: [Themes] Folder
    bool    cblock;
    char    only[60];
    char    bmsg[80];
@@ -43,6 +44,7 @@ edit_pbx_settings()
    }
    snprintf(header, sizeof header, "%s", s.themeHeader.c_str());
    snprintf(prompt, sizeof prompt, "%s", s.themePrompt.c_str());
+   snprintf(tfolder, sizeof tfolder, "%s", s.themesFolder.c_str());
    {
       std::string cb = s.get("Access", "CountryBlock");
       cblock = cb.empty() || strchr("YyTt1", cb[0]);
@@ -74,6 +76,7 @@ edit_pbx_settings()
       { FRM_STRING , themes  , 0,0 , 0 , 79 , 40 , 26,12 },
       { FRM_STRING , header  , 0,0 , 0 , 8  , 8  , 26,13 },
       { FRM_STRING , prompt  , 0,0 , 0 , 79 , 40 , 26,14 },
+      { FRM_STRING , tfolder , 0,0 , 0 , 60 , 40 , 26,15 },
       { FRM_YESNO  , &cblock , 0,0 , 0 , 3  , 3  , 26,16 },
       { FRM_STRING , only    , 0,0 , 0 , 59 , 40 , 26,17 },
       { FRM_STRING , bmsg    , 0,0 , 0 , 79 , 40 , 26,18 },
@@ -85,7 +88,7 @@ edit_pbx_settings()
    };
 
    FormWindow w( 5, 1, 72, 24, 0x3F, SHADOW | BRACKETS | CENTERED_X, CHISEL_BORDER, 0x3B, NULL, 0x31 );
-   w.define( frm, 19, 0x3E, 0x4E );
+   w.define( frm, 20, 0x3E, 0x4E );
    w.escKeeps = true;
    w.open();
    w.attrib( 0x3F );
@@ -104,7 +107,7 @@ edit_pbx_settings()
         "   Themes (in order)  :\n"
         "   Header screen      :\n"
         "   Prompt             :\n"
-        "\n"
+        "   Themes folder      :\n"
         "   Country blocking   :\n"
         "   Only countries     :\n"
         "   Blocked message    :\n"
@@ -113,7 +116,7 @@ edit_pbx_settings()
         "   Default msg format :\n"
         "   Pre-login PEX      :           Skip for:";
 
-   tsw_showfooter("Themes: NAME.PBL names.  Pre-login PEX (e.g. ANTIBOT): skipped for these connection types", BAR_NORM, BAR_HIGH);
+   tsw_showfooter("Themes folder: empty = LANG.  Pre-login PEX (e.g. ANTIBOT): skipped for these connection types", BAR_NORM, BAR_HIGH);
    tsw_cursoron();
    w.process();
    tsw_cursoroff();
@@ -139,7 +142,7 @@ edit_pbx_settings()
          || rlogin != s.rloginEnabled || rport != int16_t(s.rloginPort)
          || first != int16_t(s.firstNode) || count != int16_t(s.numNodes)
          || ask != s.themeAsk || th != th2
-         || s.themeHeader != header || s.themePrompt != prompt
+         || s.themeHeader != header || s.themePrompt != prompt || s.themesFolder != tfolder
          || cblock != ocblock
          || s.get("Access", "AllowCountries") != only
          || s.get("Access", "BlockedMessage") != bmsg
@@ -158,6 +161,7 @@ edit_pbx_settings()
    s.themeAsk      = ask;
    s.themeHeader   = header;
    s.themePrompt   = prompt;
+   s.themesFolder  = tfolder;
    s.themes.clear();
    for(char *t = strtok(themes, " ,"); t; t = strtok(NULL, " ,")) s.themes.push_back(t);
    s.set("Access", "CountryBlock", cblock ? "Yes" : "No");

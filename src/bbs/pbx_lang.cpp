@@ -1,6 +1,7 @@
 /*
  * pbx_lang.cpp - PB-X: language (theme) fallback (see pbx_lang.hpp)
  */
+#include "pbx_themes.hpp"
 #include <string.h>
 #include <stdio.h>
 #include "proboard.hpp"
@@ -42,14 +43,14 @@ pbx_build_lang_chain(const char *baseMenu, const char *baseText)
 
       LanguageFile lf;
       File f;
-      if(!f.open(FileName(syspath, parent.c_str(), ".PBL"), fmode_read)
+      if(!f.open(pbx_lang_pbl(syspath, parent.c_str()).c_str(), fmode_read)
          || f.read(&lf, sizeof lf) != sizeof lf)
       {
          LOG(1, "Language %s falls back to %s, which can't be read", pb_curlang.name, parent.c_str());
          break;
       }
-      add(pbx_menu_dirs, lf.menuPath);
-      add(pbx_text_dirs, lf.txtPath);
+      add(pbx_menu_dirs, pbx_theme_path(syspath, parent.c_str(), lf.menuPath, "MENUS").c_str());   // PB-X: themes folder
+      add(pbx_text_dirs, pbx_theme_path(syspath, parent.c_str(), lf.txtPath, "TXTFILES").c_str());
       parent = pbx_lang_parent(lf);
    }
 

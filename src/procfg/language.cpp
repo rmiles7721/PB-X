@@ -1,3 +1,4 @@
+#include "pbx_themes.hpp"
 #include "pbx_newprompts.hpp"
 #include <stdio.h>
 #include <ctype.h>
@@ -204,7 +205,7 @@ edit_language(char *langname)
 
    num_lstrings = i;
 
-   if(f.open(FileName(syspath,langname,".PBL")))
+   if(f.open(pbx_lang_pbl(syspath, langname).c_str()))   // PB-X: themes folder
    {
       f.read(&lang_file , sizeof(LanguageFile));
 
@@ -359,7 +360,7 @@ edit_language(char *langname)
    if(state)
       tsw_cursoron();
 
-   f.open(FileName(syspath,langname,".PBL") , fmode_create , 4096);
+   f.open(pbx_lang_pbl(syspath, langname).c_str() , fmode_create , 4096);   // PB-X: where it was read from
 
    f.write(&lang_file,sizeof(LanguageFile));
 

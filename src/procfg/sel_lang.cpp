@@ -1,3 +1,6 @@
+#include <vector>
+#include <string>
+#include "pbx_themes.hpp"
 #include <string.h>
 #include "procfg.hpp"
 
@@ -55,27 +58,27 @@ select_language( bool edit )
                : "Select language for menus",
                0x5E );
 
-   DirScan scan(FileName(syspath,"*.PBL"));
+   std::vector<std::string> pbx_names = pbx_lang_names(syspath);   // PB-X: themes folder too
 
-   for(num_languages=0;int(scan);scan++)
+   num_languages = 0;
+   for(size_t k = 0; k < pbx_names.size(); k++)
    {
       File f;
 
-      if(f.open(FileName(syspath,scan.name())))
+      if(f.open(pbx_lang_pbl(syspath, pbx_names[k].c_str()).c_str()))
       {
          LanguageFile *lf = new LanguageFile;
 
          f.read(lf,sizeof(*lf));
 
-         FileName fn(scan.name());
-         fn.stripExt();
+         FileName fn(pbx_names[k].c_str());
 
            fn_languages[num_languages] = fn;
          desc_languages[num_languages] = lf->name;
 
          f.close();
 
-         if(fn != "_DEFAULT" && (lf->menuPath[0] || edit))
+         if(fn != "_DEFAULT" && (lf->menuPath[0] || edit || !pbx_theme_path(syspath, pbx_names[k].c_str(), "", "MENUS").empty()))
             num_languages++;
 
          delete lf;

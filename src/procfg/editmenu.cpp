@@ -1,3 +1,4 @@
+#include "pbx_themes.hpp"
 #include <dos.h>
 #include <ctype.h>
 #include <string.h>
@@ -131,7 +132,7 @@ menu_editor(int n,char *args[])
 
    if(langfile != "*")
    {
-      if(!lf.open(FileName(syspath,langfile,".PBL")))
+      if(!lf.open(pbx_lang_pbl(syspath, langfile).c_str()))   // PB-X: themes folder
       {
          tsw_beep();
          tsw_beep();
@@ -144,6 +145,10 @@ menu_editor(int n,char *args[])
 
       lf.read(&langheader , sizeof(LanguageFile));
       lf.close();
+
+      // PB-X: an empty path or a folder name is in the theme's own folder
+      snprintf(langheader.menuPath, sizeof langheader.menuPath, "%s", pbx_theme_path(syspath, langfile, langheader.menuPath, "MENUS").c_str());
+      snprintf(langheader.txtPath, sizeof langheader.txtPath, "%s", pbx_theme_path(syspath, langfile, langheader.txtPath, "TXTFILES").c_str());
 
       if(langheader.menuPath[0] == '\0')
          strcpy(langheader.menuPath,cfg.mnupath);

@@ -11,6 +11,7 @@
 #include "pb_lib.hpp"
 #include "pbx_textfiles.hpp"
 #include "pbx_promptnames.inc"
+#include "pbx_themes.hpp"
 #include "pbx_newprompts.hpp"
 #include "pbx_platform.h"
 #include <dirent.h>
@@ -556,17 +557,19 @@ bool pbx_menu_sync(const char *pbm, const char *txt, std::string& err) { return 
 std::string
 pbx_lang_text_path(const char *sysHostDir, const char *langName)
 {
-   std::string d = sysHostDir;
-   if(!d.empty() && d.back() != '/' && d.back() != '\\')
-#ifdef _WIN32
-      d += '\\';
-#else
-      d += '/';
-#endif
-   std::string sep = d.empty() ? "/" : std::string(1, d.back());
+   /* PB-X: <Themes>\NAME\NAME.TXT (PBX.INI [Themes] Folder, default LANG) */
    std::string name = langName;
    for(char& c : name) c = char(toupper((unsigned char)c));
-   std::string lang = d + "LANG";
+   std::string td = pbx_themes_dir(sysHostDir);
+   char h[1024];
+   pbx_host_path(td.c_str(), h, sizeof h);
+   std::string lang = h;
+   while(lang.size() > 1 && (lang.back() == '/' || lang.back() == '\\')) lang.pop_back();
+#ifdef _WIN32
+   std::string sep = "\\";
+#else
+   std::string sep = "/";
+#endif
    pbx_mkdir(lang.c_str());
    std::string dir = lang + sep + name;
    pbx_mkdir(dir.c_str());
@@ -630,33 +633,24 @@ pbx_text_sync_all(const char *sysHostDir, int& langs, int& menus, std::vector<st
 {
    std::string dir = sysHostDir;
    if(!dir.empty() && dir.back() != '/' && dir.back() != '\\') dir += '/';
-   std::vector<std::string> pbls, menuDirs;
-   DIR *d = opendir(dir.c_str());
-   while(d)
+   std::vector<std::string> menuDirs;
+   for(const std::string& stem : pbx_lang_names(dir.c_str()))      /* PB-X: themes folder too */
    {
-      struct dirent *e = readdir(d);
-      if(!e) break;
-      std::string nm = e->d_name;
-      if(nm.size() > 4)
-      {
-         std::string ext = nm.substr(nm.size() - 4);
-         for(char& c : ext) c = char(toupper((unsigned char)c));
-         if(ext == ".PBL") pbls.push_back(nm);
-      }
-   }
-   if(d) closedir(d);
-   for(auto& nm : pbls)
-   {
-      std::string stem = nm.substr(0, nm.size() - 4), err;
+      std::string err;
+      char ph[1024];
+      pbx_host_path(pbx_lang_pbl(dir.c_str(), stem.c_str()).c_str(), ph, sizeof ph);
+      std::string pbl = ph;
       std::string txt = pbx_lang_text_path(dir.c_str(), stem.c_str());
-      if(!pbx_lang_sync((dir + nm).c_str(), txt.c_str(), err)) errs.push_back(txt + ": " + err);
+      if(!pbx_lang_sync(pbl.c_str(), txt.c_str(), err)) errs.push_back(txt + ": " + err);
       langs++;
-      FILE *f = fopen((dir + nm).c_str(), "rb");
+      FILE *f = fopen(pbl.c_str(), "rb");
       LanguageFile h;
-      if(f && fread(&h, sizeof h, 1, f) == 1 && h.menuPath[0])
+      std::string mp;
+      if(f && fread(&h, sizeof h, 1, f) == 1) mp = pbx_theme_path(dir.c_str(), stem.c_str(), h.menuPath, "MENUS");
+      if(!mp.empty())
       {
          char host[1024];
-         pbx_host_path(h.menuPath, host, sizeof host);
+         pbx_host_path(mp.c_str(), host, sizeof host);
          std::string m = host;
          if(m.back() != '/' && m.back() != '\\') m += '/';
          bool seen = false; for(auto& x : menuDirs) if(x == m) seen = true;

@@ -1,3 +1,4 @@
+#include "pbx_themes.hpp"
 #include <string.h>
 #include <ctype.h>
 #include <stdlib.h>
@@ -824,16 +825,8 @@ bool newuser( char *username )
      for ( ; ; )
      {
           int     num_languages = 0;
-          DirScan scan( FileName( syspath, "*.PBL" ) );
-
-
-          for ( ;  int( scan );  scan++, num_languages++ )
-          {
-               if ( String(scan.name()) == "_DEFAULT.PBL")
-               {
-                    num_languages--;
-               }
-          }
+          for ( const std::string& nm : pbx_lang_names( syspath ) )   // PB-X: themes folder too
+               if ( nm != "_DEFAULT" )  num_languages++;
 
 
           if ( num_languages > 1 )
