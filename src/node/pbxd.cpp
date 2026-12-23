@@ -1060,9 +1060,9 @@ static void
 stopServices()
 {
 #ifdef _WIN32
-   for(HANDLE h : g_services) { TerminateProcess(h, 0); CloseHandle(h); }
+   for(HANDLE h : g_services) { TerminateProcess(h, 0); CloseHandle(h); }   /* the job stops their programs */
 #else
-   for(pid_t p : g_services) kill(p, SIGTERM);
+   for(pid_t p : g_services) kill(-p, SIGTERM);    /* PB-X: the whole group (setsid): sh and the program */
 #endif
    g_services.clear();
 }
@@ -1079,12 +1079,31 @@ startServices(const PbxSettings& st)
          logLine("WARNING: port %d is already in use before starting: %s - an old copy may still be running",
                  port, cmd.c_str());
 #ifdef _WIN32
+      /* PB-X: every service runs in a job that Windows closes when pbxd ends
+         in any way (Q, closing the window, a crash): PPESERVER and the rest
+         stop with it.  (They run through cmd.exe, so stopping cmd.exe alone
+         left the program itself running.) */
+      static HANDLE job = NULL;
+      if(!job)
+      {
+         job = CreateJobObjectA(NULL, NULL);
+         if(job)
+         {
+            JOBOBJECT_EXTENDED_LIMIT_INFORMATION li;
+            memset(&li, 0, sizeof li);
+            li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            SetInformationJobObject(job, JobObjectExtendedLimitInformation, &li, sizeof li);
+         }
+      }
       std::string line = "cmd.exe /C " + cmd;
       STARTUPINFOA si; PROCESS_INFORMATION pi;
       memset(&si, 0, sizeof si); si.cb = sizeof si;
-      if(CreateProcessA(NULL, &line[0], NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL,
+      if(CreateProcessA(NULL, &line[0], NULL, NULL, FALSE, CREATE_NO_WINDOW | CREATE_SUSPENDED, NULL,
                         sysDir.empty() ? NULL : sysDir.c_str(), &si, &pi))
       {
+         if(job && !AssignProcessToJobObject(job, pi.hProcess))
+            logLine("note: %s can't be tied to pbxd (it may keep running after pbxd stops)", cmd.c_str());
+         ResumeThread(pi.hThread);
          CloseHandle(pi.hThread);
          g_services.push_back(pi.hProcess);
          g_serviceCmds.push_back(cmd);
@@ -1352,6 +1371,7 @@ main(int argc, char **argv)
 {
    int port = -1, count = -1, first = -1;      /* -1: from PBX.INI (or default) */
    bool quiet = false;
+   bool useConsole = false;
 
    for(int i = 1; i < argc; i++)
    {
@@ -1360,6 +1380,7 @@ main(int argc, char **argv)
       else if(a.size() > 2 && a[0] == '-' && a[1] == 'n') count = atoi(a.c_str() + 2);
       else if(a.size() > 2 && a[0] == '-' && a[1] == 'f') first = atoi(a.c_str() + 2);
       else if(a == "-q")                                  quiet = true;
+      else if(a == "-console" || a == "/console")         useConsole = true;   /* PB-X: Windows: the console, not pbxd's window */
       else
       {
          pbxArgs.push_back(a);                           /* for pbx */
@@ -1532,6 +1553,17 @@ main(int argc, char **argv)
    }
 
    tsw_console_resizable = true;            /* PB-X: a bigger window shows more */
+#ifdef _WIN32
+   /* PB-X: Windows: pbxd's own window, which can be made bigger (same size
+      letters, more shown); -console = in the console window as before */
+   if(!quiet && !useConsole)
+   {
+      tsw_window_grow(true);
+      screen = tsw_window_open("PB-X System Monitor (pbxd)");
+      if(!screen) screen = tsw_console_open();
+   }
+   else
+#endif
    screen = !quiet && tsw_console_open();
    tsw_keys_block = true;
 

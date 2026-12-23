@@ -21,9 +21,15 @@ extern const unsigned short tsw_cp437_unicode[256];      /* console.cpp */
 
 namespace {
 
-const int COLS = 80, ROWS = 25;
+/* scale mode (pbxcfg): 80x25 scaled to the window.  grow mode (pbxd): the
+   letters keep their size and the window shows more rows and columns. */
+const int MAXC = 256, MAXR = 100;
 CRITICAL_SECTION g_lock;
-word   g_cells[ROWS][COLS];
+word   g_cells[MAXR][MAXC];
+int    COLS = 80, ROWS = 25;                 /* the screen being shown */
+bool   g_grow = false;
+int    g_cellW = 9, g_cellH = 18;            /* grow mode: fixed letter cell */
+int    g_wantC = 80, g_wantR = 25;           /* grow mode: what the window has room for */
 int    g_curX = 1, g_curY = 1;
 bool   g_curOn = false;
 std::deque<KEY> g_keys;
@@ -98,24 +104,30 @@ void paint(HDC dc, int cw, int ch)
    HDC mem = CreateCompatibleDC(dc);
    HBITMAP bmp = CreateCompatibleBitmap(dc, cw, ch);
    HGDIOBJ oldBmp = SelectObject(mem, bmp);
-   int cellW = cw / COLS, cellH = ch / ROWS;
+   int cols, rows;
+   EnterCriticalSection(&g_lock);
+   cols = COLS; rows = ROWS;
+   LeaveCriticalSection(&g_lock);
+   int cellW = g_grow ? g_cellW : cw / cols, cellH = g_grow ? g_cellH : ch / rows;
+   int gw = g_grow ? cellW * cols : cw, gh = g_grow ? cellH * rows : ch;   /* the grid's size */
    makeFont(cellW, cellH);
+   { RECT all = { 0, 0, cw, ch }; HBRUSH b = CreateSolidBrush(RGB(0,0,0)); FillRect(mem, &all, b); DeleteObject(b); }
    HGDIOBJ oldFont = SelectObject(mem, g_font);
    SetBkMode(mem, TRANSPARENT);
 
-   word cells[ROWS][COLS];
+   static word cells[MAXR][MAXC];
    int cx, cy; bool con;
    EnterCriticalSection(&g_lock);
    memcpy(cells, g_cells, sizeof cells);
    cx = g_curX; cy = g_curY; con = g_curOn;
    LeaveCriticalSection(&g_lock);
 
-   for(int y = 0; y < ROWS; y++)
+   for(int y = 0; y < rows; y++)
    {
-      int y0 = y * ch / ROWS, y1 = (y + 1) * ch / ROWS;
-      for(int x = 0; x < COLS; x++)
+      int y0 = y * gh / rows, y1 = (y + 1) * gh / rows;
+      for(int x = 0; x < cols; x++)
       {
-         int x0 = x * cw / COLS, x1 = (x + 1) * cw / COLS;
+         int x0 = x * gw / cols, x1 = (x + 1) * gw / cols;
          unsigned c = cells[y][x] & 0xFF, a = cells[y][x] >> 8;
          COLORREF fg = pal[a & 15], bg = pal[(a >> 4) & 7];
          RECT r = { x0, y0, x1, y1 };
@@ -147,9 +159,9 @@ void paint(HDC dc, int cw, int ch)
          }
       }
    }
-   if(con && cx >= 1 && cx <= COLS && cy >= 1 && cy <= ROWS)
+   if(con && cx >= 1 && cx <= cols && cy >= 1 && cy <= rows)
    {
-      int x0 = (cx - 1) * cw / COLS, x1 = cx * cw / COLS, y1 = cy * ch / ROWS;
+      int x0 = (cx - 1) * gw / cols, x1 = cx * gw / cols, y1 = cy * gh / rows;
       int th = cellH / 6 < 2 ? 2 : cellH / 6;
       RECT r = { x0, y1 - th, x1, y1 };
       unsigned a = cells[cy - 1][cx - 1] >> 8;
@@ -178,11 +190,24 @@ LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
          return 0;
       }
       case WM_ERASEBKGND: return 1;
-      case WM_SIZE: InvalidateRect(h, NULL, FALSE); return 0;
+      case WM_SIZE:
+         if(g_grow)
+         {
+            int c = LOWORD(l) / g_cellW, r = HIWORD(l) / g_cellH;
+            if(c < 80) c = 80;
+            if(r < 25) r = 25;
+            if(c > MAXC) c = MAXC;
+            if(r > MAXR) r = MAXR;
+            EnterCriticalSection(&g_lock);
+            g_wantC = c; g_wantR = r;
+            LeaveCriticalSection(&g_lock);
+            push(0xFFFF);                                      /* wake a waiting KB.get(): dropped there */
+         }
+         InvalidateRect(h, NULL, FALSE); return 0;
       case WM_GETMINMAXINFO:
       {
          MINMAXINFO *mi = (MINMAXINFO *)l;
-         RECT r = { 0, 0, COLS * 6, ROWS * 12 };              /* not smaller than 6x12 letters */
+         RECT r = { 0, 0, g_grow ? 80 * g_cellW : 80 * 6, g_grow ? 25 * g_cellH : 25 * 12 };   /* 80x25 at least */
          AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
          mi->ptMinTrackSize.x = r.right - r.left;
          mi->ptMinTrackSize.y = r.bottom - r.top;
@@ -231,6 +256,14 @@ DWORD WINAPI thread(LPVOID)
    int cellH = (wa.bottom - wa.top) * 7 / 10 / ROWS;
    if(cellH < 16) cellH = 16;
    int cellW = cellH / 2;
+   if(g_grow)
+   {
+      /* a readable fixed size: about 45 rows fit the screen's height */
+      g_cellH = (wa.bottom - wa.top) / 45;
+      if(g_cellH < 14) g_cellH = 14;
+      g_cellW = g_cellH / 2;
+      cellH = g_cellH; cellW = g_cellW;
+   }
    RECT r = { 0, 0, cellW * COLS, cellH * ROWS };
    AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
    WCHAR wt[128];
@@ -249,10 +282,12 @@ DWORD WINAPI thread(LPVOID)
 void refresh()
 {
    EnterCriticalSection(&g_lock);
-   for(int y = 1; y <= ROWS && y <= tsw_vsize; y++)
+   COLS = tsw_hsize < MAXC ? tsw_hsize : MAXC;
+   ROWS = tsw_vsize < MAXR ? tsw_vsize : MAXR;
+   for(int y = 1; y <= ROWS; y++)
    {
       const word *row = tsw_cells(y);
-      for(int x = 0; x < COLS && x < tsw_hsize; x++) g_cells[y - 1][x] = row[x];
+      for(int x = 0; x < COLS; x++) g_cells[y - 1][x] = row[x];
    }
    g_curX = tsw_cursor_x; g_curY = tsw_cursor_y; g_curOn = tsw_cursorstate ? true : false;
    LeaveCriticalSection(&g_lock);
@@ -262,6 +297,7 @@ void refresh()
 bool keyReady()
 {
    EnterCriticalSection(&g_lock);
+   while(!g_keys.empty() && g_keys.front() == 0xFFFF) g_keys.pop_front();
    bool any = !g_keys.empty();
    LeaveCriticalSection(&g_lock);
    return any;
@@ -272,6 +308,7 @@ KEY keyGet()
    for(;;)
    {
       EnterCriticalSection(&g_lock);
+      while(!g_keys.empty() && g_keys.front() == 0xFFFF) g_keys.pop_front();   /* resize wake-ups */
       if(!g_keys.empty())
       {
          KEY k = g_keys.front();
@@ -290,6 +327,22 @@ bool g_open = false;
 
 bool tsw_window_active = false;
 
+/* grow mode (pbxd): has the window room for another size?  Then the screen
+   takes it; true = redraw */
+bool
+tsw_window_resized()
+{
+   if(!g_open || !g_grow) return false;
+   EnterCriticalSection(&g_lock);
+   int c = g_wantC, r = g_wantR;
+   LeaveCriticalSection(&g_lock);
+   if(c == tsw_hsize && r == tsw_vsize) return false;
+   tsw_hsize = c; tsw_vsize = r;
+   return true;
+}
+
+void tsw_window_grow(bool on) { g_grow = on; }
+
 bool
 tsw_window_open(const char *title)
 {
@@ -306,7 +359,8 @@ tsw_window_open(const char *title)
       if(!g_hwnd) return false;
       g_open = true;
    }
-   tsw_hsize = COLS; tsw_vsize = ROWS;
+   if(g_grow) { tsw_hsize = g_wantC; tsw_vsize = g_wantR; }
+   else { tsw_hsize = 80; tsw_vsize = 25; }
    tsw_refresh = refresh;
    pbx_local_key_ready = keyReady;
    pbx_local_key_get = keyGet;

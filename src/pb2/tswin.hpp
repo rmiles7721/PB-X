@@ -615,6 +615,8 @@ bool tsw_console_resized();               /* PB-X: true = the window size change
 #ifdef _WIN32
 bool tsw_window_open(const char *title);   /* PB-X: a resizable window (pbxcfg, guiwin.cpp) */
 void tsw_window_close();
+void tsw_window_grow(bool on);             /* before open: letters keep their size, more rows/columns (pbxd) */
+bool tsw_window_resized();
 extern bool tsw_window_active;
 #endif
 

@@ -170,9 +170,12 @@ keyGet()
 
 /* PB-X: the window was made bigger or smaller: the screen follows it (same
    letter size, more or fewer rows and columns).  true = the size changed */
+bool tsw_window_resized();
+
 bool
 tsw_console_resized()
 {
+   if(tsw_window_active) return tsw_window_resized();     /* pbxd's own window */
    CONSOLE_SCREEN_BUFFER_INFO bi;
    if(!GetConsoleScreenBufferInfo(hOut, &bi)) return false;
    int w = bi.srWindow.Right - bi.srWindow.Left + 1, h = bi.srWindow.Bottom - bi.srWindow.Top + 1;
@@ -234,7 +237,7 @@ tsw_console_open()
    SetConsoleWindowInfo(hOut, TRUE, &win);
    tsw_hsize = 80; tsw_vsize = 25;
    }
-   SetConsoleTitleA("PB-X pbxcfg");
+   if(!tsw_console_resizable) SetConsoleTitleA("PB-X pbxcfg");
 
    tsw_refresh = refresh;
    pbx_local_key_ready = keyReady;
