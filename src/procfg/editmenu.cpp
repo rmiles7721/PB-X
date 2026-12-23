@@ -443,9 +443,14 @@ mitem_select_func(int i,int x,int y)
    while(*s==' ') s++;
 
    if(mitem[i]->function)
-      tsw_maputs(x+1,y,0x1E,form("%c ³ %-22.22s³ %-25.25s³ %-20.20s",mitem[i]->hotKey,s,&menufunctions[mitem[i]->function][5],mitem[i]->data));
+   {
+      char k[9];                              // PB-X: keys up to 8 characters
+      pbx_item_key(*mitem[i], k);
+      if(!k[0]) snprintf(k, sizeof k, "#%u", unsigned(mitem[i]->hotKey));
+      tsw_maputs(x+1,y,0x1E,form("%-6.6s³ %-20.20s³ %-25.25s³ %-18.18s",k,s,&menufunctions[mitem[i]->function][5],mitem[i]->data));
+   }
    else
-      tsw_maputs(x+1,y,0x1E,form("  ³ %-22.22s³                          ³",s,mitem[i]->data));
+      tsw_maputs(x+1,y,0x1E,form("      ³ %-20.20s³                          ³",s,mitem[i]->data));
 }
 
 void
@@ -628,10 +633,11 @@ edit_menu(char *menu)
                          continue;
                         }
           case KEY_ALTP:{
+                         static char *keymodes[] = { "Hotkeys", "Typed", "Fixed", NULL };   // PB-X
                          FormWindow w( 7,
                                        4,
                                        74,
-                                       13,
+                                       14,
                                        0x3F,
                                        SHADOW | EXPLODE | BRACKETS | SHADOW,
                                        CHISEL_BORDER,
@@ -646,31 +652,43 @@ edit_menu(char *menu)
                          w << "\n    Prompt:\n"
                               "\n     Color:"
                               "\n Highlight:\n"
-                              "\n  RIP Menu:      (Name:          )";
+                              "\n  RIP Menu:      (Name:          )"
+                              "\n      Keys:              Fixed length:";
 
                          Field frm[]={
                                       { FRM_STRING, 0, 0,0, 0,     50, 50, 13,2 },
                                       { FRM_FUNCTION, 0, 0,colorselect,0, 25, 25, 13,4 },
                                       { FRM_FUNCTION, 0, 0,colorselect,0, 25, 25, 13,5 },
                                       { FRM_YESNO,    0, 0,0 ,0,     3,3  , 13,7 },
-                                      { FRM_STRING, 0, 0,0,FRM_UPPER,8,9,25,7}
+                                      { FRM_STRING, 0, 0,0,FRM_UPPER,8,9,25,7},
+                                      { FRM_CHOICE, 0, keymodes,0,0,  7, 7, 13,8 },
+                                      { FRM_UNSIGNED, 0, 0,0,0,       1, 2, 40,8 }
                                      };
                          frm[0].value=mfile->prompt;
                          frm[1].value=&mfile->color;
                          frm[2].value=&mfile->highlight;
                          frm[3].value=&mfile->attr;
                          frm[4].value=mfile->RIPname;
+                         byte keymode = mfile->extra[0] <= PBX_MKEYS_FIXED ? mfile->extra[0] : 0;
+                         word keylen  = mfile->extra[1];
+                         frm[5].value=&keymode;
+                         frm[6].value=&keylen;
 
                          //if(strlen(mitem->data) > 8 || !mitem->attr) mitem->data[0]='\0';
 
                          w.define( frm,
-                                   5,
+                                   7,
                                    0x31,
                                    0x4E );
 
                          tsw_cursoron();
                          w.process();
                          tsw_cursoroff();
+                         /* PB-X: how keys are typed ([Menu] Keys) */
+                         if(keylen > 8) keylen = 8;
+                         if(keymode == PBX_MKEYS_FIXED && keylen < 1) keylen = 1;
+                         mfile->extra[0] = keymode;
+                         mfile->extra[1] = keymode == PBX_MKEYS_FIXED ? byte(keylen) : 0;
                          continue;
                         }
           case KEY_ALTS: simulate();
@@ -686,11 +704,19 @@ edit_menu(char *menu)
       }
 
     char *sex_choices[] = { "Don't Care" , "Male Only" , "Female Only" , NULL };
+    char *timer_types[] = { "Interval" , "Once" , "Redraw" , NULL };   // PB-X: Mystic's TIMER types
+
+    /* PB-X: the key as text (up to 8 characters; #n = a key by its code) */
+    char keybuf[10];
+    pbx_item_key(*mitem[choice], keybuf);
+    if(!keybuf[0] && mitem[choice]->hotKey) snprintf(keybuf, sizeof keybuf, "#%u", unsigned(mitem[choice]->hotKey));
+    word timer_secs = word(pbx_item_timer(*mitem[choice]));
+    byte timer_type = mitem[choice]->extra[PBX_ITEM_TIMERTYPE] <= PBX_TIMER_REDRAW ? mitem[choice]->extra[PBX_ITEM_TIMERTYPE] : 0;
 
     Field frm[]={
                  { FRM_STRING  , 0, 0, 0, 0, 159, 74 , 2,3  },
                  { FRM_FUNCTION, 0, 0, colorselect , 0, 25,25,13,5},
-                 { FRM_CHAR    , 0, 0, 0, FRM_UPPER, 1, 1,  13,7 },
+                 { FRM_STRING  , 0, 0, 0, FRM_UPPER, 8, 9,  13,7 },
                  { FRM_FUNCTION, 0, 0, func_select, 0, 30, 30 , 13,8 },
                  { FRM_STRING  , 0, 0, 0, 0, 159, 60, 13,9 },
                  { FRM_UNSIGNED, 0, 0, 0, 0, 5 , 6, 13,11},
@@ -712,7 +738,9 @@ edit_menu(char *menu)
 
                  { FRM_YESNO   , 0, 0,0,0,3,3,56,18},
                  { FRM_YESNO   , 0, 0,0,0,3,3,56,19},
-                 { FRM_YESNO   , 0, 0,0,0,3,3,56,20}
+                 { FRM_YESNO   , 0, 0,0,0,3,3,56,20},
+                 { FRM_UNSIGNED, 0, 0, 0, 0, 5 , 6, 63,7},
+                 { FRM_CHOICE  , 0, timer_types,0,0,9,9,63,8 }
                 };
 
     if(!mitem[choice]->text[0])
@@ -733,7 +761,7 @@ edit_menu(char *menu)
 
     frm[0 ].value =  mitem[choice]->text;
     frm[1 ].value = &mitem[choice]->color;
-    frm[2 ].value = &mitem[choice]->hotKey;
+    frm[2 ].value =  keybuf;
     frm[3 ].value = &mitem[choice]->function;
     frm[4 ].value =  mitem[choice]->data;
     frm[5 ].value = &mitem[choice]->access.minLevel;
@@ -753,6 +781,8 @@ edit_menu(char *menu)
     frm[19].value = &rip_remoteshow;
     frm[20].value = &rip_localshow;
     frm[21].value = &rip_reset;
+    frm[22].value = &timer_secs;
+    frm[23].value = &timer_type;
 
     FormWindow w( 1,
                   1,
@@ -766,7 +796,7 @@ edit_menu(char *menu)
                   0x78 );
 
     w.define( frm,
-              22,
+              24,
               0x71,
               0x4E );
 
@@ -776,8 +806,8 @@ edit_menu(char *menu)
     w << " 0        1         2         3         4         5         6         7\n"
          " 12345678901234567890123456789012345678901234567890123456789012345678901234\n\n"
          "\n     Color:\n"
-         "\n    Hotkey:"
-         "\n  Function:"
+         "\n    Hotkey:            (up to 8: /SYSOP; TIMER) Timer secs:"
+         "\n  Function:                                       Timer type:"
          "\n      Data:\n"
          "\n Min.Level:                                 Nodes:"
          "\n Max.Level:"
@@ -800,6 +830,22 @@ edit_menu(char *menu)
     mitem[choice]->attr |= rip_localshow  ? 0 : MNU_RIP_HIDE_LOCAL ;
     mitem[choice]->attr |= rip_reset      ? 0 : MNU_RIP_NO_RESET   ;
     mitem[choice]->attr |= password_req   ? MENU_PASSWORD : 0;
+
+    /* PB-X: the key and the TIMER settings back into the item */
+    {
+       char *kb = keybuf;
+       while(*kb == ' ') kb++;
+       size_t kl = strlen(kb);
+       while(kl && kb[kl-1] == ' ') kb[--kl] = 0;
+       if(kb[0] == '#' && kb[1] >= '0' && kb[1] <= '9')
+       {
+          memset(&mitem[choice]->extra[PBX_ITEM_KEY], 0, 8);
+          mitem[choice]->hotKey = byte(atoi(kb + 1));
+       }
+       else pbx_item_set_key(*mitem[choice], kb);
+       pbx_item_set_timer(*mitem[choice], timer_secs);
+       mitem[choice]->extra[PBX_ITEM_TIMERTYPE] = timer_type;
+    }
    }
 
  for(i=0;i<MAX_MENU_ITEMS;i++)

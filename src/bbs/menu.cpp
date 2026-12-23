@@ -1,4 +1,6 @@
 #include <string>
+#include <thread>
+#include <chrono>
 #include "pbx_platform.h"
 #define Use_MsgBase
 #define INCLUDE_REGIS
@@ -544,6 +546,101 @@ execute_function(MenuItem *item)
    (*menufunctions[item->function])(data);
 }
 
+
+/* PB-X: keys longer than one character (/SYSOP) and Mystic's TIMER item
+   (pb_lib.hpp PBX_ITEM_KEY / PBX_ITEM_TIMER).  A menu's [Menu] Keys says
+   how they are typed: Hotkeys (a key acts at once, unless it starts a
+   longer key: then the rest is typed, as Mystic's mixed mode), Typed (key
+   + Enter) or Fixed n (acts after n keys, or Enter). */
+static std::string
+item_key(const MenuItem *it)
+{
+   char k[9];
+   pbx_item_key(*it, k);
+   return k;
+}
+
+static bool
+is_timer(const MenuItem *it)
+{
+   return it->function && item_key(it) == "TIMER";
+}
+
+/* type the rest of a key that starts with `first`; "" = cancelled.
+   echoed = the typed characters are on the screen */
+static std::string
+menu_collect(char first, int mode, int fixedLen, MenuItem **items, int numitems, bool& echoed)
+{
+   echoed = false;
+   std::string buf(1, char(toupper((unsigned char)first)));
+   auto longer = [&](const std::string& b) {
+      for(int i = 0; i < numitems; i++)
+      {
+         if(!items[i]->function || is_timer(items[i]) || !items[i]->checkAccess()) continue;
+         std::string k = item_key(items[i]);
+         if(k.size() > b.size() && k.compare(0, b.size(), b) == 0) return true;
+      }
+      return false;
+   };
+   if(mode == PBX_MKEYS_HOT && !longer(buf)) return buf;
+   if(mode == PBX_MKEYS_FIXED && fixedLen <= 1) return buf;
+   /* keys stacked with ';' come from the command stack, not the keyboard */
+   if(comstack.pollnext())
+   {
+      while(buf.size() < 8 && comstack.pollnext() && comstack.pollnext() > ' ')
+      {
+         if(mode == PBX_MKEYS_HOT && !longer(buf)) break;
+         if(mode == PBX_MKEYS_FIXED && int(buf.size()) >= fixedLen) break;
+         buf += char(toupper((unsigned char)comstack.getnext()));
+      }
+      return buf;
+   }
+   io << buf.c_str();
+   echoed = true;
+   for(;;)
+   {
+      if(mode == PBX_MKEYS_FIXED && int(buf.size()) >= fixedLen) break;
+      if(mode == PBX_MKEYS_HOT && !longer(buf)) break;
+      int c = toupper(io.wait());
+      if(c == '\r') break;
+      if(c == 8 || c == 127)
+      {
+         buf.pop_back();
+         io << "\b \b";
+         if(buf.empty()) { echoed = false; return ""; }
+         continue;
+      }
+      if(c == 27)
+      {
+         for(size_t i = 0; i < buf.size(); i++) io << "\b \b";
+         echoed = false;
+         return "";
+      }
+      if(c < ' ' || buf.size() >= 8) continue;
+      buf += char(c);
+      io << char(c);
+   }
+   return buf;
+}
+
+/* wait for a key for up to ms (-1 = none came) */
+static int
+menu_key_within(long ms)
+{
+   if(comstack.pollnext()) return comstack.getnext();
+   if(int c = (unsigned char)io.inputbuffer.getnext()) return c;
+   dword start = clockticks();
+   for(;;)
+   {
+      io.flush();
+      byte k = io.readkey();
+      if(k) return k;
+      if(long(clockdiff(start)) * 1000L / 18L >= ms) return -1;
+      timer.checkinactivity();
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+   }
+}
+
 static char * near
 colorstring(char col)
 {
@@ -747,14 +844,40 @@ menu_processor()
       numitems += glob_numitems;
    }
 
+   /* PB-X: the first key of every key (keys can be up to 8 characters) */
    for(i=0,j=0;i<numitems;i++)
       if(items[i]->checkAccess())
-         if(items[i]->hotKey>13 && items[i]->function)
+         if(items[i]->hotKey>13 && items[i]->function && !is_timer(items[i])
+            && !strchr(hotkeys, toupper(items[i]->hotKey)) && j < MAX_ITEMS - 3)
+         {
             hotkeys[j++] = toupper(items[i]->hotKey);
+            hotkeys[j] = 0;
+         }
 
    hotkeys[j++]='\r';
    hotkeys[j++]=';';
    hotkeys[j]=0;
+
+   const int keymode  = menufile->extra[0] <= PBX_MKEYS_FIXED ? menufile->extra[0] : PBX_MKEYS_HOT;
+   const int fixedlen = menufile->extra[1] ? menufile->extra[1] : 1;
+   bool timer_done = false;                  // PB-X: TIMER type "once": once per visit
+
+   /* PB-X: run every item with this key (several with one key run one
+      after another, as before); each = echo the key first unless typed */
+   auto run_key = [&](const std::string& cmd, bool echoed, bool echoEach) {
+      bool any = false;
+      for(int x=0;x<numitems;x++)
+         if(items[x]->function && !is_timer(items[x]) && items[x]->checkAccess()
+            && (cmd.size() == 1 && (byte)cmd[0] <= 13 ? items[x]->hotKey == (byte)cmd[0] : item_key(items[x]) == cmd))
+         {
+            if(echoEach && !stack_mode) { if(!echoed) io << cmd.c_str(); io << "\n\xFF"; }
+            else if(!any && echoed) io << "\n\xFF";
+            any = true;
+            execute_function(items[x]);
+            if(menuchanged) break;
+         }
+      return any;
+   };
 
   for(;;)
     {
@@ -770,13 +893,9 @@ menu_processor()
     if(strchr(hotkeys,k) && k!=13 && k)
        {
         k=toupper(comstack.getnext());
-        for(i=0;i<numitems;i++)
-          if(k==items[i]->hotKey && items[i]->checkAccess())
-             {
-             if(!stack_mode) io << k << "\n\xFF";
-             execute_function(items[i]);
-             if(menuchanged) break;
-             }
+        bool echoed;
+        std::string cmd = menu_collect(k, keymode, fixedlen, items, numitems, echoed);
+        if(!cmd.empty()) run_key(cmd, echoed, true);
         if(menuchanged) break;
 
         io << "\n\xFF";
@@ -807,6 +926,9 @@ menu_processor()
       if(!items[i]->checkAccess())
          continue;
 
+      if(is_timer(items[i]) && !items[i]->text[0])   // PB-X: a TIMER item shows nothing
+         continue;
+
       if(items[i]->function==40)
           {
            if(menu_show_at_all(items[i],menufile))
@@ -821,13 +943,12 @@ menu_processor()
 
                if(k>2)
                    {
-                   io << " \7" << k << "\n\xFF";
-                   for(int j=0;j<numitems;j++)
-                     if(items[j]->hotKey==k && items[j]->checkAccess())
-                       {
-                       if(items[j]->function) execute_function(items[j]);
-                       if(menuchanged) break;
-                       }
+                   io << " \7";
+                   bool echoed;
+                   std::string cmd = menu_collect(k, keymode, fixedlen, items, numitems, echoed);
+                   if(!echoed) io << cmd.c_str();
+                   io << "\n\xFF";
+                   if(!cmd.empty()) run_key(cmd, true, false);
 
                    if(menuchanged) break;
                    goto again;
@@ -877,13 +998,12 @@ menu_processor()
 
       if(k>1)
         {
-        io << " \7" << k << "\n\xFF";
-        for(int j=0;j<numitems;j++)
-          if(items[j]->hotKey==k && items[j]->checkAccess())
-            {
-            if(items[j]->function) execute_function(items[j]);
-            if(menuchanged) break;
-            }
+        io << " \7";
+        bool echoed;
+        std::string cmd = menu_collect(k, keymode, fixedlen, items, numitems, echoed);
+        if(!echoed) io << cmd.c_str();
+        io << "\n\xFF";
+        if(!cmd.empty()) run_key(cmd, true, false);
 
         if(menuchanged) break;
 
@@ -898,9 +1018,48 @@ menu_processor()
                                      menufile->highlight,
                                      TRUE);
 
-    if(!stack_mode) k=io.wait(hotkeys);
+    /* PB-X: Mystic's TIMER item: nothing typed for its seconds = it runs
+       (then the menu is shown again) */
+    int prekey = -1;                         // PB-X: a key typed while the TIMER waited
+    if(!stack_mode && !comstack.pollnext())
+    {
+       long secs = 0;
+       for(i=0;i<numitems;i++)
+          if(is_timer(items[i]) && items[i]->checkAccess() && pbx_item_timer(*items[i])
+             && !(timer_done && items[i]->extra[PBX_ITEM_TIMERTYPE] == PBX_TIMER_ONCE))
+             if(!secs || long(pbx_item_timer(*items[i])) < secs) secs = long(pbx_item_timer(*items[i]));
+       if(secs)
+       {
+          int c;
+          for(;;)
+          {
+             c = menu_key_within(secs * 1000L);
+             if(c < 0 || strchr(hotkeys, toupper(c))) break;
+          }
+          if(c < 0)
+          {
+             io << "\n\xFF";
+             for(i=0;i<numitems;i++)
+                if(is_timer(items[i]) && items[i]->checkAccess() && long(pbx_item_timer(*items[i])) == secs
+                   && !(timer_done && items[i]->extra[PBX_ITEM_TIMERTYPE] == PBX_TIMER_ONCE))
+                {
+                   execute_function(items[i]);
+                   if(menuchanged) break;
+                }
+             timer_done = true;
+             if(menuchanged) break;
+             continue;
+          }
+          prekey = toupper(c);
+       }
+    }
+
+    if(!stack_mode) k = prekey >= 0 ? char(prekey) : io.wait(hotkeys);
 
     if(k==';') io << "> ";
+
+    std::string cmd;
+    bool echoed = false;
 
     if(k==';' || stack_mode)
       {
@@ -918,13 +1077,10 @@ menu_processor()
          }
       }
 
-    for(i=0;i<numitems;i++)
-      if(k==items[i]->hotKey && items[i]->checkAccess())
-         {
-         if(!stack_mode) io << k << "\n\xFF";
-         execute_function(items[i]);
-         if(menuchanged) break;
-         }
+    if(k && k != '\r') cmd = menu_collect(k, keymode, fixedlen, items, numitems, echoed);
+    else cmd = std::string(1, k);
+
+    if(!cmd.empty()) run_key(cmd, echoed, true);
 
      if(menuchanged) break;
 

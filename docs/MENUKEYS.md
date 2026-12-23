@@ -1,0 +1,46 @@
+# Menu keys longer than one character, and the TIMER item
+
+PB-X menu items can have keys of up to 8 characters (Mystic's long keys), and
+Mystic's TIMER item.
+
+## Keys
+
+In the menu's text file (`NAME.MNU`) the key is the first word of the item line:
+
+```
+[Items]
+M       1   7 "MESSAGE" "..."         ; one key
+/SYSOP  2   7 "SYSOP"   ""            ; typed: / S Y S O P
+/W     50   7 ""        ""
+```
+
+pbxcfg menu editor: the Hotkey field takes up to 8 characters (`#1` = the
+"runs automatically" item, `#n` = a key by its code, as before).  GLOBAL
+items with long keys work in every menu.  Several items with the same key
+still run one after another.
+
+How the keys are typed is set for each menu (`[Menu] Keys`, pbxcfg Alt-P
+"Keys"):
+
+| Keys | What the caller does |
+|------|----------------------|
+| `Hotkeys` (default) | One key acts at once, as before.  A key that starts a longer key (`/`) waits for the rest; the command runs as soon as what is typed is a key and no longer key starts with it, or on Enter.  Backspace corrects, Esc cancels. (Mystic's mixed mode.) |
+| `Typed` | Every command is typed and ended with Enter (Mystic's long keys), e.g. `M` Enter, `/SYSOP` Enter. |
+| `Fixed n` | Every command is n characters (1-8): it runs after n keys, or Enter for a shorter one. |
+
+## TIMER
+
+```
+TIMER  60   7 "RCSAFK" "" timer=300 timertype=interval
+```
+
+An item with the key `TIMER` runs when the caller has typed nothing at this
+menu's prompt for `timer` seconds; then the menu is shown again.  It is never
+shown in the menu and isn't a key.  `timertype`: `interval` (default: every
+time the caller is idle that long), `once` (once per visit to the menu),
+`redraw` (once each time the menu is shown; as PB-X shows the menu again after
+a timer, the same as interval).  pbxcfg: Timer secs / Timer type in the item
+editor.  A TIMER in GLOBAL works in every menu.
+
+Storage (for tools): item extra bytes 1-8 = the key, 9-10 = seconds, 11 =
+type; menu extra byte 0 = Keys (0 Hotkeys, 1 Typed, 2 Fixed), 1 = length.

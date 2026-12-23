@@ -409,11 +409,17 @@ pbx_menu_to_text(const char *pbm, const char *txt, std::string& err)
    o += "; this one is newer (and this one from the .PBM after editing in pbxcfg).\r\n";
    o += ";\r\n";
    o += "; Item lines:  key  function  colour  \"data\"  \"text\"  [settings]\r\n";
-   o += ";   key: the hotkey, or #n for a key by its code (#1 = runs automatically)\r\n";
+   o += ";   key: the hotkey, or #n for a key by its code (#1 = runs automatically);\r\n";
+   o += ";     up to 8 characters (/SYSOP) for a key that is typed; TIMER = Mystic's timer item\r\n";
    o += ";   settings (only when not the default): attr=n  password=\"..\"\r\n";
    o += ";     level=min-max  flags=ABC  notflags=XYZ  age=min-max  sex=n  timeleft=n\r\n";
    o += ";     timeonline=n  terminals=n  speed=min-max  timeframe=<hex>  nodes=<hex>  extra=<hex>\r\n";
    o += ";     ok=yes / ok=no: only after a Yes / a No to the last function 79 question\r\n";
+   o += ";     timer=<seconds> timertype=interval|once|redraw: a TIMER item (runs when the\r\n";
+   o += ";       caller has typed nothing for that long at this menu)\r\n";
+   o += ";   [Menu] Keys = Hotkeys (one key acts at once; a key that starts a longer one\r\n";
+   o += ";     waits for the rest), Typed (the caller types the key and Enter), Fixed <n>\r\n";
+   o += ";     (the key is n characters; acts after n keys or Enter)\r\n";
    o += ";   \\x## = a character by its hex code (control codes, a quote).\r\n";
    o += "\r\n[Menu]\r\n";
    o += "Prompt    = " + quote(h.prompt) + "\r\n";
@@ -421,14 +427,23 @@ pbx_menu_to_text(const char *pbm, const char *txt, std::string& err)
    o += "Highlight = " + std::to_string(h.highlight) + "\r\n";
    o += "Attr      = " + std::to_string((unsigned long)h.attr) + "\r\n";
    o += "RIP       = " + quote(h.RIPname) + "\r\n";
-   if(!allzero(h.extra, sizeof h.extra)) o += "Extra     = " + hexbytes(h.extra, sizeof h.extra) + "\r\n";
+   if(h.extra[0] == PBX_MKEYS_TYPED) o += "Keys      = Typed\r\n";
+   else if(h.extra[0] == PBX_MKEYS_FIXED) o += "Keys      = Fixed " + std::to_string(unsigned(h.extra[1])) + "\r\n";
+   {
+      uint8_t ex[sizeof h.extra];
+      memcpy(ex, h.extra, sizeof ex);
+      if(ex[0] == PBX_MKEYS_TYPED || ex[0] == PBX_MKEYS_FIXED) { ex[0] = 0; ex[1] = 0; }
+      if(!allzero(ex, sizeof ex)) o += "Extra     = " + hexbytes(ex, sizeof ex) + "\r\n";
+   }
    o += "\r\n[Items]\r\n";
    for(size_t i = 0; i < n; i++)
    {
       _MenuItem it;
       memcpy(&it, &d[sizeof h + i * sizeof it], sizeof it);
       char b[64];
-      snprintf(b, sizeof b, "%-4s %3u %3u ", key_str(it.hotKey).c_str(), it.function, it.color);
+      std::string ks = key_str(it.hotKey);
+      if(it.extra[PBX_ITEM_KEY]) { char k[9]; memcpy(k, &it.extra[PBX_ITEM_KEY], 8); k[8] = 0; ks = k; }
+      snprintf(b, sizeof b, "%-4s %3u %3u ", ks.c_str(), it.function, it.color);
       o += b;
       o += quote(it.data) + " " + quote(it.text);
       if(it.attr) o += " attr=" + std::to_string((unsigned long)it.attr);
@@ -440,9 +455,15 @@ pbx_menu_to_text(const char *pbm, const char *txt, std::string& err)
          memcpy(ex, it.extra, sizeof ex);
          uint8_t okc = ex[0];
          if(okc == 1 || okc == 2) ex[0] = 0;
+         unsigned tsecs = pbx_item_timer(it);
+         uint8_t ttype = it.extra[PBX_ITEM_TIMERTYPE];
+         memset(&ex[PBX_ITEM_KEY], 0, PBX_ITEM_TIMERTYPE + 1 - PBX_ITEM_KEY);       /* written as the key / timer= */
          if(!allzero(ex, sizeof ex)) o += " extra=" + hexbytes(ex, sizeof ex);
          if(okc == 1) o += " ok=yes";
          else if(okc == 2) o += " ok=no";
+         if(tsecs) o += " timer=" + std::to_string(tsecs);
+         if(ttype == PBX_TIMER_ONCE) o += " timertype=once";
+         else if(ttype == PBX_TIMER_REDRAW) o += " timertype=redraw";
       }
       o += "\r\n";
    }
@@ -477,7 +498,16 @@ pbx_text_to_menu(const char *txt, const char *pbm, std::string& err)
          else if(ieq(k, "Highlight")) h.highlight = uint8_t(atoi(v.c_str()));
          else if(ieq(k, "Attr"))      h.attr = uint32_t(strtoul(v.c_str(), NULL, 10));
          else if(ieq(k, "RIP"))       put_cstr(h.RIPname, sizeof h.RIPname, v);
-         else if(ieq(k, "Extra"))     { if(!unhex(v, h.extra, sizeof h.extra)) { err = where + "Extra must be 200 hex digits"; return false; } }
+         else if(ieq(k, "Extra"))     { uint8_t m0 = h.extra[0], m1 = h.extra[1];
+                                        if(!unhex(v, h.extra, sizeof h.extra)) { err = where + "Extra must be 200 hex digits"; return false; }
+                                        if(m0) { h.extra[0] = m0; h.extra[1] = m1; } }
+         else if(ieq(k, "Keys"))      { std::string m = v; int n = 0;
+                                        size_t sp = m.find_first_of(" \t");
+                                        if(sp != std::string::npos) { n = atoi(m.c_str() + sp); m = m.substr(0, sp); }
+                                        if(ieq(m, "Hotkeys")) { h.extra[0] = PBX_MKEYS_HOT; h.extra[1] = 0; }
+                                        else if(ieq(m, "Typed")) { h.extra[0] = PBX_MKEYS_TYPED; h.extra[1] = 0; }
+                                        else if(ieq(m, "Fixed") && n >= 1 && n <= 8) { h.extra[0] = PBX_MKEYS_FIXED; h.extra[1] = uint8_t(n); }
+                                        else { err = where + "Keys = Hotkeys, Typed or Fixed <1-8>"; return false; } }
          else { err = where + "unknown setting " + k; return false; }
       }
       else if(section == 2)
@@ -488,9 +518,12 @@ pbx_text_to_menu(const char *txt, const char *pbm, std::string& err)
          const char *p = t.c_str();
          std::string w;
          getword(p, w);
+         std::string longKey;
          if(w[0] == '#' && w.size() > 1 && isdigit((unsigned char)w[1])) it.hotKey = uint8_t(atoi(w.c_str() + 1));
          else if(w.size() == 1) it.hotKey = uint8_t(w[0]);
-         else { err = where + "the key is one character or #n"; return false; }
+         else if(w.size() <= 8) longKey = w;                        /* PB-X: /SYSOP, TIMER */
+         else { err = where + "the key is up to 8 characters, or #n"; return false; }
+         int timerSecs = -1, timerType = -1;
          if(!getword(p, w) || !isdigit((unsigned char)w[0])) { err = where + "expected the function number after the key"; return false; }
          it.function = uint16_t(atoi(w.c_str()));
          if(!getword(p, w) || !isdigit((unsigned char)w[0])) { err = where + "expected the colour after the function"; return false; }
@@ -519,8 +552,16 @@ pbx_text_to_menu(const char *txt, const char *pbm, std::string& err)
                                            if(keep == 1 || keep == 2) it.extra[0] = keep; }
             else if(ieq(k, "ok"))        { if(ieq(v, "yes")) it.extra[0] = 1; else if(ieq(v, "no")) it.extra[0] = 2;
                                            else { err = where + "ok must be yes or no"; return false; } }
+            else if(ieq(k, "timer"))     timerSecs = atoi(v.c_str());
+            else if(ieq(k, "timertype")) { if(ieq(v, "interval")) timerType = PBX_TIMER_INTERVAL;
+                                           else if(ieq(v, "once")) timerType = PBX_TIMER_ONCE;
+                                           else if(ieq(v, "redraw")) timerType = PBX_TIMER_REDRAW;
+                                           else { err = where + "timertype must be interval, once or redraw"; return false; } }
             else if(!set_access(it.access, k, v)) { err = where + "bad setting " + k + "=" + v; return false; }
          }
+         if(!longKey.empty()) pbx_item_set_key(it, longKey.c_str());
+         if(timerSecs >= 0) pbx_item_set_timer(it, unsigned(timerSecs > 65535 ? 65535 : timerSecs));
+         if(timerType >= 0) it.extra[PBX_ITEM_TIMERTYPE] = uint8_t(timerType);
          items.append((const char *)&it, sizeof it);
       }
    }

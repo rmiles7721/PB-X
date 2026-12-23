@@ -829,6 +829,48 @@ struct _MenuItem
    AccessRecord access;
    uint8_t extra[50];
 };
+/* PB-X: menu keys longer than one character and Mystic's TIMER item.
+   Item extra[1..8] = the key (up to 8 characters, empty = hotKey alone;
+   hotKey then holds its first character), extra[9..10] = TIMER seconds,
+   extra[11] = TIMER type.  Menu extra[0] = how keys are typed, extra[1] =
+   the length for PBX_MKEYS_FIXED.  (Item extra[0] is the ok=yes/no flag.) */
+const int PBX_ITEM_KEY      = 1;     /* 8 bytes */
+const int PBX_ITEM_TIMER    = 9;     /* 2 bytes, little endian */
+const int PBX_ITEM_TIMERTYPE= 11;
+enum { PBX_TIMER_INTERVAL = 0, PBX_TIMER_ONCE = 1, PBX_TIMER_REDRAW = 2 };
+enum { PBX_MKEYS_HOT = 0, PBX_MKEYS_TYPED = 1, PBX_MKEYS_FIXED = 2 };
+
+/* the item's key in capitals ("" for #n items such as #1) */
+inline void
+pbx_item_key(const _MenuItem& it, char out[9])
+{
+   out[0] = 0;
+   if(it.extra[PBX_ITEM_KEY])
+   {
+      memcpy(out, &it.extra[PBX_ITEM_KEY], 8);
+      out[8] = 0;
+   }
+   else if(it.hotKey > 13) { out[0] = char(it.hotKey); out[1] = 0; }
+   for(char *p = out; *p; p++) if(*p >= 'a' && *p <= 'z') *p = char(*p - 32);
+}
+
+/* set the key: one character = hotKey alone, longer = both */
+inline void
+pbx_item_set_key(_MenuItem& it, const char *k)
+{
+   memset(&it.extra[PBX_ITEM_KEY], 0, 8);
+   size_t n = strlen(k);
+   if(n > 8) n = 8;
+   it.hotKey = n ? uint8_t(k[0]) : 0;
+   if(n > 1) memcpy(&it.extra[PBX_ITEM_KEY], k, n);
+}
+
+inline unsigned pbx_item_timer(const _MenuItem& it)
+{ return unsigned(it.extra[PBX_ITEM_TIMER]) | (unsigned(it.extra[PBX_ITEM_TIMER + 1]) << 8); }
+
+inline void pbx_item_set_timer(_MenuItem& it, unsigned secs)
+{ it.extra[PBX_ITEM_TIMER] = uint8_t(secs & 0xFF); it.extra[PBX_ITEM_TIMER + 1] = uint8_t((secs >> 8) & 0xFF); }
+
 const uint32_t PVTFILE_KEEP = 0x00000001uL;
 struct _PrivateFile
 {
