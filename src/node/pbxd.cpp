@@ -1552,7 +1552,26 @@ main(int argc, char **argv)
 #ifdef _WIN32
             cmd = "\"" + cmd + "\"";
 #endif
+#ifdef _WIN32
+            /* run it without a window, and wait for it */
+            int rc = -1;
+            {
+               std::string line = quoteArgs({ pbxbinkPath(), "-D" + sysDirArg(), "config" });
+               STARTUPINFOA si; PROCESS_INFORMATION pi;
+               memset(&si, 0, sizeof si); si.cb = sizeof si;
+               if(CreateProcessA(NULL, &line[0], NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL,
+                                 sysDir.empty() ? NULL : sysDir.c_str(), &si, &pi))
+               {
+                  WaitForSingleObject(pi.hProcess, 60000);
+                  DWORD code = 1;
+                  GetExitCodeProcess(pi.hProcess, &code);
+                  rc = int(code);
+                  CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+               }
+            }
+#else
             int rc = system(cmd.c_str());
+#endif
             if(rc != 0) logLine("binkp: \"pbxbink config\" failed (%d) - see PBXDEBUG / FTN.INI", rc);
             /* one port or several (24554, 24556): links can call on any */
             std::string ports = fi.get("Mailer", "Port", "24554");
@@ -1582,6 +1601,21 @@ main(int argc, char **argv)
       tsw_window_grow(true);
       screen = tsw_window_open("PB-X System Monitor (pbxd)");
       if(!screen) screen = tsw_console_open();
+      else
+      {
+         /* PB-X: no second (console) window next to pbxd's own: a console
+            made just for pbxd is let go (it closes); one shared with
+            PBXD.BAT is hidden while pbxd runs */
+         HWND cw = GetConsoleWindow();
+         DWORD procs[4];
+         if(GetConsoleProcessList(procs, 4) <= 1) FreeConsole();
+         else if(cw)
+         {
+            ShowWindow(cw, SW_HIDE);
+            static HWND hidden = cw;
+            atexit([]() { ShowWindow(hidden, SW_SHOW); });
+         }
+      }
    }
    else
 #endif
