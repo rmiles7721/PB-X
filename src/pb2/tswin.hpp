@@ -610,5 +610,10 @@ void pbx_screen_row(int y, char *text, ATTR *attrs);
 const word *tsw_cells(int y);            /* row y (1-based), tsw_hsize cells */
 bool tsw_console_open();                 /* tswin_console: use the real console */
 void tsw_console_close();
+#ifdef _WIN32
+bool tsw_window_open(const char *title);   /* PB-X: a resizable window (pbxcfg, guiwin.cpp) */
+void tsw_window_close();
+extern bool tsw_window_active;
+#endif
 
 #endif /* PB2_TSWIN_HPP */

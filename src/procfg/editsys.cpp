@@ -727,7 +727,7 @@ LCL void sysGeneralHelp(IntT i)
    {
       "Check for mail at logon?",      // mailcheck
       "Allow new users to enter only one word as their name?",                              // allowoneword
-      "Europe = \"DD/MM/YY\"  American = \"MM/DD/YY\"  (For use in ProCFG only)",           // europe
+      "Europe = \"DD/MM/YY\"  American = \"MM/DD/YY\"  (For use in pbxcfg only)",           // europe
       "Use file sharing/locking?",                              // multiline
       "Swap to EMS/Disk when shelling to DOS? (Default)",                              // doswap
       "Use extra buffers to speed up ProBoard?",                              // fastmode

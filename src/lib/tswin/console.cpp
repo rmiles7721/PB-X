@@ -26,7 +26,8 @@
 #endif
 
 /* CP437 -> Unicode */
-static const unsigned short cp437[256] = {
+extern const unsigned short tsw_cp437_unicode[256];
+const unsigned short tsw_cp437_unicode[256] = {
    0x0020,0x263A,0x263B,0x2665,0x2666,0x2663,0x2660,0x2022,0x25D8,0x25CB,0x25D9,0x2642,0x2640,0x266A,0x266B,0x263C,
    0x25BA,0x25C4,0x2195,0x203C,0x00B6,0x00A7,0x25AC,0x21A8,0x2191,0x2193,0x2192,0x2190,0x221F,0x2194,0x25B2,0x25BC,
    0x0020,0x0021,0x0022,0x0023,0x0024,0x0025,0x0026,0x0027,0x0028,0x0029,0x002A,0x002B,0x002C,0x002D,0x002E,0x002F,
@@ -43,6 +44,7 @@ static const unsigned short cp437[256] = {
    0x2568,0x2564,0x2565,0x2559,0x2558,0x2552,0x2553,0x256B,0x256A,0x2518,0x250C,0x2588,0x2584,0x258C,0x2590,0x2580,
    0x03B1,0x00DF,0x0393,0x03C0,0x03A3,0x03C3,0x00B5,0x03C4,0x03A6,0x0398,0x03A9,0x03B4,0x221E,0x03C6,0x03B5,0x2229,
    0x2261,0x00B1,0x2265,0x2264,0x2320,0x2321,0x00F7,0x2248,0x00B0,0x2219,0x00B7,0x221A,0x207F,0x00B2,0x25A0,0x00A0 };
+#define cp437 tsw_cp437_unicode
 
 static const int MAXC = 80, MAXR = 50;
 static word shown[MAXR][MAXC];          /* what the console shows now */
@@ -165,9 +167,14 @@ keyGet()
    }
 }
 
+extern bool tsw_window_active;
+bool tsw_window_open(const char *title);
+void tsw_window_close();
+
 bool
 tsw_console_open()
 {
+   if(tsw_window_active) return tsw_window_open(NULL);     /* pbxcfg's window (guiwin.cpp) */
    hOut = GetStdHandle(STD_OUTPUT_HANDLE);
    hIn  = GetStdHandle(STD_INPUT_HANDLE);
    if(hOut == INVALID_HANDLE_VALUE || hIn == INVALID_HANDLE_VALUE) return false;
@@ -184,7 +191,7 @@ tsw_console_open()
    SMALL_RECT win = { 0, 0, 79, 24 };
    SetConsoleWindowInfo(hOut, TRUE, &win);
    tsw_hsize = 80; tsw_vsize = 25;
-   SetConsoleTitleA("PB-X ProCFG");
+   SetConsoleTitleA("PB-X pbxcfg");
 
    tsw_refresh = refresh;
    pbx_local_key_ready = keyReady;
@@ -197,6 +204,7 @@ tsw_console_open()
 void
 tsw_console_close()
 {
+   if(tsw_window_active) { tsw_window_close(); return; }
    refresh();
    SetConsoleMode(hIn, oldInMode);
    SetConsoleMode(hOut, oldOutMode);

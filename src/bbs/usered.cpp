@@ -194,7 +194,7 @@ void edit_user()
      pbx_debug_where = "sysop user editor";
      user.write( FALSE );
 
-     shell( String( form( "*Q*N*SPROCFG.EXE UE %d",
+     shell( String( form( "*Q*N*SPBXCFG.EXE UE %d",
                     user_recnr + 1 ) ) );
 
      user.read( user_recnr );

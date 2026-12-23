@@ -1,3 +1,6 @@
+#ifdef _WIN32
+#include <windows.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -763,12 +766,35 @@ main(int argc,char *argv[])
       }
    }
 
-   // PB-X: TSWIN draws into memory; show it on this console
-   if(!tsw_console_open())
+   // PB-X: TSWIN draws into memory.  Windows: in pbxcfg's own resizable
+   //       window (the text grows with it); -console = in a console window
+   //       as before.  Linux: in the terminal.
+#ifdef _WIN32
+   bool useConsole = false;
+   for(int i = 1; i < argc; i++) if(!stricmp(argv[i], "-console") || !stricmp(argv[i], "/console")) useConsole = true;
+   if(useConsole)
    {
-      fprintf(stderr, "ProCFG needs a console window or terminal\n");
+      if(!AttachConsole(ATTACH_PARENT_PROCESS)) AllocConsole();
+      freopen("CONOUT$", "w", stdout);
+      freopen("CONOUT$", "w", stderr);
+   }
+   if(!useConsole && !tsw_window_open("pbxcfg - PB-X configuration"))
+   {
+      MessageBoxA(NULL, "pbxcfg could not open its window.  Try:  pbxcfg -console", "pbxcfg", MB_OK | MB_ICONERROR);
       return 1;
    }
+   if(useConsole && !tsw_console_open())
+   {
+      MessageBoxA(NULL, "pbxcfg needs a console window", "pbxcfg", MB_OK | MB_ICONERROR);
+      return 1;
+   }
+#else
+   if(!tsw_console_open())
+   {
+      fprintf(stderr, "pbxcfg needs a console window or terminal\n");
+      return 1;
+   }
+#endif
    atexit(tsw_console_close);
 
    char *modes[] =
@@ -835,7 +861,7 @@ main(int argc,char *argv[])
       { KEY_SF6   ,  2, 4, " F6 - Validate Template Editor"   },
       { KEY_SF7   ,  2, 4, " F7 - PB-X Settings"              },
       { KEY_SF8   ,  2, 4, " F8 - Internet & FidoNet"              },
-      { KEY_SF9   ,  2, 4, " F9 - About ProCFG"               },
+      { KEY_SF9   ,  2, 4, " F9 - About pbxcfg"               },
       { 0         ,  0, 0, NULL                                  }
    };
 

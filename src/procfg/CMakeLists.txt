@@ -11,3 +11,8 @@ target_link_libraries(procfg PRIVATE tswin_console tswin pb2 tslib)
 target_compile_options(procfg PRIVATE -w)
 # pbxcfg.exe, so it never replaces a DOS PROCFG.EXE in the same folder
 set_target_properties(procfg PROPERTIES OUTPUT_NAME pbxcfg)
+if(WIN32)
+  # PB-X: its own window (guiwin.cpp), no console window behind it
+  target_link_options(procfg PRIVATE -mwindows)
+  target_link_libraries(procfg PRIVATE gdi32)
+endif()

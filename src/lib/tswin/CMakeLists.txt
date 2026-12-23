@@ -5,5 +5,8 @@
 add_library(tswin STATIC tswin.cpp widgets.cpp)
 target_link_libraries(tswin PUBLIC pb2)
 
-add_library(tswin_console STATIC console.cpp)
+add_library(tswin_console STATIC console.cpp guiwin.cpp)
 target_link_libraries(tswin_console PUBLIC tswin)
+if(WIN32)
+  target_link_libraries(tswin_console PUBLIC gdi32)
+endif()

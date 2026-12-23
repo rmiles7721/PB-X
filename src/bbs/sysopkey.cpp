@@ -83,7 +83,7 @@ switch(k)
                  break;
   case KEY_ALTM: if(!curmenu[0]) break;
                  io << '\n' << S_ONE_MOMENT_PLEASE << '\xFF';
-                 shell(replace_stringvars("*Q*N*SPROCFG.EXE ME @<CURMENU>@"));
+                 shell(replace_stringvars("*Q*N*SPBXCFG.EXE ME @<CURMENU>@"));
                  io << "\n\n";
                  updatemenu = TRUE;
                  break;
