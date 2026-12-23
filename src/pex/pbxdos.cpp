@@ -16,6 +16,10 @@
  *   -G<n>          after a hang-up: seconds the program gets to end by itself
  *                  (default 30); the rest of the batch file then still runs
  *   -V             log what happens to PBXDOS.LOG
+ *   environment:   PBXDOS_TRACE=1  every DOS call in the log
+ *                  PBXDOS_SAMPLE=1 once a second: where the program is, its
+ *                  stack, the interrupts it used; and the stack contents
+ *                  each time the stack gets 4 KB lower (hangs, recursion)
  *
  * What the program gets:
  *   - an 8086/80186/80286 CPU (no 386 instructions, no x87),
@@ -2128,6 +2132,48 @@ static void cpuFailed(const std::string& why)
    g_cpuFailed = true;
 }
 
+/* PB-X 12-23 debugging (PBXDOS_SAMPLE=1 in the environment): once a second
+   the log gets where the program is (CS:IP, SS:SP, the lowest SP since the
+   last line) and how many times it used each interrupt - for doors that
+   hang or crash without a DOS call to show it (LOTF) */
+static bool     g_sample = getenv("PBXDOS_SAMPLE") != nullptr;
+static uint32_t g_intCount[256];
+static uint32_t g_minSp = 0xFFFFFFFF;
+static void sampleNote(uint32_t sp, uint16_t ss = 0, uint16_t cs = 0, uint32_t ip = 0)
+{
+   if(sp < g_minSp) g_minSp = sp;
+   /* the stack running low: log where, and what's on it (each 4 KB lower) */
+   static uint32_t nextMark = 0xC000;
+   static uint16_t markSs = 0;
+   static bool armed = false;                   /* once the stack has been set up high */
+   if(ss != markSs) { markSs = ss; nextMark = 0xC000; armed = false; }
+   if((sp & 0xFFFF) >= 0xD000) armed = true;
+   if(armed && sp < nextMark && nextMark >= 0x1000)
+   {
+      std::string st;
+      uint32_t base = uint32_t(ss) << 4;
+      for(int i = 0; i < 16; i++) { char b[8]; snprintf(b, sizeof b, " %04X", mem.w(base + ((sp + i * 2) & 0xFFFF))); st += b; }
+      logf("stack low: SS:SP %04X:%04X at %04X:%08X, stack:%s", ss, sp & 0xFFFF, cs, ip, st.c_str());
+      nextMark -= 0x1000;
+   }
+}
+static void sampleLog(uint16_t cs, uint32_t ip, uint16_t ss, uint32_t sp, bool in386, uint64_t instr)
+{
+   static auto last = std::chrono::steady_clock::now();
+   auto now = std::chrono::steady_clock::now();
+   if(now - last < std::chrono::seconds(1)) return;
+   last = now;
+   std::string ints;
+   for(int i = 0; i < 256; i++)
+      if(g_intCount[i]) { char b[24]; snprintf(b, sizeof b, " %02X:%u", i, g_intCount[i]); ints += b; g_intCount[i] = 0; }
+   uint32_t w = (uint32_t(cs) << 4) + ip;
+   char code[40] = "";
+   for(int i = 0; i < 8; i++) snprintf(code + i * 3, 4, "%02X ", mem.b(w + i));
+   logf("sample %s %04X:%08X SS:SP %04X:%08X (lowest %08X) instr %llu code %s ints%s",
+        in386 ? "386" : "86 ", cs, ip, ss, sp, g_minSp, (unsigned long long)instr, code, ints.empty() ? " none" : ints.c_str());
+   g_minSp = 0xFFFFFFFF;
+}
+
 /* run one program to its end; returns its exit code */
 static int runProgram(const std::string& dos, const std::string& tail)
 {
@@ -2158,8 +2204,10 @@ static int runProgram(const std::string& dos, const std::string& tail)
          }
          cpu.status = C::RUNNING;
       }
+      if(g_sample) sampleNote(cpu.r[C::SP], cpu.s[C::SS], cpu.s[C::CS], cpu.ip);
       if((++n & 0x3FF) == 0)
       {
+         if(g_sample) sampleLog(cpu.s[C::CS], cpu.ip, cpu.s[C::SS], cpu.r[C::SP], false, n);
          if(goneExpired()) { logf("caller gone - the program didn't end within %d s, stopped", g_goneGrace); while(!endProgram(254)) {} g_exitRequested = 254; break; }
          timerTick(lastTick);
          uartIrq();
@@ -2168,8 +2216,13 @@ static int runProgram(const std::string& dos, const std::string& tail)
    while(g_exitRequested < 0 && g_use386)
    {
       toEmu();
-      g_emu->max_instr = g_emu->x86.R_TSC + 1024;
+      g_emu->max_instr = g_emu->x86.R_TSC + (g_sample ? 8 : 1024);
       x86emu_run(g_emu, X86EMU_RUN_MAX_INSTR);
+      if(g_sample)
+      {
+         sampleNote(g_emu->x86.R_ESP, uint16_t(g_emu->x86.R_SS), uint16_t(g_emu->x86.R_CS), g_emu->x86.R_EIP);
+         sampleLog(uint16_t(g_emu->x86.R_CS), g_emu->x86.R_EIP, uint16_t(g_emu->x86.R_SS), g_emu->x86.R_ESP, true, g_emu->x86.R_TSC);
+      }
       fromEmu();
       if(!g_emuError.empty()) { cpuFailed(g_emuError); break; }
       if(g_exitRequested >= 0) break;
@@ -2291,6 +2344,7 @@ int main(int argc, char **argv)
 
    cpu.onInterrupt = [](Cpu& c, uint8_t n) -> bool
    {
+      if(g_sample) g_intCount[n]++;
       if(n == 0xFE)
       {
          /* a stub: the guest called the default handler (INT or chained) */
