@@ -2,7 +2,7 @@
 # code shared by pbxnews and pbxmail
 add_library(pbxnet STATIC netconn.cpp article.cpp)
 target_include_directories(pbxnet PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(pbxnet PUBLIC mbedtls_pbx)
+target_link_libraries(pbxnet PUBLIC mbedtls_pbx pb2)
 if(WIN32)
   target_link_libraries(pbxnet PUBLIC ws2_32)
 endif()

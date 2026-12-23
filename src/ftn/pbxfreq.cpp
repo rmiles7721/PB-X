@@ -10,6 +10,7 @@
  * request level may see, and listed in the SRIF ResponseList for the
  * mailer to send.  Settings: FTN.INI [FileRequest].  GPLv3, part of PB-X.
  */
+#include "pbx_dbglog.hpp"
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -47,6 +48,7 @@ say(const char *fmt, ...)
    char ts[32];
    strftime(ts, sizeof ts, "%Y-%m-%d %H:%M:%S", localtime(&t));
    printf("%s\n", b);
+   pbx_dbg("%s", b);
    if(!g_log.empty()) if(FILE *f = fopen(g_log.c_str(), "a")) { fprintf(f, "%s pbxfreq: %s\n", ts, b); fclose(f); }
 }
 
@@ -169,6 +171,8 @@ main(int argc, char **argv)
 #endif
    if(sysDos.back() != '\\') sysDos += '\\';
    pbx_set_data_dir(sysDos.c_str());
+   pbx_dbg_init(sysDos.c_str(), "PBXFREQ");
+   pbx_dbg("pbxfreq start: %s", srif.c_str());
 
    FtnConfig c;
    if(!c.load(sysDos.c_str())) { for(auto& e : c.errors) fprintf(stderr, "pbxfreq: %s\n", e.c_str()); return 2; }

@@ -315,6 +315,10 @@ int login()
                }
 
 
+               if ( pbx_debug_on() )
+                    pbx_debug( "login: name typed \"%s\" -> %s record %d", username,
+                               user_recnr >= 0 ? "found" : "not found,", user_recnr );
+
                if ( user_recnr < 0      && 
                     ! cfg.allowoneword  && 
                     ! strchr( username, ' ' ) )

@@ -30,7 +30,11 @@ public:
    bool isOpen() const { return sock >= 0; }
 
    bool writeAll(const std::string& s);
-   bool writeLine(const std::string& s) { return writeAll(s + "\r\n"); }
+   bool writeLine(const std::string& s) { dbgLine('>', s); return writeAll(s + "\r\n"); }
+   /* PB-X debug log: protocol lines (credentials never written); quiet
+      while message text is being sent */
+   void setDebugQuiet(bool q) { dbgQuiet = q; }
+   void dbgLine(char dir, const std::string& s);
    /* one line without its CR LF; false on timeout / closed */
    bool readLine(std::string& line);
    /* exactly n bytes (an IMAP literal) */
@@ -49,6 +53,9 @@ private:
    bool        useTls;
    std::string err;
    std::string peerAddr;
+   bool        dbgQuiet = false;
+   bool        dbgHideNext = false;
+   char        dbgChallengeDir = 0;   /* the other side was just asked for a SASL answer (334 / +) */
    std::string buf;
    size_t      bufPos;
    struct Tls;

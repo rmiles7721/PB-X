@@ -116,7 +116,9 @@ pbx_menu_file(const char *firstDir, const char *name)
       std::string hpbm = hostof(pbm), hmnu = hm ? hostof(mnu) : pbx_menu_text_path(hpbm.c_str());
       if(!pbx_menu_sync(hpbm.c_str(), hmnu.c_str(), err))
          LOG(1, "%s.MNU: %.70s", name, err.c_str());
+      if(pbx_debug_on()) pbx_debug("menu %s: using %s%s", name, pbm.c_str(), hm ? " (.MNU text file there)" : "");
       return pbm;
    }
+   if(pbx_debug_on()) pbx_debug("menu %s: not found in %d folder(s), first %s", name, int(dirs.size()), firstDir);
    return std::string(firstDir) + name + ".PBM";
 }

@@ -11,6 +11,8 @@
 void
 exit_proboard(int level)
 {
+ if(pbx_debug_on())
+   pbx_debug("exit_proboard(%d): user \"%s\", net %d echo %d", level, user.name, int(net_entered), int(echo_entered));
  if(sysop_next)
  {
    playsong("SYSOPNXT","\x1b",0);

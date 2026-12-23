@@ -52,6 +52,7 @@
  */
 #define Use_MsgBase
 
+#include "pbx_dbglog.hpp"
 #include <algorithm>
 #include <cctype>
 #include <cstdarg>
@@ -107,6 +108,7 @@ say(const char *fmt, ...)
    va_end(ap);
    printf("%s\n", buf);
    fflush(stdout);
+   pbx_dbg("%s", buf);
    if(g_log)
    {
       char t[32];
@@ -121,7 +123,7 @@ class QuietConsole : public PbxConsole
 {
 public:
    void out(const std::string&) override {}
-   void log(int level, const char *text) override { if(g_debug) printf("  [pb %d] %s\n", level, text); }
+   void log(int level, const char *text) override { if(g_debug) printf("  [pb %d] %s\n", level, text); pbx_dbg("[pb %d] %s", level, text); }
 };
 
 /* ------------------------------------------------------------------ */
@@ -816,6 +818,8 @@ main(int argc, char **argv)
    PbxSettings st;
    pbx_set_data_dir(sysDos.c_str());
    st.load(sysDos.c_str());
+   pbx_dbg_init(sysDos.c_str(), "PBXNEWS");
+   pbx_dbg("pbxnews start");
    NewsCfg nc = loadCfg(st);
 
    std::string data = pbx_data_dir() ? pbx_data_dir() : sysDir;

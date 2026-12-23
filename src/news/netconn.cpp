@@ -1,6 +1,7 @@
 /*
  * netconn.cpp - see netconn.hpp
  */
+#include "pbx_dbglog.hpp"
 #include <cstring>
 #include <cstdio>
 #include <string>
@@ -297,6 +298,36 @@ NetConn::writeAll(const std::string& s)
    return true;
 }
 
+/* PB-X debug log: one protocol line.  A line that carries or may carry a
+   password (AUTH, PASS, LOGIN, AUTHINFO, base64 answers) is cut to its
+   command word. */
+void
+NetConn::dbgLine(char dir, const std::string& s)
+{
+   if(!pbx_dbg_on() || dbgQuiet) return;
+   /* a SASL challenge (SMTP/POP3 "334 ...", IMAP "+ ...") going one way:
+      the next line the other way is a user name or password */
+   bool challenge = s.compare(0, 4, "334 ") == 0 || s == "334" || s.compare(0, 2, "+ ") == 0 || s == "+";
+   bool hide = false;
+   if(dbgHideNext && dir != dbgChallengeDir) { hide = true; dbgHideNext = false; }
+   if(challenge) { dbgHideNext = true; dbgChallengeDir = dir; }
+
+   std::string u;
+   for(char ch : s.substr(0, 64)) u += char(toupper((unsigned char)ch));
+   bool secret = hide || u.find("PASS") != std::string::npos || u.find("AUTH") != std::string::npos ||
+                 u.find("LOGIN") != std::string::npos;
+   std::string show = s;
+   if(hide) show = "(answer to a login challenge - not logged)";
+   else if(secret)
+   {
+      size_t sp = s.find(' ');
+      if(sp != std::string::npos) { size_t sp2 = s.find(' ', sp + 1); if(sp2 != std::string::npos && sp < 12) sp = sp2; }
+      show = (sp == std::string::npos ? std::string("") : s.substr(0, sp)) + " (rest not logged)";
+   }
+   if(show.size() > 200) show = show.substr(0, 200) + "...";
+   pbx_dbg("%s %c %s", peerAddr.c_str(), dir, show.c_str());
+}
+
 bool
 NetConn::readLine(std::string& line)
 {
@@ -310,6 +341,7 @@ NetConn::readLine(std::string& line)
          bufPos = nl + 1;
          if(!line.empty() && line.back() == '\r') line.pop_back();
          if(bufPos > 65536) { buf.erase(0, bufPos); bufPos = 0; }
+         dbgLine('<', line);
          return true;
       }
       char tmp[16384];

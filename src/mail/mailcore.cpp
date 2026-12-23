@@ -1,6 +1,7 @@
 /*
  * mailcore.cpp - see mailcore.hpp
  */
+#include "pbx_dbglog.hpp"
 #include "mailcore.hpp"
 #include "article.hpp"
 #include "netconn.hpp"
@@ -31,6 +32,7 @@ mail_log(const char *fmt, ...)
    strftime(ts, sizeof ts, "%Y-%m-%d %H:%M:%S", localtime(&t));
    printf("%s %s\n", ts, b);
    fflush(stdout);
+   pbx_dbg("%s", b);
    if(!g_mail.logFile.empty())
       if(FILE *f = fopen(g_mail.logFile.c_str(), "a")) { fprintf(f, "%s %s\n", ts, b); fclose(f); }
 }

@@ -12,6 +12,7 @@
  * (toss, scan, areafix, tic: later steps - see docs/FTN.md)
  * Settings: DATA\FTN.INI, DATA\AREAS.BBS, AKA.PRO.  GPLv3, part of PB-X.
  */
+#include "pbx_dbglog.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -55,6 +56,7 @@ say(const std::string& s)
    char ts[32];
    strftime(ts, sizeof ts, "%Y-%m-%d %H:%M:%S", localtime(&t));
    printf("%s\n", s.c_str());
+   pbx_dbg("%s", s.c_str());
    if(!g_log.empty())
       if(FILE *f = fopen(g_log.c_str(), "a")) { fprintf(f, "%s %s\n", ts, s.c_str()); fclose(f); }
 }
@@ -250,6 +252,8 @@ main(int argc, char **argv)
 #endif
    if(sysDos.back() != '\\') sysDos += '\\';
    pbx_set_data_dir(sysDos.c_str());
+   pbx_dbg_init(sysDos.c_str(), "PBXTOSS");
+   pbx_dbg("pbxtoss start: %s", command.c_str());
 
    if(command == "repack" && args.size() == 2)       // test aid: read a packet and write it again
    {

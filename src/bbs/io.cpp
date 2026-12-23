@@ -610,6 +610,7 @@ byte avt_compr_char = '\0';
 //       columns, NAME.C132.ANS for 132 or more (Mystic's name.c40.ans);
 //       otherwise (or if there is none) NAME.ANS as before
 File f;
+std::string dbg_used;                       // PB-X debug: the file actually shown
 {
    int cols = pbx_session_console ? pbx_session_console->termCols() : 80;
    const char *size = cols < 80 ? "C40" : cols >= 132 ? "C132" : NULL;
@@ -621,18 +622,24 @@ File f;
       if(!f.open(sized.c_str(), fmode_read, 1024))
       {
          std::string alt = sized;
-         if(pbx_lang_fallback(alt, pbx_text_dirs)) f.open(alt.c_str(), fmode_read, 1024);
+         if(pbx_lang_fallback(alt, pbx_text_dirs) && f.open(alt.c_str(), fmode_read, 1024)) dbg_used = alt;
       }
+      else dbg_used = sized;
    }
 }
-if(!f.opened()) f.open(fn,fmode_read,1024);
+if(!f.opened() && f.open(fn,fmode_read,1024)) dbg_used = fn;
 baud_cps = 0;                                          // PB-X: each file starts at full speed
 if(!f.opened())
 {
    std::string alt = fn;                       // PB-X: language fallback
    if(!pbx_lang_fallback(alt, pbx_text_dirs) || !f.open(alt.c_str(), fmode_read, 1024))
+   {
+      if(pbx_debug_on()) pbx_debug("display %s: not found (no language fallback either)", fn);
       return 2;
+   }
+   dbg_used = alt;
 }
+if(pbx_debug_on()) pbx_debug("display %s: showing %s", fn, dbg_used.c_str());
 
 // PB-X: ANSI/ASCII screens end at Ctrl-Z; what follows is the SAUCE record
 //       (title, author ...), which DOS terminals never showed

@@ -1,6 +1,7 @@
 /*
  * tosser.cpp - pbxtoss: inbound mail (see tosser.hpp)
  */
+#include "pbx_dbglog.hpp"
 #include "tosser.hpp"
 #include "ftnarc.hpp"
 #include "areafix.hpp"
@@ -190,6 +191,7 @@ struct Tosser
       va_start(a, fmt);
       vsnprintf(b, sizeof b, fmt, a);
       va_end(a);
+      pbx_dbg("%s", b);
       log(b);
    }
 
@@ -213,6 +215,10 @@ struct Tosser
 
    void echomail(FtnMsg& m, const FtnPktHeader& h, bool secure)
    {
+      if(pbx_dbg_on())
+         pbx_dbg("toss echomail %s from \"%s\" to \"%s\" subj \"%s\" msgid \"%s\" (packet from %s, %s inbound)",
+                 m.area.c_str(), m.from.c_str(), m.to.c_str(), m.subj.c_str(), m.kludge("MSGID").c_str(),
+                 h.orig.str().c_str(), secure ? "secure" : "unsecure");
       FtnEcho *e = c.echo(m.area);
       FtnAddr from = h.orig;
       if(from.domain.empty()) from.domain = c.domainFor(from.zone);
@@ -258,6 +264,7 @@ struct Tosser
       if(e->area)
       {
          long n = pbx_write_area(e->area, loc, MSGATTR_ECHOMAIL | MSGATTR_SENT);
+         if(pbx_dbg_on()) pbx_dbg("  -> area %d (%s) message %ld; forward to %zu link(s)", e->area, e->tag.c_str(), n, to.size());
          if(n < 1) { say("!can't write to area %d (%s)", e->area, e->tag.c_str()); bad(m, "area write failed"); return; }
          st.echomail++;
       }

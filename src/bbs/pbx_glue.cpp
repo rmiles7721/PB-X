@@ -94,6 +94,9 @@ run_sdkfile(char *data)
          std::string args;
          for(int k = i + 1; k < npara; k++) { if(!args.empty()) args += ' '; args += (char *)param[k]; }
          int r = pbx_addon_run(name.c_str(), args.c_str());
+         if(pbx_debug_on())
+            pbx_debug("PEX %s: no such file; add-on %s %s", (char *)pexfullname, name.c_str(),
+                      r >= 0 ? "ran" : "not loaded either");
          if(r >= 0) return 0;
       }
       if(!internal) LOG("Can't read file <%s>", (char *)pexfullname);
@@ -104,7 +107,15 @@ run_sdkfile(char *data)
    char *argv[10] = { pexfullname, param[i+1], param[i+2], param[i+3], param[i+4],
                       param[i+5], param[i+6], param[i+7], param[i+8], param[i+9] };
 
+   if(pbx_debug_on())
+   {
+      std::string a;
+      for(int k = i + 1; k < npara; k++) { a += ' '; a += (char *)param[k]; }
+      pbx_debug("PEX %s start (args:%s)", (char *)pexfullname, a.c_str());
+   }
    int retval = (*pbx_run_pex)(pexfullname, npara - i, argv);
+   if(pbx_debug_on())
+      pbx_debug("PEX %s end: result %d, returnvalue %d", (char *)pexfullname, retval, int(returnvalue));
 
    return retval == -2 ? -1 : 0;    /* -2: the host couldn't load it */
 }

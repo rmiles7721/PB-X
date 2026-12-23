@@ -26,6 +26,9 @@
 
 #include "session.hpp"
 #include "extprog.hpp"
+#include <ctime>
+bool pbx_debug_on();                       // PB-X debug log (pbx_debug.cpp)
+void pbx_debug(const char *fmt, ...);
 
 #ifdef _WIN32
 #  include <winsock2.h>
@@ -165,8 +168,8 @@ bridgeEnd()
 #ifdef _WIN32
 /* ================================================================== */
 
-int
-pbx_run_program(const char *cmd, int mode, const char *dir)
+static int
+run_program_impl(const char *cmd, int mode, const char *dir)
 {
    std::string line = std::string("cmd.exe /C ") + cmd;
 
@@ -254,8 +257,8 @@ pbx_run_program(const char *cmd, int mode, const char *dir)
 #else
 /* ================================================================== */
 
-int
-pbx_run_program(const char *cmd, int mode, const char *dir)
+static int
+run_program_impl(const char *cmd, int mode, const char *dir)
 {
    int in[2] = { -1, -1 }, out[2] = { -1, -1 };
    if(mode == PBX_RUN_STDIO && (pipe(in) || pipe(out))) return -1;
@@ -344,3 +347,19 @@ pbx_run_program(const char *cmd, int mode, const char *dir)
    return 255;
 }
 #endif
+
+/* PB-X debug: every external program the node runs (doors, shells, editors) */
+int
+pbx_run_program(const char *cmd, int mode, const char *dir)
+{
+   time_t t0 = time(NULL);
+   if(pbx_debug_on())
+      pbx_debug("program start: \"%s\" mode %s, folder %s", cmd,
+                mode == PBX_RUN_SOCKET ? "socket" : mode == PBX_RUN_STDIO ? "stdio" : "local (nothing connected)",
+                (dir && *dir) ? dir : "(node's own)");
+   int r = run_program_impl(cmd, mode, dir);
+   if(pbx_debug_on())
+      pbx_debug("program end: \"%s\" exit code %d after %ld s%s", cmd, r, long(time(NULL) - t0),
+                (pbx_session_console && !pbx_session_console->carrier()) ? ", caller gone" : "");
+   return r;
+}

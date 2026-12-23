@@ -2,6 +2,7 @@
  * servers.cpp - pbxmail's SMTP (RFC 5321, AUTH RFC 4954, STARTTLS RFC 3207)
  * and POP3 (RFC 1939, STLS RFC 2595) servers
  */
+#include "pbx_dbglog.hpp"
 #include "mailcore.hpp"
 #include "article.hpp"
 #include "netconn.hpp"
@@ -191,6 +192,7 @@ smtpSession(long long sock, std::string peer, int mode)
       {
          if(rcpt.empty()) { c.writeLine("503 5.5.1 No recipients"); continue; }
          c.writeLine("354 End data with <CR><LF>.<CR><LF>");
+         c.setDebugQuiet(true);                       /* the message text isn't logged */
          std::vector<std::string> lines;
          size_t bytes = 0;
          bool tooBig = false, ok = false;
@@ -202,6 +204,8 @@ smtpSession(long long sock, std::string peer, int mode)
             if(bytes > size_t(g_mail.maxSizeKB) * 1024) tooBig = true;
             else lines.push_back(l);
          }
+         c.setDebugQuiet(false);
+         if(pbx_dbg_on()) pbx_dbg("%s message text: %zu lines, %zu bytes%s", c.peer().c_str(), lines.size(), bytes, tooBig ? " (too big)" : "");
          if(!ok) return;
          if(tooBig) { c.writeLine("552 5.3.4 Message too big"); rcpt.clear(); continue; }
          /* RFC 5321 4.4: a Received line */

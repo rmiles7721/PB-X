@@ -22,6 +22,14 @@ static
 void near dolog( int   level,
                  char *str )
 {
+     if ( pbx_debug_on() )                    // PB-X: every log line in the debug log too
+     {
+          if ( ! strnicmp( str, "Wrong password", 14 ) )      // never a typed password in the debug log
+               pbx_debug( "LOG(%d) Wrong password: (not copied)", level );
+          else
+               pbx_debug( "LOG(%d) %s", level, str );
+     }
+
      // PB-X: the host sees every log line too (a console, a test runner)
      if ( pbx_session_console )
           pbx_session_console->log( level, str );

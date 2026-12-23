@@ -306,6 +306,14 @@ node_main(int argc,char *argv[])
 
    readconfig();
 
+   if(pbx_debug_on())
+   {
+      std::string a;
+      for(int k = 1; k < argc; k++) { a += ' '; a += argv[k]; }
+      pbx_debug("node %d start: system %s, working folder %s, caller %s, args:%s", node_number, syspath, mypath,
+                pbx_session_console ? pbx_session_console->peerAddress().c_str() : "?", a.c_str());
+   }
+
    if(!ReadLanguage(cfg.defaultLanguage))
    {
       fatalerror("Error reading default language files");
@@ -548,12 +556,15 @@ pbx_node_main(int argc, char *argv[])
    catch(const PbxFatal& e)
    {
       level = ERRLVL_FATALERR;
+      if(pbx_debug_on()) pbx_debug("fatal error: %s", e.what());
    }
 
    if(cleanup_armed)
    {
       try { cleanup(); } catch(...) {}
    }
+   if(pbx_debug_on())
+      pbx_debug("node %d end: errorlevel %d, user \"%s\" record %d", node_number, level, user.name, int(user_recnr));
 
    try { pbx_addon_shutdown(); } catch(...) {}      // PB-X: add-ons finish their work
 

@@ -40,10 +40,28 @@ pbx_debug(const char *fmt, ...)
    char ts[32];
    strftime(ts, sizeof ts, "%Y-%m-%d %H:%M:%S", localtime(&t));
    fprintf(dbg_file, "%s ", ts);
+   char line[4096];
    va_list a;
    va_start(a, fmt);
-   vfprintf(dbg_file, fmt, a);
+   vsnprintf(line, sizeof line, fmt, a);
    va_end(a);
+   /* never a password: "pass=xxx", "pass:xxx", "password=xxx" -> "pass=***" */
+   std::string tx = line;
+   std::string u = tx;
+   for(char& c : u) c = char(toupper((unsigned char)c));
+   for(size_t p = u.find("PASS"); p != std::string::npos; p = u.find("PASS", p + 4))
+   {
+      size_t q = p + 4;
+      if(u.compare(q, 4, "WORD") == 0) q += 4;
+      if(q < u.size() && (u[q] == '=' || u[q] == ':'))
+      {
+         size_t e = q + 1;
+         while(e < tx.size() && tx[e] != ' ' && tx[e] != '"' && tx[e] != '\'') e++;
+         tx.replace(q + 1, e - q - 1, "***");
+         u.replace(q + 1, e - q - 1, "***");
+      }
+   }
+   fputs(tx.c_str(), dbg_file);
    fputc('\n', dbg_file);
    fflush(dbg_file);
 }

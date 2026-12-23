@@ -11,6 +11,7 @@
  *
  * Settings: PBX.INI [Email]; see docs/EMAIL.md.  GPLv3, part of PB-X.
  */
+#include "pbx_dbglog.hpp"
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -82,6 +83,8 @@ main(int argc, char **argv)
    pbx_set_data_dir(sysDos.c_str());
    PbxSettings st;
    st.load(sysDos.c_str());
+   pbx_dbg_init(sysDos.c_str(), "PBXMAIL");
+   pbx_dbg("pbxmail start: system %s, command \"%s\"", sysDir.c_str(), command.c_str());
    std::string data = pbx_data_dir() ? pbx_data_dir() : sysDir;
    if(data.back() != '/' && data.back() != '\\') data += SEP;
    std::string err;

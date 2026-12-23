@@ -29,6 +29,7 @@
 #include <vector>
 
 #include "connection.h"
+#include "pbx_dbglog.hpp"
 #include "pbx_settings.hpp"
 #include "pbx_access.hpp"
 #include <map>
@@ -107,6 +108,7 @@ logLine(const char *fmt, ...)
    va_end(v);
 
    std::string line = std::string(t) + "  " + msg;
+   pbx_dbg("%s", msg);                                 /* PB-X: the debug log has every log line */
    if(screen)
    {
       logLines.push_back(line.substr(11));            /* the time is enough on screen */
@@ -217,6 +219,12 @@ startNode(Node& n, intptr_t sock, bool rlogin = false)
                                      "-H" + std::to_string((long long)sock) };
    if(rlogin) args.push_back("-RLOGIN");
    args.insert(args.end(), pbxArgs.begin(), pbxArgs.end());
+   if(pbx_dbg_on())
+   {
+      std::string c;
+      for(const std::string& a : args) { c += a; c += ' '; }
+      pbx_dbg("node %d: starting %s", n.number, c.c_str());
+   }
 
 #ifdef _WIN32
    SetHandleInformation((HANDLE)sock, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
@@ -922,10 +930,13 @@ main(int argc, char **argv)
    /* PB-X: PBX.INI (in DATA\ when there is one) - command line wins */
    PbxSettings settings;
    if(!sysDir.empty()) { pbx_set_data_dir(sysDir.c_str()); settings.load(sysDir.c_str()); }
+   if(!sysDir.empty()) pbx_dbg_init(sysDir.c_str(), "PBXD");
    bool telnetOn = settings.telnetEnabled || port > 0;
    if(port  < 0) port  = settings.telnetPort;
    if(count < 0) count = settings.numNodes;
    if(first < 0) first = settings.firstNode;
+   pbx_dbg("pbxd start: system %s, telnet %s port %d, nodes %d-%d", sysDir.c_str(), telnetOn ? "on" : "off",
+           port, first, first + count - 1);
 
    /* pbx and pbxcfg sit next to pbxd (its own full path: argv[0] may be
       just "pbxd.exe") */

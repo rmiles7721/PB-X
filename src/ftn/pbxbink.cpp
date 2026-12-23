@@ -17,6 +17,7 @@
  * File requests: binkd's SRIF hook runs pbxfreq for *.req.
  * GPLv3, part of PB-X.
  */
+#include "pbx_dbglog.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -115,8 +116,9 @@ writeConfig(const FtnConfig& c, std::string& err, std::string p = "", const FtnL
    fprintf(f, "iport %s\n", in.get(M, "Port", "24554").c_str());
    std::string listen = in.get(M, "Listen");
    if(!listen.empty()) fprintf(f, "listen %s\n", listen.c_str());
+   /* PB-X debug: with [Debug] Log on, binkd logs everything (level 7) */
    fprintf(f, "log %s\nloglevel %s\nconlog %s\npercents\nprintq\n",
-           q(c.workDir + SEP + "BINKD.LOG").c_str(), in.get(M, "LogLevel", "4").c_str(), in.get(M, "ConLog", "4").c_str());
+           q(c.workDir + SEP + "BINKD.LOG").c_str(), pbx_dbg_on() ? "7" : in.get(M, "LogLevel", "4").c_str(), in.get(M, "ConLog", "4").c_str());
    fprintf(f, "inbound %s\ninbound-nonsecure %s\ntemp-inbound %s\n", q(c.inbound).c_str(),
            q(c.unsecure).c_str(), q(c.temp + SEP + "BINKD").c_str());
    fprintf(f, "minfree 2048\nminfree-nonsecure 2048\nkill-dup-partial-files\nkill-old-partial-files 1d\nkill-old-bsy 12h\n");
@@ -248,6 +250,8 @@ main(int argc, char **argv)
 #endif
    if(sysDos.back() != '\\') sysDos += '\\';
    pbx_set_data_dir(sysDos.c_str());
+   pbx_dbg_init(sysDos.c_str(), "PBXBINK");
+   pbx_dbg("pbxbink start: %s", command.c_str());
 
    FtnConfig c;
    if(!c.load(sysDos.c_str())) { for(auto& e : c.errors) fprintf(stderr, "pbxbink: %s\n", e.c_str()); return 2; }
@@ -307,6 +311,7 @@ main(int argc, char **argv)
       if(!log.empty())
       {
          printf("%s", log.c_str());
+         pbx_dbg("%s", log.c_str());
          if(FILE *f = fopen(c.logFile.c_str(), "at"))
          {
             char ts[32];
