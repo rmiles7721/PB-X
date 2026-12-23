@@ -1,0 +1,78 @@
+/*
+ * pbx_newprompts.hpp - PB-X: language prompts added after ProBoard's 0-399
+ *
+ * A language file (.PBL / .TXT) made before these existed simply has fewer
+ * prompts: pbx and pbxcfg fill the missing ones from this table, so every
+ * theme gets them and the sysop changes them in pbxcfg's language editor or
+ * LANG\<theme>\<theme>.TXT like any other prompt.
+ *
+ * 400-469: the Message Center (menu function 82, docs/MSGCENTER.md).  The
+ * texts are Mystic-style (pipe codes, |&n fields filled by PB-X); the
+ * Mystic prompt number each one replaces is in the comment.
+ */
+#pragma once
+#include <cstring>
+
+struct PbxNewPrompt
+{
+   int         num;
+   const char *name;
+   unsigned char color, highlight, promptcolor, flags;   /* flags: LANG_PROMPT 1, LANG_NOCOLOR 2 */
+   const char *hotkeys;
+   const char *text;
+};
+
+static const PbxNewPrompt pbx_new_prompts[] = {
+   /* --- Message Center: read question, reader, index --- */
+   { 400, "MC_READ_QUESTION",   7, 15, 15, 1, "FNBYSQ", "|CR|09Read messages: |15F|07orward, |15N|07ew, |15B|07y you, |15Y|07ours, |15S|07earch, |15Q|07uit? " },   /* 112 */
+   { 401, "MC_BEGIN_READING",   7, 15, 15, 1, "",       "|CR|09Begin reading at |07(|151|07-|15|&1|07): " },          /* 338 */
+   { 402, "MC_NOTHING_FOUND",   7, 15,  0, 0, "",       "|CR|12No messages found.|CR" },                           /* 113 */
+   { 403, "MC_EMPTY_AREA",      7, 15,  0, 0, "",       "|CR|12There are no messages in this area.|CR" },          /* 114 */
+   { 404, "MC_READER_PROMPT",   7, 15, 15, 1, "",       "|09[|15|&1 |07of |15|&2|09] |07Reading Messages |08(|15?|08/|07Help|08)|07: " },  /* 116 */
+   { 405, "MC_END_OF_AREA",     7, 15,  0, 0, "",       "|CR|14End of messages in this area.|CR|PA" },            /* 118 */
+   { 406, "MC_ASK_TO",          7, 15, 15, 1, "",       "|CR|09To |08(|07Enter|08=|07All|08)|07: |15" },          /* 119 */
+   { 407, "MC_ASK_SUBJECT",     7, 15, 15, 1, "",       "|09Subject: |15" },                                       /* 120 */
+   { 408, "MC_POST_ABORTED",    7, 15,  0, 0, "",       "|CR|12Message aborted.|CR" },                             /* 109 */
+   { 409, "MC_NO_POST_ACCESS",  7, 15,  0, 0, "",       "|CR|12You can't post in this area.|CR" },                 /* 105 */
+   { 410, "MC_INDEX_LINE",      7, 15,  0, 2, "",       "|10|&5|07|$L05|&1  |03|$R30|&2 |11|$R18|&3 |09|$R17|&4" },   /* 401: &1 number &2 subject &3 from &4 to &5 new mark */
+   { 411, "MC_INDEX_LINE_BAR",  7, 15,  0, 2, "",       "|16|10|&5|15|17|$L05|&1  |$R30|&2 |$R18|&3 |$R17|&4|16" },  /* 400 */
+   { 412, "MC_NEW_MARK",        7, 15,  0, 2, "",       "*" },
+   { 413, "MC_JUMP_TO",         7, 15, 15, 1, "",       "|CR|09Jump to message |07(|151|07-|15|&1|07): " },    /* 403 */
+   { 414, "MC_DELETE_ASK",      7, 15, 15, 1, "YN",     "|CR|09Delete this message? " },                         /* 402 */
+   { 415, "MC_NEWSCAN_ON",      7, 15,  0, 0, "",       "|CR|15|&1 |07is now in your new message scan.|CR" },  /* 404 */
+   { 416, "MC_NEWSCAN_OFF",     7, 15,  0, 0, "",       "|CR|15|&1 |07is no longer in your new message scan.|CR" },  /* 405 */
+   { 417, "MC_IGNORE_NEWSCAN",  7, 15, 15, 1, "YN",     "|CR|09Remove |15|&1 |09from your new message scan? " },  /* 495 */
+   { 418, "MC_FORWARD_AREA",    7, 15, 15, 1, "",       "|CR|09Forward to which area |08(|15?|08=|07list|08)|07: " },  /* 492 */
+   { 419, "MC_MOVE_AREA",       7, 15, 15, 1, "",       "|CR|09Move to which area |08(|15?|08=|07list|08)|07: " },     /* 282 */
+   { 420, "MC_EXPORT_FILE",     7, 15, 15, 1, "",       "|CR|09Export to file: " },                               /* 415 */
+   { 421, "MC_EXPORTED",        7, 15,  0, 0, "",       "|CR|07Message exported to |15|&1|07.|CR" },             /* 327 */
+   { 422, "MC_NO_THREAD_BACK",  7, 15,  0, 0, "",       "|CR|12No earlier message in this thread.|CR" },          /* 128 */
+   { 423, "MC_NO_THREAD_FWD",   7, 15,  0, 0, "",       "|CR|12No more replies.|CR" },                            /* 199 */
+   { 424, "MC_SEARCH_FOR",      7, 15, 15, 1, "",       "|CR|09Search for: |15" },                                /* 310 / 396 */
+   { 425, "MC_SCANNING_AREA",   7, 15,  0, 0, "",       "|CR|07Scanning |15|&1|07...|CR" },
+   { 426, "MC_MANDATORY",       7, 15,  0, 0, "",       "|CR|14You must read the new messages in |15|&1|14.|CR|PA" },   /* 302 / 406 */
+   { 427, "MC_QUOTE_HEADER",    7, 15,  0, 2, "",       "On |&1, |&2 said the following..." },
+   { 428, "MC_STATUS_WORDS",    7, 15,  0, 2, "",       "Local,Echo,Priv,Sent,Del,Read" },                       /* 490 */
+   { 429, "MC_READER_KEYS",     7, 15,  0, 2, "",       "NPAJGITHL[]+RDEFMXKQ?" },
+   { 430, "MC_INDEX_KEYS",      7, 15,  0, 2, "",       "EJAGQ?" },
+   { 431, "MC_COMMANDS_TITLE",  7, 15,  0, 2, "",       " Commands " },
+   { 432, "MC_COMMANDS_LIST",   7, 15,  0, 2, "",       "N-Next,P-Previous,A-Again,J-Jump,G-Next area,I-Ignore rest,T-Newscan,H-Set last read,L-List,[-Thread back,]-Thread forward,+-Next reply,R-Reply,D-Delete,E-Edit,F-Forward,M-Move,X-Export,K-Kludges,Q-Quit,?-Help" },
+   { 433, "MC_NO_NEW",          7, 15,  0, 0, "",       "|CR|07No new messages.|CR" },
+   { 434, "MC_GROUP_LINE",      7, 15,  0, 2, "",       "|15|$L03|&1|08) |07|&2" },
+   { 435, "MC_GROUP_ASK",       7, 15, 15, 1, "",       "|CR|09Group number |08(|07Enter|08=|07quit|08)|07: " },
+   { 436, "MC_AREA_NO_ACCESS",  7, 15,  0, 0, "",       "|CR|12You don't have access to that area.|CR" },
+   { 437, "MC_SAVED",           7, 15,  0, 0, "",       "|CR|07Message saved.|CR" },
+   { 438, "MC_DELETED",         7, 15,  0, 0, "",       "|CR|07Message deleted.|CR" },
+   { 439, "MC_FORWARDED_NOTE",  7, 15,  0, 2, "",       "* Forwarded from |&1 by |&2" },
+   { 440, "MC_SET_LASTREAD",    7, 15,  0, 0, "",       "|CR|07Last read set to message |15|&1|07.|CR" },
+   { 441, "MC_TAGLINE_ASK",     7, 15, 15, 1, "",       "|CR|09Tagline |08(|15Enter|08=|07use, |15R|08=|07random, |15S|08=|07search, |15N|08=|07none|08)|07: " },
+};
+static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
+static const int PBX_LANG_PROMPTS = 442;                  /* 0 .. 441 */
+
+/* the built-in text of prompt n (>= 400); nullptr if there is none */
+static inline const PbxNewPrompt *pbx_new_prompt(int n)
+{
+   for(int i = 0; i < pbx_num_new_prompts; i++) if(pbx_new_prompts[i].num == n) return &pbx_new_prompts[i];
+   return nullptr;
+}

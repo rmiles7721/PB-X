@@ -476,6 +476,13 @@ fossilio::send(char *str,char *hotkeys_in)
                continue;
             }
          }
+         if(a=='$' && b=='X' && isdigit((unsigned char)str[3]) && isdigit((unsigned char)str[4]) && (byte)str[5] >= ' ')
+         {                                      // PB-X: |$X##C in prompts too: C up to column ##
+            int n = (str[3]-'0')*10 + (str[4]-'0') - (SCREEN.getX() - 1);
+            for(int i = 0; i < n; i++) (*this) << str[5];
+            str += 5;
+            continue;
+         }
          if(a=='D' && b=='F')                   // |DFname| shows a display file
          {
             const char *end = strchr(str + 3, '|');

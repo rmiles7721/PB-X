@@ -33,6 +33,11 @@
 int pbx_ask_default = -1;           /* |-Y / |-N: the next Yes/No question's default */
 int pbx_read_max    = 0;            /* |IS##: the next text input's longest answer   */
 
+/* --------------------------------------------- Mystic template codes */
+std::string   pbx_prompt_info[15];
+PbxScreenInfo pbx_screen_info[10];
+void pbx_clear_screen_info() { for(auto& s : pbx_screen_info) s = PbxScreenInfo(); }
+
 /* --------------------------------------------- pending value format */
 static struct
 {
@@ -675,6 +680,22 @@ pbx_mci(const char *s, bool file)
 
    if(c != '|') return 0;
    int a = s[1], b = s[2];
+
+   /* PB-X: Mystic's template codes.  |&0-|&9 |&A-|&E: a value the running
+      function filled in (prompt info); |!1-|!9: remember where this is on
+      the screen and the colour here (screen info) */
+   if(a == '&' && b && (isdigit(b) || (toupper(b) >= 'A' && toupper(b) <= 'E')))
+   {
+      int n = isdigit(b) ? b - '0' : toupper(b) - 'A' + 10;
+      value(pbx_prompt_info[n]);
+      return 3;
+   }
+   if(a == '!' && b >= '1' && b <= '9')
+   {
+      PbxScreenInfo& si = pbx_screen_info[b - '0'];
+      si.x = SCREEN.getX(); si.y = SCREEN.getY(); si.attr = SCREEN.attrib(); si.set = true;
+      return 3;
+   }
    if(!b) return 0;
 
    /* formatting of the next value */

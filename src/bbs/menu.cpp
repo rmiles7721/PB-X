@@ -9,6 +9,7 @@
 #include <dos.h>
 #include <stdlib.h>
 #include "proboard.hpp"
+#include "pbx_msgc.hpp"
 #include "pbx_codes.hpp"
 #include "pbx_lang.hpp"
 #include "pbx_settings.hpp"
@@ -451,7 +452,8 @@ void (*menufunctions[])(char *) =
      (void (*)(char *)) rlogin_out,       // function 78 -> PB-X: rlogin to another system
      (void (*)(char *)) ask_yesno,        // function 79 -> PB-X: Yes/No question (sets OK)
      (void (*)(char *)) ansi_editor,      // function 80 -> PB-X: ANSI editor (sysop only)
-     (void (*)(char *)) run_js_module     // function 81 -> PB-X: run a JavaScript module
+     (void (*)(char *)) run_js_module,    // function 81 -> PB-X: run a JavaScript module
+     (void (*)(char *)) pbx_msgcenter     // function 82 -> PB-X: Message center (Mystic style)
     };
 
 // PB-X: the table size, for callers outside menus (PEX MenuFunction)

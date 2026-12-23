@@ -19,3 +19,11 @@ int pbx_js_run(const char *args);   /* pbx_js.cpp: run "script.js args"; the exi
 void pbx_tapplus(const std::string& cmd);
 enum { PBX_TAP_LOGIN, PBX_TAP_DOOR, PBX_TAP_MENU, PBX_TAP_LOGOFF };
 void pbx_tapplus_event(int what);    /* login: [TAP+] Cache lines; others: stopall if set */
+
+/* PB-X: Mystic template codes (pbx_codes.cpp).  |&n shows pbx_prompt_info[n]
+   (0-9, A-E = 10-14); |!n stores the place and colour in pbx_screen_info[n] */
+#include <string>
+struct PbxScreenInfo { int x = 0, y = 0, attr = 7; bool set = false; };
+extern std::string   pbx_prompt_info[15];
+extern PbxScreenInfo pbx_screen_info[10];
+void pbx_clear_screen_info();

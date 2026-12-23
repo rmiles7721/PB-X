@@ -1,0 +1,118 @@
+# Message Center (menu function 82)
+
+Mystic-style message reading for PB-X: the read question, the lightbar
+message index, the lightbar reader, new-message scans, searches, the area
+index, the group list, posting, and a built-in full-screen editor with a
+quote window.  ProBoard's own message functions (22-25 etc.) are not
+changed; menus that want the Mystic way use function 82 instead.
+
+Everything is outside the program, per theme (language):
+
+* **Screens**: display files in the theme's TXTFILES, found through the
+  language fallback chain, with the .C40 / .C132 size variants.  Mystic's
+  own files can be copied in as they are (long names work).
+* **Texts**: language prompts 400-441 (pbxcfg language editor, or
+  `LANG\<theme>\<theme>.TXT`).  A language file made before these prompts
+  existed gets PB-X's built-in texts until they are changed.
+* **Settings for the area index and editor**: Mystic's `MSG_INDEX.INI` and
+  `MSG_EDITOR.INI`, in TXTFILES, as Mystic has them.
+
+## Menu data
+
+`<mode> [/A=<area number or echo tag>]`
+
+| Mode | |
+|---|---|
+| `read` | the read question (prompt 400: Forward / New / By you / Yours / Search / Quit), then the index |
+| `list` | the index of the area, on the first new message |
+| `areas` | the area index (MSG_INDEX) |
+| `groups` | numbered group list (prompts 434, 435) |
+| `post` | To / Subject, then the editor (new netmail uses ProBoard's own questions for the address) |
+| `scan` | new messages in the areas of the caller's group that are in the caller's new scan |
+| `scanall` | the same in every group |
+| `scanme` | new messages to the caller, every area |
+| `searchc` / `searchg` / `searcha` | search (from, to, subject and text) in the area / group / every area |
+
+The new scan is ProBoard's combined-areas selection (function 17 and T in the reader change it).
+
+## Screens
+
+| File | Codes |
+|---|---|
+| `ANSIMLST` | message index. `|!1` top line of the list, `|!2` bottom line, `|!3` where the cursor goes on quit |
+| `ANSIMRD` | reader. `|!1` top of the text window, `|!2` bottom; `|&1` from, `|&2` to, `|&3` subject, `|&4` date, `|&0` time, `|&5` number, `|&6` highest number, `|&7` reply to, `|&8` next reply, `|&9` status (prompt 428) |
+| `AMSGHLP1` / `AMSGHLP2` | index / reader help |
+| `MSG_INDEX` (+ `MSG_INDEX.INI`, help `MSG_INDEX_HELP`) | area index |
+| `MSG_EDITOR` (+ `MSG_EDITOR.INI`), `MSG_EDITOR_QUOTE`, `MSG_EDITOR_HELP` | editor |
+
+Without a template PB-X draws a plain screen of its own.
+
+New display codes (any screen or prompt): `|!1`-`|!9` remember the place
+and colour there; `|&0`-`|&9`, `|&A`-`|&E` show a value the running function
+filled in.  `|$X##C` now works in prompts too.
+
+## Keys
+
+* **Index**: arrows, PgUp, PgDn, Home, End; Enter reads; keys from prompt 430 (E write, J jump, A areas, G next area in a scan, Q quit, ? help); Esc quits.
+* **Reader**: Enter / Space page down, then the next message; Up/Down scroll; keys from prompt 429 in this order: N next, P previous, A again, J jump, G next area (scan), I ignore the rest, T new scan on/off, H set last read here, L back to the index, [ ] thread back / forward, + next reply, R reply, D delete, E edit, F forward, M move (sysop), X export (sysop), K kludges (sysop), Q quit, ? help. Right / Left = next / previous.  D, E, F only for the author or the sysop.  Esc: a pop-up of the commands the caller may use (prompts 431, 432).
+* **Area index** (MSG_INDEX.INI): arrows / PgUp / PgDn / Home / End, Enter opens the area's index, Space tags, S new scan on/off (tagged areas, or this one), N next area with new messages, Ctrl-V view (all / subscribed / unsubscribed, str21), ? help, Q / Esc quit.
+* **Editor**: arrows, Home, End, PgUp, PgDn, Ins, Del, Backspace, Enter, Ctrl-Y delete line, Ctrl-Q quote window (Up/Down, Enter or Space adds the line, Esc closes), Ctrl-Z save, Esc the str7 menu (Continue, Save, Abort, Quote, Help, change suBject).  The first quoted line adds prompt 427 ("On <date>, <name> said the following...") and quoted lines start with the author's initials (` CO> `).
+
+MSG_EDITOR.INI as PB-X reads it: `[Options]` text_attr, quote_attr;
+`[Coords]` Coord1 = left,top of the text window, Coord2 = right,bottom,
+Coord3 = 0,last text row while the quote window is open, Coord4 = 0,first
+quote row,colour, Coord5 = 0,last quote row,bar colour, Coord6 = x,row,colour
+of the status line; `[Prompts]` str1 To (`|&1`), str2 Subject (`|&2`), str3 /
+str4 insert on / off, str6 no quote data, str7 Esc menu, str8 help, str10
+abort question, str11 change subject.  Not done: spell check, drafts,
+upload, taglines in the editor.
+
+E (edit) saves the new text as a new message in place of the old one, so
+the message gets the next number.
+
+## Prompts
+
+| No. | Name | Fields / Mystic prompt |
+|---|---|---|
+| 400 | MC_READ_QUESTION | 112 |
+| 401 | MC_BEGIN_READING | 338 |
+| 402 | MC_NOTHING_FOUND | 113 |
+| 403 | MC_EMPTY_AREA | 114 |
+| 404 | MC_READER_PROMPT | 116 |
+| 405 | MC_END_OF_AREA | 118 |
+| 406 | MC_ASK_TO | 119 |
+| 407 | MC_ASK_SUBJECT | 120 |
+| 408 | MC_POST_ABORTED | 109 |
+| 409 | MC_NO_POST_ACCESS | 105 |
+| 410 | MC_INDEX_LINE | 401: &1 number &2 subject &3 from &4 to &5 new mark |
+| 411 | MC_INDEX_LINE_BAR | 400 |
+| 412 | MC_NEW_MARK |  |
+| 413 | MC_JUMP_TO | 403 |
+| 414 | MC_DELETE_ASK | 402 |
+| 415 | MC_NEWSCAN_ON | 404 |
+| 416 | MC_NEWSCAN_OFF | 405 |
+| 417 | MC_IGNORE_NEWSCAN | 495 |
+| 418 | MC_FORWARD_AREA | 492 |
+| 419 | MC_MOVE_AREA | 282 |
+| 420 | MC_EXPORT_FILE | 415 |
+| 421 | MC_EXPORTED | 327 |
+| 422 | MC_NO_THREAD_BACK | 128 |
+| 423 | MC_NO_THREAD_FWD | 199 |
+| 424 | MC_SEARCH_FOR | 310 / 396 |
+| 425 | MC_SCANNING_AREA |  |
+| 426 | MC_MANDATORY | 302 / 406 |
+| 427 | MC_QUOTE_HEADER |  |
+| 428 | MC_STATUS_WORDS | 490 |
+| 429 | MC_READER_KEYS |  |
+| 430 | MC_INDEX_KEYS |  |
+| 431 | MC_COMMANDS_TITLE |  |
+| 432 | MC_COMMANDS_LIST |  |
+| 433 | MC_NO_NEW |  |
+| 434 | MC_GROUP_LINE |  |
+| 435 | MC_GROUP_ASK |  |
+| 436 | MC_AREA_NO_ACCESS |  |
+| 437 | MC_SAVED |  |
+| 438 | MC_DELETED |  |
+| 439 | MC_FORWARDED_NOTE |  |
+| 440 | MC_SET_LASTREAD |  |
+| 441 | MC_TAGLINE_ASK |  |

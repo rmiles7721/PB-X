@@ -1,3 +1,4 @@
+#include "pbx_newprompts.hpp"
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
@@ -87,11 +88,27 @@ ReadLanguage( char *langname )
 
    f >> pb_num_lang;
 
+   // PB-X: a file made before PB-X's own prompts (400 and up) gets them
+   //       from the built-in table (pbx_newprompts.hpp)
+   int pbx_in_file = pb_num_lang;
+   if(pb_num_lang < PBX_LANG_PROMPTS) pb_num_lang = PBX_LANG_PROMPTS;
+
    pb_lang = new LanguageString[pb_num_lang];
 
    for(int i=0;i<pb_num_lang;i++)
    {
-      if(!pb_lang[i].read(f)) break;
+      if(i < pbx_in_file)
+      {
+         if(!pb_lang[i].read(f)) break;
+      }
+      else
+      {
+         const PbxNewPrompt *np = pbx_new_prompt(i);
+         _LanguageString d((char *)(np ? np->text : ""), (char *)(np ? np->hotkeys : ""),
+                           np ? np->color : 7, np ? np->highlight : 15,
+                           np ? np->flags : 0, np ? np->promptcolor : 0);
+         static_cast<_LanguageString&>(pb_lang[i]) = d;
+      }
 
       String str;
 

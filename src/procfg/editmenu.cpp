@@ -417,7 +417,8 @@ char *menufunctions[]=
           "78 - RLogin to another BBS",        // PB-X
           "79 - Ask Yes/No (sets OK)",         // PB-X: items with ok=yes / ok=no
           "80 - ANSI editor (sysop)",          // PB-X: pbxdraw
-          "81 - Run JavaScript module"         // PB-X: pbx_js (Synchronet API)
+          "81 - Run JavaScript module",        // PB-X: pbx_js (Synchronet API)
+          "82 - Message center (Mystic)"       // PB-X: pbx_msgc (docs/MSGCENTER.md)
           };
 
 static void simulate();

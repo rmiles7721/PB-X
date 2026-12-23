@@ -1,0 +1,913 @@
+/*
+ * pbx_msgc.cpp - PB-X: the Message Center (menu function 82)
+ *
+ * Mystic-style message reading: the read question, the lightbar message
+ * index (ANSIMLST), the lightbar reader (ANSIMRD), new-message scans,
+ * searches, the group list and posting with the built-in editor
+ * (pbx_msged2.cpp).  ProBoard's own message functions are left as they are.
+ *
+ * Everything shown comes from outside: the screens are display files in the
+ * theme's TXTFILES (Mystic's names and its |!n / |&n codes), the texts are
+ * language prompts 400-441 (pbx_newprompts.hpp).  docs/MSGCENTER.md.
+ *
+ * Copyright (C) 2026 PB-X contributors.  GPL 3.
+ */
+#define Use_MsgBase
+#include <string>
+#include <vector>
+#include <cstring>
+#include <cstdio>
+#include <cstdlib>
+#include <cctype>
+#include <ctime>
+#include <chrono>
+#include <thread>
+#include <algorithm>
+#include "proboard.hpp"
+#include "session.hpp"
+#include "pbx_codes.hpp"
+#include "pbx_msgc.hpp"
+
+/* ------------------------------------------------------------- keys */
+namespace
+{
+int g_pend = -1;
+
+int rawk(int ms)
+{
+   if(g_pend >= 0) { int k = g_pend; g_pend = -1; return k; }
+   auto start = std::chrono::steady_clock::now();
+   for(;;)
+   {
+      io.flush();
+      byte k = io.readkey();
+      if(k) return k;
+      if(ms >= 0 && std::chrono::steady_clock::now() - start >= std::chrono::milliseconds(ms)) return -1;
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+   }
+}
+}
+
+int pbx_mc_key()
+{
+   int c = rawk(-1);
+   if(c == 13) { int d = rawk(15); if(d >= 0 && d != 10 && d != 0) g_pend = d; return 13; }
+   if(c == 0) return pbx_mc_key();
+   if(c != 27) return c;
+   int d = rawk(120);
+   if(d < 0) return MK_ESC;
+   if(d != '[' && d != 'O') { g_pend = d; return MK_ESC; }
+   std::string p;
+   int e;
+   for(;;)
+   {
+      e = rawk(200);
+      if(e < 0) return MK_ESC;
+      if(isdigit(e) || e == ';') { p += char(e); continue; }
+      break;
+   }
+   switch(e)
+   {
+      case 'A': return MK_UP;
+      case 'B': return MK_DOWN;
+      case 'C': return MK_RIGHT;
+      case 'D': return MK_LEFT;
+      case 'H': return MK_HOME;
+      case 'F': case 'K': return MK_END;
+      case '~':
+         switch(atoi(p.c_str()))
+         {
+            case 1: case 7: return MK_HOME;
+            case 2: return MK_INS;
+            case 3: return MK_DEL;
+            case 4: case 8: return MK_END;
+            case 5: return MK_PGUP;
+            case 6: return MK_PGDN;
+         }
+   }
+   return pbx_mc_key();
+}
+
+/* ------------------------------------------------------------ output */
+void pbx_mc_raw(const std::string& s)            /* no codes read: caller text */
+{
+   for(char c : s) io << c;
+}
+
+void pbx_mc_cls()                                 /* always clears (the caller's "clear screen" setting is for menus) */
+{
+   if(ansi_mode || avatar) io << "\x1b[0m\x1b[2J\x1b[H"; else io << "\r\n";
+   linecounter(0);
+}
+
+void pbx_mc_goto(int x, int y)
+{
+   if(!ansi_mode && !avatar) return;
+   io << (char *)form("\x1b[%d;%dH", y, x);
+}
+
+void pbx_mc_info(std::initializer_list<std::string> v)
+{
+   for(auto& s : pbx_prompt_info) s.clear();
+   int i = 1;
+   for(const std::string& s : v) { if(i < 15) pbx_prompt_info[i == 10 ? 0 : i] = s; i++; }
+}
+
+void pbx_mc_prompt(const char *s)                 /* a language prompt (codes read) */
+{
+   io << s;
+}
+
+/* a template screen; false if the theme has none (then PB-X draws its own) */
+bool pbx_mc_screen(const char *name)
+{
+   pbx_clear_screen_info();
+   pbx_mc_cls();
+   word saved = user.uFlags;
+   user.uFlags &= ~UFLAG_PAUSE;            /* a template is never paused */
+   char r = showansasc((char *)name, NULL);
+   user.uFlags = saved;
+   linecounter(0);
+   return r != ANS_NOFILE;
+}
+
+int pbx_mc_cols()
+{
+   int c = pbx_session_console ? pbx_session_console->termCols() : 80;
+   return c < 40 ? 80 : c;
+}
+int pbx_mc_rows()
+{
+   int r = user.screenLength > 10 ? user.screenLength : 24;
+   if(pbx_session_console && pbx_session_console->termRows() > 10 && pbx_session_console->termRows() < r)
+      r = pbx_session_console->termRows();
+   return r;
+}
+
+/* a line of text read with the language prompt in front */
+std::string pbx_mc_ask(const char *prompt, int max, const char *def)
+{
+   io << prompt;
+   if(max > 250) max = 250;
+   std::string b = def ? def : "";
+   if((int)b.size() > max) b.resize(size_t(max));
+   pbx_mc_raw(b);                          /* the answer starts as the default and can be edited */
+   for(;;)
+   {
+      int k = pbx_mc_key();
+      if(k == 13) break;
+      if(k == MK_ESC) { while(!b.empty()) { b.pop_back(); io << "\b \b"; } break; }
+      if(k == 8 || k == 127 || k == MK_LEFT || k == MK_DEL) { if(!b.empty()) { b.pop_back(); io << "\b \b"; } continue; }
+      if(k == 25) { while(!b.empty()) { b.pop_back(); io << "\b \b"; } continue; }   /* Ctrl-Y: clear */
+      if(k >= 32 && k < 256 && (int)b.size() < max) { b += char(k); io << char(k); }
+   }
+   io << "\r\n";
+   return b;
+}
+
+/* ---------------------------------------------------------- areas */
+bool pbx_mc_can_read(MsgArea& ma)
+{
+   return check_access(ma.readLevel, ma.readFlags, ma.readFlagsNot) || ma.sysopAccess();
+}
+bool pbx_mc_can_write(MsgArea& ma)
+{
+   return check_access(ma.writeLevel, ma.writeFlags, ma.writeFlagsNot) || ma.sysopAccess();
+}
+bool pbx_mc_in_group(MsgArea& ma, int group)
+{
+   if(!group || ma.allGroups) return true;
+   for(int g = 0; g < 4; g++) if(ma.groups[g] == group) return true;
+   return false;
+}
+
+/* the message numbers in an area (in order) */
+std::vector<long> pbx_mc_numbers(int area)
+{
+   std::vector<long> v;
+   Message m;
+   if(!m.setArea(area)) return v;
+   long n = m.msgArea->lowMsg();
+   if(n < 1) n = 1;
+   long high = m.msgArea->highMsg();
+   for(int guard = 0; n <= high && guard < 2000000; guard++)
+   {
+      long got = m.msgBase()->readMsg(m, n);
+      if(got < 1 || got > high) break;
+      if(got < n) { n++; continue; }
+      v.push_back(got);
+      n = got + 1;
+   }
+   return v;
+}
+
+/* the text of a message as lines (kludges out unless asked) */
+std::vector<std::string> pbx_mc_text(Message& m, bool kludges, int width)
+{
+   std::string all;
+   char buf[512];
+   for(long off = 0;; off += 511)
+   {
+      word l = m.readText(buf, off, 511);
+      if(!l) break;
+      all.append(buf, l);
+      if(l < 511) break;
+   }
+   std::vector<std::string> out;
+   std::string line;
+   auto push = [&](std::string s)
+   {
+      bool kl = !s.empty() && s[0] == 1;
+      if(!kl && s.compare(0, 8, "SEEN-BY:") == 0) kl = true;
+      if(kl && !kludges) return;
+      if(kl) s[0] = '@';
+      if(width < 10) width = 79;
+      while((int)s.size() > width)
+      {
+         size_t cut = s.rfind(' ', size_t(width));
+         if(cut == std::string::npos || cut < size_t(width / 2)) cut = size_t(width);
+         out.push_back(s.substr(0, cut));
+         s.erase(0, cut);
+         if(!s.empty() && s[0] == ' ') s.erase(0, 1);
+      }
+      out.push_back(s);
+   };
+   for(size_t i = 0; i < all.size(); i++)
+   {
+      char c = all[i];
+      if(c == char(0x8D)) continue;                       /* soft return */
+      if(c == '\n' && i && all[i - 1] == '\r') continue;  /* CR LF */
+      if(c == '\r' || c == '\n') { push(line); line.clear(); continue; }
+      if(c == 0) continue;
+      line += c;
+   }
+   if(!line.empty()) push(line);
+   while(!out.empty() && out.back().empty()) out.pop_back();
+   return out;
+}
+
+/* ------------------------------------------------------- the center */
+namespace
+{
+std::string trim(std::string s)
+{
+   while(!s.empty() && s.back() == ' ') s.pop_back();
+   size_t i = s.find_first_not_of(' ');
+   return i == std::string::npos ? "" : s.substr(i);
+}
+std::string lower(std::string s) { for(char& c : s) c = char(tolower((unsigned char)c)); return s; }
+std::string dateStr(Date d)
+{
+   char b[16];
+   snprintf(b, sizeof b, "%02d %s %02d", d[0], months_short[d[1]], d[2] % 100);
+   return b;
+}
+std::string timeStr(Time t) { char b[8]; snprintf(b, sizeof b, "%02d:%02d", t[0], t[1]); return b; }
+
+bool toMe(Message& m)
+{
+   return !strcmpl(m.to, user.name) || (user.alias[0] && !strcmpl(m.to, user.alias));
+}
+bool fromMe(Message& m)
+{
+   return !strcmpl(m.from, user.name) || (user.alias[0] && !strcmpl(m.from, user.alias));
+}
+
+/* one comma-separated word of a prompt (status words) */
+std::string word(const char *list, int n)
+{
+   std::string s = list;
+   size_t a = 0;
+   for(int i = 0; i < n; i++) { a = s.find(',', a); if(a == std::string::npos) return ""; a++; }
+   size_t b = s.find(',', a);
+   return s.substr(a, b == std::string::npos ? std::string::npos : b - a);
+}
+std::string status(Message& m)
+{
+   std::string r;
+   auto add = [&](int i) { std::string w = word(S_MC_STATUS_WORDS, i); if(!w.empty()) { if(!r.empty()) r += ' '; r += w; } };
+   if(m.msgArea->msgKind == MSG_LOCAL) add(0); else add(1);
+   if(m.attr & MSGATTR_PRIVATE) add(2);
+   if(m.attr & MSGATTR_SENT) add(3);
+   if(m.attr & MSGATTR_DELETED) add(4);
+   if(m.attr & MSGATTR_RECEIVED) add(5);
+   return r;
+}
+
+/* the key the theme uses for a command (MC_READER_KEYS / MC_INDEX_KEYS) */
+int key(const char *keys, const char *order, char cmd)
+{
+   const char *p = strchr(order, cmd);
+   if(!p) return cmd;
+   size_t i = size_t(p - order);
+   return i < strlen(keys) ? toupper((unsigned char)keys[i]) : cmd;
+}
+const char *RD_ORDER = "NPAJGITHL[]+RDEFMXKQ?";
+const char *IX_ORDER = "EJAGQ?";
+
+enum { R_QUIT, R_NEXTAREA, R_LIST };
+
+struct Center
+{
+   int area = 0;
+   MsgArea ma;
+   std::vector<long> nums;              /* the messages being read */
+   bool scanning = false;               /* in a new-message scan (G, I) */
+   bool filtered = false;
+   long high = 0;
+
+   bool load(int a)
+   {
+      area = a;
+      if(!ma.read(a)) return false;
+      nums = pbx_mc_numbers(a);
+      return true;
+   }
+   long lastRead() { return ma.lastRead(user_recnr); }
+   void setLastRead(long n) { if(n > lastRead()) ma.setLastRead(user_recnr, n); }
+
+   bool readMsg(Message& m, long n) { return m.read(n, area) && m.readAccess(); }
+
+   /* --------------------------------------------------------- index */
+   int index(int start)
+   {
+      int sel = std::max(0, std::min(start, int(nums.size()) - 1));
+      int top = 0;
+      for(;;)
+      {
+         bool tmpl = pbx_mc_screen("ANSIMLST");
+         int y1 = 3, y2 = pbx_mc_rows() - 2, yq = pbx_mc_rows();
+         if(tmpl && pbx_screen_info[1].set) y1 = pbx_screen_info[1].y;
+         if(tmpl && pbx_screen_info[2].set) y2 = pbx_screen_info[2].y;
+         if(tmpl && pbx_screen_info[3].set) yq = pbx_screen_info[3].y;
+         if(!tmpl) { pbx_mc_cls(); pbx_mc_goto(1, 1); io << (char *)form("\x1b[1;37m %s\x1b[0m", (char *)ma.name); }
+         if(y2 < y1) y2 = y1;
+         int rows = y2 - y1 + 1;
+         std::vector<Message> cache;
+         bool redraw = true;
+         for(;;)
+         {
+            if(sel < top) { top = sel; redraw = true; }
+            if(sel >= top + rows) { top = sel - rows + 1; redraw = true; }
+            if(redraw)
+            {
+               for(int r = 0; r < rows; r++) { drawLine(top + r, y1 + r, top + r == sel); }
+               redraw = false;
+            }
+            pbx_mc_goto(1, yq);
+            int k = pbx_mc_key();
+            int ku = k < 256 ? toupper(k) : k;
+            int old = sel;
+            if(k == MK_UP) sel--;
+            else if(k == MK_DOWN) sel++;
+            else if(k == MK_PGUP) sel -= rows;
+            else if(k == MK_PGDN) sel += rows;
+            else if(k == MK_HOME) sel = 0;
+            else if(k == MK_END) sel = int(nums.size()) - 1;
+            else if(k == 13 || k == MK_RIGHT)
+            {
+               int r = reader(sel);
+               if(r == R_QUIT) return R_QUIT;
+               if(r == R_NEXTAREA) return R_NEXTAREA;
+               sel = std::max(0, std::min(lastPos, int(nums.size()) - 1));
+               break;                       /* back to the index: redraw it */
+            }
+            else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, 'Q') || k == MK_ESC) { pbx_mc_goto(1, yq); return R_QUIT; }
+            else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, 'G') && scanning) return R_NEXTAREA;
+            else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, '?')) { pbx_mc_screen("AMSGHLP1"); pbx_mc_key(); break; }
+            else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, 'E')) { pbx_mc_post(area, nullptr); load(area); break; }
+            else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, 'J'))
+            {
+               pbx_mc_goto(1, yq);
+               pbx_mc_info({ std::to_string(nums.empty() ? 0 : nums.back()) });
+               long n = atol(pbx_mc_ask(S_MC_JUMP_TO, 7, "").c_str());
+               for(size_t i = 0; i < nums.size(); i++) if(nums[i] >= n) { sel = int(i); break; }
+               break;
+            }
+            else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, 'A')) { pbx_mc_areas(); return R_QUIT; }
+            if(sel < 0) sel = 0;
+            if(sel >= int(nums.size())) sel = int(nums.size()) - 1;
+            if(sel != old && !redraw)
+            {
+               drawLine(old, y1 + old - top, false);
+               if(sel >= top && sel < top + rows) drawLine(sel, y1 + sel - top, true);
+            }
+         }
+      }
+   }
+   int lastPos = 0;
+
+   void drawLine(int i, int y, bool bar)
+   {
+      pbx_mc_goto(1, y);
+      if(i < 0 || i >= int(nums.size())) { io << "\x1b[0m"; io.clreol(); return; }
+      Message m;
+      if(!m.read(nums[size_t(i)], area)) { io.clreol(); return; }
+      bool isNew = nums[size_t(i)] > lastRead();
+      pbx_mc_info({ std::to_string(nums[size_t(i)]), m.readAccess() ? m.subj : "-", m.from, m.to, isNew ? S_MC_NEW_MARK : " " });
+      io << (bar ? S_MC_INDEX_LINE_BAR : S_MC_INDEX_LINE);
+      io << "\x1b[0m";
+      io.clreol();
+   }
+
+   /* -------------------------------------------------------- reader */
+   int reader(int pos)
+   {
+      bool kludges = false;
+      for(;;)
+      {
+         if(pos < 0) pos = 0;
+         if(pos >= int(nums.size()))
+         {
+            if(!scanning) { pbx_mc_goto(1, pbx_mc_rows()); io << S_MC_END_OF_AREA; }
+            lastPos = int(nums.size()) - 1;
+            return scanning ? R_NEXTAREA : R_LIST;
+         }
+         lastPos = pos;
+         Message m;
+         if(!readMsg(m, nums[size_t(pos)])) { pos++; continue; }
+         setLastRead(nums[size_t(pos)]);
+         if(toMe(m) && !(m.attr & MSGATTR_RECEIVED)) { m.setFlag(MSGATTR_RECEIVED); }
+
+         pbx_mc_info({ m.from, m.to, m.subj, dateStr(m.postDate), std::to_string(nums[size_t(pos)]),
+                       std::to_string(nums.empty() ? 0 : nums.back()), m.prev ? std::to_string(m.prev) : "",
+                       m.next ? std::to_string(m.next) : "", status(m), timeStr(m.postTime) });
+         std::string saved[15];
+         for(int i = 0; i < 15; i++) saved[i] = pbx_prompt_info[i];
+         bool tmpl = pbx_mc_screen("ANSIMRD");
+         int y1 = 7, y2 = pbx_mc_rows() - 1;
+         if(tmpl && pbx_screen_info[1].set) y1 = pbx_screen_info[1].y;
+         if(tmpl && pbx_screen_info[2].set) y2 = pbx_screen_info[2].y;
+         int attr = tmpl && pbx_screen_info[1].set ? pbx_screen_info[1].attr : 7;
+         if(!tmpl)
+         {
+            pbx_mc_cls();
+            io << (char *)form("\x1b[0;36mFrom: \x1b[1;37m%-36.36s \x1b[0;36mMsg#: \x1b[1;37m%ld of %ld\r\n", m.from, nums[size_t(pos)], nums.empty() ? 0L : nums.back());
+            io << (char *)form("\x1b[0;36m  To: \x1b[1;37m%-36.36s \x1b[0;36mDate: \x1b[1;37m%s %s\r\n", m.to, dateStr(m.postDate).c_str(), timeStr(m.postTime).c_str());
+            io << (char *)form("\x1b[0;36mSubj: \x1b[1;37m%-60.60s\r\n", m.subj);
+            io << (char *)form("\x1b[0;36mStat: \x1b[1;37m%s\r\n\x1b[0;34m", status(m).c_str());
+            for(int i = 0; i < 79; i++) io << char(0xC4);
+            y1 = 6;
+         }
+         if(y2 < y1) y2 = y1;
+         int rows = y2 - y1 + 1;
+         std::vector<std::string> text = pbx_mc_text(m, kludges, pbx_mc_cols() - 1);
+         int top = 0;
+         for(;;)
+         {
+            io.fullcolor(byte(attr));
+            for(int r = 0; r < rows; r++)
+            {
+               pbx_mc_goto(1, y1 + r);
+               if(top + r < int(text.size()))
+               {
+                  const std::string& l = text[size_t(top + r)];
+                  bool quote = l.find('>') != std::string::npos && l.find('>') < 6;
+                  if(quote) io.fullcolor(byte(attr == 7 ? 14 : attr));
+                  pbx_mc_raw(l);
+                  if(quote) io.fullcolor(byte(attr));
+               }
+               io.clreol();
+            }
+            for(int i = 0; i < 15; i++) pbx_prompt_info[i] = saved[i];
+            if(!tmpl || !pbx_screen_info[2].set)
+            {
+               pbx_mc_goto(1, pbx_mc_rows());
+               pbx_mc_info({ std::to_string(nums[size_t(pos)]), std::to_string(nums.empty() ? 0 : nums.back()) });
+               io << S_MC_READER_PROMPT;
+               io.clreol();
+            }
+            else pbx_mc_goto(pbx_screen_info[2].x, y2 + 1 <= pbx_mc_rows() ? y2 + 1 : y2);
+            int k = pbx_mc_key();
+            int ku = k < 256 ? toupper(k) : k;
+            auto K = [&](char c) { return ku == key(S_MC_READER_KEYS, RD_ORDER, c); };
+            if(k == 13 || k == ' ' || k == MK_PGDN)
+            {
+               if(top + rows < int(text.size())) { top += rows; continue; }
+               if(k == MK_PGDN) continue;
+               pos++; break;
+            }
+            if(k == MK_PGUP) { top = std::max(0, top - rows); continue; }
+            if(k == MK_DOWN) { if(top + rows < int(text.size())) top++; continue; }
+            if(k == MK_UP) { if(top > 0) top--; continue; }
+            if(k == MK_RIGHT || K('N')) { pos++; break; }
+            if(k == MK_LEFT || K('P')) { if(pos > 0) pos--; break; }
+            if(K('A')) break;
+            if(K('Q')) return R_QUIT;
+            if(K('L')) return R_LIST;
+            if(K('G') && scanning) return R_NEXTAREA;
+            if(K('?')) { pbx_mc_screen("AMSGHLP2"); pbx_mc_key(); break; }
+            if(K('K') && ma.sysopAccess()) { kludges = !kludges; break; }
+            if(K('J'))
+            {
+               pbx_mc_goto(1, pbx_mc_rows());
+               pbx_mc_info({ std::to_string(nums.empty() ? 0 : nums.back()) });
+               long n = atol(pbx_mc_ask(S_MC_JUMP_TO, 7, "").c_str());
+               for(size_t i = 0; i < nums.size(); i++) if(nums[i] >= n) { pos = int(i); break; }
+               break;
+            }
+            if(K('H'))
+            {
+               ma.setLastRead(user_recnr, nums[size_t(pos)]);
+               pbx_mc_goto(1, pbx_mc_rows());
+               pbx_mc_info({ std::to_string(nums[size_t(pos)]) });
+               io << S_MC_SET_LASTREAD;
+               pbx_mc_key();
+               break;
+            }
+            if(K('I'))
+            {
+               if(!nums.empty()) ma.setLastRead(user_recnr, nums.back());
+               if(scanning)
+               {
+                  pbx_mc_goto(1, pbx_mc_rows());
+                  pbx_mc_info({ (char *)ma.name });
+                  io << S_MC_IGNORE_NEWSCAN;
+                  if(io.ask(0)) user.combinedBoards.disconnect(area);
+                  return R_NEXTAREA;
+               }
+               return R_LIST;
+            }
+            if(K('T'))
+            {
+               user.combinedBoards.toggle(area);
+               pbx_mc_goto(1, pbx_mc_rows());
+               pbx_mc_info({ (char *)ma.name });
+               io << (user.combinedBoards.connected(area) ? S_MC_NEWSCAN_ON : S_MC_NEWSCAN_OFF);
+               pbx_mc_key();
+               break;
+            }
+            if(K('[') || K(']') || K('+'))
+            {
+               long to = K('[') ? m.prev : m.next;
+               auto it = std::find(nums.begin(), nums.end(), to);
+               if(!to || it == nums.end())
+               {
+                  pbx_mc_goto(1, pbx_mc_rows());
+                  io << (K('[') ? S_MC_NO_THREAD_BACK : S_MC_NO_THREAD_FWD);
+                  pbx_mc_key();
+               }
+               else pos = int(it - nums.begin());
+               break;
+            }
+            if(K('R'))
+            {
+               if(!pbx_mc_can_write(ma)) { pbx_mc_goto(1, pbx_mc_rows()); io << S_MC_NO_POST_ACCESS; pbx_mc_key(); break; }
+               pbx_mc_post(area, &m);
+               long keep = nums[size_t(pos)];
+               nums = filtered ? nums : pbx_mc_numbers(area);
+               auto it = std::find(nums.begin(), nums.end(), keep);
+               pos = it == nums.end() ? pos : int(it - nums.begin());
+               break;
+            }
+            bool owner = fromMe(m) || ma.sysopAccess();
+            if(K('D') && owner)
+            {
+               pbx_mc_goto(1, pbx_mc_rows());
+               io << S_MC_DELETE_ASK;
+               if(io.ask(0))
+               {
+                  m.remove();
+                  nums.erase(nums.begin() + pos);
+                  io << S_MC_DELETED;
+               }
+               break;
+            }
+            if(K('E') && owner) { pbx_mc_edit(area, m); break; }
+            if((K('F') && owner) || (K('M') && ma.sysopAccess()))
+            {
+               bool move = K('M');
+               pbx_mc_goto(1, pbx_mc_rows());
+               int to = pickArea(move ? S_MC_MOVE_AREA : S_MC_FORWARD_AREA);
+               if(to > 0) pbx_mc_copy(m, to, move);
+               if(to > 0 && move) nums.erase(nums.begin() + pos);
+               break;
+            }
+            if(K('X') && ma.sysopAccess())
+            {
+               pbx_mc_goto(1, pbx_mc_rows());
+               std::string fn = trim(pbx_mc_ask(S_MC_EXPORT_FILE, 79, ""));
+               if(!fn.empty())
+               {
+                  m.exportMsg((char *)fn.c_str());
+                  pbx_mc_info({ fn });
+                  io << S_MC_EXPORTED;
+                  pbx_mc_key();
+               }
+               break;
+            }
+            if(k == MK_ESC)
+            {
+               int c = escMenu(owner);
+               if(c) { g_pend = c; }
+               continue;
+            }
+         }
+      }
+   }
+
+   /* Esc: Mystic's pop-up list of what the caller may do (prompt MC_COMMANDS_LIST) */
+   int escMenu(bool owner)
+   {
+      std::string list = S_MC_COMMANDS_LIST, items;
+      size_t a = 0;
+      while(a <= list.size())
+      {
+         size_t b = list.find(',', a);
+         std::string it = list.substr(a, b == std::string::npos ? std::string::npos : b - a);
+         a = b == std::string::npos ? list.size() + 1 : b + 1;
+         if(it.size() < 3) continue;
+         char c = char(toupper((unsigned char)it[0]));
+         const char *ord = strchr(RD_ORDER, c);
+         char internal = ord ? *ord : c;
+         if((internal == 'D' || internal == 'E' || internal == 'F') && !owner) continue;
+         if((internal == 'M' || internal == 'X' || internal == 'K') && !ma.sysopAccess()) continue;
+         if(internal == 'G' && !scanning) continue;
+         if(!items.empty()) items += ',';
+         items += it;
+      }
+      return pbx_mc_popup(S_MC_COMMANDS_TITLE, items);
+   }
+
+   int pickArea(const char *prompt)
+   {
+      for(;;)
+      {
+         std::string a = trim(pbx_mc_ask(prompt, 30, ""));
+         if(a.empty()) return 0;
+         if(a == "?")
+         {
+            io << "\r\n";
+            MsgArea x;
+            for(int i = 1; i <= MsgArea::highAreaNum(); i++)
+               if(x.read(i) && pbx_mc_can_write(x)) io << (char *)form("\x1b[1;37m%5d \x1b[0;37m%s\r\n", i, (char *)x.name);
+            continue;
+         }
+         int n = atoi(a.c_str());
+         MsgArea x;
+         if(!n)
+            for(int i = 1; i <= MsgArea::highAreaNum(); i++)
+               if(x.read(i) && !strcmpl(x.tag, a.c_str())) { n = i; break; }
+         if(n > 0 && n != area && x.read(n) && pbx_mc_can_write(x)) return n;
+         io << S_MC_AREA_NO_ACCESS;
+      }
+   }
+};
+} // namespace
+
+/* ------------------------------------------------- pop-up box (|#V style) */
+int pbx_mc_popup(const char *title, const std::string& items)
+{
+   std::vector<std::string> v;
+   size_t a = 0;
+   while(a <= items.size())
+   {
+      size_t b = items.find(',', a);
+      std::string it = items.substr(a, b == std::string::npos ? std::string::npos : b - a);
+      a = b == std::string::npos ? items.size() + 1 : b + 1;
+      if(!it.empty() && it != "-") v.push_back(it);     /* "-": Mystic's blank separator line */
+   }
+   if(v.empty()) return 0;
+   size_t w = strlen(title);
+   for(auto& s : v) w = std::max(w, s.size() > 2 ? s.size() - 2 : s.size());
+   int width = int(w) + 4, height = int(v.size()) + 2;
+   int x = std::max(1, (pbx_mc_cols() - width) / 2), y = std::max(1, (pbx_mc_rows() - height) / 2);
+   int sel = 0;
+   for(;;)
+   {
+      pbx_mc_goto(x, y);
+      io << "\x1b[0;1;37;44m" << char(0xDA);
+      std::string t = title;
+      int pad = width - 2 - int(t.size());
+      for(int i = 0; i < pad / 2; i++) io << char(0xC4);
+      pbx_mc_raw(t);
+      for(int i = 0; i < pad - pad / 2; i++) io << char(0xC4);
+      io << char(0xBF);
+      for(size_t i = 0; i < v.size(); i++)
+      {
+         pbx_mc_goto(x, y + 1 + int(i));
+         io << char(0xB3);
+         io << (int(i) == sel ? "\x1b[0;30;47m" : "\x1b[0;37;44m");
+         std::string txt = v[i].size() > 2 ? v[i].substr(2) : v[i];
+         txt = " " + txt;
+         txt.resize(size_t(width - 2), ' ');
+         pbx_mc_raw(txt);
+         io << "\x1b[0;1;37;44m" << char(0xB3);
+      }
+      pbx_mc_goto(x, y + height - 1);
+      io << char(0xC0);
+      for(int i = 0; i < width - 2; i++) io << char(0xC4);
+      io << char(0xD9) << "\x1b[0m";
+      int k = pbx_mc_key();
+      if(k == MK_UP) { sel = sel ? sel - 1 : int(v.size()) - 1; continue; }
+      if(k == MK_DOWN) { sel = (sel + 1) % int(v.size()); continue; }
+      if(k == MK_ESC) return 0;
+      if(k == 13) return toupper((unsigned char)v[size_t(sel)][0]);
+      for(auto& s : v) if(k < 256 && toupper(k) == toupper((unsigned char)s[0])) return toupper(k);
+   }
+}
+
+/* --------------------------------------------------- copy / move (F, M) */
+void pbx_mc_copy(Message& m, int toArea, bool move)
+{
+   Message msg(&m, toArea);
+   m.createMsgTextFile((char *)"MSGTMP", FALSE);
+   if(!move)
+   {
+      /* a "forwarded" note in front (MC_FORWARDED_NOTE) */
+      FILE *f = fopen("MSGTMP", "rb");
+      std::string body;
+      if(f) { char b[4096]; size_t n; while((n = fread(b, 1, sizeof b, f)) > 0) body.append(b, n); fclose(f); }
+      MsgArea from;
+      from.read(m.areaNum());
+      pbx_mc_info({ (char *)from.name, user.name });
+      std::string note;
+      for(const char *p = S_MC_FORWARDED_NOTE; *p; p++)
+      {
+         if(*p == '|' && p[1] == '&' && p[2] >= '0' && p[2] <= '9') { note += pbx_prompt_info[p[2] - '0']; p += 2; continue; }
+         note += *p;
+      }
+      f = fopen("MSGTMP", "wb");
+      if(f) { fprintf(f, "%s\r\n\r\n", note.c_str()); fwrite(body.data(), 1, body.size(), f); fclose(f); }
+      strncpy(msg.from, user.name, sizeof msg.from - 1);
+   }
+   if(move) m.remove();
+   msg.postDate.today();
+   msg.postTime.now();
+   msg.add();
+   unlink("MSGTMP");
+}
+
+/* ------------------------------------------------------ the entry points */
+static int areaArg(const std::string& d)
+{
+   size_t p = lower(d).find("/a=");
+   if(p == std::string::npos) return user.msgArea;
+   std::string v = d.substr(p + 3);
+   size_t e = v.find(' ');
+   if(e != std::string::npos) v.resize(e);
+   int n = atoi(v.c_str());
+   if(n) return n;
+   MsgArea x;
+   for(int i = 1; i <= MsgArea::highAreaNum(); i++) if(x.read(i) && !strcmpl(x.tag, v.c_str())) return i;
+   return user.msgArea;
+}
+
+/* read: the read question first */
+static void doRead(int area)
+{
+   Center c;
+   if(!c.load(area) || !pbx_mc_can_read(c.ma)) { io << S_MC_AREA_NO_ACCESS; return; }
+   if(c.nums.empty()) { io << S_MC_EMPTY_AREA; io << S_PRESS_ENTER_TO_CONTINUE; io.wait('\r'); return; }
+   io << S_MC_READ_QUESTION;
+   char k = io.wait(K_MC_READ_QUESTION[0] ? K_MC_READ_QUESTION : (char *)"FNBYSQ\r");
+   const char *hk = K_MC_READ_QUESTION[0] ? K_MC_READ_QUESTION : "FNBYSQ";
+   int idx = int(strchr(hk, toupper(k)) ? strchr(hk, toupper(k)) - hk : 0);
+   char what = k == '\r' ? 'F' : "FNBYSQ"[idx < 6 ? idx : 5];
+   io << "\r\n";
+   if(what == 'Q') return;
+   int start = 0;
+   if(what == 'F')
+   {
+      pbx_mc_info({ std::to_string(c.nums.back()) });
+      std::string a = trim(pbx_mc_ask(S_MC_BEGIN_READING, 7, ""));
+      long n = a.empty() ? c.nums.front() : atol(a.c_str());
+      for(size_t i = 0; i < c.nums.size(); i++) if(c.nums[i] >= n) { start = int(i); break; }
+   }
+   else if(what == 'N')
+   {
+      long lr = c.lastRead();
+      start = int(c.nums.size());
+      for(size_t i = 0; i < c.nums.size(); i++) if(c.nums[i] > lr) { start = int(i); break; }
+      if(start >= int(c.nums.size())) { io << S_MC_NO_NEW; io << S_PRESS_ENTER_TO_CONTINUE; io.wait('\r'); return; }
+   }
+   else
+   {
+      std::string find;
+      if(what == 'S') { find = lower(trim(pbx_mc_ask(S_MC_SEARCH_FOR, 60, ""))); if(find.empty()) return; }
+      std::vector<long> keep;
+      for(long n : c.nums)
+      {
+         Message m;
+         if(!c.readMsg(m, n)) continue;
+         bool ok = false;
+         if(what == 'B') ok = fromMe(m);
+         else if(what == 'Y') ok = toMe(m);
+         else
+         {
+            ok = lower(m.from).find(find) != std::string::npos || lower(m.to).find(find) != std::string::npos
+              || lower(m.subj).find(find) != std::string::npos;
+            if(!ok) for(auto& l : pbx_mc_text(m, false, 200)) if(lower(l).find(find) != std::string::npos) { ok = true; break; }
+         }
+         if(ok) keep.push_back(n);
+      }
+      if(keep.empty()) { io << S_MC_NOTHING_FOUND; io << S_PRESS_ENTER_TO_CONTINUE; io.wait('\r'); return; }
+      c.nums = keep;
+      c.filtered = true;
+   }
+   c.index(start);
+   pbx_mc_cls();
+}
+
+/* scans: every area of the scope with new messages, one after the other */
+static void doScan(int scope, bool toMeOnly, const std::string& search)
+{
+   bool any = false;
+   int group = user.msgGroup;
+   std::string find = lower(search);
+   for(int a = 1; a <= MsgArea::highAreaNum(); a++)
+   {
+      Center c;
+      if(!c.ma.read(a) || !pbx_mc_can_read(c.ma)) continue;
+      if(scope == 1 && !pbx_mc_in_group(c.ma, group)) continue;
+      if(scope == 0 && a != user.msgArea) continue;
+      if(search.empty() && !toMeOnly && scope != 0 && !user.combinedBoards.connected(a)) continue;
+      if(search.empty() && c.ma.lastRead(user_recnr) >= c.ma.highMsg()) continue;
+      pbx_mc_info({ (char *)c.ma.name });
+      io << S_MC_SCANNING_AREA;
+      if(!c.load(a)) continue;
+      long lr = c.lastRead();
+      std::vector<long> keep;
+      for(long n : c.nums)
+      {
+         if(search.empty() && n <= lr) continue;
+         Message m;
+         if(!c.readMsg(m, n)) continue;
+         if(toMeOnly && !toMe(m)) continue;
+         if(!find.empty())
+         {
+            bool ok = lower(m.from).find(find) != std::string::npos || lower(m.to).find(find) != std::string::npos
+                   || lower(m.subj).find(find) != std::string::npos;
+            if(!ok) for(auto& l : pbx_mc_text(m, false, 200)) if(lower(l).find(find) != std::string::npos) { ok = true; break; }
+            if(!ok) continue;
+         }
+         keep.push_back(n);
+      }
+      if(keep.empty()) continue;
+      any = true;
+      c.nums = keep;
+      c.filtered = true;
+      c.scanning = true;
+      int r = c.index(0);
+      if(r == R_QUIT) { pbx_mc_cls(); return; }
+   }
+   if(!any) { io << (search.empty() ? S_MC_NO_NEW : S_MC_NOTHING_FOUND); io << S_PRESS_ENTER_TO_CONTINUE; io.wait('\r'); }
+   pbx_mc_cls();
+}
+
+/* groups: a numbered list (MC_GROUP_LINE), pick one */
+static void doGroups()
+{
+   File f;
+   if(!f.open(FileName(syspath, "MGROUPS.PB"))) return;
+   pbx_mc_cls();
+   _AreaGroup g;
+   std::vector<int> ok;
+   for(int i = 1; f.read(&g, sizeof g) == sizeof g; i++)
+   {
+      if(!g.name[0] || !check_access(g.level, g.flags, g.flagsNot)) continue;
+      ok.push_back(i);
+      pbx_mc_info({ std::to_string(i), g.name });
+      io << S_MC_GROUP_LINE << "\r\n";
+   }
+   f.close();
+   int n = atoi(pbx_mc_ask(S_MC_GROUP_ASK, 4, "").c_str());
+   if(n && std::find(ok.begin(), ok.end(), n) != ok.end()) user.msgGroup = uint16_t(n);
+}
+
+void pbx_mc_areas()
+{
+   pbx_mc_area_index();
+}
+
+void pbx_msgcenter(char *data)
+{
+   std::string d = data ? data : "";
+   std::string mode = lower(trim(d.substr(0, d.find(' '))));
+   int area = areaArg(d);
+   LOG(2, "Message center: %s", mode.c_str());
+   if(mode.empty() || mode == "read") doRead(area);
+   else if(mode == "list")
+   {
+      Center c;
+      if(!c.load(area) || !pbx_mc_can_read(c.ma)) { io << S_MC_AREA_NO_ACCESS; return; }
+      if(c.nums.empty()) { io << S_MC_EMPTY_AREA; io << S_PRESS_ENTER_TO_CONTINUE; io.wait('\r'); return; }
+      long lr = c.lastRead();
+      int start = int(c.nums.size()) - 1;
+      for(size_t i = 0; i < c.nums.size(); i++) if(c.nums[i] > lr) { start = int(i); break; }
+      c.index(start);
+      pbx_mc_cls();
+   }
+   else if(mode == "scan") doScan(1, false, "");
+   else if(mode == "scanall") doScan(2, false, "");
+   else if(mode == "scanme") doScan(2, true, "");
+   else if(mode == "searchc" || mode == "searchg" || mode == "searcha")
+   {
+      std::string s = trim(pbx_mc_ask(S_MC_SEARCH_FOR, 60, ""));
+      if(!s.empty()) doScan(mode == "searchc" ? 0 : mode == "searchg" ? 1 : 2, false, s);
+   }
+   else if(mode == "groups") doGroups();
+   else if(mode == "areas") pbx_mc_areas();
+   else if(mode == "post") pbx_mc_post(area, nullptr);
+   else LOG("Message center: unknown mode \"%s\"", mode.c_str());
+}

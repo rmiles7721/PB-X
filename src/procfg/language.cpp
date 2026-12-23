@@ -1,3 +1,4 @@
+#include "pbx_newprompts.hpp"
 #include <stdio.h>
 #include <ctype.h>
 #include <string.h>
@@ -11,7 +12,7 @@ static bool read_default_language();
 
 typedef _LanguageString LanguageString;
 
-const int MAX_LSTRINGS = 400;
+const int MAX_LSTRINGS = 500;             // PB-X: room for its own prompts (pbx_newprompts.hpp)
 
 static LanguageFile far lang_file;
 
@@ -643,6 +644,15 @@ read_default_language()
    for(i=0;;i++)
    {
          if(!default_lstrings[i].read(f)) break;
+   }
+
+   // PB-X: its own prompts (400 and up) when DEFLANG.PB doesn't have them
+   for( ; i < PBX_LANG_PROMPTS && i < MAX_LSTRINGS - 1 ; i++ )
+   {
+      const PbxNewPrompt *np = pbx_new_prompt(i);
+      if(!np) { _LanguageString e((char *)"-", (char *)"", 7, 15); default_lstrings[i] = e; continue; }
+      _LanguageString d((char *)np->text, (char *)np->hotkeys, np->color, np->highlight, np->flags, np->promptcolor);
+      default_lstrings[i] = d;
    }
 
    default_lstrings[i].len = 0;

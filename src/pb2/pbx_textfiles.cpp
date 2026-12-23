@@ -11,6 +11,7 @@
 #include "pb_lib.hpp"
 #include "pbx_textfiles.hpp"
 #include "pbx_promptnames.inc"
+#include "pbx_newprompts.hpp"
 #include "pbx_platform.h"
 #include <dirent.h>
 
@@ -244,6 +245,7 @@ pbx_lang_to_text(const char *pbl, const char *txt, std::string& err)
       size_t kl = nh;  while(kl && keys[kl-1] == 0) kl--;
       char head[96];
       const char *nm = (int)i < pbx_num_prompt_names && pbx_prompt_names[i][0] ? pbx_prompt_names[i] : "-";
+      if((int)i >= pbx_num_prompt_names && pbx_new_prompt(int(i))) nm = pbx_new_prompt(int(i))->name;   /* PB-X's own */
       snprintf(head, sizeof head, "%03u %-30s %3u %3u %3u %3u ", i, nm, s[4], s[5], s[6], s[7]);
       o += head;
       o += quote(keys, kl) + " " + quote(text, tl) + "\r\n";
