@@ -53,6 +53,7 @@
 #define Use_MsgBase
 
 #include "pbx_dbglog.hpp"
+#include "pbx_newscfg.hpp"
 #include <algorithm>
 #include <cctype>
 #include <cstdarg>
@@ -132,69 +133,45 @@ public:
 struct Link
 {
    int         area = 0;
+   int         srv = 0;                       /* index into NewsCfg::servers */
    std::string group, flags, attachDir;
    bool flag(char c) const { return flags.find(c) != std::string::npos; }
 };
 
 struct NewsCfg
 {
-   std::string server, user, pass, hostname, org, tagline, globalFlags, caFile;
-   int  port = 0, timeout = 60, firstImport = 100, maxGroups = 5;
-   bool tls = false, readerMode = true, verify = false, disabled = false;
-   std::vector<Link> links;
+   std::string hostname, org, tagline, globalFlags;
+   int  timeout = 60, firstImport = 100, maxGroups = 5;
+   bool disabled = false;
+   std::vector<NewsServerCfg> servers;        /* PBX.INI [News Server N] */
+   std::vector<Link> links;                   /* every server's links, server by server */
 };
 
-static bool
-yesno(const std::string& v, bool def)
-{
-   std::string l = lower(trim(v));
-   if(l.empty()) return def;
-   return l[0] == 'y' || l[0] == '1' || l[0] == 't' || l == "on";
-}
 
 static NewsCfg
 loadCfg(const PbxSettings& st)
 {
+   NewsCfgAll a;
+   a.load(st);
    NewsCfg c;
-   c.server      = trim(st.get("News", "Server"));
-   c.tls         = yesno(st.get("News", "TLS"), false);
-   c.port        = atoi(st.get("News", "Port", "0").c_str());
-   if(c.port <= 0) c.port = c.tls ? 563 : 119;
-   c.user        = trim(st.get("News", "User"));
-   c.pass        = trim(st.get("News", "Password"));
-   c.readerMode  = yesno(st.get("News", "ReaderMode"), true);
-   c.hostname    = trim(st.get("News", "Hostname"));
-   c.org         = trim(st.get("News", "Organization"));
-   c.tagline     = trim(st.get("News", "Tagline"));
-   c.globalFlags = lower(trim(st.get("News", "Flags")));
-   c.timeout     = atoi(st.get("News", "Timeout", "60").c_str());
-   c.firstImport = atoi(st.get("News", "FirstImport", "100").c_str());
-   c.maxGroups   = atoi(st.get("News", "MaxNewsgroups", "5").c_str());
-   c.verify      = yesno(st.get("News", "VerifyCert"), false);
-   c.caFile      = trim(st.get("News", "CAFile"));
-   c.disabled    = yesno(st.get("News", "Disabled"), false);
-   for(std::string line : st.getAll("News", "Area"))
-   {
-      std::vector<std::string> w;
-      size_t p = 0;
-      line = trim(line);
-      while(p < line.size())
+   c.hostname    = a.hostname;
+   c.org         = a.org;
+   c.tagline     = trim(a.tagline);
+   c.globalFlags = lower(a.flags);
+   c.timeout     = a.timeout;
+   c.firstImport = a.firstImport;
+   c.maxGroups   = a.maxGroups;
+   c.disabled    = a.disabled;
+   c.servers     = a.servers;
+   for(size_t i = 0; i < a.servers.size(); i++)
+      for(const NewsLinkCfg& k : a.servers[i].links)
       {
-         while(p < line.size() && isspace((unsigned char)line[p])) p++;
-         size_t e = p;
-         while(e < line.size() && !isspace((unsigned char)line[e])) e++;
-         if(e > p) w.push_back(line.substr(p, e - p));
-         p = e;
+         Link l;
+         l.area = k.area; l.srv = int(i); l.group = k.group;
+         l.flags = lower(k.flags) + c.globalFlags;
+         l.attachDir = k.attachDir;
+         c.links.push_back(l);
       }
-      if(w.size() < 2) continue;
-      Link l;
-      l.area = atoi(w[0].c_str());
-      l.group = w[1];
-      if(w.size() > 2) l.flags = lower(w[2] == "-" ? "" : w[2]);
-      if(w.size() > 3) l.attachDir = w[3];
-      l.flags += c.globalFlags;
-      if(l.area > 0) c.links.push_back(l);
-   }
    return c;
 }
 
@@ -769,7 +746,7 @@ main(int argc, char **argv)
    std::vector<std::string> cmdArgs;
    bool ri = false, ui = false, re = false, ue = false;
    long ix = 0;
-   int onlyArea = 0;
+   int onlyArea = 0, onlyServer = 0;
 
    for(int i = 1; i < argc; i++)
    {
@@ -790,10 +767,11 @@ main(int argc, char **argv)
       else if(a == "-ue") ue = true;
       else if(a == "-ix" && i + 1 < argc) ix = atol(argv[++i]);
       else if(a == "-a" && i + 1 < argc) onlyArea = atoi(argv[++i]);
+      else if(a == "-s" && i + 1 < argc) onlyServer = atoi(argv[++i]);
       else if(a == "-h" || a == "-?" || a == "/?")
       {
          printf("pbxnews %s - PB-X NewsLink (Usenet <-> message areas)\n"
-                "usage: pbxnews [-D<dir>] [-d] [-ri|-ui] [-re|-ue] [-ix N] [-a area] [list [wildmat]]\n"
+                "usage: pbxnews [-D<dir>] [-d] [-ri|-ui] [-re|-ue] [-ix N] [-a area] [-s server#] [list [wildmat] | test]\n"
                 "settings: PBX.INI [News]; see docs/NEWS.md\n", REVISION);
          return 0;
       }
@@ -829,7 +807,7 @@ main(int argc, char **argv)
    g_log = fopen((g_newsDir + "PBXNEWS.LOG").c_str(), "a");
 
    if(nc.disabled) { say("PB-X NewsLink is disabled (PBX.INI [News] Disabled = Yes)"); return 0; }
-   if(nc.server.empty()) { say("!No news server: set Server in PBX.INI [News]"); return 1; }
+   if(nc.servers.empty()) { say("!No news server: add one in pbxcfg (Shift-F8, News)"); return 1; }
 
    /* ProBoard's own setup: CONFIG.PRO, MESSAGES.PB, the message bases */
    static QuietConsole console;
@@ -838,25 +816,42 @@ main(int argc, char **argv)
    readconfig();
    pbx_session_start(sysDos.c_str());
 
-   say("PB-X NewsLink %s: server %s port %d%s", REVISION, nc.server.c_str(), nc.port, nc.tls ? " (TLS)" : "");
-   Nntp nntp;
-   nntp.debug = g_debug;
-   nntp.log = [](const std::string& s) { say("%s", s.c_str()); };
-   if(!nntp.connect(nc.server, nc.port, nc.tls, nc.timeout, nc.verify, nc.caFile))
-   {
-      say("!can't connect: %s", nntp.error().c_str());
-      return 1;
-   }
-   if(nc.readerMode) nntp.modeReader();
-   if(!nc.user.empty() && !nntp.login(nc.user, nc.pass))
-   {
-      say("!%s", nntp.error().c_str());
-      nntp.quit();
-      return 1;
-   }
+   /* one server at a time (-s N picks one: 1 = the first) */
+   auto connectTo = [&](Nntp& nntp, const NewsServerCfg& sv) -> bool {
+      say("PB-X NewsLink %s: server %s (%s port %d%s)", REVISION, sv.title().c_str(), sv.server.c_str(),
+          sv.realPort(), sv.tls ? ", TLS" : "");
+      nntp.debug = g_debug;
+      nntp.log = [](const std::string& s) { say("%s", s.c_str()); };
+      if(!nntp.connect(sv.server, sv.realPort(), sv.tls, nc.timeout, sv.verify, sv.caFile))
+      {
+         say("!can't connect to %s: %s", sv.server.c_str(), nntp.error().c_str());
+         return false;
+      }
+      if(sv.readerMode) nntp.modeReader();
+      if(!sv.user.empty() && !nntp.login(sv.user, sv.pass))
+      {
+         say("!%s: %s", sv.server.c_str(), nntp.error().c_str());
+         nntp.quit();
+         return false;
+      }
+      return true;
+   };
 
-   if(command == "list")
+   if(command == "list" || command == "test")
    {
+      int n = onlyServer > 0 ? onlyServer : 1;
+      if(n > (int)nc.servers.size()) { say("!there is no news server %d", n); return 1; }
+      const NewsServerCfg& sv = nc.servers[n - 1];
+      if(sv.server.empty()) { say("!news server %d has no address", n); return 1; }
+      Nntp nntp;
+      if(!connectTo(nntp, sv)) { say("TEST FAILED: server %d (%s)", n, sv.title().c_str()); return 1; }
+      if(command == "test")
+      {
+         say("TEST OK: server %d (%s) - connected%s", n, sv.title().c_str(),
+             sv.user.empty() ? " (no login set)" : " and logged in");
+         nntp.quit();
+         return 0;
+      }
       std::string wild = cmdArgs.empty() ? "" : cmdArgs[0];
       std::vector<std::string> act, desc;
       if(!nntp.listActive(wild, act)) { say("!LIST ACTIVE failed: %s", nntp.error().c_str()); nntp.quit(); return 1; }
@@ -867,7 +862,8 @@ main(int argc, char **argv)
          size_t sp = l.find_first_of(" \t");
          if(sp != std::string::npos) d[l.substr(0, sp)] = trim(l.substr(sp + 1));
       }
-      FILE *f = fopen((g_newsDir + "GROUPS.TXT").c_str(), "w");
+      std::string fn = g_newsDir + "GROUPS" + std::to_string(n) + ".TXT";
+      FILE *f = fopen(fn.c_str(), "w");
       for(auto& l : act)
       {
          char name[512] = ""; long hi = 0, lo = 0; char flag[8] = "";
@@ -876,7 +872,7 @@ main(int argc, char **argv)
          if(f) fprintf(f, "%s\t%ld\t%ld\t%s\t%s\n", name, hi, lo, flag, ds.c_str());
       }
       if(f) fclose(f);
-      say("%zu newsgroups listed in %sGROUPS.TXT", act.size(), g_newsDir.c_str());
+      say("%zu newsgroups listed in %s", act.size(), fn.c_str());
       nntp.quit();
       return 0;
    }
@@ -885,34 +881,51 @@ main(int argc, char **argv)
    int exported = 0, imported = 0, attachments = 0;
    remove((g_newsDir + "PBXNEWS.STOP").c_str());
 
-   for(const Link& l : nc.links)
+   for(size_t si = 0; si < nc.servers.size(); si++)
    {
-      if(onlyArea && l.area != onlyArea) continue;
+      const NewsServerCfg& sv = nc.servers[si];
+      if(onlyServer > 0 && int(si) + 1 != onlyServer) continue;
+      if(sv.disabled || sv.server.empty()) continue;
+      bool any = false;
+      for(const Link& l : nc.links)
+         if(l.srv == int(si) && (!onlyArea || l.area == onlyArea)) any = true;
+      if(!any) continue;
       if(stopRequested()) { say("stopped (PBXNEWS.STOP)"); break; }
-      if(!nntp.connected()) { say("!disconnected by the server"); break; }
-      MsgArea ma;
-      if(!ma.read(l.area) || !ma.msgBase)
+      Nntp nntp;
+      if(!connectTo(nntp, sv)) continue;
+
+      for(const Link& l : nc.links)
       {
-         say("!area %d (for %s) doesn't exist", l.area, l.group.c_str());
-         continue;
+         if(l.srv != int(si)) continue;
+         if(onlyArea && l.area != onlyArea) continue;
+         if(stopRequested()) { say("stopped (PBXNEWS.STOP)"); break; }
+         if(!nntp.connected()) { say("!disconnected by the server"); break; }
+         MsgArea ma;
+         if(!ma.read(l.area) || !ma.msgBase)
+         {
+            say("!area %d (for %s) doesn't exist", l.area, l.group.c_str());
+            continue;
+         }
+         if(ma.msgKind == MSG_NET) { say("!area %d is a netmail area - skipped", l.area); continue; }
+         say("area %d (%s) <-> %s%s", l.area, trim(ma.name).c_str(), l.group.c_str(),
+             l.flags.empty() ? "" : (" [" + l.flags + "]").c_str());
+         /* as Synchronet: an area goes to Usenet through ONE newsgroup, its
+            first link (on any server); further links only bring articles in */
+         bool exportLink = true;
+         for(const Link& o : nc.links) { if(&o == &l) break; if(o.area == l.area) exportLink = false; }
+         Ids ids;
+         ids.load(l.area);
+         /* pointers: article numbers belong to a server; server 1 keeps the old key */
+         std::string key = std::to_string(l.area) + " " + l.group + (si ? "@" + std::to_string(si + 1) : std::string());
+         Ptr& p = ptrs[key];
+         if(exportLink) exported += exportArea(nntp, nc, l, ma, ids, p, re, ue);
+         savePtrs(ptrs);
+         imported += importArea(nntp, nc, l, ma, ids, p, ri, ui, ix, attachments);
+         savePtrs(ptrs);
       }
-      if(ma.msgKind == MSG_NET) { say("!area %d is a netmail area - skipped", l.area); continue; }
-      say("area %d (%s) <-> %s%s", l.area, trim(ma.name).c_str(), l.group.c_str(),
-          l.flags.empty() ? "" : (" [" + l.flags + "]").c_str());
-      /* as Synchronet: an area goes to Usenet through ONE newsgroup, its
-         first link; further links for the same area only bring articles in */
-      bool exportLink = true;
-      for(const Link& o : nc.links) { if(&o == &l) break; if(o.area == l.area) exportLink = false; }
-      Ids ids;
-      ids.load(l.area);
-      Ptr& p = ptrs[std::to_string(l.area) + " " + l.group];
-      if(exportLink) exported += exportArea(nntp, nc, l, ma, ids, p, re, ue);
-      savePtrs(ptrs);
-      imported += importArea(nntp, nc, l, ma, ids, p, ri, ui, ix, attachments);
-      savePtrs(ptrs);
+      nntp.quit();
    }
 
-   nntp.quit();
    say("PB-X NewsLink %s done: %d exported, %d imported%s", REVISION, exported, imported,
        attachments ? (", " + std::to_string(attachments) + " attachments saved").c_str() : "");
    pbx_session_end();

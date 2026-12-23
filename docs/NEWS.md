@@ -20,30 +20,44 @@ node or the server: run it from an event or every so many minutes.
   BBS always go out to every network the area is on.
 * PB-X: the gate setting is the area flag **g**.
 
-## Settings: PBX.INI [News] (pbxcfg Shift-F8 "News (Usenet)")
+## Settings: PBX.INI [News] and [News Server N] (pbxcfg Shift-F8 "News")
+
+General settings, for every server:
 
 ```
 [News]
-Server       = news.example.com
-Port         = 119                 ; 563 with TLS (0 / empty = that default)
-TLS          = No                  ; Yes = NNTPS
-User         = name                ; AUTHINFO (empty = no login)
-Password     = secret
-ReaderMode   = Yes                 ; send MODE READER
 Hostname     = shadowscope.com     ; for Message-IDs and From addresses
 Organization = Shadowscope BBS     ; default: CONFIG.PRO BBS name
 Tagline      =  * Shadowscope BBS - telnet://shadowscope.com
-Flags        =                     ; flags for every area
+Flags        =                     ; flags for every link
 FirstImport  = 100                 ; articles taken the first time a group is linked
-MaxNewsgroups = 5                  ; more than this many groups = spam, skipped
+MaxNewsgroups = 5                  ; more than this many groups = spam, skipped (0 = any)
 Timeout      = 60
+Disabled     = No                  ; Yes = pbxnews does nothing
+```
+
+One section per news server, numbered from 1:
+
+```
+[News Server 1]
+Name         = Newshosting         ; shown in pbxcfg and the log
+Server       = news.newshosting.com
+Port         = 0                   ; 0 = 119, or 563 with TLS
+TLS          = Yes
+User         = name                ; AUTHINFO (empty = no login)
+Password     = secret
+ReaderMode   = Yes                 ; send MODE READER
 VerifyCert   = No                  ; Yes + CAFile = check the server's certificate
 CAFile       =
-Disabled     = No
+Disabled     = No                  ; Yes = skip this server
 Area = 12 alt.bbs.synchronet       ; <area number> <newsgroup> [flags] [attachment dir]
 Area = 13 comp.os.cpm g
 Area = 13 alt.binaries.retro b     ; a 2nd link for an area only imports
 ```
+
+The old layout (Server, Port ... and Area lines straight in `[News]`) is
+still read as server 1; pbxcfg rewrites it in the new layout.  Article
+pointers belong to a server: server 1 keeps the old keys.
 
 Area flags (Synchronet's letters, plus g):
 
@@ -60,7 +74,7 @@ Area flags (Synchronet's letters, plus g):
 | s | no subject filter (PB-X has none yet) |
 | g | gate between net types (see above) |
 
-An area is posted to Usenet through ONE newsgroup: its first `Area` line.
+An area is posted to Usenet through ONE newsgroup: its first `Area` line (on any server).
 
 ## Echomail areas (exporting Usenet to FTN downlinks)
 
@@ -80,7 +94,9 @@ of Usenet.  (PB-X has no tosser of its own yet; it is on the roadmap.)
 
 ```
 pbxnews                 export + import every linked area
-pbxnews list [wildmat]  the server's groups -> DATA\NEWS\GROUPS.TXT
+pbxnews list [wildmat]  the server's groups -> DATA\NEWS\GROUPS<n>.TXT (-s n: server n, default 1)
+pbxnews test            log in to the server (-s n) and say TEST OK / TEST FAILED
+pbxnews -s n            run only server n
 pbxnews -d              show the NNTP conversation (password hidden)
 pbxnews -ri / -ui       reset / update import pointers (all / none)
 pbxnews -re / -ue       reset / update export pointers

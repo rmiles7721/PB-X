@@ -15,7 +15,9 @@
  *   [Access]  see pbx_access (allow/deny lists)
  *   [Addons]  Load = NAME (ADDONS\NAME.DLL; see docs/ADDONS.md)
  *   [Telegram] TGRELAY add-on settings
- *   [News]    pbxnews (Usenet gateway): Server, Port, TLS, ..., Area = n group flags
+ *   [News]    pbxnews (Usenet gateway): general settings
+ *   [News Server N] one news server each: Name, Server, Port, TLS, User,
+ *             Password, ..., Area = n group flags
  */
 #pragma once
 #include <string>
@@ -48,6 +50,11 @@ struct PbxSettings
    void set(const char *section, const char *key, const std::string& value);   /* kept on save */
    /* replace every "key = ..." line of a section with these values (one line each) */
    void setAll(const char *section, const char *key, const std::vector<std::string>& values);
+   /* the section names in file order; take a section (header and lines) out */
+   std::vector<std::string> sections() const;
+   void removeSection(const char *section);
+   /* take one key out of a section (every line of it) */
+   void remove(const char *section, const char *key);
 
 private:
    struct Line { std::string section, key, value, raw; };

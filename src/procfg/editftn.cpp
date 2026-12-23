@@ -1,7 +1,7 @@
 /*
  * editftn.cpp - PB-X: pbxcfg's "Internet & FidoNet" screens
  *
- *   News (Usenet)   PBX.INI [News]           (editpbx.cpp)
+ *   News (Usenet)   PBX.INI [News] + [News Server N]   pbxnews, docs/NEWS.md
  *   Email           PBX.INI [Email]          pbxmail, docs/EMAIL.md
  *   FidoNet         FTN.INI [FTN] [Domains] [Mailer] [FileRequest] [Link ...]
  *                   pbxtoss / pbxbink / pbxfreq, docs/FTN.md
@@ -20,7 +20,8 @@
 #include "procfg.hpp"
 #include "pbx_platform.h"
 
-void edit_news_settings();    /* editpbx.cpp */
+#include "pbx_settings.hpp"
+#include "pbx_newscfg.hpp"
 
 /* ------------------------------------------------- a line-keeping INI */
 
@@ -590,6 +591,169 @@ editFtn()
    }
 }
 
+/* ------------------------------------------------------------ News */
+/* PBX.INI [News] (general) and [News Server N] (one per server); see
+   src/pb2/pbx_newscfg.hpp and docs/NEWS.md                               */
+
+std::vector<std::string> g_newsSecs;          /* "News Server 1" ...       */
+std::vector<std::string> g_newsLines;
+
+void
+newsLine(int i, int x, int y)
+{
+   std::string s = g_newsLines[i];
+   if(s.size() > 58) s.resize(58);
+   tsw_maputs(x + 1, y, 0x5F, s.c_str());
+}
+
+/* the server sections, renumbered 1..n in file order after a removal */
+void
+newsRenumber(Ini& ini)
+{
+   std::vector<std::string> secs = ini.sections("News Server ");
+   for(size_t i = 0; i < secs.size(); i++)
+   {
+      std::string want = "News Server " + std::to_string(i + 1);
+      if(same(secs[i], want)) continue;
+      for(auto& l : ini.lines)
+         if(same(l.sec, secs[i]))
+         {
+            l.sec = want;
+            if(l.key.empty() && !trimS(l.raw).empty() && trimS(l.raw)[0] == '[') l.raw = "[" + want + "]";
+         }
+   }
+}
+
+void
+editNewsServer(Ini& ini, const std::string& sec)
+{
+   static const Item main[] = {
+      { "Name (shown in lists)"      , "Name"      , K_STR, 40, "", NULL },
+      { "News server"                , "Server"    , K_STR, 60, "", NULL },
+      { "Port (0 = 119, TLS 563)"    , "Port"      , K_STR, 5 , "0", NULL },
+      { "TLS (secure)"               , "TLS"       , K_YES, 0 , "No", NULL },
+      { "User name"                  , "User"      , K_STR, 60, "", NULL },
+      { "Password"                   , "Password"  , K_STR, 60, "", NULL },
+      { "Reader mode"                , "ReaderMode", K_YES, 0 , "Yes", NULL },
+      { "Verify certificate"         , "VerifyCert", K_YES, 0 , "No", NULL },
+      { "CA file"                    , "CAFile"    , K_STR, 70, "", NULL },
+      { "Server turned off"          , "Disabled"  , K_YES, 0 , "No", NULL },
+   };
+   for(;;)
+   {
+      menu_item items[] = {
+         { 'S', 6, 6, "     Server settings" },
+         { 'L', 6, 6, "     Area links (newsgroups)" },
+         { 0, 0, 0, NULL }
+      };
+      std::string title = sec + " - " + ini.get(sec, "Name", ini.get(sec, "Server"));
+      if(title.size() > 38) title.resize(38);
+      int c = pickMenu(items, title.c_str(), 36, 12, 76, 15);
+      if(c < 1) break;
+      bool ch = false;
+      if(c == 1) ch = editItems(ini, sec, (sec + " - settings").c_str(), main, sizeof main / sizeof *main,
+                                "Port 0: 119, or 563 with TLS.  Login only if the server needs one");
+      if(c == 2) ch = editList(ini, sec, "Area", (sec + " - area links").c_str(), 12,
+                               "<area #> <newsgroup> [flags x n t a r o b i s g] [attachment folder]");
+      saved(ini, ch);
+   }
+}
+
+void
+editNewsServers(Ini& ini)
+{
+   KEY hot[] = { KEY_INS, KEY_DEL, 0 };
+   for(;;)
+   {
+      g_newsSecs = ini.sections("News Server ");
+      g_newsLines.clear();
+      for(auto& sc : g_newsSecs)
+      {
+         std::string n = sc.substr(12), name = ini.get(sc, "Name"), srv = ini.get(sc, "Server");
+         std::string l = n;
+         while(l.size() < 4) l += ' ';
+         l += name.empty() ? srv : name;
+         while(l.size() < 30) l += ' ';
+         l += srv + "  (" + std::to_string(ini.getAll(sc, "Area").size()) + " groups)";
+         if(!ini.get(sc, "Disabled").empty() && strchr("YyTt1", ini.get(sc, "Disabled")[0])) l += " off";
+         g_newsLines.push_back(l);
+      }
+      SelectWindow sw(int(g_newsSecs.size()), 0x70, newsLine, 0, NULL, hot);
+      sw.open(10, 5, 72, 20, 0x5F, SHADOW | BRACKETS, CHISEL_BORDER, 0x5D, NULL, 0x51);
+      sw.title("News servers (PBX.INI [News Server N])", 0x5E);
+      tsw_showfooter("\x1<Ins>\x1 - Add server     \x1<Del>\x1 - Remove server     \x1<Enter>\x1 - Edit", BAR_NORM, BAR_HIGH);
+      int c = sw.process();
+      if(c == SL_ESC) break;
+      if(c == SL_HOTKEY && sw.hotkey == KEY_INS)
+      {
+         std::string sec = "News Server " + std::to_string(g_newsSecs.size() + 1);
+         ini.addSection(sec);
+         for(const char *k : { "Name", "Server", "Port", "TLS", "User", "Password", "ReaderMode", "VerifyCert", "CAFile", "Disabled" })
+            ini.set(sec, k, !strcmp(k, "Port") ? "0" : !strcmp(k, "TLS") || !strcmp(k, "VerifyCert") || !strcmp(k, "Disabled") ? "No"
+                             : !strcmp(k, "ReaderMode") ? "Yes" : "");
+         saved(ini, true);
+         editNewsServer(ini, sec);
+         continue;
+      }
+      if(c == SL_HOTKEY && sw.hotkey == KEY_DEL)
+      {
+         if(sw.current >= 0 && sw.current < (int)g_newsSecs.size() &&
+            ask_confirm((char *)("Remove " + g_newsSecs[sw.current] + " and its area links?").c_str()))
+         {
+            ini.removeSection(g_newsSecs[sw.current]);
+            newsRenumber(ini);
+            saved(ini, true);
+         }
+         continue;
+      }
+      if(c >= 0 && c < (int)g_newsSecs.size()) editNewsServer(ini, g_newsSecs[c]);
+   }
+}
+
+void
+editNews()
+{
+   /* the old layout (one server straight in [News]) becomes [News Server 1] */
+   {
+      PbxSettings st;
+      st.load(syspath);
+      if(!st.get("News", "Server").empty() || !st.getAll("News", "Area").empty())
+      {
+         NewsCfgAll a;
+         a.load(st);
+         a.save(st);
+         st.save();
+      }
+   }
+   static const Item general[] = {
+      { "Hostname (Message-IDs)"     , "Hostname"     , K_STR, 60, "", NULL },
+      { "Organization"               , "Organization" , K_STR, 60, "", NULL },
+      { "Tagline"                    , "Tagline"      , K_STR, 79, "", NULL },
+      { "Flags (every link)"         , "Flags"        , K_STR, 20, "", NULL },
+      { "First import (#)"           , "FirstImport"  , K_STR, 6 , "100", NULL },
+      { "Max groups/post (0=any)"    , "MaxNewsgroups", K_STR, 4 , "5", NULL },
+      { "Timeout (seconds)"          , "Timeout"      , K_STR, 5 , "60", NULL },
+      { "Gateway turned off"         , "Disabled"     , K_YES, 0 , "No", NULL },
+   };
+   for(;;)
+   {
+      menu_item items[] = {
+         { 'G', 6, 6, "     General settings" },
+         { 'S', 6, 6, "     News servers" },
+         { 0, 0, 0, NULL }
+      };
+      int c = pickMenu(items, "News (PBX.INI, PBXNEWS)", 36, 12, 76, 15);
+      if(c < 1) break;
+      Ini ini;
+      ini.load("PBX.INI");
+      bool ch = false;
+      if(c == 1) ch = editItems(ini, "News", "News - general", general, sizeof general / sizeof *general,
+                                "Used for every news server.  Hostname: your domain, e.g. shadowscope.com");
+      if(c == 2) editNewsServers(ini);
+      saved(ini, ch);
+   }
+}
+
 }  // namespace
 
 /* Shift-F8: News, Email, FidoNet */
@@ -606,7 +770,7 @@ edit_internet_settings()
       };
       int c = pickMenu(items, "Internet & FidoNet", 40, 14, 76, 18);
       if(c < 1) break;
-      if(c == 1) edit_news_settings();
+      if(c == 1) editNews();
       if(c == 2) editEmail();
       if(c == 3) editFtn();
    }

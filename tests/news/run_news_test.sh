@@ -74,7 +74,53 @@ awk 'length > 79 && !/^(Subject|From|References|X-|Message-ID|Path|Organization|
 grep -q "done: 0 exported, 0 imported" "$D/run3.txt" || { cat "$D/run3.txt"; fail "run 3 should do nothing"; }
 grep -q "AUTHINFO PASS \*\*\*\*" "$D/mock/session.txt" || fail "auth"
 grep -q secret "$D/run1.txt" "$D/run2.txt" && fail "password in output"
-# list
+# list (server 1 -> GROUPS1.TXT)
 "$NEWS" list > "$D/list.txt" 2>&1
-grep -q "alt.test.echo" DATA/NEWS/GROUPS.TXT 2>/dev/null || grep -q "alt.test.echo" NEWS/GROUPS.TXT || fail "list"
+grep -q "alt.test.echo" DATA/NEWS/GROUPS1.TXT 2>/dev/null || grep -q "alt.test.echo" NEWS/GROUPS1.TXT || fail "list"
+# test (log in and say whether the server settings work)
+"$NEWS" test > "$D/test.txt" 2>&1 || { cat "$D/test.txt"; fail "test ok"; }
+grep -q "TEST OK: server 1" "$D/test.txt" || fail "test ok text"
+# two servers: the new layout, [News Server 1] and [News Server 2]
+mkdir -p "$D/mock2"
+python3 - "$D/mock2" <<'PY'
+import json, sys
+a = 'From: "Two Poster" <two@example.net>\nNewsgroups: alt.test.two\nSubject: From server two\nMessage-ID: <s2a@example.net>\nDate: Tue, 22 Dec 2026 10:00:00 -0500\n\nHello from the second server\n'
+json.dump({'alt.test.two': [a]}, open(sys.argv[1] + '/groups.json', 'w'))
+PY
+PORT2=$((PORT + 1))
+python3 "$HERE/mock_nntp.py" $PORT2 "$D/mock2" &
+MOCK2=$!
+trap 'kill $MOCK $MOCK2 2>/dev/null' EXIT
+sleep 1
+cat > "$D/pb/PBX.INI" <<INI
+[News]
+Hostname = test.bbs
+[News Server 1]
+Name = First
+Server = 127.0.0.1
+Port = $PORT
+User = test
+Password = secret
+Area = 1 alt.test.local
+Area = 2 alt.test.echo g
+Area = 1 alt.binaries.test b
+[News Server 2]
+Name = Second
+Server = 127.0.0.1
+Port = $PORT2
+User = test
+Password = secret
+Area = 1 alt.test.two
+INI
+"$NEWS" > "$D/run4.txt" 2>&1 || { cat "$D/run4.txt"; fail "run 4 (two servers)"; }
+cat "$D/run4.txt"
+grep -q "server Second" "$D/run4.txt" || fail "second server used"
+grep -q "done: 0 exported, 1 imported" "$D/run4.txt" || fail "one article from server 2 only"
+"$SN" dump "$D/pb" 1 > "$D/area1b.txt"
+grep -q "subj=\[From server two\]" "$D/area1b.txt" || fail "server 2 article in area 1"
+"$NEWS" -s 2 test > "$D/test2.txt" 2>&1 || { cat "$D/test2.txt"; fail "test server 2"; }
+grep -q "TEST OK: server 2 (Second)" "$D/test2.txt" || fail "test server 2 text"
+sed -i "s/^Port = $PORT2/Port = 1/" "$D/pb/PBX.INI"
+"$NEWS" -s 2 test > "$D/test3.txt" 2>&1 && fail "test of a dead server said OK"
+grep -q "TEST FAILED: server 2" "$D/test3.txt" || { cat "$D/test3.txt"; fail "test failed text"; }
 echo "pbxnews test passed"

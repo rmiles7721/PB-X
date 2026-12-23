@@ -108,6 +108,36 @@ PbxSettings::setAll(const char *section, const char *key, const std::vector<std:
    }
 }
 
+std::vector<std::string>
+PbxSettings::sections() const
+{
+   std::vector<std::string> out;
+   for(const Line& l : lines)
+   {
+      if(l.section.empty()) continue;
+      bool have = false;
+      for(const std::string& s : out) if(same(l.section, s.c_str())) { have = true; break; }
+      if(!have) out.push_back(l.section);
+   }
+   return out;
+}
+
+void
+PbxSettings::removeSection(const char *section)
+{
+   for(size_t i = 0; i < lines.size(); )
+      if(same(lines[i].section, section)) lines.erase(lines.begin() + i); else i++;
+}
+
+void
+PbxSettings::remove(const char *section, const char *key)
+{
+   for(size_t i = 0; i < lines.size(); )
+      if(!lines[i].key.empty() && same(lines[i].section, section) && same(lines[i].key, key))
+         lines.erase(lines.begin() + i);
+      else i++;
+}
+
 bool
 PbxSettings::load(const char *sysPath)
 {
