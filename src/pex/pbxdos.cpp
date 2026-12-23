@@ -767,6 +767,8 @@ static void stdoutWrite(const uint8_t *p, size_t n)
 }
 
 /* keys: wait for one (returns -1 when the caller is gone) */
+static int runCommand(std::string line, std::vector<std::string>& args, int depth, bool& echo, size_t& pc,
+                      const std::vector<std::string>& lines, bool& stop);
 static int idleCount = 0;
 static void idle()
 {
@@ -1184,6 +1186,7 @@ static bool int21()
          if(h >= handles.size() || (!handles[h].f && !handles[h].dev)) { dosErr(6); return true; }
          if(handles[h].dev == 2) { AX() = 0; return true; }
          std::vector<uint8_t> b(n);
+         fseek(handles[h].f, 0, SEEK_CUR);     /* C streams: a read right after a write needs a seek (Windows) */
          size_t got = fread(b.data(), 1, n, handles[h].f);
          for(size_t i = 0; i < got; i++) cpu.wb(ds, uint16_t(dx + i), b[i]);
          AX() = uint16_t(got);
@@ -1198,6 +1201,9 @@ static bool int21()
          if(h == 3 || h == 4) { AX() = n; return true; }
          if(h >= handles.size() || (!handles[h].f && !handles[h].dev)) { dosErr(6); return true; }
          if(handles[h].dev == 2) { AX() = n; return true; }
+         fseek(handles[h].f, 0, SEEK_CUR);       /* C streams: a write right after a read needs a seek - the
+                                                    Windows C library fails the write without it (DrugLord's
+                                                    Turbo Pascal Append: read, truncate, write -> runtime error 101) */
          if(n == 0)                                                /* truncate here */
          {
             long pos = ftell(handles[h].f);
@@ -1345,6 +1351,25 @@ static bool int21()
                {
                   t.erase(0, 2); while(!t.empty() && (t[0] == ' ' || t[0] == '\t')) t.erase(0, 1);
                   std::string cmd = t.substr(0, t.find_first_of(" \t")), rest = t.substr(cmd.size());
+                  /* DOS's own commands (TYPE, ECHO, CLS, COPY, DEL ...) run here at
+                     once, as COMMAND.COM would (Mission #2: COMMAND.COM /C TYPE M2LOGO.ANS) */
+                  {
+                     static const char *internal[] = { "TYPE", "ECHO", "CLS", "COPY", "DEL", "ERASE", "MD", "MKDIR",
+                                                       "CD", "CHDIR", "SET", "REM", "PATH", NULL };
+                     std::string uc = upper(cmd);
+                     for(int k = 0; internal[k]; k++)
+                        if(uc == internal[k])
+                        {
+                           std::vector<std::string> noArgs(1, "COMMAND.COM"), noLines;
+                           bool echo = false, stop = false;
+                           size_t pc = 0;
+                           logf("COMMAND.COM /C %s (DOS command)", t.c_str());
+                           runCommand(t, noArgs, 1, echo, pc, noLines, stop);
+                           errorLevel = 0;
+                           AX() = 0;
+                           return true;
+                        }
+                  }
                   std::string f = findProgram(cmd);
                   std::string uf = upper(f);
                   logf("COMMAND.COM /C %s -> %s", t.c_str(), f.empty() ? "not found" : f.c_str());
@@ -1723,6 +1748,21 @@ static int runCommand(std::string line, std::vector<std::string>& args, int dept
       say((line.size() > 5 ? line.substr(5) : rest) + "\r\n"); return 0;
    }
    if(uc == "CLS") { say("\x1b[2J\x1b[H"); return 0; }
+   if(uc == "TYPE")                                       /* the file to the screen, up to ^Z */
+   {
+      std::string fn = rest.substr(0, rest.find_first_of(" \t"));
+      FILE *tf = fopen(hostPath(fn).c_str(), "rb");
+      if(!tf) { say("File not found - " + fn + "\r\n"); return 1; }
+      std::string d;
+      char tb[4096];
+      size_t tn;
+      while((tn = fread(tb, 1, sizeof tb, tf)) > 0) d.append(tb, tn);
+      fclose(tf);
+      size_t z = d.find('\x1a');
+      if(z != std::string::npos) d.resize(z);
+      say(d);
+      return 0;
+   }
    if(uc == "PAUSE") return 0;
    if(uc == "EXIT") { stop = true; return 0; }
    if(uc == "SET")
