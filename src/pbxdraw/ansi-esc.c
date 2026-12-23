@@ -1,0 +1,176 @@
+/*
+ * Copyright (C) 2002-2004  Pekka Enberg <penberg@iki.fi>
+ * Copyright (C) 2026 PB-X contributors
+ *
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation; either version 2
+ * of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ */
+/*
+ * ansi-esc.c - reading and writing .ANS files
+ *
+ * PB-X: New Draw's reader stopped (error/assert) on common things in BBS
+ * art - ESC[K, ESC[5m blink, ESC[H with no numbers, control characters,
+ * lines past 80 columns, SAUCE.  It now skips what it doesn't know, keeps
+ * blink (= bright background), and stops at ^Z (where SAUCE starts).
+ * The writer ends lines with CR LF and starts each with a colour reset.
+ */
+#include <ctype.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "edit-buffer.h"
+
+struct ans_ctx {
+	unsigned long line, col;
+	unsigned long saved_line, saved_col;
+	int bold, blink, fg, bg;
+};
+
+static void put(struct edit_buffer *buf, struct ans_ctx *c, int ch)
+{
+	if (c->col >= buf->width) {
+		c->col = 0;
+		c->line++;
+	}
+	if (c->line >= buf->height)
+		return;
+	int fg = c->fg + (c->bold ? 8 : 0);
+	int bg = c->bg + (c->blink ? 8 : 0);
+	edit_buffer_put(buf, c->col, c->line, CHAR_ATTR_TO_INT(COLOR_ATTR(fg, bg), ch));
+	c->col++;
+}
+
+static int nums(const char *p, int *v, int max)
+{
+	int n = 0;
+	for (;;) {
+		if (n < max)
+			v[n] = isdigit((unsigned char)*p) ? atoi(p) : -1;   /* -1 = left out */
+		n++;
+		while (isdigit((unsigned char)*p))
+			p++;
+		if (*p != ';')
+			break;
+		p++;
+	}
+	return n > max ? max : n;
+}
+
+static void sgr(struct ans_ctx *c, const char *p)
+{
+	static const int dos[8] = { 0, 4, 2, 6, 1, 5, 3, 7 };   /* ANSI -> DOS order */
+	int v[16];
+	int n = nums(p, v, 16);
+	for (int i = 0; i < n; i++) {
+		int a = v[i] < 0 ? 0 : v[i];
+		if (a == 0) { c->bold = c->blink = 0; c->fg = 7; c->bg = 0; }
+		else if (a == 1) c->bold = 1;
+		else if (a == 5 || a == 6) c->blink = 1;
+		else if (a == 22) c->bold = 0;
+		else if (a == 25) c->blink = 0;
+		else if (a >= 30 && a <= 37) c->fg = dos[a - 30];
+		else if (a == 39) c->fg = 7;
+		else if (a >= 40 && a <= 47) c->bg = dos[a - 40];
+		else if (a == 49) c->bg = 0;
+		else if (a >= 90 && a <= 97) { c->fg = dos[a - 90]; c->bold = 1; }
+		else if (a >= 100 && a <= 107) { c->bg = dos[a - 100]; c->blink = 1; }
+		/* anything else (underline, reverse, 256 colours): skipped */
+	}
+}
+
+void ans_read(FILE *in, struct edit_buffer *buf)
+{
+	struct ans_ctx c = { 0, 0, 0, 0, 0, 0, 7, 0 };
+	int ch;
+
+	while ((ch = fgetc(in)) != EOF && ch != 26) {
+		if (ch == 27) {
+			if ((ch = fgetc(in)) != '[') {
+				if (ch == EOF || ch == 26)
+					break;
+				continue;               /* not CSI: drop it */
+			}
+			char p[64];
+			int n = 0;
+			while ((ch = fgetc(in)) != EOF && (isdigit(ch) || ch == ';' || ch == '?' || ch == '='))
+				if (n < 63)
+					p[n++] = (char)ch;
+			p[n] = 0;
+			if (ch == EOF || ch == 26)
+				break;
+			const char *q = (p[0] == '?' || p[0] == '=') ? p + 1 : p;
+			int v[2];
+			int k = nums(q, v, 2);
+			int a = (k > 0 && v[0] > 0) ? v[0] : 1;
+			switch (ch) {
+			case 'H': case 'f':
+				c.line = (k > 0 && v[0] > 0 ? v[0] : 1) - 1;
+				c.col  = (k > 1 && v[1] > 0 ? v[1] : 1) - 1;
+				break;
+			case 'A': c.line = c.line > (unsigned long)a ? c.line - a : 0; break;
+			case 'B': c.line += a; break;
+			case 'C': c.col += a; if (c.col > buf->width) c.col = buf->width; break;
+			case 'D': c.col = c.col > (unsigned long)a ? c.col - a : 0; break;
+			case 's': c.saved_line = c.line; c.saved_col = c.col; break;
+			case 'u': c.line = c.saved_line; c.col = c.saved_col; break;
+			case 'J':
+				if (k > 0 && v[0] == 2) {
+					edit_buffer_clear(buf);
+					c.line = c.col = 0;
+				}
+				break;
+			case 'm': sgr(&c, q); break;
+			default: break;                 /* K, h, l, n, t ...: nothing to draw */
+			}
+			continue;
+		}
+		if (ch == 10) { c.line++; c.col = 0; continue; }
+		if (ch == 13) { c.col = 0; continue; }
+		if (ch == 9)  { do put(buf, &c, ' '); while (c.col % 8); continue; }
+		if (ch == 12) { edit_buffer_clear(buf); c.line = c.col = 0; continue; }
+		put(buf, &c, ch);
+	}
+}
+
+static void write_attr(FILE *out, int attr)
+{
+	static const int ansi[8] = { 0, 4, 2, 6, 1, 5, 3, 7 };   /* DOS -> ANSI order */
+	fprintf(out, "\x1B[0;%s%s3%d;4%dm",
+		(attr & 0x08) ? "1;" : "", (attr & 0x80) ? "5;" : "",
+		ansi[attr & 7], ansi[(attr >> 4) & 7]);
+}
+
+void ans_write(FILE *out, struct edit_buffer *buf)
+{
+	unsigned long x, y;
+	for (y = 0; y < buf->max_height; y++) {
+		/* leave off blank cells (grey on black spaces) at the end of a line */
+		unsigned long w = buf->width;
+		while (w > 0 && edit_buffer_get(buf, w - 1, y) == 0x0720)
+			w--;
+		int prev = -1;
+		for (x = 0; x < w; x++) {
+			int cell = edit_buffer_get(buf, x, y);
+			int attr = (cell >> 8) & 0xFF;
+			if (attr != prev)
+				write_attr(out, attr);
+			prev = attr;
+			int ch = cell & 0xFF;
+			/* characters that move the cursor would spoil the picture */
+			if (ch == 0 || ch == 7 || ch == 8 || ch == 9 || ch == 10 ||
+			    ch == 12 || ch == 13 || ch == 26 || ch == 27)
+				ch = ' ';
+			fputc(ch, out);
+		}
+		fputs("\x1B[0m\r\n", out);
+	}
+}

@@ -11,6 +11,8 @@
 #include "proboard.hpp"
 #include "pbx_codes.hpp"
 #include "pbx_lang.hpp"
+#include "pbx_settings.hpp"
+#include "extprog.hpp"
 
 
 /* PB-X: the answer to the last Yes/No question (function 79, like Mystic's
@@ -28,6 +30,51 @@ static void ask_yesno(char *data)
    else if(t[0] == '/' && (t[1] == 'Y' || t[1] == 'y') && (t[2] == ' ' || !t[2])) { t += 2; if(*t) t++; }
    io << t;
    pbx_menu_ok = io.ask(def) ? true : false;
+}
+
+
+/* PB-X: function 80 - the ANSI editor (pbxdraw), for the sysop only.
+   Data: a file name to open (optional).  PBX.INI [Draw] ArtDir (blank =
+   the text files folder) and FontDir (TheDraw .TDF fonts). */
+static void ansi_editor(char *data)
+{
+   if(stricmp(user.name, cfg.sysopname) && stricmp(user.alias, cfg.sysopname))
+   {
+      LOG(1, "ANSI editor: not the sysop");
+      io << "\n\7Sysop only.\n";
+      return;
+   }
+   if(!ansi_mode)
+   {
+      io << "\n\7The ANSI editor needs ANSI.\n";
+      return;
+   }
+   PbxSettings st;
+   st.load(syspath);
+   std::string art = st.get("Draw", "ArtDir"), fonts = st.get("Draw", "FontDir");
+   if(art.empty()) art = (char *)cfg.txtpath;
+   char host[1024], prog[1024];
+   pbx_host_path(syspath, host, sizeof host);
+#ifdef _WIN32
+   snprintf(prog, sizeof prog, "%spbxdraw.exe", host);
+#else
+   snprintf(prog, sizeof prog, "%spbxdraw", host);
+#endif
+   std::string cmd = std::string("\"") + prog + "\" -8 -r " + std::to_string(user.screenLength > 5 ? user.screenLength : 24);
+   if(!art.empty())   { pbx_host_path(art.c_str(), host, sizeof host);   cmd += std::string(" -d \"") + host + "\""; }
+   if(!fonts.empty()) { pbx_host_path(fonts.c_str(), host, sizeof host); cmd += std::string(" -t \"") + host + "\""; }
+   std::string file = data ? data : "";
+   while(!file.empty() && file[0] == ' ') file.erase(0, 1);
+   while(!file.empty() && file.back() == ' ') file.pop_back();
+   if(!file.empty()) cmd += " \"" + file + "\"";
+#ifdef _WIN32
+   cmd = "\"" + cmd + "\"";                 /* cmd.exe /C takes the outer quotes off */
+#endif
+   LOG(1, "ANSI editor %s", file.c_str());
+   io.flush();
+   if(pbx_run_program(cmd.c_str(), PBX_RUN_STDIO, NULL) < 0)
+      io << "\n\7The ANSI editor (pbxdraw) didn't start.\n";
+   io << "\x1b[0m\f";
 }
 
 struct MenuItem : public _MenuItem
@@ -392,7 +439,8 @@ void (*menufunctions[])(char *) =
      (void (*)(char *)) select_filegroup, // function 76 -> Select file area group
      (void (*)(char *)) telnet_out,       // function 77 -> PB-X: telnet to another system
      (void (*)(char *)) rlogin_out,       // function 78 -> PB-X: rlogin to another system
-     (void (*)(char *)) ask_yesno         // function 79 -> PB-X: Yes/No question (sets OK)
+     (void (*)(char *)) ask_yesno,        // function 79 -> PB-X: Yes/No question (sets OK)
+     (void (*)(char *)) ansi_editor       // function 80 -> PB-X: ANSI editor (sysop only)
     };
 
 // PB-X: the table size, for callers outside menus (PEX MenuFunction)

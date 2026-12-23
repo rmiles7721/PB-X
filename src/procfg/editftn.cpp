@@ -1322,6 +1322,52 @@ editNews()
 
 }  // namespace
 
+
+/* PB-X: the ANSI editor (pbxdraw) next to this program, started on the
+   local console with PBX.INI [Draw] ArtDir / FontDir */
+static std::string
+drawProgram()
+{
+   char me[1024] = "";
+#ifdef _WIN32
+   DWORD n = GetModuleFileNameA(NULL, me, sizeof me);
+   if(n == 0 || n >= sizeof me) me[0] = 0;
+#else
+   ssize_t n = readlink("/proc/self/exe", me, sizeof me - 1);
+   me[n > 0 ? n : 0] = 0;
+#endif
+   std::string d = me;
+   size_t cut = d.find_last_of("/\\");
+   d = cut == std::string::npos ? std::string() : d.substr(0, cut + 1);
+#ifdef _WIN32
+   return d + "pbxdraw.exe";
+#else
+   return d + "pbxdraw";
+#endif
+}
+
+static void
+runAnsiEditor()
+{
+   Ini ini;
+   ini.load("PBX.INI");
+   std::string art = ini.get("Draw", "ArtDir"), fonts = ini.get("Draw", "FontDir");
+   char host[1024];
+   if(art.empty()) art = cfg.txtpath;
+   if(!art.empty()) { pbx_host_path(art.c_str(), host, sizeof host); art = host; }
+   if(!fonts.empty()) { pbx_host_path(fonts.c_str(), host, sizeof host); fonts = host; }
+   std::string cmd = "\"" + drawProgram() + "\"";
+   if(!art.empty())   cmd += " -d \"" + art + "\"";
+   if(!fonts.empty()) cmd += " -t \"" + fonts + "\"";
+#ifdef _WIN32
+   cmd = "\"" + cmd + "\"";          /* cmd.exe /C takes the outer quotes off */
+#endif
+   tsw_console_close();
+   int rc = system(cmd.c_str());
+   tsw_console_open();
+   if(rc == -1) tsw_beep();
+}
+
 /* Shift-F7: PB-X Settings - the general screen, and display codes / scripts */
 void
 edit_pbx_menu()
@@ -1345,6 +1391,10 @@ edit_pbx_menu()
       { "stopall on a menu change"   , "StopAllMenu"   , K_YES, 0 , "Yes", NULL },
       { "stopall at logoff"          , "StopAllLogoff" , K_YES, 0 , "Yes", NULL },
    };
+   static const Item draw[] = {
+      { "Pictures folder"            , "ArtDir"      , K_STR, 70, "", NULL },
+      { "TheDraw fonts (.TDF) folder" , "FontDir"     , K_STR, 70, "", NULL },
+   };
    for(;;)
    {
       menu_item items[] = {
@@ -1353,9 +1403,11 @@ edit_pbx_menu()
          { 'P', 6, 6, "     PETSCII (Commodore) ports" },
          { 'T', 6, 6, "     TAP+ (TERMinator) settings" },
          { 'C', 6, 6, "     TAP+ files cached at login" },
+         { 'A', 6, 6, "     ANSI editor settings" },
+         { 'E', 6, 6, "     Run the ANSI editor" },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, "PB-X Settings", 40, 12, 76, 18);
+      int c = pickMenu(items, "PB-X Settings", 40, 12, 76, 20);
       if(c < 1) break;
       if(c == 1) edit_pbx_settings();
       if(c == 2)
@@ -1383,6 +1435,14 @@ edit_pbx_menu()
                        "<file or URL>[;<alias>]  e.g.  lobby.mod   or   http://bbs.com/gfx/logo.png;logo");
          saved(ini, ch);
       }
+      if(c == 6)
+      {
+         Ini ini;
+         ini.load("PBX.INI");
+         saved(ini, editItems(ini, "Draw", "ANSI editor (PBX.INI [Draw])", draw, sizeof draw / sizeof *draw,
+                              "Pictures folder blank = the text files folder.  Online: menu function 80"));
+      }
+      if(c == 7) runAnsiEditor();
    }
 }
 

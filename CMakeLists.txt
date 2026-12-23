@@ -35,6 +35,7 @@ add_subdirectory(src/ext/libx86emu)
 add_subdirectory(src/pex)
 add_subdirectory(src/node)
 add_subdirectory(src/procfg)
+add_subdirectory(src/pbxdraw)
 add_subdirectory(src/ext/sexyz)
 
 option(PBX_BUILD_TESTS "Build the PB-X test programs" ON)
