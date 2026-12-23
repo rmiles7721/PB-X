@@ -27,6 +27,8 @@
 #include "session.hpp"
 #include "extprog.hpp"
 #include <ctime>
+#include <cerrno>
+void LOG(int level, char * ...);          // ProBoard log (misc.cpp)
 bool pbx_debug_on();                       // PB-X debug log (pbx_debug.cpp)
 void pbx_debug(const char *fmt, ...);
 
@@ -165,6 +167,46 @@ bridgeEnd()
    bclose(g_bridgeDoor);  g_bridgeDoor = BSOCK_BAD;
 }
 
+/* PB-X: a DOOR32 door has the caller's socket, so PB-X can't see the
+   caller leave by reading it.  It looks without taking anything
+   (MSG_PEEK): no bytes and the connection closed = the caller hung up.
+   Some doors (Sherlock 3) never notice, so after DOOR_GRACE seconds
+   PB-X ends the door and everything it started. */
+#define DOOR_GRACE 30
+
+static bool
+callerGone()
+{
+   if(!pbx_session_console) return false;
+   bsock s = (bsock)pbx_session_console->socketHandle();
+   if(s == BSOCK_BAD) return false;
+   fd_set rs; FD_ZERO(&rs); FD_SET(s, &rs);
+   fd_set es; FD_ZERO(&es); FD_SET(s, &es);
+   struct timeval tv = { 0, 0 };
+   int n = select(int(s + 1), &rs, NULL, &es, &tv);
+   if(n < 0) return true;
+   if(n == 0) return false;
+   if(FD_ISSET(s, &es)) return true;
+   char c;
+#ifdef _WIN32
+   int k = recv(s, &c, 1, MSG_PEEK);
+   if(k == 0) return true;
+   if(k < 0) return WSAGetLastError() != WSAEWOULDBLOCK;
+#else
+   ssize_t k = recv(s, &c, 1, MSG_PEEK | MSG_DONTWAIT);
+   if(k == 0) return true;
+   if(k < 0) return errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR;
+#endif
+   return false;                       /* keys waiting for the door */
+}
+
+static void
+logHangup(const char *what)
+{
+   if(pbx_debug_on()) pbx_debug("%s", what);
+   LOG(1, (char *)"%s", what);
+}
+
 #ifdef _WIN32
 /* ================================================================== */
 
@@ -198,8 +240,17 @@ run_program_impl(const char *cmd, int mode, const char *dir)
    }
    bool bridged = mode == PBX_RUN_SOCKET && g_bridgeOurs != BSOCK_BAD;
 
-   BOOL ok = CreateProcessA(NULL, &line[0], NULL, NULL, TRUE, 0, NULL,
+   /* PB-X: a DOOR32 door runs in a job, so that after a hang-up PB-X can
+      end the door and anything it started (cmd.exe /C starts the door) */
+   HANDLE job = mode == PBX_RUN_SOCKET ? CreateJobObjectA(NULL, NULL) : NULL;
+   BOOL ok = CreateProcessA(NULL, &line[0], NULL, NULL, TRUE, job ? CREATE_SUSPENDED : 0, NULL,
                             (dir && *dir) ? dir : NULL, &si, &pi);
+   if(ok && job)
+   {
+      if(!AssignProcessToJobObject(job, pi.hProcess)) { CloseHandle(job); job = NULL; }
+      ResumeThread(pi.hThread);
+   }
+   else if(job && !ok) { CloseHandle(job); job = NULL; }
    if(inR)  CloseHandle(inR);
    if(outW) CloseHandle(outW);
    if(!ok)
@@ -213,10 +264,30 @@ run_program_impl(const char *cmd, int mode, const char *dir)
    CloseHandle(pi.hThread);
 
    std::string pending;
+   time_t goneAt = 0;
    for(;;)
    {
       DWORD w = WaitForSingleObject(pi.hProcess, mode == PBX_RUN_STDIO ? 10 : bridged ? 0 : 200);
+      bool wasBridged = bridged;
       if(bridged && !bridgeRelay(50)) bridged = false;          /* IPv6 caller <-> the door's IPv4 socket */
+
+      /* PB-X: DOOR32 door - the caller hung up?  DOOR_GRACE s, then end it */
+      if(mode == PBX_RUN_SOCKET && w != WAIT_OBJECT_0)
+      {
+         if(!goneAt && ((wasBridged && !bridged) || (!wasBridged && callerGone())))
+         {
+            goneAt = time(NULL);
+            logHangup("Caller hung up in a DOOR32 door - it gets 30 s to end");
+         }
+         if(goneAt && time(NULL) - goneAt >= DOOR_GRACE)
+         {
+            logHangup("DOOR32 door still running 30 s after the hang-up - ended by PB-X");
+            if(job) TerminateJobObject(job, 254);
+            else    TerminateProcess(pi.hProcess, 254);
+            WaitForSingleObject(pi.hProcess, 5000);
+            break;
+         }
+      }
 
       if(mode == PBX_RUN_STDIO)
       {
@@ -249,6 +320,7 @@ run_program_impl(const char *cmd, int mode, const char *dir)
    DWORD code = 0;
    GetExitCodeProcess(pi.hProcess, &code);
    CloseHandle(pi.hProcess);
+   if(job) CloseHandle(job);
    if(inW)  CloseHandle(inW);
    if(outR) CloseHandle(outR);
    return int(code);
@@ -276,11 +348,13 @@ run_program_impl(const char *cmd, int mode, const char *dir)
          close(in[0]); close(in[1]); close(out[0]); close(out[1]);
       }
       if(dir && *dir && chdir(dir) != 0) _exit(127);
+      if(mode == PBX_RUN_SOCKET) setpgid(0, 0);     /* PB-X: its own group, ended together after a hang-up */
       signal(SIGPIPE, SIG_DFL);
       execl("/bin/sh", "sh", "-c", cmd, (char *)NULL);
       _exit(127);
    }
 
+   if(mode == PBX_RUN_SOCKET) setpgid(pid, pid);   /* (also here: no race with the child) */
    if(bridged) { close(g_bridgeDoor); g_bridgeDoor = BSOCK_BAD; }   /* the door has its copy */
    if(mode == PBX_RUN_STDIO)
    {
@@ -293,6 +367,8 @@ run_program_impl(const char *cmd, int mode, const char *dir)
    std::string pending;
    int status = 0;
    bool outOpen = mode == PBX_RUN_STDIO;
+   time_t goneAt = 0;
+   bool killed = false;
 
    for(;;)
    {
@@ -320,12 +396,31 @@ run_program_impl(const char *cmd, int mode, const char *dir)
             if(n > 0) pending.erase(0, size_t(n));
          }
       }
-      else if(bridged)
-      {
-         if(!bridgeRelay(50)) bridged = false;      /* IPv6 caller <-> the door's IPv4 socket */
-      }
       else
-         usleep(100000);
+      {
+         bool wasBridged = bridged;
+         if(bridged) { if(!bridgeRelay(50)) bridged = false; }   /* IPv6 caller <-> the door's IPv4 socket */
+         else usleep(100000);
+
+         /* PB-X: DOOR32 door - the caller hung up?  DOOR_GRACE s, then end it */
+         if(mode == PBX_RUN_SOCKET)
+         {
+            if(!goneAt && ((wasBridged && !bridged) || (!wasBridged && callerGone())))
+            {
+               goneAt = time(NULL);
+               logHangup("Caller hung up in a DOOR32 door - it gets 30 s to end");
+            }
+            if(goneAt && time(NULL) - goneAt >= DOOR_GRACE && !killed)
+            {
+               logHangup("DOOR32 door still running 30 s after the hang-up - ended by PB-X");
+               kill(-pid, SIGHUP);
+               usleep(200000);
+               kill(-pid, SIGKILL);
+               kill(pid, SIGKILL);
+               killed = true;
+            }
+         }
+      }
 
       pid_t r = waitpid(pid, &status, WNOHANG);
       if(r == pid) break;
