@@ -100,6 +100,20 @@ ReadLanguage( char *langname )
 
       char *s = pb_lang[i].s;
 
+      // PB-X: Mystic's whole-prompt forms: "@file" shows a display file,
+      //       "!script" runs an MPL script, "#script" a Python script
+      //       (ProBoard's own @pNAME@ / @aNAME@ have a closing @)
+      String mystic_form;
+      if((s[0] == '@' && s[1] && !strchr(s + 1, '@') && isalnum((unsigned char)s[1]))
+         || ((s[0] == '!' || s[0] == '#') && isalnum((unsigned char)s[1])))
+      {
+         if(s[0] == '@')
+            mystic_form << char(25) << char(strlen(s + 1)) << (s + 1);
+         else
+            mystic_form << '|' << (s[0] == '!' ? "MX" : "PY") << (s + 1) << '|';
+         s = (char *)"";
+      }
+
       bool high = FALSE;
 
       bool akrol_found = FALSE;
@@ -234,6 +248,8 @@ ReadLanguage( char *langname )
             str << (*s);
          }
       }
+
+      if(mystic_form.len()) str << mystic_form;
 
 #ifdef DEBUG
       if(str.find("\x11")>0)

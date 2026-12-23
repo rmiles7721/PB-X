@@ -231,6 +231,7 @@ void KeyItem( Window &w,
               char   *pDesc );
 
 void edit_pbx_settings();   // PB-X: PBX.INI (editpbx.cpp)
+void edit_pbx_menu();       // PB-X: Shift-F7 menu (editftn.cpp)
 void edit_internet_settings(); // PB-X: News / Email / FidoNet screens (editftn.cpp)
 
 /*---------------------------] END OF THE CODE [---------------------------*/

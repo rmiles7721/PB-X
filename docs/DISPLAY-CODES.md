@@ -32,28 +32,81 @@ These send nothing to a caller without ANSI.
 40-49 = 9600, 50-59 = 19200, 60-69 = 28800, 70-79 = 38400, 80-89 = 57600,
 90-99 = 115200.  Each file starts at full speed.
 
-## Information and actions
+## Information codes (Mystic |XX)
 
-| Code | | Code | |
-|------|-|------|-|
-| `|UN` user name | | `|UH` alias (name if none) |
-| `|FN` first name | | `|UL` city |
-| `|BN` BBS name | | `|SN` sysop name |
-| `|DA` date (user's format) | | `|TI` time |
-| `|TL` minutes left | | `|TO` minutes online |
-| `|CS` calls | | `|SL` security level |
-| `|LO` last call date | | `|FO` first call date |
-| `|ND` node number | | `|LC` last caller |
-| `|DL` / `|DK` downloads / KB | | `|FU` / `|FK` uploads / KB |
-| `|PS` messages posted | | `|MB` / `|FB` message / file area |
-| `|CL` clear screen | | `|CR` new line |
-| `|PA` "press Enter" pause | | `|PN` wait for Enter, no prompt |
-| `|DE` half-second delay | | `|BE` beep |
-| `|PI` a `|` character | | `|XX` nothing |
-| `|DFname|` show display file `name` (ANS/ASC/AVT/RIP as the caller's terminal takes, language fallback and size variants included) | | |
+| | | | |
+|-|-|-|-|
+| `|AG` age | `|AS` auto signature (Off) | `|AV` chat available | `|BD` TELNET / LOCAL |
+| `|BI` birth date | `|BL` BBS location | `|BN` BBS name | `|CM` full-screen chat (Off) |
+| `|CS` calls | `|CT` calls today (1) | `|DA` date | `|DK` / `|DL` KB / files downloaded |
+| `|DN` domain ([Email] Domain) | `|DT` files today (0) | `|FB` file area | `|FG` / `|FS` file group |
+| `|FK` / `|FU` KB / files uploaded | `|FO` first call | `|HK` hotkeys | `|IL` hidden |
+| `|KT` KB today | `|LO` last call | `|MB` message area | `|MD` menu |
+| `|ME` e-mails sent (0) | `|MF` drafts (0) | `|MG` / `|MS` message group | `|ML` / `|UM` lightbar index (Off) |
+| `|MN` area's echo tag | `|MP` posts | `|MT` messages in the area | `|MU` / `|MW` mail (0) |
+| `|NA` callers online | `|ND` node | `|NE` minutes to the next event | `|NT` nodes |
+| `|OS` Windows / Linux | `|PC` post/call ratio | `|PW` password change days (0) | `|QA` `|QE` `|QL` QWK settings |
+| `|QO` a random line of QUOTES.TXT | `|RD` / `|RK` ratio | `|SB` `|SC` (0) | `|SD` level name |
+| `|SI` how the caller connected | `|SK` KB per day | `|SL` level | `|SN` sysop |
+| `|SP` KB per message | `|ST` minutes per day | `|SX` max download | `|TB` time bank |
+| `|TC` system calls | `|TE` Ansi / Ascii | `|TI` 12-hour time | `|TM` / `|TS` 24-hour time (with seconds) |
+| `|TL` minutes left | `|TO` minutes online | `|U#` user number | `|U1`-`|U3` (empty) |
+| `|UA` address | `|UB` `|UJ` Normal | `|UC` city | `|UD` data phone |
+| `|UE` editor | `|UF` date format | `|UG` gender | `|UH` alias (name if none) |
+| `|UI` comment | `|UK` e-mail (empty) | `|UL` language | `|UN` name |
+| `|UO` country | `|UP` phone | `|UQ` Standard | `|US` screen lines |
+| `|UX` / `|UY` caller's address | `|UZ` post code (address line 3) | `|VR` PB-X version | `|XD` / `|XS` expiry days / level |
+| `|FLxy` flag y of set x On/Off | `|FDxy` the flag | `|FN` first name | `|PS` posts |
 
-`|AA`, `|AO` and `|PO` are accepted and ignored: use ProBoard's ^B / ^C
-(abort off/on) and ^E (more off).
+Values PB-X doesn't keep show what is in brackets.
+
+## Formatting the next value
+
+`|$C##` centre, `|$L##` pad on the left, `|$R##` pad on the right, `|$T##`
+cut to ## characters, `|$c##C` `|$l##C` `|$r##C` the same with the
+character C, `|PD` a space each side.  `|$D##C` / `|$X##C` repeat C.
+
+## Actions
+
+| | |
+|-|-|
+| `|CL` clear screen, `|CR` new line, `|BS` backspace | `|BE` beep, `|DE` half-second delay |
+| `|PA` "press Enter" pause, `|PN` / `|PE` wait for Enter | `|PB` empty the keyboard buffer |
+| `|PI` a `|`, `|CHx` the character x, `|HXnn` the byte nn (hex) | `|XX` nothing |
+| `|SA` / `|RA` save / restore the colour | `|SS` / `|RS` save / restore the cursor |
+| `|RP##` the More line counter | `|-Y` / `|-N` the next Yes/No defaults to Yes / No |
+| `|IS##` the next answer is at most ## long | `|IN##` `|IF` `|IB` accepted (no effect) |
+| `|CY` / `|CN` iCE colours on / off | `|SF##` terminal font ##, `|TF` `|LF` default font, `|CD` `|LC` default colours |
+| `|T1`-`|T0` theme colours (PBX.INI [Codes] ThemeColors) | `|AA` `|AO` `|PO` accepted (ProBoard's ^B/^C/^E do this) |
+| `|DFname|` show display file `name` | `|#B#style#y#header#text#` box, wait for a key; `|#I...` box, no wait; `|#X#style#header#x1#y1#x2#y2#` draw a box |
+
+Not done yet: `|#Y` `|#V` `|#H` (pop-up yes/no and lightbar menus) and
+Mystic's prompt info codes `|&1`-`|&E` (ProBoard prompts have their own).
+
+## Running programs
+
+| Code | Runs |
+|------|------|
+| `|PX<pex> [args]|` | a PEX (as menu function 60) |
+| `|DX<add-on> [args]|` | a PB-X add-on (DLL) |
+| `|JS<script> [args]|` | a JavaScript module (the JavaScript engine) |
+| `|PY<script> [args]|` | a Python script: PBX.INI [Codes] Python, default `python *SSCRIPTS\pbxmpy.py *U %s` |
+| `|MX<script> [args]|` | a Mystic MPL script: [Codes] MPL, default `*SBATS\PBXMPL.BAT *# *K %s *$` |
+
+In a command, `%s` is the script and its parameters; the `*` codes are
+those of door command lines.  Mystic's whole-prompt forms work in
+language prompts: a prompt `@NAME` shows the display file NAME, `!NAME`
+runs the MPL script and `#NAME` the Python script.  (ProBoard's own
+`@pNAME@` / `@aNAME@` have a closing `@`.)  pbxcfg: Shift-F7, "Display
+codes and scripts".
+
+## Renegade codes
+
+All of Renegade's `%XX` MCI codes (`%UN` `%RN` `%BN` `%TL` `%DA` `%PA`
+`%CL` `%DFfile%` ...; `%PW` shows nothing) and the colours `^0`-`^9`
+(Renegade's default scheme; display files only, as ProBoard's `^` in
+language prompts switches the highlight colour).  A `%` right after a ^F
+or ^K code is ProBoard's fill character, as before.
 
 ## Screen sizes
 
@@ -64,10 +117,10 @@ variants follow the language fallback chain too.
 
 ## In prompts and other text
 
-Colour codes, `|DFname|` and the information codes also work in language prompts,
-menu prompts and any other text PB-X shows (message text included, as in
-Mystic).  The action codes (`|CL`, `|PA`, `|PN`, `|DE`, `|BE`) and `|DI`
-only work in display files.
+Every code above also works in language prompts, menu prompts and any
+other text PB-X shows (message text included, as in Mystic); `|PA` pauses
+in a prompt too.  Only `|DI` (speed) and the `^0`-`^9` colours are for
+display files alone.
 
 So a prompt can be replaced by a screen: set the prompt's text in the
 language editor to `|DFP123|` and make `P123.ANS` (and `.ASC`).

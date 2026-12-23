@@ -1,0 +1,610 @@
+/*
+ * pbx_codes.cpp - PB-X: Mystic and Renegade display codes, and codes that
+ * run programs, in display files and in every prompt / text PB-X shows.
+ *
+ *   |XX         Mystic information and action codes (docs/DISPLAY-CODES.md)
+ *   |$..        Mystic formatting of the next code's value
+ *   |PX<pex args>|  |JS<name>|  |PY<name>|  |MX<mpl>|  |DX<dll args>|
+ *               run a PEX, JavaScript, Python, Mystic MPL or add-on (DLL)
+ *   %XX         Renegade MCI codes
+ *   ^0 - ^9     Renegade colours (display files only: in language prompts
+ *               ProBoard's ^ is the highlight switch)
+ *
+ * ProBoard's own codes come first and are not touched here: ^A ^B ^C ^D
+ * ^E ^F ^G ^K ^L ^W (control characters), @<..>@ macros, the @ # % fill
+ * characters after ^F / ^K, and the * codes of command lines.
+ */
+#define Use_MsgBase
+
+#include <string>
+#include <vector>
+#include <cstdlib>
+#include <cstring>
+#include <cctype>
+#include <ctime>
+#include <tswin.hpp>
+#include "proboard.hpp"
+#include "session.hpp"
+#include "pbx_settings.hpp"
+#include "pbx_version.h"
+#include "pbx_codes.hpp"
+
+/* ------------------------------------------------- input-field codes */
+int pbx_ask_default = -1;           /* |-Y / |-N: the next Yes/No question's default */
+int pbx_read_max    = 0;            /* |IS##: the next text input's longest answer   */
+
+/* --------------------------------------------- pending value format */
+static struct
+{
+   char type = 0;                   /* C L R T c l r, or 0 */
+   int  width = 0;
+   char fill = ' ';
+   bool pad = false;                /* |PD */
+} fmt;
+
+static std::string
+formatted(std::string v)
+{
+   if(fmt.pad) v = " " + v + " ";
+   int w = fmt.width, n = int(v.size());
+   switch(fmt.type)
+   {
+      case 'T': if(n > w) v.resize(size_t(w)); break;
+      case 'R': case 'r': if(n < w) v += std::string(size_t(w - n), fmt.fill); break;
+      case 'L': case 'l': if(n < w) v = std::string(size_t(w - n), fmt.fill) + v; break;
+      case 'C': case 'c':
+         if(n < w) { int l = (w - n) / 2; v = std::string(size_t(l), fmt.fill) + v + std::string(size_t(w - n - l), fmt.fill); }
+         break;
+   }
+   fmt.type = 0; fmt.width = 0; fmt.fill = ' '; fmt.pad = false;
+   return v;
+}
+
+static void
+put(const std::string& s)                  /* raw: codes in a value are not read again */
+{
+   for(char c : s) io << c;
+}
+
+static void
+value(const std::string& v)
+{
+   put(formatted(v));
+}
+
+static std::string num(long n)            { return std::to_string(n); }
+static std::string onoff(bool b)          { return b ? "On" : "Off"; }
+static std::string yesno(bool b)          { return b ? "Yes" : "No"; }
+
+static std::string
+datestr(const Date& d)
+{
+   Date x = d;
+   return (char *)x.format(date_formats[user.dateFormat]);
+}
+
+static int
+age()
+{
+   if(!user.birthDate.ok()) return 0;
+   Date t(TODAY);
+   int y = t.year() - user.birthDate.year();
+   if(t.month() < user.birthDate.month() || (t.month() == user.birthDate.month() && t.day() < user.birthDate.day())) y--;
+   return y < 0 ? 0 : y;
+}
+
+static std::string
+groupName(const char *file, int n)
+{
+   AreaGroup g;
+   File f(FileName(syspath, (char *)file));
+   if(n < 1 || !f.opened()) return "";
+   f.seek(long(n - 1) * long(sizeof(AreaGroup)));
+   if(f.read(&g, sizeof(AreaGroup)) != sizeof(AreaGroup)) return "";
+   return g.name;
+}
+
+static limits *
+myLimit()
+{
+   for(int i = num_limits - 1; i >= 0; i--) if(user.level >= limit[i].level) return &limit[i];
+   return num_limits ? &limit[0] : NULL;
+}
+
+static int
+activeUsers()
+{
+   File f(FileName(syspath, "ONLINE.PRO"));
+   if(!f.opened()) return 1;
+   user_online u;
+   int n = 0;
+   while(f.read(&u, sizeof u) == sizeof u) if(u.name[0]) n++;
+   return n ? n : 1;
+}
+
+static std::string
+peer()
+{
+   return pbx_session_console ? pbx_session_console->peerAddress() : std::string("");
+}
+
+static std::string
+quote()                                   /* |QO: a random line of QUOTES.TXT */
+{
+   char host[1024];
+   pbx_host_path(FileName(cfg.txtpath, "QUOTES.TXT"), host, sizeof host);
+   FILE *f = fopen(host, "rb");
+   if(!f) return "";
+   std::vector<std::string> l;
+   char b[512];
+   while(fgets(b, sizeof b, f))
+   {
+      std::string s = b;
+      while(!s.empty() && (s.back() == '\n' || s.back() == '\r')) s.pop_back();
+      if(!s.empty()) l.push_back(s);
+   }
+   fclose(f);
+   return l.empty() ? "" : l[size_t(rand()) % l.size()];
+}
+
+/* ------------------------------------------------- Mystic |XX values */
+/* true when XX is a value code; v = its text */
+static bool
+mysticValue(int a, int b, std::string& v)
+{
+   Date dd(TODAY);
+   Time tt(NOW);
+   limits *lm = myLimit();
+   switch(a * 256 + b)
+   {
+      case 'A'*256+'G': v = num(age()); break;
+      case 'A'*256+'S': v = "Off"; break;                                   /* no auto signatures */
+      case 'A'*256+'V': v = "Yes"; break;
+      case 'B'*256+'D': v = io.baud ? "TELNET" : "LOCAL"; break;
+      case 'B'*256+'I': v = datestr(user.birthDate); break;
+      case 'B'*256+'L': v = cfg.location; break;
+      case 'B'*256+'N': v = cfg.bbsname; break;
+      case 'C'*256+'M': v = "Off"; break;
+      case 'C'*256+'S': v = num(long(user.timesCalled)); break;
+      case 'C'*256+'T': v = "1"; break;                                       /* PB-X keeps no calls-today count: this call */
+      case 'D'*256+'A': v = datestr(dd); break;
+      case 'D'*256+'K': v = num(long(user.kbDownloaded)); break;
+      case 'D'*256+'L': v = num(long(user.numDownloads)); break;
+      case 'D'*256+'N': { PbxSettings st; st.load(syspath); v = st.get("Email", "Domain"); } break;
+      case 'D'*256+'T': v = "0"; break;                                     /* files today: not kept (KB today is |KT) */
+      case 'F'*256+'B': { FileArea fa; v = fa.read(user.fileArea) ? (char *)fa.name : "* None *"; } break;
+      case 'F'*256+'G': case 'F'*256+'S': v = groupName("FGROUPS.PB", user.fileGroup); break;
+      case 'F'*256+'K': v = num(long(user.kbUploaded)); break;
+      case 'F'*256+'O': v = datestr(user.firstDate); break;
+      case 'F'*256+'U': v = num(long(user.numUploads)); break;
+      case 'H'*256+'K': v = onoff(user.uFlags & UFLAG_HOTKEYS); break;
+      case 'I'*256+'L': v = onoff(user.uFlags & UFLAG_HIDDEN); break;
+      case 'K'*256+'T': v = num(long(user.kbToday)); break;
+      case 'L'*256+'O': v = datestr(user.lastDate); break;
+      case 'M'*256+'B': { MsgArea ma; v = ma.read(user.msgArea) ? (char *)ma.name : "* None *"; } break;
+      case 'M'*256+'D': v = curmenu; break;
+      case 'M'*256+'E': v = "0"; break;
+      case 'M'*256+'F': v = "0"; break;
+      case 'M'*256+'G': case 'M'*256+'S': v = groupName("MGROUPS.PB", user.msgGroup); break;
+      case 'M'*256+'L': case 'U'*256+'M': v = "Off"; break;
+      case 'M'*256+'N': { MsgArea ma; v = ma.read(user.msgArea) && ma.msgKind != MSG_LOCAL ? (char *)ma.tag : ""; } break;
+      case 'M'*256+'P': v = num(long(user.msgsPosted)); break;
+      case 'M'*256+'T': { MsgArea ma; v = ma.read(user.msgArea) ? num(ma.numMsgs()) : "0"; } break;
+      case 'M'*256+'U': case 'M'*256+'W': v = "0"; break;
+      case 'N'*256+'A': v = num(activeUsers()); break;
+      case 'N'*256+'D': v = num(node_number); break;
+      case 'N'*256+'E': v = num(nextevent.minutesleft()); break;
+      case 'N'*256+'T': v = num(cfg.numnodes); break;
+#ifdef _WIN32
+      case 'O'*256+'S': v = "Windows"; break;
+#else
+      case 'O'*256+'S': v = "Linux"; break;
+#endif
+      case 'P'*256+'C': v = user.timesCalled ? num(long(user.msgsPosted * 100 / user.timesCalled)) + "%" : "0%"; break;
+      case 'P'*256+'W': v = "0"; break;                                     /* no forced password change in PB-X */
+      case 'Q'*256+'A': v = "ZIP"; break;
+      case 'Q'*256+'E': case 'Q'*256+'L': v = "No"; break;
+      case 'Q'*256+'O': v = quote(); break;
+      case 'R'*256+'D': case 'R'*256+'K': v = lm ? num(lm->factor) : "0"; break;
+      case 'S'*256+'B': v = "0"; break;
+      case 'S'*256+'C': v = "0"; break;
+      case 'S'*256+'D': v = lm ? std::string(lm->id) : ""; break;
+      case 'S'*256+'I': v = pbx_session_console ? pbx_session_console->protocol() : "local"; break;
+      case 'S'*256+'K': v = lm ? num(lm->daily_klimit) : "0"; break;
+      case 'S'*256+'L': v = num(user.level); break;
+      case 'S'*256+'N': v = cfg.sysopname; break;
+      case 'S'*256+'P': v = lm ? num(lm->msgfactor) : "0"; break;
+      case 'S'*256+'T': v = lm ? num(lm->timelimit) : "0"; break;
+      case 'S'*256+'X': v = lm ? num(lm->max_download) : "0"; break;
+      case 'T'*256+'B': v = num(user.tbTimeBalance); break;
+      case 'T'*256+'C': v = num(totalcalls); break;
+      case 'T'*256+'E': v = ansi_mode ? "Ansi" : "Ascii"; break;
+      case 'T'*256+'I': { int h = tt[0] % 12; v = form("%02d:%02d%s", h ? h : 12, tt[1], tt[0] < 12 ? "am" : "pm"); } break;
+      case 'T'*256+'L': v = num(timer.left()); break;
+      case 'T'*256+'M': v = form("%02d:%02d", tt[0], tt[1]); break;
+      case 'T'*256+'O': v = num(timer.online()); break;
+      case 'T'*256+'S': v = form("%02d:%02d:%02d", tt[0], tt[1], tt[2]); break;
+      case 'U'*256+'#': v = num(user_recnr + 1); break;
+      case 'U'*256+'1': case 'U'*256+'2': case 'U'*256+'3': v = ""; break;
+      case 'U'*256+'A': v = user.address1; break;
+      case 'U'*256+'B': case 'U'*256+'J': v = "Normal"; break;
+      case 'U'*256+'C': v = user.city; break;
+      case 'U'*256+'D': v = user.dataPhone; break;
+      case 'U'*256+'E': v = (user.uFlags & UFLAG_FSED) ? "Full" : "Line"; break;
+      case 'U'*256+'F': v = date_formats[user.dateFormat]; break;
+      case 'U'*256+'G': v = user.sex == 2 ? "Female" : "Male"; break;
+      case 'U'*256+'H': v = user.alias[0] ? user.alias : user.name; break;
+      case 'U'*256+'I': v = user.comment; break;
+      case 'U'*256+'K': v = ""; break;
+      case 'U'*256+'L': v = user.language; break;
+      case 'U'*256+'N': v = user.name; break;
+      case 'U'*256+'O': v = user.country; break;
+      case 'U'*256+'P': v = user.voicePhone; break;
+      case 'U'*256+'Q': v = "Standard"; break;
+      case 'U'*256+'S': v = num(user.screenLength); break;
+      case 'U'*256+'X': case 'U'*256+'Y': v = peer(); break;
+      case 'U'*256+'Z': v = user.address3; break;
+      case 'V'*256+'R': v = PBX_VERSION; break;
+      case 'X'*256+'D': { Date e = user.expDate; v = e.ok() ? num(long(e - dd) > 0 ? long(e - dd) : 0) : "0"; } break;
+      case 'X'*256+'S': v = num(user.expLevel); break;
+      /* PB-X's own (before Mystic had them) */
+      case 'F'*256+'N': v = user_firstname; break;
+      case 'P'*256+'S': v = num(long(user.msgsPosted)); break;
+      default: return false;
+   }
+   return true;
+}
+
+/* Mystic |FLxy / |FDxy: flag y (A-Z, 1-6) of set x (1-4) */
+static bool
+flagCode(int a, const char *s, std::string& v)
+{
+   if(!s[0] || !s[1]) return false;
+   int set = s[0] - '1';
+   char f = char(toupper((unsigned char)s[1]));
+   if(set < 0 || set > 3 || !(isalpha((unsigned char)f) || (f >= '1' && f <= '6'))) return false;
+   int bit = isalpha((unsigned char)f) ? f - 'A' : 26 + f - '1';
+   if(bit >= 32) return false;
+   char fl[33];
+   user.aFlags.flagstostr(fl);
+   bool on = (int)strlen(fl) > bit && fl[bit] != '-';
+   v = a == 'L' ? onoff(on) : std::string(1, f);
+   return true;
+}
+
+/* ----------------------------------------- running programs from text */
+static std::string
+setting(const char *key, const char *def)
+{
+   PbxSettings st;
+   st.load(syspath);
+   std::string v = st.get("Codes", key);
+   return v.empty() ? def : v;
+}
+
+static std::string
+fill(std::string cmd, const std::string& arg)
+{
+   size_t p = cmd.find("%s");
+   if(p == std::string::npos) return cmd + " " + arg;
+   return cmd.replace(p, 2, arg);
+}
+
+static void
+runCode(int a, int b, const std::string& arg)
+{
+   if(arg.empty()) return;
+   io.flush();
+   if(a == 'P' && b == 'X') { run_sdkfile((char *)arg.c_str()); return; }
+   if(a == 'D' && b == 'X')
+   {
+      std::string n = arg, args;
+      size_t sp = n.find(' ');
+      if(sp != std::string::npos) { args = n.substr(sp + 1); n.resize(sp); }
+      if(pbx_addon_run(n.c_str(), args.c_str()) < 0) LOG("|DX%s|: no add-on %s", arg.c_str(), n.c_str());
+      return;
+   }
+   if(a == 'J' && b == 'S')
+   {
+      if(pbx_run_js && pbx_run_js(arg.c_str()) >= 0) return;
+      LOG("|JS%s|: no JavaScript engine", arg.c_str());
+      return;
+   }
+   std::string cmd = a == 'P' ? fill(setting("Python", "python *SSCRIPTS\\pbxmpy.py *U %s"), arg)
+                              : fill(setting("MPL", "*SBATS\\PBXMPL.BAT *# *K %s *$"), arg);
+   shell((char *)cmd.c_str());
+}
+
+int (*pbx_run_js)(const char *args) = NULL;
+
+/* ------------------------------------------------------ text boxes */
+static void
+box(int x1, int y1, int x2, int y2, const std::string& head)
+{
+   if(!ansi_mode || x2 <= x1 + 1 || y2 <= y1) return;
+   bool ibm = !(user.uFlags & UFLAG_NOIBM);
+   char tl = ibm ? '\xDA' : '+', tr = ibm ? '\xBF' : '+', bl = ibm ? '\xC0' : '+', br = ibm ? '\xD9' : '+';
+   char h = ibm ? '\xC4' : '-', vv = ibm ? '\xB3' : '|';
+   int w = x2 - x1 - 1;
+   std::string top(size_t(w), h);
+   if(!head.empty() && int(head.size()) + 2 < w) top.replace(size_t((w - int(head.size())) / 2), head.size(), head);
+   put(form("\x1b[%d;%dH", y1, x1)); put(std::string(1, tl) + top + tr);
+   for(int y = y1 + 1; y < y2; y++) { put(form("\x1b[%d;%dH", y, x1)); put(std::string(1, vv) + std::string(size_t(w), ' ') + vv); }
+   put(form("\x1b[%d;%dH", y2, x1)); put(std::string(1, bl) + std::string(size_t(w), h) + br);
+}
+
+/* |#B#style#y#header#text#  |#I#...  (also the old |#B<header>#<text>#)  |#X#style#header#x1#y1#x2#y2# */
+static int
+boxCode(const char *s)
+{
+   char k = s[1];
+   const char *p = s + 2;
+   std::vector<std::string> f;
+   if(*p == '#') p++;
+   int need = k == 'X' ? 6 : (s[2] == '#' ? 4 : 2);
+   const char *q = p;
+   while((int)f.size() < need)
+   {
+      const char *e = strchr(q, '#');
+      if(!e || e - q > 200) return 0;
+      f.push_back(std::string(q, size_t(e - q)));
+      q = e + 1;
+   }
+   if(k == 'X')
+      box(atoi(f[2].c_str()), atoi(f[3].c_str()), atoi(f[4].c_str()), atoi(f[5].c_str()), f[1]);
+   else
+   {
+      std::string head = need == 4 ? f[2] : f[0], text = need == 4 ? f[3] : f[1];
+      int y = need == 4 ? atoi(f[1].c_str()) : 0;
+      int w = int(std::max(head.size(), text.size())) + 6;
+      if(w > 78) w = 78;
+      int x1 = (80 - w) / 2 + 1, y1 = y > 0 ? y : 10;
+      if(!ansi_mode) { io << "\r\n"; put(head); io << "\r\n"; put(text); io << "\r\n"; }
+      else
+      {
+         put("\x1b[s");
+         box(x1, y1, x1 + w - 1, y1 + 4, head);
+         put(form("\x1b[%d;%dH", y1 + 2, x1 + 3));
+         io << (char *)text.c_str();
+      }
+      if(k == 'B') { io.wait(); }
+      if(ansi_mode) put("\x1b[u");
+   }
+   return int(q - s);
+}
+
+/* ------------------------------------------------------- the engine */
+int
+pbx_mci(const char *s, bool file)
+{
+   char c = s[0];
+   if(!c || !s[1]) return 0;
+
+   /* Renegade ^0-^9 (display files) */
+   if(c == '^')
+   {
+      static const byte rg[10] = { 15, 3, 13, 11, 9, 14, 31, 12, 140, 10 };
+      if(!file || s[1] < '0' || s[1] > '9') return 0;
+      if(ansi_mode || avatar) io.fullcolor(rg[s[1] - '0']);
+      return 2;
+   }
+
+   /* Renegade %XX */
+   if(c == '%')
+   {
+      if(!s[2]) return 0;
+      int a = toupper((unsigned char)s[1]), b = toupper((unsigned char)s[2]);
+      std::string v;
+      Date dd(TODAY);
+      Time tt(NOW);
+      limits *lm = myLimit();
+      switch(a * 256 + b)
+      {
+         case 'A'*256+'B': v = num(user.credit); break;
+         case 'A'*256+'D': v = user.address1; break;
+         case 'A'*256+'O': case 'P'*256+'O': return 3;
+         case 'B'*256+'D': v = io.baud ? "TELNET" : "LOCAL"; break;
+         case 'B'*256+'N': v = cfg.bbsname; break;
+         case 'B'*256+'P': v = ""; break;
+         case 'B'*256+'S': put("\b \b"); return 3;
+         case 'C'*256+'L': io.cls(); return 3;
+         case 'C'*256+'M': v = num(long(user.highMsgRead)); break;
+         case 'C'*256+'N': case 'C'*256+'T': v = groupName("MGROUPS.PB", user.msgGroup); break;
+         case 'C'*256+'R': v = num(user.credit); break;
+         case 'D'*256+'1': case 'D'*256+'2': case 'D'*256+'3': v = ""; break;
+         case 'D'*256+'A': v = datestr(dd); break;
+         case 'D'*256+'B': v = "0"; break;
+         case 'D'*256+'D': case 'K'*256+'D': v = lm ? num(lm->daily_klimit) : "0"; break;
+         case 'D'*256+'E': io.flush(); pbx_delay(500); return 3;
+         case 'D'*256+'F':
+         {
+            const char *e = strchr(s + 3, '%');
+            if(!e || e - (s + 3) < 1 || e - (s + 3) > 79) return 0;
+            std::string fn(s + 3, size_t(e - (s + 3)));
+            size_t dot = fn.rfind('.');
+            if(dot != std::string::npos) fn.resize(dot);
+            showansascrip((char *)fn.c_str());
+            return int(e - s) + 1;
+         }
+         case 'D'*256+'K': v = num(long(user.kbDownloaded)); break;
+         case 'D'*256+'L': v = num(long(user.numDownloads)); break;
+         case 'D'*256+'S': v = num(user.level); break;
+         case 'D'*256+'T': v = tt[0] < 12 ? "morning" : tt[0] < 18 ? "afternoon" : "evening"; break;
+         case 'E'*256+'D': v = datestr(user.expDate); break;
+         case 'E'*256+'X': { Date e = user.expDate; v = e.ok() ? num(long(e - dd) > 0 ? long(e - dd) : 0) : "0"; } break;
+         case 'E'*256+'S': case 'E'*256+'W': v = "0"; break;
+         case 'F'*256+'#': v = num(user.fileArea); break;
+         case 'F'*256+'B': { FileArea fa; v = fa.read(user.fileArea) ? (char *)fa.name : ""; } break;
+         case 'F'*256+'D': v = datestr(user.firstDate); break;
+         case 'F'*256+'K': v = "0"; break;
+         case 'F'*256+'N': v = user_firstname; break;
+         case 'G'*256+'N': v = user.sex == 2 ? "Ms." : "Mr."; break;
+         case 'H'*256+'M': { MsgArea ma; v = ma.read(user.msgArea) ? num(ma.highMsg()) : "0"; } break;
+         case 'I'*256+'L': v = "0"; break;
+         case 'K'*256+'R': case 'N'*256+'R': v = user.kbDownloaded ? num(long(user.kbUploaded * 100 / user.kbDownloaded)) + "%" : "0%"; break;
+         case 'L'*256+'C': v = datestr(user.lastDate); break;
+         case 'L'*256+'F': io << '\n'; return 3;
+         case 'L'*256+'N': { std::string n = user.name; size_t sp = n.rfind(' '); v = sp == std::string::npos ? "" : n.substr(sp + 1); } break;
+         case 'L'*256+'O': v = user.city; break;
+         case 'M'*256+'#': v = num(user.msgArea); break;
+         case 'M'*256+'B': { MsgArea ma; v = ma.read(user.msgArea) ? (char *)ma.name : ""; } break;
+         case 'M'*256+'L': case 'T'*256+'L': v = num(timer.left()); break;
+         case 'M'*256+'O': v = num(timer.online()); break;
+         case 'M'*256+'R': v = "0"; break;
+         case 'N'*256+'D': v = num(node_number); break;
+         case 'O'*256+'1': v = ansi_mode ? "ANSI" : avatar ? "AVATAR" : "ASCII"; break;
+         case 'O'*256+'2': v = num(user.screenLength); break;
+         case 'O'*256+'3': v = onoff(cls_mode); break;
+         case 'O'*256+'4': v = onoff(fsed_mode); break;
+         case 'O'*256+'5': v = onoff(pause_mode); break;
+         case 'O'*256+'6': v = onoff(user.uFlags & UFLAG_HOTKEYS); break;
+         case 'O'*256+'7': v = "Off"; break;
+         case 'O'*256+'8': v = user.forwardTo[0] ? user.forwardTo : "Off"; break;
+         case 'O'*256+'9': v = onoff(ansi_mode || avatar); break;
+         case 'P'*256+'A': io << S_PRESS_ENTER_TO_CONTINUE; io.wait('\r'); io << "\r\n"; return 3;
+         case 'P'*256+'C': v = user.timesCalled ? num(long(user.msgsPosted * 100 / user.timesCalled)) + "%" : "0%"; break;
+         case 'P'*256+'D': case 'P'*256+'N': v = user.dataPhone; break;
+         case 'P'*256+'S': v = num(long(user.msgsPosted)); break;
+         case 'P'*256+'V': v = user.voicePhone; break;
+         case 'P'*256+'W': v = ""; break;                                  /* never shown */
+         case 'Q'*256+'D': case 'Q'*256+'U': v = "0"; break;
+         case 'R'*256+'N': v = user.name; break;
+         case 'S'*256+'1': case 'S'*256+'2': case 'S'*256+'3': v = ""; break;
+         case 'S'*256+'C': v = num(totalcalls); break;
+         case 'S'*256+'L': v = num(user.level); break;
+         case 'S'*256+'N': v = cfg.sysopname; break;
+         case 'S'*256+'X': v = user.sex == 2 ? "Female" : "Male"; break;
+         case 'T'*256+'A': v = num(user.tbTimeDeposited); break;
+         case 'T'*256+'B': v = num(user.tbTimeBalance); break;
+         case 'T'*256+'C': v = num(long(user.timesCalled)); break;
+         case 'T'*256+'D': v = "0"; break;
+         case 'T'*256+'I': v = form("%02d:%02d", tt[0], tt[1]); break;
+         case 'T'*256+'K': v = num(long(user.kbToday)); break;
+         case 'T'*256+'O': v = num(timer.online()); break;
+         case 'T'*256+'T': v = num(long(user.totalTimeUsed)); break;
+         case 'T'*256+'U': v = num(num_users); break;
+         case 'U'*256+'A': v = num(age()); break;
+         case 'U'*256+'B': v = datestr(user.birthDate); break;
+         case 'U'*256+'C': v = "1"; break;
+         case 'U'*256+'K': v = num(long(user.kbUploaded)); break;
+         case 'U'*256+'L': v = num(long(user.numUploads)); break;
+         case 'U'*256+'N': v = user.alias[0] ? user.alias : user.name; break;
+         case 'U'*256+'U': v = num(user_recnr + 1); break;
+         case 'V'*256+'R': v = std::string("PB-X ") + PBX_VERSION; break;
+         case 'Z'*256+'P': v = user.address3; break;
+         default: return 0;
+      }
+      value(v);
+      return 3;
+   }
+
+   if(c != '|') return 0;
+   int a = s[1], b = s[2];
+   if(!b) return 0;
+
+   /* formatting of the next value */
+   if(a == '$' && strchr("CLRTclrDX", b) && isdigit((unsigned char)s[3]) && isdigit((unsigned char)s[4]))
+   {
+      int n = (s[3] - '0') * 10 + (s[4] - '0');
+      bool withChar = strchr("clrDX", b) != NULL;
+      if(withChar && !s[5]) return 0;
+      if(b == 'D') { put(std::string(size_t(n), s[5])); return 6; }
+      if(b == 'X') return 0;                                        /* io.cpp does |$X (it knows the column) */
+      fmt.type = char(b); fmt.width = n; fmt.fill = withChar ? s[5] : ' ';
+      return withChar ? 6 : 5;
+   }
+   if(a == 'P' && b == 'D') { fmt.pad = true; return 3; }
+
+   /* programs: |PX..| |JS..| |PY..| |MX..| |DX..| */
+   if((a == 'P' && b == 'X') || (a == 'J' && b == 'S') || (a == 'P' && b == 'Y') || (a == 'M' && b == 'X') || (a == 'D' && b == 'X'))
+   {
+      const char *e = strchr(s + 3, '|');
+      if(!e || e == s + 3 || e - (s + 3) > 200) return 0;
+      runCode(a, b, std::string(s + 3, size_t(e - (s + 3))));
+      return int(e - s) + 1;
+   }
+
+   /* boxes */
+   if(a == '#' && strchr("BIX", b)) { int n = boxCode(s + 1); return n ? n + 1 : 0; }
+
+   /* one character / hex byte */
+   if(a == 'C' && b == 'H' && s[3]) { io << s[3]; return 4; }
+   if(a == 'H' && b == 'X' && isxdigit((unsigned char)s[3]) && isxdigit((unsigned char)s[4]))
+   {
+      char h[3] = { s[3], s[4], 0 };
+      io << char(strtol(h, NULL, 16));
+      return 5;
+   }
+
+   /* flags */
+   if((a == 'F' && (b == 'L' || b == 'D')))
+   {
+      std::string v;
+      if(!flagCode(b, s + 3, v)) return 0;
+      value(v);
+      return 5;
+   }
+
+   /* input fields */
+   if(a == '-' && (b == 'Y' || b == 'N')) { pbx_ask_default = b == 'Y' ? 1 : 0; return 3; }
+   if((a == 'I' && (b == 'F' || b == 'B'))) return 3;
+   if(a == 'I' && (b == 'N' || b == 'S') && isdigit((unsigned char)s[3]) && isdigit((unsigned char)s[4]))
+   {
+      if(b == 'S') pbx_read_max = (s[3] - '0') * 10 + (s[4] - '0');
+      return 5;
+   }
+   if(a == 'R' && b == 'P' && isdigit((unsigned char)s[3]) && isdigit((unsigned char)s[4]))
+   {
+      linecounter((s[3] - '0') * 10 + (s[4] - '0'));
+      return 5;
+   }
+
+   /* terminal: iCE colours, fonts (SyncTERM / CTerm sequences) */
+   if(a == 'C' && (b == 'Y' || b == 'N')) { if(ansi_mode) put(b == 'Y' ? "\x1b[?33h" : "\x1b[?33l"); return 3; }
+   if(a == 'S' && b == 'F' && isdigit((unsigned char)s[3]) && isdigit((unsigned char)s[4]))
+   {
+      if(ansi_mode) put(form("\x1b[0;%d D", (s[3] - '0') * 10 + (s[4] - '0')));
+      return 5;
+   }
+   if((a == 'T' && b == 'F') || (a == 'L' && b == 'F')) { if(ansi_mode) put("\x1b[0;0 D"); return 3; }
+   if((a == 'C' && b == 'D') || (a == 'L' && b == 'C')) { if(ansi_mode) put("\x1b[?33l"); return 3; }
+
+   /* screen / cursor */
+   static byte savedAttr = 7;
+   if(a == 'B' && b == 'S') { put("\b \b"); return 3; }
+   if(a == 'S' && b == 'A') { savedAttr = SCREEN.attrib(); return 3; }
+   if(a == 'R' && b == 'A') { if(ansi_mode || avatar) io.fullcolor(savedAttr); return 3; }
+   if(a == 'S' && b == 'S') { if(ansi_mode) put("\x1b[s"); return 3; }
+   if(a == 'R' && b == 'S') { if(ansi_mode) put("\x1b[u"); return 3; }
+   if(a == 'P' && b == 'B') { io.clearinput(); return 3; }
+   if(a == 'P' && b == 'E') { io.wait('\r'); return 3; }
+   if(a == 'A' && b == 'A') return 3;
+   if((a == 'A' && b == 'O') || (a == 'P' && b == 'O')) return 3;    /* ProBoard's own ^B/^C/^E do this */
+   if(a == 'C' && b == 'L') { io.cls(); return 3; }
+   if(a == 'C' && b == 'R') { io << '\n'; return 3; }
+   if(a == 'B' && b == 'E') { io << '\x07'; return 3; }
+   if(a == 'P' && b == 'I') { io << '|'; return 3; }
+   if(a == 'X' && b == 'X') return 3;
+   if(a == 'D' && b == 'E') { io.flush(); pbx_delay(500); return 3; }
+   if(a == 'P' && b == 'A') { io << S_PRESS_ENTER_TO_CONTINUE; io.wait('\r'); io << "\r\n"; return 3; }
+   if(a == 'P' && b == 'N') { io.wait('\r'); return 3; }
+
+   /* Renegade-style theme colours |T0-|T9 (PBX.INI [Codes] ThemeColors) */
+   if(a == 'T' && isdigit(b))
+   {
+      std::string tc = setting("ThemeColors", "0F 03 0D 0B 09 0E 1F 0C 8C 0A");
+      int i = b == '0' ? 9 : b - '1';
+      if(int(tc.size()) >= i * 3 + 2)
+      {
+         char h[3] = { tc[size_t(i * 3)], tc[size_t(i * 3 + 1)], 0 };
+         if(ansi_mode || avatar) io.fullcolor(byte(strtol(h, NULL, 16)));
+      }
+      return 3;
+   }
+
+   /* values */
+   std::string v;
+   if(mysticValue(a, b, v)) { value(v); return 3; }
+   (void)file;
+   return 0;
+}

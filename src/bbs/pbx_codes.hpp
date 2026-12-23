@@ -1,0 +1,14 @@
+/* pbx_codes.hpp - PB-X: Mystic / Renegade display codes and program codes (pbx_codes.cpp) */
+#pragma once
+
+/* s points at '|', '%' or '^'.  Does what the code says (shows its value,
+   runs the program ...) and returns how many characters it took, or 0 when
+   it isn't a code PB-X knows (then it is shown as it is).  file: in a
+   display file (Renegade ^0-^9 colours only there). */
+int pbx_mci(const char *s, bool file);
+
+extern int pbx_ask_default;     /* |-Y / |-N for the next Yes/No question (-1: none) */
+extern int pbx_read_max;        /* |IS## for the next text input (0: none) */
+
+/* the JavaScript engine (task 17) puts itself here: run "name args"; -1 = can't */
+extern int (*pbx_run_js)(const char *args);

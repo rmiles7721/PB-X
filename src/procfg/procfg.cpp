@@ -1079,7 +1079,7 @@ main(int argc,char *argv[])
          case 14: editPvtFile    (                          ); break;
          case 15: select_language( TRUE                     ); break;
          case 16: editTemplate   ( syspath                  ); break;
-         case 17: edit_pbx_settings(                        ); break;   // PB-X
+         case 17: edit_pbx_menu(                            ); break;   // PB-X
          case 18: edit_internet_settings(                   ); break;   // PB-X: News, Email, FidoNet
          case 19: showAbout      (                          ); break;
       }

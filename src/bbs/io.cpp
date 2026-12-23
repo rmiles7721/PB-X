@@ -44,60 +44,12 @@ static String pipe_cursor(int code, int n)
 
 static bool pipe_cursor_takes_number(int code) { return strchr("ABCDXY", code) != NULL; }
 
-// PB-X: Mystic information codes in display files.  Returns false for a
-//       code PB-X doesn't know, so the text is shown unchanged.
-static bool pipe_info(int a, int b, String &v, bool actions = true)
-{
-   if(!actions && (a=='C'&&b=='L' || a=='P'&&b=='A' || a=='P'&&b=='N' || a=='D'&&b=='E' || a=='B'&&b=='E'))
-      return false;
-
-   Date dd(TODAY);
-   Time tt(NOW);
-
-   switch(a*256 + b)
-   {
-      case 'U'*256+'N': v = user.name;                             break;
-      case 'U'*256+'H': v = user.alias[0] ? user.alias : user.name; break;
-      case 'U'*256+'L': v = user.city;                             break;
-      case 'F'*256+'N': v = user_firstname;                        break;
-      case 'B'*256+'N': v = cfg.bbsname;                           break;
-      case 'S'*256+'N': v = cfg.sysopname;                         break;
-      case 'D'*256+'A': v = dd.format(date_formats[user.dateFormat]); break;
-      case 'T'*256+'I': v = tt.format("HH:MM");                    break;
-      case 'T'*256+'L': v = form("%d",timer.left());               break;
-      case 'T'*256+'O': v = form("%d",timer.online());             break;
-      case 'C'*256+'S': v = form("%lu",user.timesCalled);          break;
-      case 'L'*256+'O': v = user.lastDate.format(date_formats[user.dateFormat]);  break;
-      case 'F'*256+'O': v = user.firstDate.format(date_formats[user.dateFormat]); break;
-      case 'N'*256+'D': v = form("%d",node_number);                break;
-      case 'S'*256+'L': v = form("%u",user.level);                 break;
-      case 'D'*256+'L': v = form("%lu",user.numDownloads);         break;
-      case 'D'*256+'K': v = form("%lu",user.kbDownloaded);         break;
-      case 'F'*256+'U': v = form("%lu",user.numUploads);           break;
-      case 'F'*256+'K': v = form("%lu",user.kbUploaded);           break;
-      case 'P'*256+'S': v = form("%lu",user.msgsPosted);           break;
-      case 'M'*256+'B': { MsgArea ma;  v = ma.read(user.msgArea)  ? (char *)ma.name : "* None *"; } break;
-      case 'F'*256+'B': { FileArea fa; v = fa.read(user.fileArea) ? (char *)fa.name : "* None *"; } break;
-      case 'L'*256+'C': v = lastcaller.name;                       break;
-      case 'C'*256+'L': io.cls();                                  break;
-      case 'C'*256+'R': v = "\n";                                break;
-      case 'B'*256+'E': v = "\x07";                                break;
-      case 'P'*256+'I': v = "|";                                   break;
-      case 'D'*256+'E': io.flush(); pbx_delay(500);                break;
-      case 'P'*256+'A': io << S_PRESS_ENTER_TO_CONTINUE; io.wait('\r'); io << "\r\n"; break;
-      case 'P'*256+'N': io.wait('\r');                             break;
-      case 'X'*256+'X':                                            break;
-      case 'A'*256+'O': case 'A'*256+'A': case 'P'*256+'O':       break;   // abort/pause control: ProBoard's own ^B/^C/^E do this
-      default: return false;
-   }
-   return true;
-}
-
 static long baud_cps   = 0;
 static unsigned long baud_sent = 0;
 static uint32_t baud_start = 0;
 
 #include "fossil.hpp"
+#include "pbx_codes.hpp"
 
 static String align_string(char *s , int width , int alignment);
 
@@ -515,13 +467,13 @@ fossilio::send(char *str,char *hotkeys_in)
                continue;
             }
          }
-         String v;
-         if(a>='A' && a<='Z' && b>='A' && b<='Z' && pipe_info(a, b, v, false))
-         {
-            str += 2;
-            for(const char *p = v; *p; p++) (*this) << *p;
-            continue;
-         }
+      }
+      // PB-X: every other Mystic |XX code, Renegade %XX and the program
+      //       codes, in prompts too (pbx_codes.cpp)
+      if(c=='|' || c=='%')
+      {
+         int used = pbx_mci(str, false);
+         if(used > 0) { str += used - 1; continue; }
       }
 
       if(c=='\t')
@@ -747,16 +699,25 @@ for(;;)
          }
          else done = false;
       }
-      else if(a>='A' && a<='Z' && b>='A' && b<='Z')
-      {
-         String v;
-         if(!pipe_info(a, b, v)) done = false;
-         else (*this) << (char *)v;
-      }
       else done = false;
 
       if(done) continue;
       f.seek(here);
+   }
+
+   // PB-X: every other Mystic |XX code, Renegade %XX / ^0-^9 and the
+   //       program codes (pbx_codes.cpp)
+   if((x=='|' || x=='%' || x=='^') && !avt_compr && !fflag && !kflag && !SCREEN.inEscape())
+   {
+      long here = f.pos();
+      char buf[260];
+      int n = 0, c;
+      buf[n++] = char(x);
+      while(n < 258 && (c = f.readByte()) >= 0) { buf[n++] = char(c); if(c == '\n' && n > 3) break; }
+      buf[n] = 0;
+      f.seek(here);
+      int used = pbx_mci(buf, true);
+      if(used > 0) { f.seek(here + used - 1); continue; }
    }
 
    if(baud_cps)                                         // PB-X: baud emulation
@@ -1165,6 +1126,8 @@ fossilio::read(char *s,int max,byte mode)
  char k;
  int i=0;
 
+ if(pbx_read_max > 0) { if(pbx_read_max < max) max = pbx_read_max; pbx_read_max = 0; }   // PB-X: |IS##
+
  if(!(mode&READMODE_NOFIELD))
    drawfield(max);
 
@@ -1247,6 +1210,8 @@ fossilio::ask(int def)
 {
  int ret;
  String keys;
+
+ if(pbx_ask_default >= 0) { def = pbx_ask_default; pbx_ask_default = -1; }   // PB-X: |-Y / |-N
 
  if(def)
  {

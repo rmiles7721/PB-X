@@ -1320,6 +1320,35 @@ editNews()
 
 }  // namespace
 
+/* Shift-F7: PB-X Settings - the general screen, and display codes / scripts */
+void
+edit_pbx_menu()
+{
+   static const Item codes[] = {
+      { "Python command (|PY, #)"    , "Python"      , K_STR, 79, "python *SSCRIPTS\\pbxmpy.py *U %s", NULL },
+      { "MPL command (|MX, !)"       , "MPL"         , K_STR, 79, "*SBATS\\PBXMPL.BAT *# *K %s *$", NULL },
+      { "Theme colours |T1-|T0 (hex)", "ThemeColors" , K_STR, 29, "0F 03 0D 0B 09 0E 1F 0C 8C 0A", NULL },
+   };
+   for(;;)
+   {
+      menu_item items[] = {
+         { 'G', 6, 6, "     General settings" },
+         { 'D', 6, 6, "     Display codes and scripts" },
+         { 0, 0, 0, NULL }
+      };
+      int c = pickMenu(items, "PB-X Settings", 40, 14, 76, 17);
+      if(c < 1) break;
+      if(c == 1) edit_pbx_settings();
+      if(c == 2)
+      {
+         Ini ini;
+         ini.load("PBX.INI");
+         saved(ini, editItems(ini, "Codes", "Display codes and scripts (PBX.INI [Codes])", codes, sizeof codes / sizeof *codes,
+                              "%s = the script and its parameters; * codes as in door command lines"));
+      }
+   }
+}
+
 /* Shift-F8: News, Email, FidoNet */
 void
 edit_internet_settings()
