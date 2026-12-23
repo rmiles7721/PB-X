@@ -466,6 +466,9 @@ node_main(int argc,char *argv[])
       io << S_PRESS_ENTER_TO_CONTINUE << '\n';
    }
 
+   if(pbx_debug_on())
+      pbx_debug("login: user \"%s\" record %d (user.record %ld) level %u, sysop name \"%s\", msg area %d group %d, language \"%s\"",
+                user.name, int(user_recnr), long(user.record), unsigned(user.level), cfg.sysopname, int(user.msgArea), int(user.msgGroup), user.language);
    showansascrip("WELCOME");
    for(i=1;i<10;i++)
    {

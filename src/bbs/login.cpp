@@ -1190,6 +1190,7 @@ bool newuser( char *username )
      user.lastNewFilesCheck.today();
 
 
+     pbx_debug_where = "new user";
      return  user.write( TRUE );
 }
 

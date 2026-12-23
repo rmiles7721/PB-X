@@ -459,6 +459,13 @@ execute_function(MenuItem *item)
    }
 
    String data = replace_stringvars(item->data);
+   if(pbx_debug_on())
+   {
+      char k[8];
+      if((byte)item->hotKey >= ' ') sprintf(k, "%c", item->hotKey); else sprintf(k, "#%d", int((byte)item->hotKey));
+      pbx_debug("menu %s key %s func %d data \"%s\" (user \"%s\" level %u)", (char *)curmenu, k,
+                int(item->function), (char *)data, user.name, unsigned(user.level));
+   }
    if((byte)item->hotKey >= ' ')                  // not the menu's automatic items
       pbx_usage_log(curmenu, item->function, data);
    if(item->function >= num_menufunctions)        // PB-X: a function this version doesn't have

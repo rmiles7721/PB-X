@@ -299,6 +299,8 @@ const uint32_t UFLAG_NORIP     = 0x00100000L;
 const uint8_t SEX_UNKNOWN     = 0;
 const uint8_t SEX_MALE        = 1;
 const uint8_t SEX_FEMALE      = 2;
+extern void (*pbx_user_write_hook)(const char *name, const char *oldname, long record, bool append);   // PB-X debug
+
 struct _User
 {
    private:

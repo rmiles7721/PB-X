@@ -427,6 +427,9 @@ extern int  download_delay;
 extern word free_download;
 extern word upload_needed;
 extern int  node_number;
+bool pbx_debug_on();                       // PB-X: PBX.INI [Debug] Log
+void pbx_debug(const char *fmt, ...);
+extern const char *pbx_debug_where;
 extern bool desqview;
 extern int  num_limits;
 extern int  returnvalue;

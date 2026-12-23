@@ -293,7 +293,13 @@ unlink("MSGTMP");
 
 write_msginf( msg.from , msg.to , msg.subj , ma.highMsg()+1 , ma.name , (msg.attr & MSGATTR_PRIVATE) ? "YES":"NO");
 
+if(pbx_debug_on())
+   pbx_debug("write message area %d \"%s\" to \"%s\" subj \"%s\" (fsed %d ansi %d avatar %d, editor \"%s\" internalfsed %d, returnvalue %d before)",
+             int(msg.areaNum()), (char *)ma.name, msg.to, msg.subj, int(fsed_mode), int(ansi_mode), int(avatar),
+             cfg.editorname, int(cfg.internalfsed), int(returnvalue));
 edit_message();
+if(pbx_debug_on())
+   pbx_debug("write message: after editor MSGTMP %s", access("MSGTMP",0) ? "missing (aborted)" : "exists (saving)");
 
 unlink("MSGINF");
 
@@ -355,6 +361,9 @@ edit_message()
          shell(replace_stringvars(editorcommand));
       }
 
+      if(pbx_debug_on())
+         pbx_debug("editor \"%s\" ended: returnvalue %d, MSGTMP %s", (char *)editorcommand, int(returnvalue),
+                   access("MSGTMP",0) ? "missing" : "exists");
       switch(returnvalue)
         {
          case 1: io << "\n\n" << S_MESSAGE_ABORTED << '\n';

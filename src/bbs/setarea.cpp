@@ -97,10 +97,23 @@ set_msgarea(char *data)
 
       int count = 0;   // PB-X: was declared in for()
 
+      if(pbx_debug_on())
+         pbx_debug("msg area list: data \"%s\" areas %d columns %d", data ? data : "", MsgArea::highAreaNum(), columns);
+
       for(int i=1;i<=MsgArea::highAreaNum();i++)
       {
          String newmail = " ";
 
+         if(pbx_debug_on())
+         {
+            bool rd = ma.read(i);
+            pbx_debug("msg area list %d: inlist %d read %d name \"%s\" readLevel %u readAccess %d sysopAccess %d "
+                      "(user \"%s\" level %u, sysop \"%s\", group %d, allGroups %d groups %d,%d,%d,%d)",
+                      i, int(bool(arealist[i])), int(rd), rd ? (char *)ma.name : "", rd ? unsigned(ma.readLevel) : 0u,
+                      rd ? int(check_access(ma.readLevel,ma.readFlags,ma.readFlagsNot)) : -1, rd ? int(ma.sysopAccess()) : -1,
+                      user.name, unsigned(user.level), cfg.sysopname, group, rd ? int(ma.allGroups) : -1,
+                      rd ? ma.groups[0] : 0, rd ? ma.groups[1] : 0, rd ? ma.groups[2] : 0, rd ? ma.groups[3] : 0);
+         }
          if(!arealist[i] || !ma.read(i) || (!check_access(ma.readLevel,ma.readFlags,ma.readFlagsNot) && !ma.sysopAccess())) continue;   // PB-X: list what can be picked (the sysop's areas too)
 
          if(group && !ma.allGroups)
@@ -139,6 +152,9 @@ set_msgarea(char *data)
    if(!listareas)
    {
       io << '\n';
+
+      if(pbx_debug_on())
+         pbx_debug("msg area picked %d (was %d)", areanum, int(user.msgArea));
 
       if(!arealist[areanum] || !ma.read(areanum) || (!check_access(ma.readLevel,ma.readFlags,ma.readFlagsNot) && !ma.sysopAccess()))
       {

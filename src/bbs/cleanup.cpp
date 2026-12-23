@@ -87,6 +87,7 @@ cleanup()
       if(newFilesChecked)
          user.lastNewFilesCheck = user.lastDate;
 
+      pbx_debug_where = "logoff (cleanup)";
       user.write(FALSE);
 
       BinLog bl;

@@ -175,7 +175,11 @@ if(fsed_mode && (ansi_mode || avatar))
 
 write_msginf( msg.from , msg.to , msg.subj , ma.highMsg()+1 , ma.name , (msg.attr & MSGATTR_PRIVATE) ? "YES":"NO");
 
+if(pbx_debug_on())
+   pbx_debug("reply to #%ld from \"%s\" (returnvalue %d before editor)", long(orgmsg.num), orgmsg.from, int(returnvalue));
 edit_message();
+if(pbx_debug_on())
+   pbx_debug("reply: after editor MSGTMP %s", access("MSGTMP",0) ? "missing (aborted)" : "exists (saving)");
 
 unlink("MSGINF");
 

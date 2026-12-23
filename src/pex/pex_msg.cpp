@@ -93,6 +93,7 @@ public:
    {
       _User u;
       memcpy(static_cast<_User *>(&u), rec, 1331);
+      pbx_debug_where = "PEX WriteUser";
       u.write(u.record < 0);
    }
 };

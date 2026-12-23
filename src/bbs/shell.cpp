@@ -193,6 +193,7 @@ shell(char *data)
  user_online uo;
  uo.setstatus(UO_SHELLING);
 
+ pbx_debug_where = "before a DOS shell/door";
  if(user_recnr >= 0) user.write(FALSE);
 
  write_taglist();

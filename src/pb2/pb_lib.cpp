@@ -592,6 +592,8 @@ static bool write_rec(const char *dir, const char *fname, long rec, const void *
    return f.write(buf, size) == size;
 }
 
+void (*pbx_user_write_hook)(const char *name, const char *oldname, long record, bool append) = nullptr;
+
 bool
 _User::read(long recno)
 {
@@ -615,6 +617,18 @@ _User::write(bool append)
 {
    if(append)
       record = int32_t(numUsers());
+
+   if(pbx_user_write_hook)                      /* PB-X: debug log of every user write */
+   {
+      RA2_UsersBBS old;
+      char oldname[40] = "";
+      if(read_rec(sysDir, "USERS.BBS", record, &old, sizeof old))
+      {
+         int n = (unsigned char)old.Name[0]; if(n > 35) n = 35;
+         memcpy(oldname, old.Name + 1, n); oldname[n] = 0;
+      }
+      pbx_user_write_hook(name, oldname, long(record), append);
+   }
 
    /* Start from what is on disk so fields ProBoard doesn't use survive */
    RA2_UsersBBS   ra;
