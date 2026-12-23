@@ -639,6 +639,65 @@ static std::vector<HANDLE> g_services;
 #else
 static std::vector<pid_t> g_services;
 #endif
+static std::vector<std::string> g_serviceCmds;   /* PB-X 12-23: same order, for the log */
+
+/* "--port N" / "-port N" / "--port=N" in a service's command line, else 0 */
+static int
+servicePort(const std::string& cmd)
+{
+   std::string low = cmd;
+   for(char& c : low) c = char(tolower((unsigned char)c));
+   size_t at = low.find("-port");
+   if(at == std::string::npos) return 0;
+   at += 5;
+   while(at < low.size() && (low[at] == ' ' || low[at] == '=' || low[at] == ':')) at++;
+   return atoi(low.c_str() + at);
+}
+
+/* is something already listening on 127.0.0.1:port? */
+static bool
+portInUse(int port)
+{
+   if(port <= 0 || port > 65535) return false;
+   intptr_t s = (intptr_t)socket(AF_INET, SOCK_STREAM, 0);
+   if(s < 0) return false;
+   sockaddr_in a; memset(&a, 0, sizeof a);
+   a.sin_family = AF_INET;
+   a.sin_port = htons((unsigned short)port);
+   a.sin_addr.s_addr = htonl(0x7F000001);
+   bool used = connect((int)s, (sockaddr *)&a, sizeof a) == 0;
+   closeSocket(s);
+   return used;
+}
+
+/* a service that has ended: say so in the log (once) */
+static void
+watchServices()
+{
+   for(size_t i = 0; i < g_services.size(); )
+   {
+#ifdef _WIN32
+      DWORD code;
+      bool ended = GetExitCodeProcess(g_services[i], &code) && code != STILL_ACTIVE;
+      if(ended) CloseHandle(g_services[i]);
+      long rc = ended ? long(code) : 0;
+#else
+      int status = 0;
+      bool ended = waitpid(g_services[i], &status, WNOHANG) == g_services[i];
+      long rc = ended ? (WIFEXITED(status) ? WEXITSTATUS(status) : -1) : 0;
+#endif
+      if(!ended) { i++; continue; }
+      std::string cmd = i < g_serviceCmds.size() ? g_serviceCmds[i] : "?";
+      int port = servicePort(cmd);
+      if(port && portInUse(port))
+         logLine("SERVICE ENDED (exit code %ld): %s - port %d is in use by another program (an old copy still running?)",
+                 rc, cmd.c_str(), port);
+      else
+         logLine("SERVICE ENDED (exit code %ld): %s", rc, cmd.c_str());
+      g_services.erase(g_services.begin() + i);
+      if(i < g_serviceCmds.size()) g_serviceCmds.erase(g_serviceCmds.begin() + i);
+   }
+}
 
 static void
 stopServices()
@@ -658,6 +717,10 @@ startServices(const PbxSettings& st)
    {
       std::string cmd = cmdIn;
       if(cmd.empty()) continue;
+      int port = servicePort(cmd);
+      if(port && portInUse(port))
+         logLine("WARNING: port %d is already in use before starting: %s - an old copy may still be running",
+                 port, cmd.c_str());
 #ifdef _WIN32
       std::string line = "cmd.exe /C " + cmd;
       STARTUPINFOA si; PROCESS_INFORMATION pi;
@@ -667,6 +730,7 @@ startServices(const PbxSettings& st)
       {
          CloseHandle(pi.hThread);
          g_services.push_back(pi.hProcess);
+         g_serviceCmds.push_back(cmd);
          logLine("started: %s", cmd.c_str());
       }
       else logLine("could not start: %s", cmd.c_str());
@@ -679,7 +743,7 @@ startServices(const PbxSettings& st)
          execl("/bin/sh", "sh", "-c", cmd.c_str(), (char *)NULL);
          _exit(127);
       }
-      if(p > 0) { g_services.push_back(p); logLine("started: %s", cmd.c_str()); }
+      if(p > 0) { g_services.push_back(p); g_serviceCmds.push_back(cmd); logLine("started: %s", cmd.c_str()); }
       else logLine("could not start: %s", cmd.c_str());
 #endif
    }
@@ -1042,6 +1106,7 @@ main(int argc, char **argv)
       struct timeval tv = { 0, screen ? 250000 : 1000000 };
       int ready = select(int(maxfd + 1), &rs, NULL, NULL, &tv);
       reap();
+      watchServices();
       flushAddonLog();
       checkSchedule();
       if(ready > 0)
