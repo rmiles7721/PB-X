@@ -502,7 +502,14 @@ listenOn(int port, bool v6)
    intptr_t ls = (intptr_t)socket(v6 ? AF_INET6 : AF_INET, SOCK_STREAM, 0);
    if(ls < 0) return -1;
    int one = 1;
+#ifdef _WIN32
+   /* PB-X: on Windows SO_REUSEADDR lets a second program listen on a port
+      that is already in use.  SO_EXCLUSIVEADDRUSE makes the second bind
+      fail, so a second pbxd says "can't listen" */
+   setsockopt((SOCKET)ls, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, (const char *)&one, sizeof one);
+#else
    setsockopt((int)ls, SOL_SOCKET, SO_REUSEADDR, (const char *)&one, sizeof one);
+#endif
    if(v6) setsockopt((int)ls, IPPROTO_IPV6, IPV6_V6ONLY, (const char *)&one, sizeof one);
 #ifdef _WIN32
    SetHandleInformation((HANDLE)ls, HANDLE_FLAG_INHERIT, 0);

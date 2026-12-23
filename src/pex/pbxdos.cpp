@@ -1818,10 +1818,25 @@ static int runCommand(std::string line, std::vector<std::string>& args, int dept
    }
    if(uc == "COPY")
    {
-      std::string a = rest.substr(0, rest.find(' ')), b = rest.find(' ') == std::string::npos ? "." : rest.substr(rest.find(' ') + 1);
-      while(!b.empty() && b[0] == ' ') b.erase(0, 1);
-      b = b.substr(0, b.find(' '));
-      for(const char *sw : { "/y", "/Y", "/b", "/B" }) { size_t p; while((p = a.find(sw)) != std::string::npos) a.erase(p, 2); }
+      /* the words that aren't switches: source, then target (switches such as /Y can
+         come first: "copy /y c:\mystic\temp1\door.sys door.sys") */
+      std::vector<std::string> w;
+      {
+         std::string t;
+         for(size_t i = 0; i <= rest.size(); i++)
+         {
+            char ch = i < rest.size() ? rest[i] : ' ';
+            if(ch == ' ' || ch == '\t' || ch == '/')
+            {
+               if(!t.empty()) { w.push_back(t); t.clear(); }
+               if(ch == '/') { while(i + 1 < rest.size() && rest[i + 1] != ' ' && rest[i + 1] != '\t' && rest[i + 1] != '/') i++; }   /* a switch */
+               continue;
+            }
+            t += ch;
+         }
+      }
+      if(w.empty()) return 1;
+      std::string a = w[0], b = w.size() > 1 ? w[1] : ".";
       std::vector<std::pair<std::string, std::string>> src;
       if(a.find_first_of("*?") != std::string::npos) { if(findFirst(a, 0)) src = g_find.hits; }
       else { std::string h = hostPath(a); size_t sl = a.find_last_of("\\:"); src.push_back({ upper(sl == std::string::npos ? a : a.substr(sl + 1)), h }); }
