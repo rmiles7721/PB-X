@@ -100,7 +100,7 @@ runs the MPL script and `#NAME` the Python script.  (ProBoard's own
 `@pNAME@` / `@aNAME@` have a closing `@`.)  pbxcfg: Shift-F7, "Display
 codes and scripts".
 
-## Sound and music
+## Sound, music and pictures
 
 | Code | |
 |------|-|
@@ -108,8 +108,12 @@ codes and scripts".
 | `|AU<http(s)://...>|` | TAP+ (TERMinator's `OSC 800`, as RGTerm / IcyTerm play it): `cache;<url>;<name>` then `play;<name>;0;0` |
 | `|AUSTOP|` | stop: SyncTERM channel 2 and every TAP+ channel |
 | `|AM<music>|` | ANSI music: `ESC [ M <music> ^N` |
+| `|IG<file>|` | a Sixel picture: `<file>.SIX` in the text files folder (or a full path), sent as it is (SyncTERM, IcyTerm, BBSTerm, xterm) |
 
-Only ANSI callers get these.  ANSI music, SyncTERM / TAP / TAP+ strings
+
+Only ANSI callers get these.  Sixel pictures already inside a display file
+(`ESC P q ... ESC \\`) go out untouched too.  TAP+ pictures: not done yet
+(the TAP+ picture commands weren't available).  ANSI music, SyncTERM / TAP / TAP+ strings
 (`ESC ] ... ESC \`, `ESC _ ... ESC \`, also DCS / PM / SOS) already in a
 display file or prompt go out exactly as they are: no codes are read
 inside them.  Doors that make their own sound (DOOMDoor's CTerm APC

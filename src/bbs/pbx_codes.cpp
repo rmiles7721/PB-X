@@ -392,9 +392,35 @@ sound(const std::string& arg)
    std::string base = fn.substr(fn.find_last_of("\\/") + 1), cname = "snd_";
    for(char c : base) cname += isalnum((unsigned char)c) || strchr("._-", c) ? c : '_';
    io.flush();
-   put("\x1b_SyncTERM:C;S;" + cname + ";" + base64(data) + ST);
-   put("\x1b_SyncTERM:A;Load;S=250;" + cname + ST);
-   put("\x1b_SyncTERM:A;Queue;C=2;S=250" + ST);
+   std::string apc = "\x1b_SyncTERM:C;S;" + cname + ";" + base64(data) + ST
+                   + "\x1b_SyncTERM:A;Load;S=250;" + cname + ST
+                   + "\x1b_SyncTERM:A;Queue;C=2;S=250" + ST;
+   if(pbx_session_console) { pbx_session_console->outRaw(apc); pbx_session_console->flush(); }
+}
+
+/* |IG<file>| : a Sixel picture (NAME.SIX in the text files folder, or a
+   full path) sent as it is - SyncTERM, IcyTerm, BBSTerm and xterm-style
+   terminals show it; ANSI callers only */
+static void
+picture(const std::string& arg)
+{
+   if(!ansi_mode) return;
+   std::string fn = (arg.find(':') != std::string::npos || arg[0] == '\\') ? arg : std::string((char *)FileName(cfg.txtpath, (char *)arg.c_str()));
+   if(fn.find('.', fn.find_last_of("\\/") + 1) == std::string::npos) fn += ".SIX";
+   char host[1024];
+   pbx_host_path(fn.c_str(), host, sizeof host);
+#ifndef _WIN32
+   pbx_resolve_case(host, sizeof host);
+#endif
+   FILE *f = fopen(host, "rb");
+   if(!f) { LOG("|IG%s|: no picture %s", arg.c_str(), fn.c_str()); return; }
+   std::string data;
+   char b[8192];
+   size_t n;
+   while((n = fread(b, 1, sizeof b, f)) > 0) data.append(b, n);
+   fclose(f);
+   io.flush();
+   if(pbx_session_console) { pbx_session_console->outRaw(data); pbx_session_console->flush(); }
 }
 
 /* ------------------------------------------------------ text boxes */
@@ -604,13 +630,14 @@ pbx_mci(const char *s, bool file)
       return int(e - s) + 1;
    }
 
-   /* sound */
-   if((a == 'A' && b == 'U') || (a == 'A' && b == 'M'))
+   /* sound, pictures */
+   if((a == 'A' && b == 'U') || (a == 'A' && b == 'M') || (a == 'I' && b == 'G'))
    {
       const char *e = strchr(s + 3, '|');
       if(!e || e == s + 3 || e - (s + 3) > 300) return 0;
       std::string arg(s + 3, size_t(e - (s + 3)));
-      if(b == 'U') sound(arg);
+      if(a == 'I') picture(arg);
+      else if(b == 'U') sound(arg);
       else if(ansi_mode) put("\x1b[M" + arg + "\x0e");
       return int(e - s) + 1;
    }
