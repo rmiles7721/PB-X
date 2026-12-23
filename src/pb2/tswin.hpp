@@ -35,6 +35,7 @@
 #define FRM_DATE     13
 
 #define FRM_UPPER     1          /* Field.flags */
+#define FRM_MASK      2          /* PB-X: shown as *** (passwords) */
 #define SCAN_UPPER    0x01       /* Window::scan() mode */
 
 #define SF_ESC        1          /* Window::scan() result: Esc pressed */

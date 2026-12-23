@@ -855,7 +855,7 @@ for(;;)
         {
         case 'A': str = user.name;                                 break;
         case 'B': str = user.city;                                 break;
-        case 'C': str = user.passWord;                             break;
+        case 'C': str = "";              break;                    // PB-X: was the password - never shown
         case 'D': str = user.dataPhone;                            break;
         case 'E': str = user.voicePhone;                           break;
         case 'F': str = user.lastDate.format("D MMM CCYY");        break;
@@ -946,18 +946,7 @@ for(;;)
         // New in v2.2
         //------------  
 
-        case ';':
-
-            if ( cfg.hidePassword )
-            {
-               str = String( cfg.pwdchar, strlen( user.passWord ) );
-            }
-            else
-            {
-               str = user.passWord;
-            }
-
-            break;
+        case ';': str = ""; break;                               // PB-X: was the password (or ***) - never shown
         }
 
       (*this) << align_string(str, fieldwidth , alignment);

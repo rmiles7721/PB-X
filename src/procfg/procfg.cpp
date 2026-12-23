@@ -345,7 +345,9 @@ aka_select_func(int i,int x,int y)
 KEY
 aka_select(int mode,Window& w,int x,int y,char attr,void *data)
 {
-   int a=*((int *)data);
+   // PB-X: the field is the message area's 2-byte AKA number (16-bit int
+   //       in 2.22); reading/writing an int also hit "Kill rcvd after"
+   int a=*((uint16_t *)data);
 
    tsw_cursoroff();
 
@@ -354,7 +356,10 @@ aka_select(int mode,Window& w,int x,int y,char attr,void *data)
    if(!mode)
    {
       char s[30];
-      sprintf(s,"%d:%d/%d.%d",akas[a].zone,akas[a].net,akas[a].node,akas[a].point);
+      if(a < num_aka)
+         sprintf(s,"%d:%d/%d.%d",akas[a].zone,akas[a].net,akas[a].node,akas[a].point);
+      else
+         sprintf(s,"(AKA #%d - none)",a);
 
       w.direct(x,y,attr,form("%-20.20s",s));
    }
@@ -380,7 +385,7 @@ aka_select(int mode,Window& w,int x,int y,char attr,void *data)
       if(i<0)
          return 0;
 
-      *((int *)data)=i;
+      *((uint16_t *)data)=uint16_t(i);
    }
 
    tsw_cursoron();

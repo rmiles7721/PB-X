@@ -181,7 +181,7 @@ struct Ini
 
 /* ------------------------------------------------ a generic settings form */
 
-enum { K_STR, K_YES, K_CHOICE };
+enum { K_STR, K_YES, K_CHOICE, K_PASS };   /* K_PASS: a K_STR shown as *** */
 
 struct Item
 {
@@ -212,11 +212,13 @@ editItems(Ini& ini, const std::string& sec, const char *title, const Item *it, i
          for(int k = 0; it[i].choices[k]; k++) if(same(cur, it[i].choices[k])) v[i].b = byte(k);
       Field f;
       memset((void *)&f, 0, sizeof f);
-      f.type  = it[i].kind == K_STR ? FRM_STRING : it[i].kind == K_YES ? FRM_YESNO : FRM_CHOICE;
-      f.value = it[i].kind == K_STR ? (void *)v[i].s : (void *)&v[i].b;
+      bool str = it[i].kind == K_STR || it[i].kind == K_PASS;
+      f.type  = str ? FRM_STRING : it[i].kind == K_YES ? FRM_YESNO : FRM_CHOICE;
+      f.value = str ? (void *)v[i].s : (void *)&v[i].b;
+      if(it[i].kind == K_PASS) f.flags = FRM_MASK;
       f.data  = it[i].kind == K_CHOICE ? (void *)it[i].choices : NULL;
-      f.len   = it[i].kind == K_STR ? (it[i].len > 80 ? 80 : it[i].len) : 3;
-      f.width = it[i].kind == K_STR ? (f.len > 74 - lw - 6 ? 74 - lw - 6 : f.len) : 12;
+      f.len   = str ? (it[i].len > 80 ? 80 : it[i].len) : 3;
+      f.width = str ? (f.len > 74 - lw - 6 ? 74 - lw - 6 : f.len) : 12;
       f.x     = lw + 6;
       f.y     = i + 2;
       frm[i]  = f;
@@ -248,15 +250,15 @@ editItems(Ini& ini, const std::string& sec, const char *title, const Item *it, i
    bool changed = false;
    for(int i = 0; i < n; i++)
    {
-      nvs[i] = it[i].kind == K_STR ? trimS(v[i].s) : it[i].kind == K_YES ? (v[i].b ? "Yes" : "No") : it[i].choices[v[i].b];
+      nvs[i] = it[i].kind == K_STR || it[i].kind == K_PASS ? trimS(v[i].s) : it[i].kind == K_YES ? (v[i].b ? "Yes" : "No") : it[i].choices[v[i].b];
       std::string old = ini.get(sec, it[i].key, it[i].def);
-      if(!(it[i].kind == K_STR ? nvs[i] == old : same(nvs[i], old))) changed = true;
+      if(!(it[i].kind == K_STR || it[i].kind == K_PASS ? nvs[i] == old : same(nvs[i], old))) changed = true;
    }
    if(!changed || ask_save() != 0) return false;
    for(int i = 0; i < n; i++)
    {
       std::string old = ini.get(sec, it[i].key, it[i].def);
-      if(it[i].kind == K_STR ? nvs[i] == old : same(nvs[i], old)) continue;
+      if(it[i].kind == K_STR || it[i].kind == K_PASS ? nvs[i] == old : same(nvs[i], old)) continue;
       ini.set(sec, it[i].key, nvs[i]);
    }
    return true;
@@ -1183,7 +1185,7 @@ editNewsServer(Ini& ini, const std::string& sec)
       { "Port (0 = 119, TLS 563)"    , "Port"      , K_STR, 5 , "0", NULL },
       { "TLS (secure)"               , "TLS"       , K_YES, 0 , "No", NULL },
       { "User name"                  , "User"      , K_STR, 60, "", NULL },
-      { "Password"                   , "Password"  , K_STR, 60, "", NULL },
+      { "Password"                   , "Password"  , K_PASS, 60, "", NULL },
       { "Reader mode"                , "ReaderMode", K_YES, 0 , "Yes", NULL },
       { "Verify certificate"         , "VerifyCert", K_YES, 0 , "No", NULL },
       { "CA file"                    , "CAFile"    , K_STR, 70, "", NULL },

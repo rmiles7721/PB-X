@@ -39,7 +39,7 @@ static inline bool isHot(KEY *hot, KEY k)
    KEY_TAB, KEY_STAB, KEY_PGUP, KEY_PGDN or a key from hot. */
 static KEY
 editLine(std::string& s, int len, int x, int y, int w, ATTR a, bool upper,
-         bool digits, KEY *hot, bool formKeys)
+         bool digits, KEY *hot, bool formKeys, bool mask = false)
 {
    if(w <= 0) w = len;
    int pos = int(s.size()), first = 0;
@@ -52,7 +52,7 @@ editLine(std::string& s, int len, int x, int y, int w, ATTR a, bool upper,
       for(int i = 0; i < w; i++)
       {
          size_t j = size_t(first + i);
-         tsw_maputc(x + i, y, a, j < s.size() ? s[j] : ' ');
+         tsw_maputc(x + i, y, a, j < s.size() ? (mask ? '*' : s[j]) : ' ');
       }
       tsw_gotoxy(x + pos - first, y);
 
@@ -248,6 +248,7 @@ FormWindow::showField(int i)
       return;
    }
    std::string t = fieldText(fd);
+   if(fd.flags & FRM_MASK) t = t.empty() ? "" : "***";      /* PB-X: a password */
    int w = fd.width ? fd.width : fd.len;
    if(int(t.size()) > w) t.resize(size_t(w));
    t.resize(size_t(w), ' ');
@@ -273,7 +274,7 @@ FormWindow::editField(int i)
          if(fd.type == FRM_CHAR && s == " ") s.clear();
          int len = fd.type == FRM_CHAR ? 1 : fd.type == FRM_DATE ? 10 : fd.len;
          bool num = fd.type == FRM_INT || fd.type == FRM_UNSIGNED || fd.type == FRM_LONG || fd.type == FRM_SHORT;
-         KEY k = editLine(s, len, sx, sy, w, selAttr, (fd.flags & FRM_UPPER) != 0, num, hotkeys, true);
+         KEY k = editLine(s, len, sx, sy, w, selAttr, (fd.flags & FRM_UPPER) != 0, num, hotkeys, true, (fd.flags & FRM_MASK) != 0);
          if(k == KEY_ESC && !escKeeps) return k;
          switch(fd.type)                     /* any other key keeps the edit */
          {
