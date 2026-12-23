@@ -1515,6 +1515,83 @@ edit_pbx_menu()
    }
 }
 
+/* PB-X: MQTT (task 19) - PBX.INI [MQTT] and [MQTT Sub 1..8], used by pbxd */
+static const char *mqttQos[]  = { "0", "1", "2", NULL };
+static const char *mqttVerb[] = { "High", "Low", NULL };
+static const char *mqttAct[]  = { "flag", "file", "run", NULL };
+
+static void
+editMqtt()
+{
+   static const Item broker[] = {
+      { "MQTT on"                    , "Enabled"      , K_YES   , 0 , "No", NULL },
+      { "Broker address"             , "Broker"       , K_STR   , 60, "127.0.0.1", NULL },
+      { "Port"                       , "Port"         , K_STR   , 5 , "1883", NULL },
+      { "TLS (encrypted, e.g. 8883)" , "TLS"          , K_YES   , 0 , "No", NULL },
+      { "Keep-alive (seconds)"       , "KeepAlive"    , K_STR   , 5 , "60", NULL },
+      { "User name"                  , "Username"     , K_STR   , 60, "", NULL },
+      { "Password"                   , "Password"     , K_PASS  , 60, "", NULL },
+      { "Client id"                  , "ClientId"     , K_STR   , 40, "pbx-bbs", NULL },
+      { "Publish verbosity"          , "Verbosity"    , K_CHOICE, 0 , "High", mqttVerb },
+      { "Publish QoS"                , "PublishQoS"   , K_CHOICE, 0 , "0", mqttQos },
+      { "Subscribe QoS"              , "SubscribeQoS" , K_CHOICE, 0 , "1", mqttQos },
+      { "Base topic"                 , "BaseTopic"    , K_STR   , 60, "pbx/bbs", NULL },
+      { "Discovery prefix (HA)"      , "Discovery"    , K_STR   , 40, "homeassistant", NULL },
+      { "Device id"                  , "DeviceId"     , K_STR   , 40, "pbx-bbs", NULL },
+      { "Device name"                , "DeviceName"   , K_STR   , 40, "PB-X BBS", NULL },
+      { "Stats every (seconds)"      , "StatsSeconds" , K_STR   , 5 , "60", NULL },
+   };
+   static const Item sub[] = {
+      { "Name"                       , "Name"         , K_STR   , 40, "", NULL },
+      { "Topic (+ and # allowed)"    , "Topic"        , K_STR   , 70, "", NULL },
+      { "Action"                     , "Action"       , K_CHOICE, 0 , "flag", mqttAct },
+      { "JSON field (blank = all)"   , "Json"         , K_STR   , 40, "", NULL },
+      { "Value when empty"           , "Default"      , K_STR   , 40, "", NULL },
+      { "File (flag / file)"         , "File"         , K_STR   , 70, "", NULL },
+      { "Flag is on for"             , "On"           , K_STR   , 60, "on,yes,true,1,away,not_home", NULL },
+      { "File text ({value})"        , "Template"     , K_STR   , 70, "{value}", NULL },
+      { "Command (run, {value})"     , "Command"      , K_STR   , 70, "", NULL },
+   };
+   for(;;)
+   {
+      menu_item items[] = {
+         { 'B', 6, 6, "     Broker and Home Assistant" },
+         { 'S', 6, 6, "     Subscriptions (topics -> actions)" },
+         { 0, 0, 0, NULL }
+      };
+      int c = pickMenu(items, "MQTT (Home Assistant)", 36, 14, 76, 17);
+      if(c < 1) break;
+      Ini ini;
+      ini.load("PBX.INI");
+      if(c == 1)
+         saved(ini, editItems(ini, "MQTT", "MQTT (PBX.INI [MQTT])", broker, sizeof broker / sizeof *broker,
+                              "pbxd publishes the BBS to Home Assistant.  pbxd restart needed"));
+      if(c == 2)
+      {
+         for(;;)
+         {
+            std::string lines[8];
+            menu_item si[9];
+            for(int i = 0; i < 8; i++)
+            {
+               std::string sec = "MQTT Sub " + std::to_string(i + 1);
+               std::string t = ini.get(sec, "Topic"), n = ini.get(sec, "Name");
+               lines[i] = std::string("  ") + char('1' + i) + "  " + (t.empty() ? "(not used)" : (n.empty() ? t : n) + " - " + ini.get(sec, "Action", "flag"));
+               if(lines[i].size() > 44) lines[i].resize(44);
+               si[i] = { char('1' + i), 3, 3, (char *)lines[i].c_str() };
+            }
+            si[8] = { 0, 0, 0, NULL };
+            int k = pickMenu(si, "MQTT subscriptions", 30, 9, 78, 18);
+            if(k < 1) break;
+            std::string sec = "MQTT Sub " + std::to_string(k);
+            saved(ini, editItems(ini, sec, ("MQTT subscription " + std::to_string(k) + " (PBX.INI [" + sec + "])").c_str(),
+                                 sub, sizeof sub / sizeof *sub,
+                                 "flag: file made/deleted  file: text written  run: command.  pbxd restart needed"));
+         }
+      }
+   }
+}
+
 /* Shift-F8: News, Email, FidoNet */
 void
 edit_internet_settings()
@@ -1525,12 +1602,14 @@ edit_internet_settings()
          { 'N', 6, 6, "     News (Usenet)" },
          { 'E', 6, 6, "     Email server" },
          { 'F', 6, 6, "     FidoNet (tosser, mailer)" },
+         { 'M', 6, 6, "     MQTT (Home Assistant)" },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, "Internet & FidoNet", 40, 14, 76, 18);
+      int c = pickMenu(items, "Internet & FidoNet", 40, 14, 76, 19);
       if(c < 1) break;
       if(c == 1) editNews();
       if(c == 2) editEmail();
       if(c == 3) editFtn();
+      if(c == 4) editMqtt();
    }
 }

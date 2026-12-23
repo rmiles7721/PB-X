@@ -1,0 +1,3 @@
+MQTT-C (MIT), commit in VERSION-MQTT-C.txt: mqtt.c and mqtt.h unchanged;
+mqtt_pal.h: one change, no ssize_t typedef on MinGW (it has its own).
+mqtt_pal.c not used: src/node/pbxmqtt.cpp has the socket functions.

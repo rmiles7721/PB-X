@@ -59,6 +59,7 @@
 
 #include "pbx_version.h"
 #include "pbxsecure.hpp"
+#include "pbxmqtt.hpp"
 #define PBXD_VERSION PBX_VERSION
 
 struct Node
@@ -1193,6 +1194,35 @@ startAddons(const PbxSettings& st)
    atexit(stopAddons);
 }
 
+/* PB-X: MQTT (task 19) - what pbxd knows about the nodes, for pbxmqtt */
+static void
+mqttTick()
+{
+   std::vector<MqttNode> v;
+   MqttWeb web;
+   for(const Service& s : services)
+      if((s.name == "websocket" || s.name == "websocket-tls") && (s.sock >= 0 || s.sock6 >= 0)) web.on = true;
+   for(const Node& n : nodes)
+   {
+      MqttNode m;
+      m.num = n.number;
+      m.busy = n.busy;
+      m.service = n.local ? "local" : n.service;
+      m.peer = n.peer;
+      m.since = n.since;
+      if(n.busy)
+      {
+         OnlineRec r;
+         if(readOnline(n.number, r) && r.name[0] && r.status != -2) { m.user = r.name; m.location = r.city; m.action = "Online"; }
+         if(n.service == "websocket" || n.service == "websocket-tls") web.callers++;
+      }
+      v.push_back(m);
+   }
+   web.certDays = sec_tls_ready() ? sec_cert_days_left() : -1;
+   mqtt_tick(v, web);
+   for(const std::string& l : mqtt_take_log()) logLine("%s", l.c_str());
+}
+
 int
 main(int argc, char **argv)
 {
@@ -1372,6 +1402,7 @@ main(int argc, char **argv)
    startServices(settings);
    startAddons(settings);
    loadSchedule(settings);
+   mqtt_configure(sysDir, pbx_data_dir() ? std::string(pbx_data_dir()) : sysDir);
 
    time_t lastDraw = 0;
    for(;;)
@@ -1392,6 +1423,7 @@ main(int argc, char **argv)
       checkCertificate();
       flushAddonLog();
       checkSchedule();
+      mqttTick();
       if(ready > 0)
          for(auto& s : services)
          {
@@ -1405,6 +1437,7 @@ main(int argc, char **argv)
             if(!handleKey(KB.get()))
             {
                tsw_console_close();
+               mqtt_shutdown();
                logLine("PB-X server stopped by the sysop");
                return 0;
             }
