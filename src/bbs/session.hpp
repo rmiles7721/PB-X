@@ -41,6 +41,10 @@ public:
    virtual bool        rloginTrusted()    { return false; }
    virtual int         termCols()       { return 80; }
    virtual int         termRows()       { return 24; }
+   /* PB-X: a PETSCII (Commodore) caller - text is turned into PETSCII on
+      the way out; outRaw() sends bytes as they are (.SEQ screens) */
+   virtual bool        petscii()        { return false; }
+   virtual void        outRaw(const std::string& s) { out(s); }
 };
 
 /* ProBoard called exit() / fatalerror(); PB-X throws instead */

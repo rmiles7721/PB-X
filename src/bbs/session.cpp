@@ -87,6 +87,7 @@ int  node_number    = 1;
 int  pastFirstUse   = 31;
 
 String S_PRESS_ENTER_TO_CONTINUE;
+bool pbx_petscii = false;          // PB-X: PETSCII caller (pbx -PETSCII40 / -PETSCII80)
 
 fossilio io;
 

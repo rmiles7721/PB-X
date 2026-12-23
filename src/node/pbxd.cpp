@@ -214,11 +214,12 @@ quoteArgs(const std::vector<std::string>& args)
 
 /* a caller on a socket */
 static bool
-startNode(Node& n, intptr_t sock, bool rlogin = false)
+startNode(Node& n, intptr_t sock, bool rlogin = false, const char *extra = NULL)
 {
    std::vector<std::string> args = { pbxPath, "-N" + std::to_string(n.number),
                                      "-H" + std::to_string((long long)sock) };
    if(rlogin) args.push_back("-RLOGIN");
+   if(extra) args.push_back(extra);                    /* PB-X: -PETSCII40 / -PETSCII80 */
    args.insert(args.end(), pbxArgs.begin(), pbxArgs.end());
    if(pbx_dbg_on())
    {
@@ -609,7 +610,8 @@ answer(Service& svc, intptr_t ls)
       logLine("%s: %s turned away, all nodes busy", svc.name.c_str(), h.c_str());
       return;
    }
-   if(!startNode(*free, s, svc.name == "rlogin"))
+   if(!startNode(*free, s, svc.name == "rlogin",
+                 svc.name == "petscii40" ? "-PETSCII40" : svc.name == "petscii80" ? "-PETSCII80" : NULL))
    {
       logLine("node %d: can't start %s", free->number, pbxPath.c_str());
       closeSocket(s);
@@ -986,6 +988,21 @@ main(int argc, char **argv)
       listenService(rl);
       rl.enabled = rl.sock >= 0 || rl.sock6 >= 0;
       services.push_back(rl);
+   }
+
+   /* PB-X: PETSCII ports (PBX.INI [PETSCII]): every caller there is a
+      Commodore 64/128 (or a PETSCII terminal) at that width - as
+      Synchronet's and ANetBBS's 40 / 80 column PETSCII ports */
+   for(int w : { 40, 80 })
+   {
+      std::string on = settings.get("PETSCII", ("Enabled" + std::to_string(w)).c_str(), "No");
+      if(on.empty() || !strchr("YyTt1", on[0])) continue;
+      Service ps;
+      ps.name = "petscii" + std::to_string(w);
+      ps.port = atoi(settings.get("PETSCII", ("Port" + std::to_string(w)).c_str(), w == 40 ? "6400" : "6401").c_str());
+      listenService(ps);
+      ps.enabled = ps.sock >= 0 || ps.sock6 >= 0;
+      services.push_back(ps);
    }
 
    screen = !quiet && tsw_console_open();

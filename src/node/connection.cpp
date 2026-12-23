@@ -326,9 +326,78 @@ TelnetConnection::send(const char *p, size_t n)
    }
 }
 
+/* PB-X: CP437 / ASCII -> PETSCII (lower-case character set).  ANSI
+   sequences are dropped; line and box drawing becomes spaces (as ANetBBS
+   does), accented letters their plain letter. */
+static int
+petsciiOf(unsigned char u)
+{
+   static const char acc[] = "CueaaaaceeeiiiAAEaAooouuyOUcLY faiounNao?  ++!<>"; /* 128-175 */
+   if(u == 156) return 0x5C;                  /* pound sign */
+   if(u >= 'a' && u <= 'z') return u - 'a' + 0x41;
+   if(u >= 'A' && u <= 'Z') return u - 'A' + 0xC1;
+   if(u >= 128 && u < 128 + sizeof acc - 1) return petsciiOf((unsigned char)acc[u - 128]);
+   if(u >= 128) return ' ';
+   switch(u)
+   {
+      case '\n': return -1;                 /* CR alone is PETSCII's new line */
+      case '\f': return 0x93;               /* clear screen */
+      case '\b': return 0x9D;               /* cursor left */
+      case '\t': return ' ';
+      case '`': return '\'';
+      case '{': return '(';
+      case '}': return ')';
+      case '|': return 0xDD;
+      case '~': return '-';
+      case '_': return 0xA4;
+      case '\\': return '/';
+   }
+   if(u < 32 && u != '\r' && u != 7) return -1;
+   return u;
+}
+
+void
+TelnetConnection::setPetscii(int columns)
+{
+   pet = true;
+   cols = columns;
+   rows = 25;
+   utf8 = false;
+   const char lower[] = "\x0E\x93";             /* lower-case set, clear screen */
+   send(lower, sizeof lower - 1);
+}
+
+void
+TelnetConnection::outRaw(const std::string& s)
+{
+   for(char c : s) { obuf += c; if((unsigned char)c == IAC && !rlogin) obuf += char(IAC); }
+   if(obuf.size() > 4096) flush();
+}
+
 void
 TelnetConnection::out(const std::string& s)
 {
+   if(pet)
+   {
+      for(char ch : s)
+      {
+         unsigned char u = (unsigned char)ch;
+         if(petEsc == 1) { petEsc = u == '[' ? 2 : 0; continue; }
+         if(petEsc == 2)
+         {
+            if(u >= 0x40 && u <= 0x7E) { petEsc = 0; continue; }
+            if(u >= 0x20 && u <= 0x3F) continue;        /* parameters / intermediates */
+            petEsc = 0;                                  /* not ANSI after all (e.g. RIP's ESC[!) */
+         }
+         if(u == 27) { petEsc = 1; continue; }
+         int p = petsciiOf(u);
+         if(p < 0) continue;
+         obuf += char(p);
+         if(p == IAC && !rlogin) obuf += char(IAC);
+      }
+      if(obuf.size() > 4096) flush();
+      return;
+   }
    for(char c : s)
    {
       unsigned char u = (unsigned char)c;
@@ -441,6 +510,21 @@ TelnetConnection::feed(unsigned char c)
 void
 TelnetConnection::key(int c)
 {
+   if(pet)                                     /* PB-X: PETSCII keys -> ASCII */
+   {
+      if(c >= 0x41 && c <= 0x5A) c = c - 0x41 + 'a';
+      else if(c >= 0xC1 && c <= 0xDA) c = c - 0xC1 + 'A';
+      else if(c >= 0x61 && c <= 0x7A) c = c - 0x61 + 'A';
+      else if(c == 0x14) c = 8;                /* DEL */
+      else if(c == 0x91 || c == 0x11 || c == 0x1D || c == 0x9D)
+      {
+         keys.push_back(27); keys.push_back('[');
+         c = c == 0x91 ? 'A' : c == 0x11 ? 'B' : c == 0x1D ? 'C' : 'D';
+      }
+      else if(c == 0x0A) return;
+      keys.push_back(c);
+      return;
+   }
    if(!utf8 || c < 128) { u8need = 0; keys.push_back(c); return; }
    if(u8need)
    {

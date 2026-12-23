@@ -1330,14 +1330,21 @@ edit_pbx_menu()
       { "Theme colours |T1-|T0 (hex)", "ThemeColors" , K_STR, 29, "0F 03 0D 0B 09 0E 1F 0C 8C 0A", NULL },
       { "Text shells (^X in files)"  , "TextShells"  , K_YES, 0 , "No", NULL },
    };
+   static const Item pet[] = {
+      { "40 column PETSCII port on"  , "Enabled40"   , K_YES, 0 , "No", NULL },
+      { "40 column port"             , "Port40"      , K_STR, 5 , "6400", NULL },
+      { "80 column PETSCII port on"  , "Enabled80"   , K_YES, 0 , "No", NULL },
+      { "80 column port"             , "Port80"      , K_STR, 5 , "6401", NULL },
+   };
    for(;;)
    {
       menu_item items[] = {
          { 'G', 6, 6, "     General settings" },
          { 'D', 6, 6, "     Display codes and scripts" },
+         { 'P', 6, 6, "     PETSCII (Commodore) ports" },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, "PB-X Settings", 40, 14, 76, 17);
+      int c = pickMenu(items, "PB-X Settings", 40, 14, 76, 18);
       if(c < 1) break;
       if(c == 1) edit_pbx_settings();
       if(c == 2)
@@ -1346,6 +1353,13 @@ edit_pbx_menu()
          ini.load("PBX.INI");
          saved(ini, editItems(ini, "Codes", "Display codes and scripts (PBX.INI [Codes])", codes, sizeof codes / sizeof *codes,
                               "%s = the script and its parameters; * codes as in door command lines"));
+      }
+      if(c == 3)
+      {
+         Ini ini;
+         ini.load("PBX.INI");
+         saved(ini, editItems(ini, "PETSCII", "PETSCII ports (PBX.INI [PETSCII])", pet, sizeof pet / sizeof *pet,
+                              "Every caller on these ports is PETSCII at that width.  pbxd restart needed"));
       }
    }
 }

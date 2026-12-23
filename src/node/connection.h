@@ -87,6 +87,13 @@ public:
    const std::string& rloginUser() const { return rUser; }
    bool isUtf8() const { return utf8; }
 
+   /* PB-X: a caller on a PETSCII port (40 or 80 columns): no telnet
+      terminal tests; the lower-case character set is switched on at
+      once (before the login, so typed passwords keep their case) */
+   void setPetscii(int columns);
+   bool petscii() override { return pet; }
+   void outRaw(const std::string& s) override;
+
 private:
    intptr_t    sock;
    bool        closed = false;
@@ -95,6 +102,8 @@ private:
    std::string peerName;
    int         cols = 80, rows = 25;
    bool        utf8 = false;
+   bool        pet = false;
+   int         petEsc = 0;        /* PETSCII: 1 after ESC, 2 inside ESC [ ... */
    bool        rlogin = false;
    std::string rUser, rTerm, rClient;
    bool rTrusted = false;

@@ -714,15 +714,16 @@ extern char *EMPTY_STRING;
 #define ANS_STOP   1    // showansasc retval if file stopped
 #define ANS_NOFILE 2    // showansasc retval if no file
 
-#define ansi_mode  (user.uFlags & UFLAG_ANSI)
+extern bool pbx_petscii;   // PB-X: a PETSCII caller: no ANSI / Avatar, whatever the user record says
+#define ansi_mode  ((user.uFlags & UFLAG_ANSI) && !pbx_petscii)
 #define cls_mode   (user.uFlags & UFLAG_CLEAR)
 #define pause_mode (user.uFlags & UFLAG_PAUSE)
 #define fsed_mode  (user.uFlags & UFLAG_FSED)
 #define rip_mode   (rip_detected && !(user.uFlags & UFLAG_NORIP))
 #define stack_mode (!(user.uFlags & UFLAG_HOTKEYS))
 #define no_ibm     (user.uFlags & UFLAG_NOIBM)
-#define avatar     (user.uFlags & UFLAG_AVATAR)
-#define avtplus    (user.uFlags & UFLAG_AVTPLUS)
+#define avatar     ((user.uFlags & UFLAG_AVATAR) && !pbx_petscii)
+#define avtplus    ((user.uFlags & UFLAG_AVTPLUS) && !pbx_petscii)
 
 struct DownloadFile
    {

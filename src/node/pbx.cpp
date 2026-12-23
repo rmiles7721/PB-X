@@ -98,6 +98,7 @@ mapSystemDrive(const std::string& dir, const std::string& dos)
 }
 
 extern std::string pbx_host_sysdir, pbx_node_workdir_dos;   /* bbs/session.cpp */
+extern bool pbx_petscii;                                    /* bbs/session.cpp */
 
 int
 main(int argc, char **argv)
@@ -105,6 +106,7 @@ main(int argc, char **argv)
    std::string sysDir, sysDos = "C:\\PB\\";
    long sock = -1;
    bool rloginCall = false;
+   int  petCols = 0;                       /* PB-X: -PETSCII40 / -PETSCII80 */
    bool mapped[26] = { false };
    std::vector<char *> pbArgs;            /* what ProBoard's main() sees */
 
@@ -121,6 +123,10 @@ main(int argc, char **argv)
             case 'H': sock = atol(a + 2); continue;
             case 'R':                                          /* PB-X: -RLOGIN: the socket is an rlogin caller */
                if(!strcasecmp(a + 1, "RLOGIN")) { rloginCall = true; continue; }
+               break;
+            case 'P':
+               if(!strcasecmp(a + 1, "PETSCII40")) { petCols = 40; continue; }
+               if(!strcasecmp(a + 1, "PETSCII80")) { petCols = 80; continue; }
                break;
             case 'U': pbx_drop_template = a + 2; continue;    /* drop file dir, # = node */
             case 'M':
@@ -178,7 +184,8 @@ main(int argc, char **argv)
          pbx_set_data_dir(sysDir.c_str());
          PbxSettings st;
          st.load(sysDir.c_str());
-         t->setCharset(st.charset);
+         if(petCols) { t->setPetscii(petCols); pbx_petscii = true; }
+         else t->setCharset(st.charset);
          /* PB-X: rlogin from a TrustedHosts address: no password */
          if(rloginCall && !st.rloginTrusted.empty())
          {
