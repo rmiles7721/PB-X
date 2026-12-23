@@ -275,6 +275,8 @@ closeSocket(intptr_t s)
    Mystic's MIS and Synchronet's services do: pbxd owns the port, and each
    call runs "pbxbink answer <ip>", which runs binkd (pbxbinkd -i) on the
    caller's socket (PBX_BINKD_SOCKET).  Tossing stays pbxtoss's job. */
+static void mailArrived();
+
 struct BinkpCall
 {
 #ifdef _WIN32
@@ -347,6 +349,7 @@ reapBinkp()
       if(!ended) { i++; continue; }
       logLine("binkp: session with %s ended (exit code %ld)", g_binkp[i].peer.c_str(), rc);
       g_binkp.erase(g_binkp.begin() + i);
+      if(rc == 0) mailArrived();                 /* PB-X: toss what came in */
    }
 }
 
@@ -1164,6 +1167,10 @@ struct Scheduled
    std::string cmd;
    int         every = 0;          /* minutes ([Schedule]); 0 = EVENTS.PRO */
    time_t      last  = 0;
+   std::string why;                /* "schedule", "event", "mail" - for the log */
+   std::string out;                /* PB-X: the program's output, shown in the log when it ends */
+   time_t      started = 0;
+   bool        again = false;      /* asked for while running: run once more after */
 #ifdef _WIN32
    HANDLE      proc  = NULL;
 #else
@@ -1172,27 +1179,67 @@ struct Scheduled
 };
 static std::vector<Scheduled> g_sched;
 static std::map<std::string, Scheduled> g_eventRuns;   /* EVENTS.PRO, by command */
+static Scheduled g_afterMail;                          /* FTN.INI [Mailer] AfterReceive */
+static void afterMailEnded(const Scheduled& s, long rc);
 
+/* PB-X: has it ended?  Then its end, exit code and output go in the log */
 static bool
 schedRunning(Scheduled& s)
 {
+   long rc = 0;
 #ifdef _WIN32
    if(!s.proc) return false;
-   if(WaitForSingleObject(s.proc, 0) == WAIT_OBJECT_0) { CloseHandle(s.proc); s.proc = NULL; return false; }
-   return true;
+   if(WaitForSingleObject(s.proc, 0) != WAIT_OBJECT_0) return true;
+   DWORD code = 0;
+   GetExitCodeProcess(s.proc, &code);
+   rc = long(code);
+   CloseHandle(s.proc); s.proc = NULL;
 #else
    if(s.proc <= 0) return false;
-   if(waitpid(s.proc, NULL, WNOHANG) != 0) { s.proc = 0; return false; }
-   return true;
+   int st = 0;
+   pid_t r = waitpid(s.proc, &st, WNOHANG);
+   if(r == 0) return true;
+   rc = r == s.proc && WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+   s.proc = 0;
 #endif
+   logLine("%s: %s finished (exit code %ld, %ld s)", s.why.c_str(), s.cmd.c_str(), rc, long(time(nullptr) - s.started));
+   if(!s.out.empty())
+   {
+      FILE *f = fopen(s.out.c_str(), "rb");
+      if(f)
+      {
+         std::vector<std::string> lines;
+         char b[512];
+         while(fgets(b, sizeof b, f))
+         {
+            std::string l = b;
+            while(!l.empty() && (l.back() == '\n' || l.back() == '\r')) l.pop_back();
+            if(l.find_first_not_of(" \t") != std::string::npos) lines.push_back(l);
+         }
+         fclose(f);
+         size_t from = lines.size() > 15 ? lines.size() - 15 : 0;       /* the last 15 lines */
+         if(from) logLine("   ... (%d lines)", int(from));
+         for(size_t i = from; i < lines.size(); i++) logLine("   %s", lines[i].c_str());
+      }
+      remove(s.out.c_str());
+   }
+   if(&s != &g_afterMail && rc == 0 && (s.cmd.find("pbxbink") != std::string::npos || s.cmd.find("PBXBINK") != std::string::npos))
+      afterMailEnded(s, rc);                            /* a poll may have brought mail */
+   if(&s == &g_afterMail) afterMailEnded(s, rc);
+   return false;
 }
 
 static void
 schedStart(Scheduled& s, const char *why)
 {
+   s.why = why;
    if(schedRunning(s)) { logLine("%s: %s still running - not started again", why, s.cmd.c_str()); return; }
+   /* PB-X: output to a file in the system folder, shown in the log when it ends */
+   static int seq = 0;
+   s.out = sysDir + "PBXDRUN" + std::to_string(++seq % 1000) + ".TMP";
+   s.started = time(nullptr);
 #ifdef _WIN32
-   std::string line = "cmd.exe /C " + s.cmd;
+   std::string line = "cmd.exe /C " + s.cmd + " > \"" + s.out + "\" 2>&1";
    STARTUPINFOA si; PROCESS_INFORMATION pi;
    memset(&si, 0, sizeof si); si.cb = sizeof si;
    if(CreateProcessA(NULL, &line[0], NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL,
@@ -1202,18 +1249,47 @@ schedStart(Scheduled& s, const char *why)
       s.proc = pi.hProcess;
       logLine("%s: started %s", why, s.cmd.c_str());
    }
-   else logLine("%s: could not start %s", why, s.cmd.c_str());
+   else { logLine("%s: could not start %s", why, s.cmd.c_str()); s.out.clear(); }
 #else
+   std::string line = s.cmd + " > '" + s.out + "' 2>&1";
    pid_t p = fork();
    if(p == 0)
    {
       if(!sysDir.empty() && chdir(sysDir.c_str())) _exit(127);
-      execl("/bin/sh", "sh", "-c", s.cmd.c_str(), (char *)NULL);
+      execl("/bin/sh", "sh", "-c", line.c_str(), (char *)NULL);
       _exit(127);
    }
    if(p > 0) { s.proc = p; logLine("%s: started %s", why, s.cmd.c_str()); }
-   else logLine("%s: could not start %s", why, s.cmd.c_str());
+   else { logLine("%s: could not start %s", why, s.cmd.c_str()); s.out.clear(); }
 #endif
+}
+
+/* PB-X: mail came in (a binkp call, or a poll that ended well): run
+   FTN.INI [Mailer] AfterReceive (default: pbxtoss toss).  Calls that end
+   while it runs make it run once more afterwards. */
+static void
+mailArrived()
+{
+   if(g_afterMail.cmd.empty()) return;
+   g_afterMail.why = "mail";
+   if(schedRunning(g_afterMail)) { g_afterMail.again = true; return; }
+   schedStart(g_afterMail, "mail");
+}
+
+static void
+afterMailEnded(const Scheduled& s, long)
+{
+   if(&s != &g_afterMail) { mailArrived(); return; }
+   if(g_afterMail.again) { g_afterMail.again = false; schedStart(g_afterMail, "mail"); }
+}
+
+/* the programs started here: see whether they ended (for the log) */
+static void
+checkPrograms()
+{
+   for(auto& s : g_sched) schedRunning(s);
+   for(auto& e : g_eventRuns) schedRunning(e.second);
+   schedRunning(g_afterMail);
 }
 
 static void
@@ -1561,6 +1637,20 @@ main(int argc, char **argv)
          if(!on.empty() && strchr("YyTt1", on[0]))
          {
             g_binkpMax = atoi(fi.get("Mailer", "MaxServers", "4").c_str());
+            /* PB-X: after mail comes in: [Mailer] AfterReceive (empty = nothing) */
+            {
+               std::string d = pbxbinkPath();
+               d = d.substr(0, d.find_last_of("/\\") + 1);
+#ifdef _WIN32
+               std::string def = "\"" + d + "pbxtoss.exe\" toss";
+#else
+               std::string def = "'" + d + "pbxtoss' toss";
+#endif
+               bool has = false;
+               for(auto& e : fi.entries) if(e.section == "Mailer" && e.key == "AfterReceive") has = true;
+               g_afterMail.cmd = has ? fi.get("Mailer", "AfterReceive") : def;
+               if(!g_afterMail.cmd.empty()) logLine("binkp: after mail arrives: %s", g_afterMail.cmd.c_str());
+            }
             if(g_binkpMax < 1) g_binkpMax = 1;
             /* write BINKD.CFG now: calls only write it if it's missing */
             std::string cmd = quoteArgs({ pbxbinkPath(), "-D" + sysDirArg(), "config" });
@@ -1678,6 +1768,7 @@ main(int argc, char **argv)
       checkCertificate();
       flushAddonLog();
       checkSchedule();
+      checkPrograms();
       mqttTick();
       if(ready > 0)
          for(auto& s : services)

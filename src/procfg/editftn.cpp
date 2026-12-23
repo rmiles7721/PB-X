@@ -566,6 +566,7 @@ editFtn()
    static const Item mailer[] = {
       { "pbxd answers binkp calls"   , "AnswerCalls"   , K_CHOICE, 0, "No", noyes },
       { "Binkp port(s) (24554 24556)", "Port"          , K_STR, 40, "24554", NULL },
+      { "After mail arrives, run"    , "AfterReceive"  , K_STR, 70, "pbxtoss toss", NULL },
       { "Listen on (empty = all)"    , "Listen"        , K_STR, 60, "", NULL },
       { "Location"                   , "Location"      , K_STR, 60, "Somewhere", NULL },
       { "Node info"                  , "NodeInfo"      , K_STR, 60, "115200,TCP,BINKP", NULL },
@@ -1500,11 +1501,19 @@ edit_pbx_menu()
          { 'F', 6, 6, "     Two-factor login" },
          { 'B', 6, 6, "     BBSLink (door network)" },
          { 'Y', 6, 6, "     DoorParty (door network)" },
+         { 'V', 6, 6, "     Programs run every N minutes" },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, "PB-X Settings", 40, 2, 76, 24);
+      int c = pickMenu(items, "PB-X Settings", 40, 1, 76, 24);
       if(c < 1) break;
       if(c == 1) edit_pbx_settings();
+      if(c == 20)
+      {
+         Ini ini;
+         ini.load("PBX.INI");
+         saved(ini, editList(ini, "Schedule", "Every", "Programs pbxd runs every N minutes (PBX.INI [Schedule] Every)", 12,
+                             "<minutes> <command>, e.g.  60 pbxbink poll    (times of day: Events, Shift-F1)"));
+      }
       if(c == 18 || c == 19)
       {
          Ini ini;

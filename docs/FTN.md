@@ -175,7 +175,17 @@ DirOut          =                   ; our mail for them
 AnswerCalls = Yes                   ; pbxd answers binkp (pbxcfg: FidoNet > Mailer)
 Port        = 24554 24556           ; one port or several: links may call on any
 MaxServers  = 4                     ; calls at the same time
+AfterReceive = pbxtoss toss         ; run after mail comes in (empty = nothing)
 ```
+
+**Tossing:** after a binkp call that ended well, and after a scheduled or
+event program with `pbxbink` in it (a poll) ends well, pbxd runs
+`AfterReceive` (default `pbxtoss toss`).  Calls that end while it runs make
+it run once more afterwards.  Programs at times of day: pbxcfg Events
+(Shift-F1, type Command); every N minutes: PBX.INI [Schedule] Every =
+`<minutes> <command>` (pbxcfg PB-X Settings > V), e.g. `60 pbxbink poll`.
+Every program pbxd runs shows in its log when it starts and when it ends
+(exit code, seconds, and the last 15 lines it printed).
 
 Ports for calling a link are per link (`Host = host:port` in its [Link]
 section).  With `AnswerCalls = Yes`, pbxd listens on the binkp port(s) itself, next to
