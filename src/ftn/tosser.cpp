@@ -183,6 +183,7 @@ struct Tosser
    std::function<void(const std::string&)> log;
    TossStats st;
    FtnDupes dupes;
+   bool lost = false;        /* PB-X: a message of this packet couldn't be stored anywhere */
 
    void say(const char *fmt, ...) __attribute__((format(printf, 2, 3)))
    {
@@ -199,12 +200,15 @@ struct Tosser
    {
       st.bad++;
       say("  bad: %s%s from %s: %s", m.area.empty() ? "netmail" : "echo ", m.area.c_str(), m.from.c_str(), why.c_str());
-      if(!c.badArea) return;
+      if(!c.badArea) { lost = true; return; }       /* the packet is kept (.bad) */
       FtnMsg b = m;
       std::string note = "[pbxtoss: " + why + "]";
       if(!m.area.empty()) note += "\rAREA:" + m.area;
       if(pbx_write_area(c.badArea, b, MSGATTR_SENT | (m.area.empty() ? MSGATTR_NETMAIL : MSGATTR_ECHOMAIL), note) < 1)
+      {
          say("!can't write to the bad area %d", c.badArea);
+         lost = true;
+      }
    }
 
    static bool inList(const std::vector<FtnAddr>& v, const FtnAddr& a)
@@ -368,7 +372,25 @@ struct Tosser
          if(!ftn_is_pkt(f)) continue;
          std::string p = d + SEP + f;
          st.packets++;
-         if(packet(p, secure)) remove(p.c_str());
+         lost = false;
+         bool ok = packet(p, secure);
+         if(ok && lost)
+         {
+            /* PB-X: never throw mail away: a message had nowhere to go
+               (no BadArea, or it couldn't be written), so the packet stays */
+            std::string bd = d + SEP + "BAD";
+            ftn_mkdirs(bd);
+            std::string b = bd + SEP + f;
+            for(int i = 1; ftn_exists(b) && i < 1000; i++) b = bd + SEP + std::to_string(i) + "_" + f;
+            if(rename(p.c_str(), b.c_str()) == 0)
+               say("!%s kept in %s: a message in it couldn't be stored (set BadArea in FTN.INI)", f.c_str(), bd.c_str());
+            else
+            {
+               say("!%s kept as .bad: a message in it couldn't be stored (set BadArea in FTN.INI)", f.c_str());
+               rename(p.c_str(), (p.substr(0, p.size() - 4) + ".bad").c_str());
+            }
+         }
+         else if(ok) remove(p.c_str());
          else
          {
             st.badPackets++;

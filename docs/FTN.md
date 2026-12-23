@@ -184,6 +184,12 @@ event program with `pbxbink` in it (a poll) ends well, pbxd runs
 it run once more afterwards.  Programs at times of day: pbxcfg Events
 (Shift-F1, type Command); every N minutes: PBX.INI [Schedule] Every =
 `<minutes> <command>` (pbxcfg PB-X Settings > V), e.g. `60 pbxbink poll`.
+**Nothing is thrown away:** a message that can't be placed goes to BadArea;
+if there is no BadArea (or it can't be written), the whole packet is kept in
+`<Inbound>\BAD\` (logged).  To toss it again after fixing FTN.INI, move it
+back to the inbound folder (messages from it that were already stored are
+then found as dupes).
+
 Every program pbxd runs shows in its log when it starts and when it ends
 (exit code, seconds, and the last 15 lines it printed).
 
