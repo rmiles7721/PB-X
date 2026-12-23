@@ -134,3 +134,12 @@ After a message is written (Message Center posts and mailbox mail), a tagline ca
 ## Mandatory reading
 
 pbxcfg's message area editor has **Mandatory read** (stored in the area record's last spare byte, bit 0). A mandatory area is always part of the new-message scans (`scan`, `scanall`), even when the caller has it turned off. Menu function 82 `mandatory` (e.g. in the login sequence) goes through every mandatory area with new messages: prompt 426 (`|&1` = the area, `|&2` = how many), then each new message in the reader; quitting moves on to the next one, so the caller sees them all.
+
+## Editor: drafts, upload, tagline mode; reader: export
+
+- **Save as Draft** (Esc menu `F`, Mystic str18 confirms): the message goes to `DATA\DRAFTS\<user record + 1>_<date time>.TXT` (area, To, subject, the message it answers, the text). A caller who drops while writing gets a draft too.
+- **82 `drafts`** (Mystic MF): a list of the caller's drafts; Resume writing (posts to the same area, To and subject) or Delete. `82 drafts /SCAN` asks prompt 464 only when there are some (Mystic's `MF /scan` at the end of the login mail scans). Prompts 464-466.
+- **Upload Content** (Esc menu `U`, str13): the caller uploads a text file; its lines go in at the cursor. Nothing received: prompt 467.
+- **Tagline Settings** (Esc menu `T`, Mystic str19): S select when saving / D don't ask / G global / P personal.
+- **Export** (reader `X`): the sysop types a file name as before; every other caller gets the message as `MSG<n>.TXT` to download.
+- A `|PA` pause now waits once (it waited twice), and Esc ends it as well as Enter.

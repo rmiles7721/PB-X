@@ -386,7 +386,7 @@ void pbx_mailbox(const std::string& data)
          else if(k == MK_END) sel = int(v.size()) - 1;
          else if(k == 9 || k == MK_LEFT || k == MK_RIGHT) { sent = !sent; sel = 0; rebuild = true; }
          else if(K(k, 3) || k == MK_ESC) { pbx_mc_goto(1, yq); pbx_mc_cls(); return; }
-         else if(K(k, 4)) { pbx_mc_screen("MAILBOXH"); pbx_mc_key(); rebuild = true; }
+         else if(K(k, 4)) { pbx_mc_help("MAILBOXH"); rebuild = true; }
          else if(K(k, 0)) { send(); rebuild = true; }
          else if(K(k, 2)) { pbx_mc_goto(1, yq); forwarding(); rebuild = true; }
          else if(K(k, 5)) { pbx_mc_cls(); download((char *)"/P"); rebuild = true; }   /* attachments = personal files */

@@ -561,3 +561,11 @@
 #define K_MB_YOU_GOT_MAIL                                    pb_lang[ 462 ].hotkeys
 #define S_MC_NO_PERSONAL                                     pb_lang[ 463 ].s
 #define K_MC_NO_PERSONAL                                     pb_lang[ 463 ].hotkeys
+#define S_MC_DRAFTS_ASK                                      pb_lang[ 464 ].s
+#define K_MC_DRAFTS_ASK                                      pb_lang[ 464 ].hotkeys
+#define S_MC_NO_DRAFTS                                       pb_lang[ 465 ].s
+#define K_MC_NO_DRAFTS                                       pb_lang[ 465 ].hotkeys
+#define S_MC_DRAFT_SAVED                                     pb_lang[ 466 ].s
+#define K_MC_DRAFT_SAVED                                     pb_lang[ 466 ].hotkeys
+#define S_MC_UPLOAD_NONE                                     pb_lang[ 467 ].s
+#define K_MC_UPLOAD_NONE                                     pb_lang[ 467 ].hotkeys

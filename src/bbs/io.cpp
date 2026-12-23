@@ -84,53 +84,53 @@ fossilio::init(int p,long b)
 
    for(int i=0;i<256;i++) conversion[i]=i;
 
-   conversion[(byte)'Ú']='+';
-   conversion[(byte)'Ã']='+';
-   conversion[(byte)'À']='+';
-   conversion[(byte)'Â']='+';
-   conversion[(byte)'Å']='+';
-   conversion[(byte)'Á']='+';
-   conversion[(byte)'¿']='+';
-   conversion[(byte)'´']='+';
-   conversion[(byte)'Ù']='+';
-   conversion[(byte)'É']='+';
-   conversion[(byte)'Ë']='+';
-   conversion[(byte)'»']='+';
-   conversion[(byte)'Ì']='+';
-   conversion[(byte)'Î']='+';
-   conversion[(byte)'¹']='+';
-   conversion[(byte)'È']='+';
-   conversion[(byte)'Ê']='+';
-   conversion[(byte)'¼']='+';
-   conversion[(byte)'Ö']='+';
-   conversion[(byte)'Ò']='+';
-   conversion[(byte)'·']='+';
-   conversion[(byte)'Ç']='+';
-   conversion[(byte)'×']='+';
-   conversion[(byte)'¶']='+';
-   conversion[(byte)'Ó']='+';
-   conversion[(byte)'Ð']='+';
-   conversion[(byte)'½']='+';
-   conversion[(byte)'Õ']='+';
-   conversion[(byte)'Ñ']='+';
-   conversion[(byte)'¸']='+';
-   conversion[(byte)'Æ']='+';
-   conversion[(byte)'Ø']='+';
-   conversion[(byte)'µ']='+';
-   conversion[(byte)'Ô']='+';
-   conversion[(byte)'Ï']='+';
-   conversion[(byte)'¾']='+';
-   conversion[(byte)'Í']='-';
-   conversion[(byte)'Ä']='-';
-   conversion[(byte)'³']='|';
-   conversion[(byte)'º']='|';
-   conversion[(byte)'Û']='#';
-   conversion[(byte)'û']='*';
+   conversion[(byte)'Ãš']='+';
+   conversion[(byte)'Ãƒ']='+';
+   conversion[(byte)'Ã€']='+';
+   conversion[(byte)'Ã‚']='+';
+   conversion[(byte)'Ã…']='+';
+   conversion[(byte)'Ã']='+';
+   conversion[(byte)'Â¿']='+';
+   conversion[(byte)'Â´']='+';
+   conversion[(byte)'Ã™']='+';
+   conversion[(byte)'Ã‰']='+';
+   conversion[(byte)'Ã‹']='+';
+   conversion[(byte)'Â»']='+';
+   conversion[(byte)'ÃŒ']='+';
+   conversion[(byte)'ÃŽ']='+';
+   conversion[(byte)'Â¹']='+';
+   conversion[(byte)'Ãˆ']='+';
+   conversion[(byte)'ÃŠ']='+';
+   conversion[(byte)'Â¼']='+';
+   conversion[(byte)'Ã–']='+';
+   conversion[(byte)'Ã’']='+';
+   conversion[(byte)'Â·']='+';
+   conversion[(byte)'Ã‡']='+';
+   conversion[(byte)'Ã—']='+';
+   conversion[(byte)'Â¶']='+';
+   conversion[(byte)'Ã“']='+';
+   conversion[(byte)'Ã']='+';
+   conversion[(byte)'Â½']='+';
+   conversion[(byte)'Ã•']='+';
+   conversion[(byte)'Ã‘']='+';
+   conversion[(byte)'Â¸']='+';
+   conversion[(byte)'Ã†']='+';
+   conversion[(byte)'Ã˜']='+';
+   conversion[(byte)'Âµ']='+';
+   conversion[(byte)'Ã”']='+';
+   conversion[(byte)'Ã']='+';
+   conversion[(byte)'Â¾']='+';
+   conversion[(byte)'Ã']='-';
+   conversion[(byte)'Ã„']='-';
+   conversion[(byte)'Â³']='|';
+   conversion[(byte)'Âº']='|';
+   conversion[(byte)'Ã›']='#';
+   conversion[(byte)'Ã»']='*';
    conversion[(byte)'']='^';
    conversion[(byte)'']='v';
-   conversion[(byte)'°']='#';
-   conversion[(byte)'±']='#';
-   conversion[(byte)'²']='#';
+   conversion[(byte)'Â°']='#';
+   conversion[(byte)'Â±']='#';
+   conversion[(byte)'Â²']='#';
 
    port=p;
    baud=b;
@@ -1181,7 +1181,31 @@ fossilio::wait()
 void
 fossilio::wait(char c)
 {
-   while(toupper(wait())!=toupper(c)) {}
+   for(;;)
+   {
+      int k = toupper(wait());
+      if(k == toupper(c)) return;
+      // PB-X: Escape also ends a "press Enter" pause (sysop 2026-12-23); an
+      //       arrow key's ESC [ A is swallowed whole, not read as menu keys
+      if(c == '\r' && k == 27)
+      {
+         dword t = clockticks();
+         byte n = 0;
+         while(clockdiff(t) < 2 && !(n = readkey())) {}
+         if(n == '[' || n == 'O')
+         {
+            for(t = clockticks(); clockdiff(t) < 2; )
+            {
+               byte m = readkey();
+               if(!m) continue;
+               if(isalpha(m) || m == '~') break;
+               t = clockticks();
+            }
+            continue;                                   /* an arrow / function key: keep waiting */
+         }
+         return;
+      }
+   }
 }
 
 byte

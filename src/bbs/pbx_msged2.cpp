@@ -31,10 +31,56 @@
 #include <cstdlib>
 #include <cctype>
 #include <algorithm>
+#include <ctime>
+#include "pbx_platform.h"
+#include <dirent.h>
 #include "proboard.hpp"
 #include "pbx_codes.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_msgc_ini.hpp"
+
+bool pbx_editor_draft = false;             /* the last editor run ended with "Save as draft" */
+
+/* ---------------------------------------------------------- drafts
+   DATA\DRAFTS\<user record + 1>_<YYYYMMDDhhmmss>.TXT:
+     Area=<n>  To=<name>  Subject=<text>  Reply=<message number, 0 = none>
+     then a blank line and the text.  Saved with "Save as draft", or by
+     itself when the caller drops while writing (Mystic does both). */
+static int  g_draftArea = 0;
+static long g_draftReply = 0;
+static std::string g_draftTo;
+
+static std::string drafts_dir()
+{
+   const char *dd = pbx_data_dir();
+   std::string d;
+   if(dd) d = std::string(dd) + "DRAFTS";
+   else { char host[1024]; pbx_host_path(FileName(syspath, "DRAFTS"), host, sizeof host); d = host; }
+   pbx_mkdir(d.c_str());
+#ifdef _WIN32
+   return d + "\\";
+#else
+   return d + "/";
+#endif
+}
+
+static bool save_draft(const std::string& subj, const std::vector<std::string>& text)
+{
+   bool empty = true;
+   for(auto& l : text) if(!l.empty()) empty = false;
+   if(empty || g_draftArea <= 0) return false;
+   time_t now = time(NULL);
+   char stamp[32];
+   strftime(stamp, sizeof stamp, "%Y%m%d%H%M%S", localtime(&now));
+   std::string fn = drafts_dir() + std::to_string(user_recnr + 1) + "_" + stamp + ".TXT";
+   FILE *f = fopen(fn.c_str(), "wb");
+   if(!f) return false;
+   fprintf(f, "Area=%d\r\nTo=%s\r\nSubject=%s\r\nReply=%ld\r\n\r\n", g_draftArea, g_draftTo.c_str(), subj.c_str(), g_draftReply);
+   for(auto& l : text) fprintf(f, "%s\r\n", l.c_str());
+   fclose(f);
+   LOG(2, "Draft saved (area %d)", g_draftArea);
+   return true;
+}
 
 namespace
 {
@@ -263,7 +309,51 @@ struct Editor
    }
 
    /* ---------------------------------------------------------- run */
-   int run()          /* 1 save, 0 abort */
+   /* U: a text file the caller uploads goes in at the cursor (Mystic "Upload Content") */
+   void uploadContent()
+   {
+      io << (char *)str(13, "|CR|09File Name|CR:").c_str();
+      std::string dos = std::string(syspath) + "NODE" + std::to_string(node_number) + "\\MSGUP\\";
+      char host[1024];
+      pbx_host_path(dos.c_str(), host, sizeof host);
+      {
+         std::string h = host, part;
+         for(size_t i = 0; i < h.size(); i++)
+            if((h[i] == '/' || h[i] == '\\') && i > 2) { part = h.substr(0, i); pbx_mkdir(part.c_str()); }
+         pbx_mkdir(h.c_str());
+      }
+      { DirScan old((char *)(dos + "*.*").c_str()); for(; int(old); old++) unlink((char *)(std::string(host) + (char *)old.name()).c_str()); }
+      upload((char *)(dos + " /D /N").c_str());
+      std::string got;
+      { DirScan scan((char *)(dos + "*.*").c_str()); if(int(scan)) got = (char *)scan.name(); }
+      if(got.empty()) { io << S_MC_UPLOAD_NONE; drawScreen(); return; }
+      std::string path = std::string(host) + got;
+      FILE *f = fopen(path.c_str(), "rb");
+      std::vector<std::string> in;
+      if(f)
+      {
+         std::string l;
+         int c;
+         while((c = fgetc(f)) != EOF && in.size() < 2000)
+         {
+            if(c == '\r') continue;
+            if(c == '\n') { in.push_back(l); l.clear(); continue; }
+            if(c == '\t') { l += "   "; continue; }
+            if(c >= 32 || c < 0) l += char(c);
+         }
+         if(!l.empty()) in.push_back(l);
+         fclose(f);
+      }
+      unlink(path.c_str());
+      int at = cy;
+      for(const std::string& l : in) lines.insert(lines.begin() + (++at), l);
+      for(int y = cy + 1; y <= at && y < int(lines.size()); y++) wrap(y);
+      cy = std::min(at, int(lines.size()) - 1);
+      cx = 0;
+      drawScreen();
+   }
+
+   int run()          /* 1 save, 0 abort, 2 save as a draft */
    {
       setup();
       drawScreen();
@@ -330,16 +420,34 @@ struct Editor
                size_t b = items.find(',', a);
                std::string it = items.substr(a, b == std::string::npos ? std::string::npos : b - a);
                a = b == std::string::npos ? items.size() + 1 : b + 1;
-               if(it.size() > 2 && strchr("CSAQHB", toupper((unsigned char)it[0]))) { if(!keep.empty()) keep += ','; keep += it; }
+               if(it.size() > 2 && strchr("CSAQHBFTU", toupper((unsigned char)it[0]))) { if(!keep.empty()) keep += ','; keep += it; }
             }
             int c = pbx_mc_popup(title.c_str(), keep);
             if(c == 'S') return 1;
+            if(c == 'F')                                     /* save as a draft */
+            {
+               if(yesNoBox(str(18, "|#Y#2#10#Confirm#Save as draft message?#"), "Save as draft message?")) return 2;
+            }
+            else if(c == 'U') { uploadContent(); continue; }
+            else if(c == 'T')                                /* tagline mode (Mystic str19) */
+            {
+               std::string t = str(19, "SDGP |#V#2#20#8# Tagline Mode #-,S-Select a Tagline when saving,D-Do not ask for a Tagline,G-Automatically apply Global Tagline,P-Automatically apply Personal Tagline,-#");
+               std::string keys = "SDGP";
+               size_t sp = t.find(' ');
+               if(sp != std::string::npos && sp <= 6) { keys = t.substr(0, sp); t = t.substr(sp + 1); }
+               io << (char *)t.c_str();
+               io.flush();
+               int m = toupper((unsigned char)io.inputbuffer.getnext());
+               static const char *modes[] = { "On", "Off", "Global", "Personal" };
+               for(size_t i = 0; i < keys.size() && i < 4; i++)
+                  if(m == toupper((unsigned char)keys[i])) pbx_set_tagline_mode(modes[i]);
+            }
             if(c == 'A')
             {
                if(yesNoBox(str(10, "|#Y#2#10#Confirm#Abort message?#"), "Abort message?")) return 0;
             }
             else if(c == 'Q') { quoteMode(); continue; }
-            else if(c == 'H') { std::string h = str(8, "|DFmsg_editor_help|"); io << (char *)h.c_str(); pbx_mc_key(); }
+            else if(c == 'H') { std::string h = str(8, "|DFmsg_editor_help|"); pbx_paused = false; io << (char *)h.c_str(); if(!pbx_paused) pbx_mc_key(); }
             else if(c == 'B')
             {
                io << (char *)str(11, "").c_str();
@@ -361,6 +469,16 @@ struct Editor
    }
 };
 } // namespace
+
+static Editor *g_activeEditor = nullptr;
+
+/* exit_proboard (a hang-up, time up) while the editor is open: keep a draft */
+void pbx_editor_emergency_draft()
+{
+   Editor *e = g_activeEditor;
+   g_activeEditor = nullptr;
+   if(e) { try { save_draft(e->subj, e->lines); } catch(...) {} }
+}
 
 bool pbx_mystic_editor(const std::string& to, std::string& subj, const std::vector<std::string>& quote,
                        const std::string& quoteFrom, const std::string& quoteDate, bool startFromMsgtmp)
@@ -400,8 +518,12 @@ bool pbx_mystic_editor(const std::string& to, std::string& subj, const std::vect
          if(e.lines.empty()) e.lines.push_back("");
       }
    }
+   g_activeEditor = &e;
    int r = e.run();
+   g_activeEditor = nullptr;
    pbx_mc_cls();
+   pbx_editor_draft = (r == 2);
+   if(r == 2) { save_draft(e.subj, e.lines); io << S_MC_DRAFT_SAVED; pbx_mc_key(); unlink("MSGTMP"); return false; }
    if(!r) { unlink("MSGTMP"); return false; }
    while(e.lines.size() > 1 && e.lines.back().empty()) e.lines.pop_back();
    bool empty = true;
@@ -412,7 +534,7 @@ bool pbx_mystic_editor(const std::string& to, std::string& subj, const std::vect
    for(auto& l : e.lines) fprintf(f, "%s\r\n", l.c_str());
    fclose(f);
    subj = e.subj;
-   return true;
+   return r == 1;                                            /* a draft: MSGTMP kept, not posted */
 }
 
 /* ---------------------------------------------------------------- posting */
@@ -424,6 +546,15 @@ static std::string trimS(std::string s)
 }
 
 static long postWith(int area, Message *orig, const std::string& presetTo);
+std::vector<std::string> pbx_g_resume_text;        /* the text of a draft being resumed */
+static std::string g_resumeTo, g_resumeSubj;
+static bool g_resuming = false;
+void pbx_mc_post_draft(int area, Message *orig, const std::string& subj, const std::string& to)
+{
+   g_resumeTo = to; g_resumeSubj = subj; g_resuming = true;
+   postWith(area, orig, "");
+   g_resuming = false;
+}
 
 void pbx_mc_post(int area, Message *orig) { postWith(area, orig, ""); }
 long pbx_mc_post_to(int area, const std::string& to) { return postWith(area, nullptr, to); }
@@ -451,11 +582,11 @@ static long postWith(int area, Message *orig, const std::string& presetTo)
    }
 
    pbx_mc_cls();
-   std::string to = orig ? orig->from : !presetTo.empty() ? presetTo : trimS(pbx_mc_ask(S_MC_ASK_TO, 35, ""));
+   std::string to = g_resuming ? g_resumeTo : orig ? orig->from : !presetTo.empty() ? presetTo : trimS(pbx_mc_ask(S_MC_ASK_TO, 35, ""));
    if(to.empty()) to = (ta.msgType == MSG_PVT) ? "" : "All";
    if(to.empty()) { io << S_MC_POST_ABORTED; pbx_mc_key(); return 0; }
-   if(orig || !presetTo.empty()) { io << S_MC_ASK_TO; pbx_mc_raw(to); io << "\r\n"; }
-   std::string subj = trimS(pbx_mc_ask(S_MC_ASK_SUBJECT, 63, orig ? orig->subj : ""));
+   if((orig || !presetTo.empty()) && !g_resuming) { io << S_MC_ASK_TO; pbx_mc_raw(to); io << "\r\n"; }
+   std::string subj = g_resuming ? g_resumeSubj : trimS(pbx_mc_ask(S_MC_ASK_SUBJECT, 63, orig ? orig->subj : ""));
    if(subj.empty()) { io << S_MC_POST_ABORTED; pbx_mc_key(); return 0; }
    strncpy(msg.to, to.c_str(), sizeof msg.to - 1);
 
@@ -481,7 +612,14 @@ static long postWith(int area, Message *orig, const std::string& presetTo)
       qd = b;
    }
    unlink("MSGTMP");
-   if(!pbx_mystic_editor(to, subj, q, orig ? orig->from : "", qd, false)) { io << S_MC_POST_ABORTED; LOG(1, "Msg aborted (Area %d)", target); pbx_mc_key(); return 0; }
+   g_draftArea = target; g_draftTo = to; g_draftReply = orig ? orig->num : 0;
+   if(!pbx_g_resume_text.empty())                           /* resuming a draft (82 drafts) */
+   {
+      if(FILE *rf = fopen("MSGTMP", "wb")) { for(auto& l : pbx_g_resume_text) fprintf(rf, "%s\r\n", l.c_str()); fclose(rf); }
+   }
+   bool resumed = !pbx_g_resume_text.empty();
+   pbx_g_resume_text.clear();
+   if(!pbx_mystic_editor(to, subj, q, orig ? orig->from : "", qd, resumed)) { if(pbx_editor_draft) return 0; io << S_MC_POST_ABORTED; LOG(1, "Msg aborted (Area %d)", target); pbx_mc_key(); return 0; }
    pbx_add_tagline("MSGTMP");                               /* PB-X: Mystic's taglines (pbx_taglines.cpp) */
    strncpy(msg.subj, subj.c_str(), sizeof msg.subj - 1);
    msg.postDate.today();
@@ -509,4 +647,92 @@ void pbx_mc_edit(int area, Message& m)
    copy.add();
    unlink("MSGTMP");
    io << S_MC_SAVED;
+}
+
+/* ---------------------------------------------------- 82 drafts (Mystic MF) */
+struct DraftInfo { std::string file; int area = 0; long reply = 0; std::string to, subj; std::vector<std::string> text; };
+
+static std::vector<DraftInfo> list_drafts()
+{
+   std::vector<DraftInfo> v;
+   std::string dir = drafts_dir(), pre = std::to_string(user_recnr + 1) + "_";
+   std::vector<std::string> names;
+   if(DIR *d = opendir(dir.c_str()))
+   {
+      while(dirent *e = readdir(d))
+         if(!strncmp(e->d_name, pre.c_str(), pre.size())) names.push_back(e->d_name);
+      closedir(d);
+   }
+   std::sort(names.begin(), names.end());
+   for(const std::string& n : names)
+   {
+      FILE *f = fopen((dir + n).c_str(), "rb");
+      if(!f) continue;
+      DraftInfo d;
+      d.file = dir + n;
+      char b[1024];
+      bool body = false;
+      while(fgets(b, sizeof b, f))
+      {
+         std::string l = b;
+         while(!l.empty() && (l.back() == '\n' || l.back() == '\r')) l.pop_back();
+         if(body) { d.text.push_back(l); continue; }
+         if(l.empty()) { body = true; continue; }
+         if(!l.compare(0, 5, "Area=")) d.area = atoi(l.c_str() + 5);
+         else if(!l.compare(0, 3, "To=")) d.to = l.substr(3);
+         else if(!l.compare(0, 8, "Subject=")) d.subj = l.substr(8);
+         else if(!l.compare(0, 6, "Reply=")) d.reply = atol(l.c_str() + 6);
+      }
+      fclose(f);
+      v.push_back(d);
+   }
+   return v;
+}
+
+int pbx_draft_count() { return int(list_drafts().size()); }
+
+void pbx_drafts(bool scanOnly)
+{
+   std::vector<DraftInfo> v = list_drafts();
+   if(v.empty()) { if(!scanOnly) { io << S_MC_NO_DRAFTS; } return; }
+   if(scanOnly)
+   {
+      pbx_mc_info({ std::to_string(v.size()) });
+      io << S_MC_DRAFTS_ASK;
+      if(!io.ask(1)) return;
+   }
+   for(;;)
+   {
+      v = list_drafts();
+      if(v.empty()) return;
+      std::string items;
+      static const char keys[] = "123456789ABCDEFGHIJKLMNOPRSTUVWXYZ";
+      for(size_t i = 0; i < v.size() && i < sizeof keys - 1; i++)
+      {
+         MsgArea ma;
+         std::string an = ma.read(v[i].area) ? (char *)ma.name : "?";
+         std::string t = v[i].subj + "  (" + an + ")";
+         if(t.size() > 60) t.resize(60);
+         for(char& c : t) if(c == ',') c = ';';
+         if(!items.empty()) items += ",";
+         items += std::string(1, keys[i]) + "-" + t;
+      }
+      int k = pbx_mc_popup(" Draft Messages ", items);
+      if(!k) return;
+      const char *p = strchr(keys, k);
+      if(!p) return;
+      DraftInfo d = v[size_t(p - keys)];
+      int c = pbx_mc_popup(" Draft ", "R-Resume writing,D-Delete draft,Q-Quit");
+      if(c == 'D') { unlink(d.file.c_str()); continue; }
+      if(c != 'R') continue;
+      unlink(d.file.c_str());                            /* a new draft is made if they save again */
+      pbx_g_resume_text = d.text;
+      Message orig;
+      if(d.reply > 0 && orig.read(d.reply, d.area))
+      {
+         pbx_mc_post_draft(d.area, &orig, d.subj, d.to);
+      }
+      else pbx_mc_post_draft(d.area, nullptr, d.subj, d.to);
+      return;
+   }
 }

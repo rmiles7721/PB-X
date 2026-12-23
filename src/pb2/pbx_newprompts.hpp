@@ -88,10 +88,14 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 461, "MB_ATTACH_ASK",      7, 15, 15, 1, "YN",     "|CR|09Attach a file to this mail? " },
    { 462, "MB_YOU_GOT_MAIL",    7, 15,  0, 0, "",       "|CR|14You've got mail from |15|&1|14!  |07(|&2 new)|CR|PA" },   /* during the call, at the next menu; |AU<sound>| plays a sound */
    { 463, "MC_NO_PERSONAL",     7, 15,  0, 0, "",       "|CR|13There are no new messages.|CR|CR|PA" },   /* function 82 personal found nothing (Mystic personalscan) */
+   { 464, "MC_DRAFTS_ASK",      7, 15, 15, 1, "YN",     "|CR|14You have |15|&1|14 saved draft message(s).  |07Review them now? " },   /* Mystic 532-537: 82 drafts /SCAN */
+   { 465, "MC_NO_DRAFTS",       7, 15,  0, 0, "",       "|CR|07You have no saved draft messages.|CR|PA" },
+   { 466, "MC_DRAFT_SAVED",     7, 15,  0, 0, "",       "|CR|07Your message was saved as a draft.|CR|PA" },
+   { 467, "MC_UPLOAD_NONE",     7, 15,  0, 0, "",       "|CR|12No file was received.|CR|PA" },   /* editor: Upload content */
    { 441, "MC_TAGLINE_ASK",     7, 15, 15, 1, "",       "|CR|09Tagline |08(|15Enter|08=|07use, |15R|08=|07random, |15S|08=|07search, |15N|08=|07none|08)|07: " },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 464;                  /* 0 .. 463: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 468;                  /* 0 .. 467: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

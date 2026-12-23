@@ -377,7 +377,7 @@ struct Center
             }
             else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, 'Q') || k == MK_ESC) { pbx_mc_goto(1, yq); return R_QUIT; }
             else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, 'G') && scanning) return R_NEXTAREA;
-            else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, '?')) { pbx_mc_screen("AMSGHLP1"); pbx_mc_key(); break; }
+            else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, '?')) { pbx_mc_help("AMSGHLP1"); break; }
             else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, 'E')) { pbx_mc_post(area, nullptr); load(area); break; }
             else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, 'J'))
             {
@@ -502,7 +502,7 @@ struct Center
             if(K('Q')) return R_QUIT;
             if(K('L')) return R_LIST;
             if(K('G') && scanning) return R_NEXTAREA;
-            if(K('?')) { pbx_mc_screen("AMSGHLP2"); pbx_mc_key(); break; }
+            if(K('?')) { pbx_mc_help("AMSGHLP2"); break; }
             if(K('K') && ma.sysopAccess()) { kludges = !kludges; break; }
             if(K('J'))
             {
@@ -590,6 +590,24 @@ struct Center
                if(to > 0 && move) nums.erase(nums.begin() + pos);
                break;
             }
+            if(K('X') && !ma.sysopAccess())
+            {
+               /* PB-X: a caller gets the message as a text file to download */
+               std::string dos = std::string(syspath) + "NODE" + std::to_string(node_number) + "\\EXPORT\\";
+               char host[1024];
+               pbx_host_path(dos.c_str(), host, sizeof host);
+               {
+                  std::string h = host, part;
+                  for(size_t i = 0; i < h.size(); i++)
+                     if((h[i] == '/' || h[i] == '\\') && i > 2) { part = h.substr(0, i); pbx_mkdir(part.c_str()); }
+                  pbx_mkdir(h.c_str());
+               }
+               std::string name = "MSG" + std::to_string(nums[size_t(pos)]) + ".TXT";
+               m.exportMsg((char *)(dos + name).c_str());
+               download((char *)("/F=" + dos + name + " /T /I /N").c_str());
+               unlink((std::string(host) + name).c_str());
+               break;
+            }
             if(K('X') && ma.sysopAccess())
             {
                pbx_mc_goto(1, pbx_mc_rows());
@@ -628,7 +646,7 @@ struct Center
          const char *ord = strchr(RD_ORDER, c);
          char internal = ord ? *ord : c;
          if((internal == 'D' || internal == 'E' || internal == 'F') && !owner) continue;
-         if((internal == 'M' || internal == 'X' || internal == 'K') && !ma.sysopAccess()) continue;
+         if((internal == 'M' || internal == 'K') && !ma.sysopAccess()) continue;   /* PB-X: X (export) for everyone */
          if(internal == 'G' && !scanning) continue;
          if(!items.empty()) items += ',';
          items += it;
@@ -836,6 +854,14 @@ static void doRead(int area)
 /* scans: every area of the scope with new messages, one after the other */
 /* PB-X: a message area callers must read (pbxcfg "Mandatory read": the
    area record's last spare byte, bit 0) */
+/* a help screen, then a key - unless the screen paused by itself (|PA) */
+void pbx_mc_help(const char *name)
+{
+   pbx_paused = false;
+   pbx_mc_screen(name);
+   if(!pbx_paused) pbx_mc_key();
+}
+
 bool pbx_mc_mandatory(MsgArea& ma) { return (ma.extra[sizeof ma.extra - 1] & 1) != 0; }
 
 /* 82 mandatory: every new message in the mandatory areas, one after another;
@@ -991,7 +1017,8 @@ void pbx_msgcenter(char *data)
    }
    else if(mode == "mailbox") pbx_mailbox(d);
    else if(mode == "tagmode") pbx_tagline_mode_menu();
-   else if(mode == "mandatory") doMandatory();                /* new messages in the mandatory areas */       /* the caller sets their tagline mode */
+   else if(mode == "mandatory") doMandatory();
+   else if(mode == "drafts") pbx_drafts(strstr(lower(d).c_str(), "/scan") != nullptr);   /* Mystic MF */                /* new messages in the mandatory areas */       /* the caller sets their tagline mode */
    else if(mode == "groups") doGroups();
    else if(mode == "areas") pbx_mc_areas();
    else if(mode == "post") pbx_mc_post(area, nullptr);

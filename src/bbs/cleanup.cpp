@@ -8,10 +8,12 @@
 #include "proboard.hpp"
 #include "pbx_codes.hpp"
 #include "session.hpp"
+#include "pbx_msgc.hpp"
 
 void
 exit_proboard(int level)
 {
+ pbx_editor_emergency_draft();     // PB-X: dropped while writing a message: keep a draft
  if(pbx_debug_on())
    pbx_debug("exit_proboard(%d): user \"%s\", net %d echo %d", level, user.name, int(net_entered), int(echo_entered));
  if(sysop_next)

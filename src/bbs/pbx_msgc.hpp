@@ -49,3 +49,10 @@ void pbx_msgcenter(char *data);                      /* menu function 82 */
 /* pbx_taglines.cpp: Mystic taglines (DATA\TAGLINES.DAT, personal TAGLINES_<n>.DAT) */
 void pbx_add_tagline(const char *msgtmp);            /* after the editor: picker / random / none */
 void pbx_tagline_mode_menu();                        /* function 82 "tagmode" */
+void pbx_set_tagline_mode(const std::string& mode);  /* On / Off / Global / Personal */
+/* pbx_msged2.cpp: drafts (DATA\DRAFTS) */
+void pbx_drafts(bool scanOnly);                      /* function 82 "drafts" ( /SCAN: only ask when there are some) */
+int  pbx_draft_count();
+void pbx_mc_post_draft(int area, Message *orig, const std::string& subj, const std::string& to);
+void pbx_editor_emergency_draft();                   /* exit_proboard while the editor is open */
+void pbx_mc_help(const char *name);                  /* help screen + a key (none if it paused itself) */

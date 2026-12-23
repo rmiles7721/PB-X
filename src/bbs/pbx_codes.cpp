@@ -621,7 +621,8 @@ static void pushKey(char k)
    io.inputbuffer.parse(b);
 }
 
-int pbx_yn_answer = -1;                      /* |#Y: the next Yes/No question's answer */
+int pbx_yn_answer = -1;
+bool pbx_paused = false;                   /* a |PA pause ran (a help screen that waits by itself) */                      /* |#Y: the next Yes/No question's answer */
 
 /* |#V#style#x#y#header#K-text,K-text,...#  pop-up lightbar list; the hotkey goes to the input */
 static int popupV(const char *s)
@@ -860,7 +861,11 @@ pbx_mci(const char *s, bool file)
          case 'O'*256+'7': v = "Off"; break;
          case 'O'*256+'8': v = user.forwardTo[0] ? user.forwardTo : "Off"; break;
          case 'O'*256+'9': v = onoff(ansi_mode || avatar); break;
-         case 'P'*256+'A': io << S_PRESS_ENTER_TO_CONTINUE; io.wait('\r'); io << "\r\n"; return 3;
+         case 'P'*256+'A':
+            /* the prompt waits by itself (ProBoard adds a TAB to it): not a second time */
+            io << S_PRESS_ENTER_TO_CONTINUE;
+            if(!strchr(S_PRESS_ENTER_TO_CONTINUE, '\t')) io.wait('\r');
+            io << "\r\n"; pbx_paused = true; return 3;
          case 'P'*256+'C': v = user.timesCalled ? num(long(user.msgsPosted * 100 / user.timesCalled)) + "%" : "0%"; break;
          case 'P'*256+'D': case 'P'*256+'N': v = user.dataPhone; break;
          case 'P'*256+'S': v = num(long(user.msgsPosted)); break;
@@ -1038,7 +1043,12 @@ pbx_mci(const char *s, bool file)
    if(a == 'P' && b == 'I') { io << '|'; return 3; }
    if(a == 'X' && b == 'X') return 3;
    if(a == 'D' && b == 'E') { io.flush(); pbx_delay(500); return 3; }
-   if(a == 'P' && b == 'A') { io << S_PRESS_ENTER_TO_CONTINUE; io.wait('\r'); io << "\r\n"; return 3; }
+   if(a == 'P' && b == 'A')                     /* the prompt waits by itself (ProBoard adds a TAB) */
+   {
+      io << S_PRESS_ENTER_TO_CONTINUE;
+      if(!strchr(S_PRESS_ENTER_TO_CONTINUE, '\t')) io.wait('\r');
+      io << "\r\n"; pbx_paused = true; return 3;
+   }
    if(a == 'P' && b == 'N') { io.wait('\r'); return 3; }
 
    /* Renegade-style theme colours |T0-|T9 (PBX.INI [Codes] ThemeColors) */

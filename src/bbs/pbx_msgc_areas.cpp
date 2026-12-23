@@ -296,7 +296,7 @@ void pbx_mc_area_index()
          else if(k == MK_HOME) { sel = 0; if(!rows.empty() && !rows[0].area) step(1); }
          else if(k == MK_END) { sel = int(rows.size()) - 1; if(sel >= 0 && !rows[size_t(sel)].area) step(-1); }
          else if(k == 'q' || k == 'Q' || k == MK_ESC) { pbx_mc_cls(); return; }
-         else if(k == '?') { pbx_mc_screen(help.c_str()); pbx_mc_key(); rebuild = true; }
+         else if(k == '?') { pbx_mc_help(help.c_str()); rebuild = true; }
          else if(k == ' ' && sel < int(rows.size()) && rows[size_t(sel)].area)
          {
             int a = rows[size_t(sel)].area;
