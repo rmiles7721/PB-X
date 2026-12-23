@@ -699,6 +699,19 @@ pbx_mci(const char *s, bool file)
       return int(e - s) + 1;
    }
 
+   /* Mystic |DF<file>| : show a display file (name without extension;
+      .ANS/.ASC/.RIP as the caller's terminal needs) */
+   if(a == 'D' && b == 'F')
+   {
+      const char *e = strchr(s + 3, '|');
+      if(!e || e == s + 3 || e - (s + 3) > 79) return 0;
+      std::string fn(s + 3, size_t(e - (s + 3)));
+      size_t dot = fn.rfind('.');
+      if(dot != std::string::npos && fn.find_first_of("/\\", dot) == std::string::npos) fn.resize(dot);
+      showansascrip((char *)fn.c_str());
+      return int(e - s) + 1;
+   }
+
    /* TAP+: |TP<command>| (any TAP+ command, e.g. |TPimgshow;logo.png|) */
    if(a == 'T' && b == 'P')
    {

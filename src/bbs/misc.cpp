@@ -79,9 +79,11 @@ void LOG( char *str ... )
 
      va_start( va, str );
 
-     vsprintf( s,
-               str,
-               va );
+     vsnprintf( s,                     // PB-X: long lines are cut, not a crash
+                sizeof( s ),
+                str,
+                va );
+     va_end( va );
 
      dolog( 0, s );
 }
@@ -97,9 +99,11 @@ void LOG( int   level,
 
      va_start( va, str );
 
-     vsprintf( s,
-               str,
-               va );
+     vsnprintf( s,                     // PB-X: long lines are cut, not a crash
+                sizeof( s ),
+                str,
+                va );
+     va_end( va );
 
      dolog( level, s );
 }

@@ -329,6 +329,28 @@ varvalue(char *s,int len)
  return tmp;
 }
 
+/* PB-X: ProBoard turns '|' in menu data into a new line.  Menus converted
+   from Mystic use |XX codes there, so a '|' that starts one is left alone:
+   returns how many characters the code takes (0 = not a code).  Codes with
+   an argument (|DFname|, |PXargs| ...) run to their closing '|'. */
+static int
+pipeCodeLen(const char *s)
+{
+   unsigned char a = (unsigned char)s[1], b = a ? (unsigned char)s[2] : 0;
+   if(!a || !b) return 0;
+   auto codeChar = [](unsigned char c) { return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'); };
+   static const char *withArg[] = { "DF", "PX", "JS", "PY", "MX", "DX", "TP", "AU", "AM", "IG", "#B", "#I", "#X", NULL };
+   for(int i = 0; withArg[i]; i++)
+      if(a == (unsigned char)withArg[i][0] && b == (unsigned char)withArg[i][1])
+      {
+         const char *e = strchr(s + 3, '|');
+         return e ? int(e - s) + 1 : 0;
+      }
+   if(codeChar(a) && codeChar(b)) return 3;
+   if((a == '$' || a == '#' || a == '[' || a == '-' || a == '&') && b) return 3;
+   return 0;
+}
+
 String
 replace_stringvars(char *s)
 {
@@ -378,6 +400,13 @@ replace_stringvars(char *s)
                   {
                    if(inlen) lenstr  << (*s);
                         else varname << (*s);
+                  }
+                 else if(*s == '|' && pipeCodeLen(s))
+                  {
+                   // PB-X: a Mystic |XX code (menus converted from Mystic) stays a code
+                   int n = pipeCodeLen(s);
+                   for(int i = 0; i < n; i++) tmp << s[i];
+                   s += n - 1;
                   }
                  else
                   {
