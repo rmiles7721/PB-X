@@ -28,6 +28,8 @@
 
 #include "pbx_settings.hpp"
 #include "pbx_newscfg.hpp"
+#define Use_DynamicArrayFile
+#include "area.hpp"
 
 /* ------------------------------------------------- a line-keeping INI */
 
@@ -810,6 +812,155 @@ loadGroups(const std::string& n)
    return true;
 }
 
+/* ------------------------------- subscribing to a group (task 6) */
+
+/* PBX.INI [Messages] DefaultFormat -> MSGBASE_* (default JAM) */
+uint8_t
+defaultMsgFormat()
+{
+   PbxSettings st;
+   st.load(syspath);
+   std::string f = st.get("Messages", "DefaultFormat", "JAM");
+   if(same(f, "Hudson")) return MSGBASE_HUDSON;
+   if(same(f, "Squish")) return MSGBASE_SQUISH;
+   if(same(f, "MSG") || same(f, "Fido *.MSG")) return MSGBASE_SDM;
+   return MSGBASE_JAM;
+}
+
+/* the Data name (tag) is 60 characters; a longer newsgroup name keeps the
+   rest in the record's spare bytes: extra[0..1] = "DN", then the rest */
+void
+setDataName(_MsgArea& ma, const std::string& g)
+{
+   memset(ma.tag, 0, sizeof ma.tag);
+   strncpy(ma.tag, g.c_str(), sizeof ma.tag - 1);
+   if(ma.extra[0] == 'D' && ma.extra[1] == 'N') memset(ma.extra, 0, sizeof ma.extra);
+   if(g.size() > sizeof ma.tag - 1)
+   {
+      ma.extra[0] = 'D'; ma.extra[1] = 'N';
+      strncpy((char *)ma.extra + 2, g.c_str() + sizeof ma.tag - 1, sizeof ma.extra - 3);
+   }
+}
+
+std::vector<std::string> g_areaLines;
+std::vector<int>         g_areaNums;
+
+void
+areaPickLine(int i, int x, int y)
+{
+   std::string s = g_areaLines[i];
+   if(s.size() > 70) s.resize(70);
+   while(s.size() < 70) s += ' ';
+   tsw_maputs(x + 1, y, 0x5F, s.c_str());
+}
+
+/* pick one of the message areas that exist; 0 = none */
+int
+pickMsgArea(const char *title)
+{
+   MsgArea ma;
+   g_areaLines.clear();
+   g_areaNums.clear();
+   for(int i = 1; i <= ma.numAreas(); i++)
+   {
+      if(!ma.read(i) || !ma.name[0]) continue;
+      char b[160];
+      snprintf(b, sizeof b, "%5d  %-38.38s %s", i, ma.name, ma.tag);
+      g_areaLines.push_back(b);
+      g_areaNums.push_back(i);
+   }
+   if(g_areaNums.empty()) { showText("Link to a message base", "There are no message areas yet."); return 0; }
+   SelectWindow sw(int(g_areaNums.size()), 0x70, areaPickLine, 0, NULL, NULL);
+   sw.open(3, 3, 76, 21, 0x5F, SHADOW | BRACKETS, CHISEL_BORDER, 0x5D, NULL, 0x51);
+   sw.title(title, 0x5E);
+   tsw_showfooter("\x1<Enter>\x1 Link to this area   \x1<Esc>\x1 Cancel", BAR_NORM, BAR_HIGH);
+   int c = sw.process();
+   return c >= 0 && c < (int)g_areaNums.size() ? g_areaNums[c] : 0;
+}
+
+/* a new message area for newsgroup g; its number, 0 = cancelled */
+int
+newMsgArea(const std::string& g)
+{
+   MsgArea ma;
+   int n = ma.numAreas() + 1;
+   for(int i = 1; i <= ma.numAreas(); i++) if(ma.read(i) && !ma.name[0]) { n = i; break; }
+
+   uint8_t fmt = defaultMsgFormat();
+   uint16_t hb = 0;
+   if(fmt == MSGBASE_HUDSON)
+   {
+      bool used[201] = { false };
+      for(int i = 1; i <= ma.numAreas(); i++)
+         if(ma.read(i) && ma.name[0] && ma.msgBaseType == MSGBASE_HUDSON && ma.hudsonBase <= 200) used[ma.hudsonBase] = true;
+      for(int b = 1; b <= 200; b++) if(!used[b]) { hb = uint16_t(b); break; }
+   }
+
+   CLEAR_OBJECT(*((_MsgArea *)&ma));
+   strncpy(ma.name, g.c_str(), sizeof ma.name - 1);
+   setDataName(ma, g);
+   ma.msgKind     = MSG_NEWS;
+   ma.msgBaseType = fmt;
+   ma.hudsonBase  = hb;
+   ma.readLevel   = 10;
+   ma.writeLevel  = 10;
+   ma.sysopLevel  = 32000;
+   ma.msgKillDays = 30;
+   ma.rcvKillDays = 14;
+   ma.maxMsgs     = 500;
+   if(fmt != MSGBASE_HUDSON)
+   {
+      std::string dir = cfg.msgpath[0] ? cfg.msgpath : (std::string(syspath) + "MSGBASE\\");
+      if(dir.back() != '\\') dir += '\\';
+      std::string f;
+      for(char c : g) f += isalnum((unsigned char)c) || c == '.' || c == '-' || c == '_' ? char(toupper((unsigned char)c)) : '_';
+      std::string p = dir + f;
+      if(fmt == MSGBASE_SDM) p += '\\';
+      strncpy(ma.path, p.c_str(), sizeof ma.path - 1);
+   }
+   ma.areaNum = uint16_t(n);
+
+   std::string want = g;
+   ma.edit();
+   if(strcmp(ma.tag, want.substr(0, sizeof ma.tag - 1).c_str())) setDataName(ma, ma.tag);   /* tag edited */
+   if(!ma.name[0] || ask_save() != 0) return 0;
+   if(!ma.write(n)) { showText("New message area", "Can't write MESSAGES.PB"); return 0; }
+   if(ma.msgBaseType == MSGBASE_SDM)
+   {
+      char h[1024];
+      pbx_host_path(ma.path, h, sizeof h);
+      size_t hl = strlen(h);
+      while(hl > 3 && (h[hl - 1] == '\\' || h[hl - 1] == '/')) h[--hl] = 0;
+      pbx_mkdir(h);
+   }
+   return n;
+}
+
+/* Space on an untagged group: a new message base or an existing one, then the link */
+void
+subscribeGroup(Ini& ini, const std::string& sec, const std::string& g)
+{
+   menu_item items[] = {
+      { 'N', 6, 6, "     Create a new message base" },
+      { 'L', 6, 6, "     Link to an existing message base" },
+      { 0, 0, 0, NULL }
+   };
+   std::string t = g;
+   if(t.size() > 38) t.resize(38);
+   int c = pickMenu(items, t.c_str(), 30, 10, 76, 13);
+   int area = 0;
+   if(c == 1) area = newMsgArea(g);
+   if(c == 2) area = pickMsgArea(("Link " + t + " to").c_str());
+   if(area <= 0) return;
+   NewsLinkCfg k;
+   k.area = area;
+   k.group = g;
+   std::vector<std::string> all = ini.getAll(sec, "Area");
+   all.push_back(k.line());
+   ini.setAll(sec, "Area", all);
+   saved(ini, true);
+}
+
 /* "Check for newsgroups": every group the server has, filtered */
 void
 browseGroups(Ini& ini, const std::string& sec)
@@ -862,7 +1013,7 @@ browseGroups(Ini& ini, const std::string& sec)
       if(t.size() > 70) t.resize(70);
       sw.title(t.c_str(), 0x5E);
       if(!g_view.empty()) sw.show(pos);
-      tsw_showfooter("\x1<F>\x1 Filter (words, or wildcards like comp.os.*)  \x1<R>\x1 Reload list  \x1<Esc>\x1 Back", BAR_NORM, BAR_HIGH);
+      tsw_showfooter("\x1<Space>\x1 Tag  \x1<F>\x1 Filter (words or wildcards: comp.os.*)  \x1<R>\x1 Reload  \x1<Esc>\x1 Back", BAR_NORM, BAR_HIGH);
       int c = sw.process();
       pos = sw.current;
       if(c == SL_ESC) break;
@@ -886,7 +1037,13 @@ browseGroups(Ini& ini, const std::string& sec)
          if(!loadGroups(n)) { showText("Can't get the newsgroup list", out); return; }
          continue;
       }
-      /* Space / Enter: task 6 (tag = subscribe) */
+      if(c == SL_HOTKEY && sw.hotkey == ' ' && pos >= 0 && pos < (int)g_view.size())
+      {
+         const std::string g = g_grp[g_view[pos]].name;
+         if(!isSub(g)) subscribeGroup(ini, sec, g);
+         /* a tagged group: untag = unsubscribe (task 7) */
+         continue;
+      }
    }
 }
 

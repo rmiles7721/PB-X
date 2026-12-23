@@ -50,6 +50,13 @@ edit_pbx_settings()
    snprintf(bmsg, sizeof bmsg, "%s", s.get("Access", "BlockedMessage").c_str());
    fcalls = int16_t(atoi(s.get("Access", "FloodCalls", "0").c_str()));
    fsecs  = int16_t(atoi(s.get("Access", "FloodSeconds", "60").c_str()));
+   static const char *mfmts[] = { "Hudson", "Squish", "Fido *.MSG", "JAM", NULL };
+   static const char *mkeys[] = { "Hudson", "Squish", "MSG", "JAM" };
+   byte mfmt = 3;
+   {
+      std::string f = s.get("Messages", "DefaultFormat", "JAM");
+      for(int i = 0; i < 4; i++) if(!strcasecmp(f.c_str(), mkeys[i]) || !strcasecmp(f.c_str(), mfmts[i])) mfmt = byte(i);
+   }
 
    Field frm[]=
    {
@@ -69,10 +76,11 @@ edit_pbx_settings()
       { FRM_STRING , bmsg    , 0,0 , 0 , 79 , 40 , 26,18 },
       { FRM_INT    , &fcalls , 0,0 , 0 , 3  , 3  , 26,19 },
       { FRM_INT    , &fsecs  , 0,0 , 0 , 5  , 5  , 40,19 },
+      { FRM_CHOICE , &mfmt   , (void *)mfmts,0 , 0 , 10 , 10 , 26,21 },
    };
 
-   FormWindow w( 5, 2, 72, 22, 0x3F, SHADOW | BRACKETS | CENTERED_X, CHISEL_BORDER, 0x3B, NULL, 0x31 );
-   w.define( frm, 16, 0x3E, 0x4E );
+   FormWindow w( 5, 1, 72, 24, 0x3F, SHADOW | BRACKETS | CENTERED_X, CHISEL_BORDER, 0x3B, NULL, 0x31 );
+   w.define( frm, 17, 0x3E, 0x4E );
    w.open();
    w.attrib( 0x3F );
    w.title( "PB-X Settings (PBX.INI)", 0x3E );
@@ -94,7 +102,9 @@ edit_pbx_settings()
         "   Country blocking   :\n"
         "   Only countries     :\n"
         "   Blocked message    :\n"
-        "   Ban after (0 = off):      calls in       seconds";
+        "   Ban after (0 = off):      calls in       seconds\n"
+        "\n"
+        "   Default msg format :";
 
    tsw_showfooter("Themes: NAME.PBL names (empty = all).  Countries: 2-letter codes, empty = all", BAR_NORM, BAR_HIGH);
    tsw_cursoron();
@@ -115,6 +125,7 @@ edit_pbx_settings()
    s.set("Access", "BlockedMessage", bmsg);
    s.set("Access", "FloodCalls", std::to_string(fcalls < 0 ? 0 : fcalls));
    s.set("Access", "FloodSeconds", std::to_string(fsecs < 1 ? 60 : fsecs));
+   s.set("Messages", "DefaultFormat", mkeys[mfmt < 4 ? mfmt : 3]);
    if(!s.save())
    {
       // nothing else to do: the window shows the old values next time

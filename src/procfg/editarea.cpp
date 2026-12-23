@@ -410,7 +410,7 @@ ma_help(int i)
       {
       "Name to use for this message area",
       "Squish: Full filename of message area ÄÄÄ *.MSG: directory for .MSG files",
-      "Kind of message area (Local/NetMail/EchoMail/Pvt EchoMail)",
+      "Kind of message area (Local/NetMail/EchoMail/Pvt EchoMail/QWK/Newsgroup)",
       "Type of messages allowed (Private and/or Public)",
       "Can users write messages using an alias name?",
       "Type of message base (Squish/Hudson/*.MSG)",
@@ -422,7 +422,7 @@ ma_help(int i)
       "Flags needed to be allowed all operations on messages in this area",
       "Origin line to use for this area (leave blank for default origin line)",
       "Press [Enter] to select an AKA address to use for this area",
-      "Echomail tag name (only for \"Echomail\" type areas)",
+      "Data name: echomail tag or newsgroup name (QWK/Newsgroup/Echomail areas)",
       "QWK Area Name (limited to 12 characters)",
       "Area number where replies will be posted",
       "Sysop name for this area",
@@ -470,7 +470,7 @@ fa_help(int i)
 KEY
 MsgArea::edit()
 {
-   static char *msgkind[]     = { "Local" , "NetMail" , "EchoMail" , "Pvt EchoMail",NULL};
+   static char *msgkind[]     = { "Local" , "NetMail" , "EchoMail" , "Pvt EchoMail", "QWK", "Newsgroup", NULL};
    static char *msgtype[]     = { "Private/Public" , "Private Only" , "Public Only" , "To-All" , NULL };
    static char *msgaccess[]   = { "Real Names Only" , "Free Alias" , "Fixed Alias (or real name)" ,"Fixed Alias (enforced)",NULL};
    static char *msgbasetype[] = { "Hudson" , "Squish" , "Fido *.MSG", "JAM", NULL};
@@ -591,7 +591,7 @@ MsgArea::edit()
           "   Sysop Level:         Sysop Flags:\n\n"
           "   Origin Line:\n"
           "       Use AKA:\n"
-          "  EchoMail Tag:                                 Kill after       days\n"
+          "     Data name:                                 Kill after       days\n"
           " QWK Area Name:                            Kill rcvd after       days\n"
           "    Reply Area:                                        Max       msgs\n"
           "         Sysop:\n";

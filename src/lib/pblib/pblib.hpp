@@ -479,6 +479,8 @@ struct _TpFileArea
 #define MSG_NET     1
 #define MSG_ECHO    2
 #define MSG_PVTECHO 3
+#define MSG_QWK     4   /* PB-X: QWK network area */
+#define MSG_NEWS    5   /* PB-X: Usenet newsgroup area (pbxnews) */
 
 const BYTE MSGBASE_HUDSON = 0;
 const BYTE MSGBASE_SQUISH = 1;

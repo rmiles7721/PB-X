@@ -78,6 +78,32 @@ Area flags (Synchronet's letters, plus g):
 
 An area is posted to Usenet through ONE newsgroup: its first `Area` line (on any server).
 
+## Picking groups in pbxcfg
+
+On a server's page, **Check for newsgroups** lists every group the server
+has (`pbxnews -s N list` writes `DATA\NEWS\GROUPS<N>.TXT`; **R** gets it
+again).  **F** filters: words are looked for in the name and description,
+a word with `*` or `?` is a wildcard for the name (`comp.os.*`), and a
+group shows when any word matches.  Groups with a `\xFE` are linked.
+
+**Space** on an untagged group asks:
+
+* **Create a new message base** - the first free area number, name = the
+  group, kind **Newsgroup**, format = PB-X Settings "Default msg format"
+  (PBX.INI `[Messages] DefaultFormat`, Hudson / Squish / MSG / JAM, default
+  JAM), path = the message path + the group name, read and write level 10.
+  The full area editor opens so anything can be changed; Esc then Save
+  writes it.  Cancel makes nothing.
+* **Link to an existing message base** - pick an area from the list.
+
+Then an `Area = <area> <group>` line is added to the server's section.
+
+Message areas have two new kinds: **QWK** (4) and **Newsgroup** (5).  The
+EchoMail Tag field is now called **Data name** (the echo tag or the
+newsgroup name).  It holds 60 characters; for a longer newsgroup name the
+rest is kept in the record's spare bytes (`extra[0..1]` = `DN`, then the
+rest of the name).  pbxnews always uses the full name from PBX.INI.
+
 ## Echomail areas (exporting Usenet to FTN downlinks)
 
 Link an **echomail** area (ProBoard area type Echomail, with its tag and
