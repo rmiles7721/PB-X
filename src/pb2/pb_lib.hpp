@@ -795,6 +795,14 @@ struct _LanguageString
    void operator=( const _LanguageString& );
    void clear();
 };
+/* PB-X: a prompt number missing from a language's .TXT file is stored as an
+   empty prompt with all four colour/flag bytes 0xFF; the BBS fills it from
+   the language it falls back to, then from the default language */
+inline bool pbx_lang_unset(const _LanguageString& l)
+{
+   return l.len == 0 && l.numHotkeys == 0 && l.color == 0xFF && l.highlight == 0xFF
+          && l.promptcolor == 0xFF && l.flags == 0xFF;
+}
 const uint32_t MENU_RIP = 1;
 const uint32_t MENU_RIP_SHOWREMOTE = 1;
 const uint32_t MENU_RIP_HIDELOCAL  = 2;

@@ -244,6 +244,8 @@ pbx_lang_to_text(const char *pbl, const char *txt, std::string& err)
       /* the stored length counts a trailing NUL in ProBoard's files */
       size_t tl = len; while(tl && text[tl-1] == 0) tl--;
       size_t kl = nh;  while(kl && keys[kl-1] == 0) kl--;
+      if(len == 0 && nh == 0 && s[4] == 0xFF && s[5] == 0xFF && s[6] == 0xFF && s[7] == 0xFF)
+         continue;                  /* missing from the .TXT: leave it out again */
       char head[96];
       const char *nm = (int)i < pbx_num_prompt_names && pbx_prompt_names[i][0] ? pbx_prompt_names[i] : "-";
       if((int)i >= pbx_num_prompt_names && pbx_new_prompt(int(i))) nm = pbx_new_prompt(int(i))->name;   /* PB-X's own */
@@ -263,7 +265,7 @@ pbx_text_to_lang(const char *txt, const char *pbl, std::string& err)
 
    LanguageFile h;
    memset(&h, 0, sizeof h);
-   struct P { unsigned c, hl, pc, fl; std::string keys, text; bool set = false; };
+   struct P { unsigned c = 0xFF, hl = 0xFF, pc = 0xFF, fl = 0xFF; std::string keys, text; bool set = false; };   /* PB-X: unset = the "missing" mark */
    std::vector<P> prompts;
    std::string parent;
    int section = 0, ln = 0;

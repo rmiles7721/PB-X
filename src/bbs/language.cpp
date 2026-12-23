@@ -5,12 +5,79 @@
 #include <string.h>
 #include "proboard.hpp"
 #include <string>
+#include <vector>
+#include <strings.h>
 #include "pbx_platform.h"
 #include "pbx_textfiles.hpp"
 
 LanguageFile    pb_curlang;
 LanguageString *pb_lang;
 int pb_num_lang = 0;
+
+
+/* PB-X: where a prompt the language doesn't have comes from: the language
+   it falls back to (and that one's, ...), then PB-X's own default for its
+   prompts, then ProBoard's default language DEFLANG.PB */
+struct PbxPromptSource { std::vector<_LanguageString> p; };
+static bool
+pbx_read_prompts(const char *pblDos, std::vector<_LanguageString>& v, LanguageFile *hdr)
+{
+   File f;
+   if(!f.open(pblDos, fmode_read, 4096)) return false;
+   LanguageFile h;
+   if(f.read(&h, sizeof h) != sizeof h) return false;
+   if(hdr) *hdr = h;
+   word n = 0;
+   f >> n;
+   v.clear();
+   v.resize(n);
+   for(word i = 0; i < n; i++) if(!v[i].read(f)) { v.resize(i); break; }
+   return true;
+}
+static void
+pbx_prompt_sources(const char *firstParent, std::vector<PbxPromptSource>& out)
+{
+   out.clear();
+   std::vector<std::string> seen;
+   std::string name = firstParent ? firstParent : "";
+   for(int depth = 0; depth < 8 && !name.empty(); depth++)
+   {
+      bool loop = false;
+      for(auto& x : seen) if(!strcasecmp(x.c_str(), name.c_str())) loop = true;
+      if(loop) break;
+      seen.push_back(name);
+      FileName fn(pbx_lang_pbl(syspath, name.c_str()).c_str());
+      {
+         char host[1024], sys[1024];
+         pbx_host_path(fn, host, sizeof host);
+         pbx_host_path(syspath, sys, sizeof sys);
+         std::string txt = pbx_lang_text_path(sys, name.c_str()), err;
+         FILE *t = fopen(txt.c_str(), "rb");
+         if(t) { fclose(t); pbx_lang_sync(host, txt.c_str(), err); }
+      }
+      PbxPromptSource src;
+      LanguageFile h;
+      if(!pbx_read_prompts(fn, src.p, &h)) break;
+      out.push_back(std::move(src));
+      name = pbx_lang_parent(h);
+   }
+}
+static void
+pbx_fallback_prompt(int i, const std::vector<PbxPromptSource>& chain,
+                    const std::vector<_LanguageString>& deflang, _LanguageString& out)
+{
+   for(auto& c : chain)
+      if(i < (int)c.p.size() && !pbx_lang_unset(c.p[size_t(i)])) { out = c.p[size_t(i)]; return; }
+   if(const PbxNewPrompt *np = pbx_new_prompt(i))
+   {
+      _LanguageString d((char *)np->text, (char *)np->hotkeys, np->color, np->highlight, np->flags, np->promptcolor);
+      out = d;
+      return;
+   }
+   if(i < (int)deflang.size() && !pbx_lang_unset(deflang[size_t(i)])) { out = deflang[size_t(i)]; return; }
+   _LanguageString e((char *)"", (char *)"", 7, 15);
+   out = e;
+}
 
 static void
 KillLanguage()
@@ -107,19 +174,30 @@ ReadLanguage( char *langname )
 
    pb_lang = new LanguageString[pb_num_lang];
 
+   // PB-X: prompts this language doesn't have (missing from its .TXT, or
+   //       past the end of the file) come from its fall-back language(s),
+   //       PB-X's defaults, then DEFLANG.PB
+   std::vector<PbxPromptSource> pbx_chain;
+   std::vector<_LanguageString> pbx_deflang;
+   bool pbx_sources_read = false;
+
    for(int i=0;i<pb_num_lang;i++)
    {
+      bool missing = true;
       if(i < pbx_in_file)
       {
          if(!pb_lang[i].read(f)) break;
+         missing = pbx_lang_unset(pb_lang[i]);
       }
-      else
+      if(missing)
       {
-         const PbxNewPrompt *np = pbx_new_prompt(i);
-         _LanguageString d((char *)(np ? np->text : ""), (char *)(np ? np->hotkeys : ""),
-                           np ? np->color : 7, np ? np->highlight : 15,
-                           np ? np->flags : 0, np ? np->promptcolor : 0);
-         static_cast<_LanguageString&>(pb_lang[i]) = d;
+         if(!pbx_sources_read)
+         {
+            pbx_prompt_sources(pbx_lang_parent(pb_curlang), pbx_chain);
+            pbx_read_prompts(FileName(syspath, "DEFLANG.PB"), pbx_deflang, NULL);
+            pbx_sources_read = true;
+         }
+         pbx_fallback_prompt(i, pbx_chain, pbx_deflang, static_cast<_LanguageString&>(pb_lang[i]));
       }
 
       String str;

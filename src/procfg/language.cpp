@@ -21,6 +21,7 @@ static LanguageString *lstrings;
 static LanguageString *default_lstrings;
 
 static word            num_lstrings;
+static bool           *lmissing;           // PB-X: not in the file (taken from the default) and not edited
 
 static void edit_language_string( LanguageString& l );
 
@@ -197,6 +198,8 @@ edit_language(char *langname)
    }
 
    lstrings         = new LanguageString[ MAX_LSTRINGS ];
+   lmissing         = new bool[ MAX_LSTRINGS ];
+   for( i=0 ; i<MAX_LSTRINGS ; i++ ) lmissing[i] = true;
 
    for( i=0 ; default_lstrings[i].len ; i++ )
    {
@@ -217,6 +220,11 @@ edit_language(char *langname)
       {
          if(!lstrings[i].read(f))
             break;
+         // PB-X: a prompt missing from the language's .TXT shows the default
+         if(pbx_lang_unset(lstrings[i]) && default_lstrings[i].len)
+            lstrings[i] = default_lstrings[i];
+         else
+            lmissing[i] = false;
       }
 
       for( ; default_lstrings[i].len ; i++ )
@@ -231,6 +239,7 @@ edit_language(char *langname)
    else
    {
       delete [] lstrings;
+      delete [] lmissing;
       delete [] default_lstrings;
 
       return;
@@ -353,6 +362,7 @@ edit_language(char *langname)
       int prevlines = list_func(sw,choice,0,0);
 
       edit_language_string( lstrings[choice] );
+      lmissing[choice] = false;                 // PB-X: edited, so it's this language's own now
 
       if(prevlines != list_func(sw,choice,0,0)) sw.show(choice);
    }
@@ -368,10 +378,21 @@ edit_language(char *langname)
 
    for(i=0 ; i<num_lstrings ; i++)
    {
+      // PB-X: still missing: save it as missing, so the BBS takes it from the
+      //       language this one falls back to (then the default)
+      if(lmissing[i])
+      {
+         _LanguageString m((char *)"", (char *)"", 0xFF, 0xFF, 0xFF, 0xFF);
+         m.len = 0;
+         m.numHotkeys = 0;
+         m.write(f);
+         continue;
+      }
       lstrings[i].write(f);
    }
 
    delete [] lstrings;
+   delete [] lmissing;
    delete [] default_lstrings;
 
    tsw_fillrect(1,1,tsw_hsize,1,'°',0x70);

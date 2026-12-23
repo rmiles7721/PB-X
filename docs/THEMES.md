@@ -27,3 +27,17 @@ themes folder, as Mystic keeps its themes:
   languages of both places.
 * Fallback (a theme's "Falls back to") works the same with either layout;
   the system's own MENUS / TXTFILES (CONFIG.PRO) stay the last fallback.
+
+## Prompts a language doesn't have
+
+A language's `NAME.TXT` doesn't need every prompt. A prompt number that isn't in
+the file (a gap, or past the end) is taken from, in order:
+
+1. the language it falls back to (`FallsBackTo` in `[Language]`, "Falls back
+   to" in pbxcfg), then that one's fall-back, and so on;
+2. PB-X's built-in default for its own prompts (400 and up);
+3. ProBoard's default language, `DEFLANG.PB`.
+
+A prompt that *is* in the file with empty text stays empty (ProBoard uses that
+to hide a prompt). In pbxcfg a missing prompt shows the default; it stays
+"missing" when saved unless you edit it.
