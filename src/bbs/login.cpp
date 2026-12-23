@@ -1257,6 +1257,7 @@ void show_intro()
 
 
      io << "\x1b[5n\x1b[!\r";
+     io.flush();   // PB-X: send the probe now, or the answer comes after the wait
 
   // io  <<  form( "Checksum=%ld\n", checksum );
 
