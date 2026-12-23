@@ -1,0 +1,6 @@
+libssh (LGPL 2.1, https://www.libssh.org), branch stable-0.11, for pbxd's
+SSH server (task 18).  Commit in VERSION-libssh.txt.  Only CMakeLists.txt,
+the cmake helpers, include/ and src/ are here.  Changes for PB-X:
+  - CMakeLists.txt: CPackConfig.cmake and doc/ left out
+  - src/CMakeLists.txt: install(TARGETS/EXPORT) rules left out
+Built on PB-X's own Mbed TLS (src/ext/libssh-pbx.cmake).

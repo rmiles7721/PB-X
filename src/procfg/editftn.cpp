@@ -1396,6 +1396,32 @@ edit_pbx_menu()
       { "JS modules/doors folder"    , "ModsDir"     , K_STR, 70, "", NULL },
       { "JS data folder"             , "DataDir"     , K_STR, 70, "", NULL },
    };
+   static const Item sshItems[] = {
+      { "SSH server on"              , "Enabled"     , K_YES, 0 , "No", NULL },
+      { "SSH port"                   , "Port"        , K_STR, 5 , "22", NULL },
+      { "Host key file"              , "HostKey"     , K_STR, 70, "", NULL },
+   };
+   static const Item tlsItems[] = {
+      { "Telnet over TLS on"         , "Enabled"     , K_YES, 0 , "No", NULL },
+      { "Telnet over TLS port"       , "Port"        , K_STR, 5 , "992", NULL },
+   };
+   static const Item wsItems[] = {
+      { "WebSocket server on"        , "Enabled"     , K_YES, 0 , "No", NULL },
+      { "WebSocket port (ws://)"     , "Port"        , K_STR, 5 , "8080", NULL },
+      { "Secure port (wss://, 0=off)", "TLSPort"     , K_STR, 5 , "0", NULL },
+   };
+   static const Item certItems[] = {
+      { "Certificate file (PEM)"     , "CertFile"    , K_STR, 70, "", NULL },
+      { "Key file (PEM)"             , "KeyFile"     , K_STR, 70, "", NULL },
+      { "Domain (Let's Encrypt)"     , "Domain"      , K_STR, 60, "", NULL },
+      { "Email for Let's Encrypt"    , "Email"       , K_STR, 60, "", NULL },
+      { "Renew with days left"       , "RenewDaysLeft", K_STR, 3, "30", NULL },
+      { "Port 80 answers LE (port)"  , "HttpPort"    , K_STR, 5 , "0", NULL },
+      { "Test server (staging)"      , "Staging"     , K_YES, 0 , "No", NULL },
+      { "Certificate folder"         , "Folder"      , K_STR, 70, "", NULL },
+      { "ACME script (ssacme.py)"    , "AcmeScript"  , K_STR, 70, "", NULL },
+      { "Python command"             , "Python"      , K_STR, 40, "", NULL },
+   };
    static const Item draw[] = {
       { "Pictures folder"            , "ArtDir"      , K_STR, 70, "", NULL },
       { "TheDraw fonts (.TDF) folder" , "FontDir"     , K_STR, 70, "", NULL },
@@ -1411,9 +1437,14 @@ edit_pbx_menu()
          { 'A', 6, 6, "     ANSI editor settings" },
          { 'E', 6, 6, "     Run the ANSI editor" },
          { 'J', 6, 6, "     JavaScript (Synchronet API)" },
+         { 'S', 6, 6, "     SSH server" },
+         { 'L', 6, 6, "     Telnet over TLS" },
+         { 'W', 6, 6, "     WebSocket (web terminals)" },
+         { 'R', 6, 6, "     Certificate (Let's Encrypt)" },
+         { 'N', 6, 6, "     Get a new certificate now" },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, "PB-X Settings", 40, 12, 76, 21);
+      int c = pickMenu(items, "PB-X Settings", 40, 6, 76, 23);
       if(c < 1) break;
       if(c == 1) edit_pbx_settings();
       if(c == 2)
@@ -1455,6 +1486,31 @@ edit_pbx_menu()
          ini.load("PBX.INI");
          saved(ini, editItems(ini, "JS", "JavaScript (PBX.INI [JS])", jsItems, sizeof jsItems / sizeof *jsItems,
                               "Blank = JS\\exec, JS\\mods, JS\\data in the system folder.  Menu function 81"));
+      }
+      if(c >= 9 && c <= 12)
+      {
+         Ini ini;
+         ini.load("PBX.INI");
+         bool ch = false;
+         if(c == 9)  ch = editItems(ini, "SSH", "SSH server (PBX.INI [SSH])", sshItems, sizeof sshItems / sizeof *sshItems,
+                                    "Any SSH name/password gets in; callers log on to the BBS.  Blank key = DATA\\SSHHOST.KEY");
+         if(c == 10) ch = editItems(ini, "TelnetTLS", "Telnet over TLS (PBX.INI [TelnetTLS])", tlsItems, sizeof tlsItems / sizeof *tlsItems,
+                                    "Uses the certificate below (or the mail server's).  pbxd restart needed");
+         if(c == 11) ch = editItems(ini, "WebSocket", "WebSocket (PBX.INI [WebSocket])", wsItems, sizeof wsItems / sizeof *wsItems,
+                                    "For web terminals (fTelnet, xterm.js).  pbxd restart needed");
+         if(c == 12) ch = editItems(ini, "Certificate", "Certificate (PBX.INI [Certificate])", certItems, sizeof certItems / sizeof *certItems,
+                                    "Blank files = the mail server's.  Port 80 + Domain: pbxd renews it with ssacme.py");
+         saved(ini, ch);
+      }
+      if(c == 13)
+      {
+         std::string d = pbx_data_dir() ? pbx_data_dir() : "";
+         if(d.empty()) { char h[1024]; pbx_host_path(syspath, h, sizeof h); d = h; }
+         if(!d.empty() && d.back() != '/' && d.back() != '\\') d += '/';
+         FILE *f = fopen((d + "CERTNOW.FLG").c_str(), "w");
+         if(f) { fputs("PB-X: get a new certificate\n", f); fclose(f); }
+         showText("Get a new certificate", f ? "pbxd asks Let's Encrypt within a minute (pbxd must be running).\nThe result is in PBXD.LOG; the request's own messages in the\ncertificate folder's acme.log."
+                                            : "Can't write CERTNOW.FLG in the data folder.");
       }
    }
 }

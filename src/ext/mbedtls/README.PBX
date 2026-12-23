@@ -2,3 +2,6 @@ Mbed TLS 3.6.2 (https://github.com/Mbed-TLS/mbedtls, tag v3.6.2,
 commit 107ea89daaefb9867ea9121002fbbdf926780e98), library/ and include/ only,
 unchanged.  Licence: Apache-2.0 OR GPL-2.0-or-later (LICENSE); used by PB-X
 (GPLv3) under Apache-2.0.  Used for TLS in pbxnews (NNTPS).
+
+PB-X 12-23 (task 18): built with MBEDTLS_THREADING_C + MBEDTLS_THREADING_PTHREAD
+(set in CMakeLists.txt, not in mbedtls_config.h) for pbxd's per-caller threads.

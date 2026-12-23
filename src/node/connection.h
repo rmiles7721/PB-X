@@ -60,7 +60,7 @@ public:
    const std::string& peer() const { return peerName; }
 
    intptr_t    socketHandle() override { return sock; }
-   const char *protocol()     override { return rlogin ? "rlogin" : "telnet"; }
+   const char *protocol()     override { return !proto.empty() ? proto.c_str() : rlogin ? "rlogin" : "telnet"; }
    std::string peerAddress()  override { return peerName; }
    std::string rloginClientUser() override { return rClient; }
    std::string rloginServerUser() override { return rUser; }
@@ -80,6 +80,12 @@ public:
       position test: one UTF-8 character moves the cursor 1 column on a
       UTF-8 terminal and 3 on a CP437 one) */
    void setCharset(int mode);
+
+   /* PB-X: a caller relayed by pbxd (SSH, TLS, WebSocket): the real
+      address, and for SSH no telnet commands at all (raw bytes) */
+   void setPeer(const std::string& a) { if(!a.empty()) peerName = a; }
+   void setRaw(const std::string& name, int c, int r) { rlogin = true; proto = name; if(c > 0) cols = c; if(r > 0) rows = r; }
+   void setProtocol(const std::string& name) { proto = name; }
 
    /* PB-X: an rlogin caller (RFC 1282): no telnet commands; the client
       first sends \0 client-user \0 server-user \0 terminal/speed \0 */
@@ -104,7 +110,8 @@ private:
    bool        utf8 = false;
    bool        pet = false;
    int         petEsc = 0;        /* PETSCII: 1 after ESC, 2 inside ESC [ ... */
-   bool        rlogin = false;
+   bool        rlogin = false;      /* also set for raw (SSH) callers: no IAC handling */
+   std::string proto;               /* "ssh", "telnet-tls", "websocket" (pbxd relays) */
    std::string rUser, rTerm, rClient;
    bool rTrusted = false;
    int         u8need = 0;        /* UTF-8 typing: bytes still to come */

@@ -106,6 +106,8 @@ main(int argc, char **argv)
    std::string sysDir, sysDos = "C:\\PB\\";
    long sock = -1;
    bool rloginCall = false;
+   std::string rawProto, peerAddr, viaProto;   /* PB-X: -RAW<proto>, -PEER<addr>, -VIA<proto> (pbxd relays) */
+   int rawCols = 0, rawRows = 0;
    int  petCols = 0;                       /* PB-X: -PETSCII40 / -PETSCII80 */
    bool mapped[26] = { false };
    std::vector<char *> pbArgs;            /* what ProBoard's main() sees */
@@ -123,8 +125,24 @@ main(int argc, char **argv)
             case 'H': sock = atol(a + 2); continue;
             case 'R':                                          /* PB-X: -RLOGIN: the socket is an rlogin caller */
                if(!strcasecmp(a + 1, "RLOGIN")) { rloginCall = true; continue; }
+               if(!strncasecmp(a + 1, "RAW", 3))                 /* PB-X: -RAWssh[:cols:rows] raw bytes, no telnet */
+               {
+                  rawProto = a + 4;
+                  size_t c = rawProto.find(':');
+                  if(c != std::string::npos)
+                  {
+                     sscanf(rawProto.c_str() + c + 1, "%d:%d", &rawCols, &rawRows);
+                     rawProto.resize(c);
+                  }
+                  if(rawProto.empty()) rawProto = "raw";
+                  continue;
+               }
+               break;
+            case 'V':
+               if(!strncasecmp(a + 1, "VIA", 3)) { viaProto = a + 4; continue; }   /* PB-X: -VIAtelnet-tls */
                break;
             case 'P':
+               if(!strncasecmp(a + 1, "PEER", 4)) { peerAddr = a + 5; continue; }   /* PB-X: the caller's real address */
                if(!strcasecmp(a + 1, "PETSCII40")) { petCols = 40; continue; }
                if(!strcasecmp(a + 1, "PETSCII80")) { petCols = 80; continue; }
                break;
@@ -173,7 +191,11 @@ main(int argc, char **argv)
    if(sock >= 0)
    {
       auto *t = new TelnetConnection(sock);
-      if(rloginCall)
+      t->setPeer(peerAddr);
+      if(!viaProto.empty()) t->setProtocol(viaProto);
+      if(!rawProto.empty())
+         t->setRaw(rawProto, rawCols, rawRows);
+      else if(rloginCall)
       {
          if(!t->rloginHandshake()) { delete t; return 1; }
       }

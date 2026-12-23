@@ -58,6 +58,7 @@
 #endif
 
 #include "pbx_version.h"
+#include "pbxsecure.hpp"
 #define PBXD_VERSION PBX_VERSION
 
 struct Node
@@ -214,12 +215,14 @@ quoteArgs(const std::vector<std::string>& args)
 
 /* a caller on a socket */
 static bool
-startNode(Node& n, intptr_t sock, bool rlogin = false, const char *extra = NULL)
+startNode(Node& n, intptr_t sock, bool rlogin = false, const char *extra = NULL,
+          const std::vector<std::string>& more = std::vector<std::string>())
 {
    std::vector<std::string> args = { pbxPath, "-N" + std::to_string(n.number),
                                      "-H" + std::to_string((long long)sock) };
    if(rlogin) args.push_back("-RLOGIN");
    if(extra) args.push_back(extra);                    /* PB-X: -PETSCII40 / -PETSCII80 */
+   args.insert(args.end(), more.begin(), more.end());  /* PB-X: -PEER / -VIA / -RAWssh (relayed callers) */
    args.insert(args.end(), pbxArgs.begin(), pbxArgs.end());
    if(pbx_dbg_on())
    {
@@ -527,6 +530,190 @@ listenService(Service& svc)
    svc.sock6 = listenOn(svc.port, true);        /* no IPv6 on this machine: IPv4 only */
 }
 
+/* ------------------------------------------------------------------ */
+/* PB-X (task 18): the certificate - the mail server's ([Email] CertFile /
+   KeyFile) unless [Certificate] names others; fetched / renewed from Let's
+   Encrypt with ssacme.py (from ssweb) when [Certificate] Domain is set. */
+
+static std::string hostPathOf(const std::string& p)
+{
+   if(p.empty()) return p;
+   char h[1024];
+   pbx_host_path(p.c_str(), h, sizeof h);
+   return h;
+}
+
+static std::string withSlash(std::string d)
+{
+#ifdef _WIN32
+   if(!d.empty() && d.back() != '\\' && d.back() != '/') d += '\\';
+#else
+   if(!d.empty() && d.back() != '/') d += '/';
+#endif
+   return d;
+}
+
+static std::string dataDirOr()
+{
+   const char *dd = pbx_data_dir();
+   return dd ? std::string(dd) : sysDir;
+}
+
+static void certFiles(const PbxSettings& st, std::string& cert, std::string& key)
+{
+   cert = st.get("Certificate", "CertFile");
+   key  = st.get("Certificate", "KeyFile");
+   if(cert.empty()) cert = st.get("Email", "CertFile");
+   if(key.empty())  key  = st.get("Email", "KeyFile");
+   cert = hostPathOf(cert);
+   key  = hostPathOf(key);
+}
+
+static std::string certFolder(const PbxSettings& st)
+{
+   std::string f = st.get("Certificate", "Folder");
+   return withSlash(f.empty() ? dataDirOr() + "CERTS" : hostPathOf(f));
+}
+
+static std::string certChallengeDir(const PbxSettings& st)
+{
+   return withSlash(certFolder(st) + "acme");
+}
+
+#ifdef _WIN32
+static HANDLE g_certProc = NULL;
+#else
+static pid_t  g_certProc = 0;
+#endif
+static time_t g_certLastCheck = 0;
+
+static bool copyFile(const std::string& from, const std::string& to)
+{
+   FILE *a = fopen(from.c_str(), "rb");
+   if(!a) return false;
+   FILE *b = fopen(to.c_str(), "wb");
+   if(!b) { fclose(a); return false; }
+   char buf[8192]; size_t n;
+   while((n = fread(buf, 1, sizeof buf, a)) > 0) fwrite(buf, 1, n, b);
+   fclose(a); fclose(b);
+   return true;
+}
+
+/* the fetch has ended: put the new files in place and load them */
+static void certFetched(long rc)
+{
+   PbxSettings st;
+   st.load(sysDir.c_str());
+   if(rc != 0) { logLine("certificate: Let's Encrypt request FAILED (exit code %ld) - see the lines above", rc); return; }
+   std::string cert, key, dir = certFolder(st);
+   certFiles(st, cert, key);
+   std::string newCert = dir + "fullchain.pem", newKey = dir + "domain.key";
+   if(cert.empty() || key.empty()) { cert = newCert; key = newKey; }
+   else
+   {
+      copyFile(cert, cert + ".old");
+      copyFile(key, key + ".old");
+      if(!copyFile(newCert, cert) || !copyFile(newKey, key))
+      { logLine("certificate: can't copy the new one to %s / %s", cert.c_str(), key.c_str()); return; }
+   }
+   std::string why;
+   if(sec_tls_load(cert, key, why))
+      logLine("certificate: new one in use, %d days left (mail server: restart pbxmail to use it)", sec_cert_days_left());
+   else logLine("certificate: the new one doesn't load: %s", why.c_str());
+}
+
+/* once a minute: fetch running? due? asked for (DATA\CERTNOW.FLG)? */
+static void checkCertificate()
+{
+#ifdef _WIN32
+   if(g_certProc)
+   {
+      DWORD code;
+      if(!GetExitCodeProcess(g_certProc, &code) || code == STILL_ACTIVE) return;
+      CloseHandle(g_certProc); g_certProc = NULL;
+      certFetched(long(code));
+      return;
+   }
+#else
+   if(g_certProc)
+   {
+      int status = 0;
+      if(waitpid(g_certProc, &status, WNOHANG) != g_certProc) return;
+      g_certProc = 0;
+      certFetched(WIFEXITED(status) ? WEXITSTATUS(status) : -1);
+      return;
+   }
+#endif
+   time_t now = time(nullptr);
+   if(now - g_certLastCheck < 60) return;
+   g_certLastCheck = now;
+   PbxSettings st;
+   st.load(sysDir.c_str());
+   std::string domain = st.get("Certificate", "Domain");
+   std::string flag = dataDirOr() + "CERTNOW.FLG";
+   FILE *ff = fopen(flag.c_str(), "rb");
+   bool asked = ff != nullptr;
+   if(ff) { fclose(ff); remove(flag.c_str()); }
+   if(domain.empty()) { if(asked) logLine("certificate: no Domain in PBX.INI [Certificate] - nothing fetched"); return; }
+   int renew = atoi(st.get("Certificate", "RenewDaysLeft", "30").c_str());
+   int left = sec_cert_days_left();
+   if(left < 0)
+   {
+      std::string c, k, why;
+      certFiles(st, c, k);
+      if(!c.empty() && !k.empty() && sec_tls_load(c, k, why)) left = sec_cert_days_left();
+   }
+   static time_t lastTry = 0;
+   bool due = left < 0 || left < renew;
+   if(!asked && (!due || now - lastTry < 12 * 3600)) return;     /* a failed try waits 12 hours */
+   lastTry = now;
+   std::string script = st.get("Certificate", "AcmeScript");
+   script = script.empty() ? sysDir + "ssacme.py" : hostPathOf(script);
+   size_t cut = script.find_last_of("/\\");
+   std::string sdir = cut == std::string::npos ? "." : script.substr(0, cut);
+   std::string mod = cut == std::string::npos ? script : script.substr(cut + 1);
+   if(mod.size() > 3 && mod.compare(mod.size() - 3, 3, ".py") == 0) mod.resize(mod.size() - 3);
+#ifdef _WIN32
+   std::string py = st.get("Certificate", "Python", "python");
+#else
+   std::string py = st.get("Certificate", "Python", "python3");
+#endif
+   std::string staging = st.get("Certificate", "Staging", "No");
+   bool stg = !staging.empty() && strchr("YyTt1", staging[0]);
+   std::string dir = certFolder(st), acme = certChallengeDir(st);
+   std::string email = st.get("Certificate", "Email");
+   std::string code = "import sys; sys.path.insert(0, r'" + sdir + "'); import " + mod + " as a; "
+                      "a.get_certificate(r'" + domain + "', r'" + email + "', r'" + acme + "', r'" + dir + "', " +
+                      (stg ? "True" : "False") + ")";
+   logLine("certificate: asking Let's Encrypt for %s (%s)", domain.c_str(),
+           asked ? "asked for in pbxcfg" : left < 0 ? "none yet" : (std::to_string(left) + " days left").c_str());
+#ifdef _WIN32
+   std::string line = "cmd.exe /C \"" + py + " -c \"" + code + "\" >> \"" + dir + "acme.log\" 2>&1\"";
+   CreateDirectoryA(dir.c_str(), NULL);
+   CreateDirectoryA(acme.c_str(), NULL);
+   STARTUPINFOA si; PROCESS_INFORMATION pi;
+   memset(&si, 0, sizeof si); si.cb = sizeof si;
+   if(CreateProcessA(NULL, &line[0], NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, sysDir.c_str(), &si, &pi))
+   { CloseHandle(pi.hThread); g_certProc = pi.hProcess; }
+   else logLine("certificate: can't run %s", py.c_str());
+#else
+   mkdir(dir.c_str(), 0755);
+   mkdir(acme.c_str(), 0755);
+   pid_t p = fork();
+   if(p == 0)
+   {
+      std::string logf = dir + "acme.log";
+      FILE *lf = freopen(logf.c_str(), "a", stdout);
+      (void)lf;
+      dup2(1, 2);
+      execlp(py.c_str(), py.c_str(), "-c", code.c_str(), (char *)NULL);
+      _exit(127);
+   }
+   if(p > 0) g_certProc = p;
+   else logLine("certificate: can't run %s", py.c_str());
+#endif
+}
+
 static void
 answer(Service& svc, intptr_t ls)
 {
@@ -542,6 +729,17 @@ answer(Service& svc, intptr_t ls)
       inet_ntop(AF_INET6, &((struct sockaddr_in6 *)&peer)->sin6_addr, host, sizeof host);
    std::string h = host;
    if(h.compare(0, 7, "::ffff:") == 0) h = h.substr(7);          /* IPv4 caller on the v6 socket */
+   const std::string hostOnly = h;                                /* before " (country)" is added */
+
+   /* PB-X: port 80 only answers Let's Encrypt (no allow/deny lists: its
+      checks come from addresses all over the world) */
+   if(svc.name == "http")
+   {
+      PbxSettings st;
+      st.load(sysDir.c_str());
+      sec_start_http(s, certChallengeDir(st), hostOnly);
+      return;
+   }
 
    /* PB-X: allow/deny lists and country blocking (re-read for each call,
       so edits to the lists work without restarting pbxd) */
@@ -608,6 +806,40 @@ answer(Service& svc, intptr_t ls)
       send((int)s, msg, (int)strlen(msg), 0);
       closeSocket(s);
       logLine("%s: %s turned away, all nodes busy", svc.name.c_str(), h.c_str());
+      return;
+   }
+   /* PB-X: SSH / telnet over TLS / WebSocket: pbxd does the encryption in a
+      thread and the node gets the plain bytes through a local socket pair */
+   SecKind sk = svc.name == "ssh" ? SEC_SSH : svc.name == "telnet-tls" ? SEC_TLS :
+                svc.name == "websocket" ? SEC_WS : svc.name == "websocket-tls" ? SEC_WSS : SecKind(0);
+   if(sk)
+   {
+      intptr_t relayEnd = -1, nodeEnd = -1;
+      if(!sec_make_pair(relayEnd, nodeEnd))
+      {
+         logLine("%s: can't make a local connection for %s", svc.name.c_str(), host);
+         closeSocket(s);
+         return;
+      }
+      std::vector<std::string> more = { std::string("-PEER") + hostOnly };
+      if(sk == SEC_SSH) more.push_back("-RAWssh");
+      else more.push_back("-VIA" + svc.name);
+      if(!startNode(*free, nodeEnd, false, NULL, more))
+      {
+         logLine("node %d: can't start %s", free->number, pbxPath.c_str());
+         closeSocket(s); closeSocket(relayEnd); closeSocket(nodeEnd);
+         return;
+      }
+      closeSocket(nodeEnd);                  /* the node has its own copy */
+      sec_start_relay(sk, s, relayEnd, hostOnly);
+      free->busy = true;
+      free->local = false;
+      free->peer = h;
+      free->service = svc.name;
+      free->since = time(nullptr);
+      svc.calls++;
+      callsToday++;
+      logLine("node %d: %s caller from %s", free->number, svc.name.c_str(), h.c_str());
       return;
    }
    if(!startNode(*free, s, svc.name == "rlogin",
@@ -1069,6 +1301,55 @@ main(int argc, char **argv)
       services.push_back(ps);
    }
 
+   /* PB-X (task 18): SSH, telnet over TLS, WebSocket.  PBX.INI [SSH],
+      [TelnetTLS], [WebSocket]; the certificate is [Certificate] CertFile /
+      KeyFile, or the mail server's ([Email]) when those are blank. */
+   {
+      auto on = [&](const char *sec) { std::string v = settings.get(sec, "Enabled", "No"); return !v.empty() && strchr("YyTt1", v[0]); };
+      std::string cert = settings.get("Certificate", "CertFile"), key = settings.get("Certificate", "KeyFile");
+      if(cert.empty()) cert = settings.get("Email", "CertFile");
+      if(key.empty())  key  = settings.get("Email", "KeyFile");
+      bool wantTls = on("TelnetTLS") || (on("WebSocket") && atoi(settings.get("WebSocket", "TLSPort", "0").c_str()) > 0);
+      std::string why;
+      if(wantTls)
+      {
+         char hc[1024], hk[1024];
+         pbx_host_path(cert.c_str(), hc, sizeof hc);
+         pbx_host_path(key.c_str(), hk, sizeof hk);
+         if(cert.empty() || key.empty()) logLine("TLS: no certificate (PBX.INI [Certificate] or [Email] CertFile / KeyFile)");
+         else if(!sec_tls_load(hc, hk, why)) logLine("TLS: %s", why.c_str());
+         else logLine("TLS: certificate %s, %d days left", hc, sec_cert_days_left());
+      }
+      auto add = [&](const char *name, int port) {
+         Service sv;
+         sv.name = name;
+         sv.port = port;
+         listenService(sv);
+         sv.enabled = sv.sock >= 0 || sv.sock6 >= 0;
+         services.push_back(sv);
+      };
+      if(on("TelnetTLS") && sec_tls_ready()) add("telnet-tls", atoi(settings.get("TelnetTLS", "Port", "992").c_str()));
+      if(on("WebSocket"))
+      {
+         int p = atoi(settings.get("WebSocket", "Port", "8080").c_str());
+         int tp = atoi(settings.get("WebSocket", "TLSPort", "0").c_str());
+         if(p > 0) add("websocket", p);
+         if(tp > 0 && sec_tls_ready()) add("websocket-tls", tp);
+      }
+      int hp = atoi(settings.get("Certificate", "HttpPort", "0").c_str());
+      if(hp > 0) add("http", hp);
+      if(on("SSH"))
+      {
+         std::string hk = settings.get("SSH", "HostKey");
+         const char *dd = pbx_data_dir();
+         if(hk.empty()) hk = (dd ? std::string(dd) : sysDir) + "SSHHOST.KEY";
+         char hh[1024];
+         pbx_host_path(hk.c_str(), hh, sizeof hh);
+         if(!sec_ssh_load(hh, why)) logLine("SSH: %s", why.c_str());
+         else add("ssh", atoi(settings.get("SSH", "Port", "22").c_str()));
+      }
+   }
+
    screen = !quiet && tsw_console_open();
    tsw_keys_block = true;
 
@@ -1107,6 +1388,8 @@ main(int argc, char **argv)
       int ready = select(int(maxfd + 1), &rs, NULL, NULL, &tv);
       reap();
       watchServices();
+      for(const std::string& l : sec_take_log()) logLine("%s", l.c_str());
+      checkCertificate();
       flushAddonLog();
       checkSchedule();
       if(ready > 0)
