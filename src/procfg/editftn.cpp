@@ -598,7 +598,7 @@ editFtn()
                                "<domain> <zones...>, e.g.  fidonet 1 2 3 4 5 6   or   sstest 7777"); break;
          case 3: editLinks(ini); break;
          case 4: ch = editItems(ini, "Mailer", "FidoNet - mailer (binkd)", mailer, sizeof mailer / sizeof *mailer,
-                                "Times: seconds, or with m / h.  pbxbink writes FTN\\BINKD.CFG from these"); break;
+                                "Times: seconds, or with m / h.  pbxbink writes DATA\\BINKD.CFG from these"); break;
          case 5: ch = editItems(ini, "FileRequest", "FidoNet - file requests", freq, sizeof freq / sizeof *freq,
                                 "Files from file areas up to this level; FILESIDX.PB is searched"); break;
          case 6: ch = editList(ini, "FileRequest", "Magic", "FidoNet - magic names", 10,

@@ -181,7 +181,7 @@ domains (5D) when a session starts, unless HideAkas is on.
   calls such a link.
 * **Timeout / BlockSize**: binkd has these for the whole program, so a link
   with its own gets a binkd run of its own when pbxbink calls it
-  (FTN\BINKDONE.CFG).  Calls from the link use [Mailer] Timeout.
+  (DATA\BINKDONE.CFG).  Calls from the link use [Mailer] Timeout.
 * **CrashLimitKB**: before calling, files bigger than this move from the
   link's crash/normal/direct flow files to its hold flow file, so they go
   when the link calls us (Mystic: FileBoxHold, "Crash Limiter").

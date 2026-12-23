@@ -2,7 +2,7 @@
  * pbxbink.cpp - PB-X's binkp mailer: writes binkd's settings from FTN.INI
  * and runs binkd (built here as pbxbinkd, github.com/pgul/binkd).
  *
- *   pbxbink config          write FTN\BINKD.CFG (has the session passwords)
+ *   pbxbink config          write DATA\BINKD.CFG (has the session passwords)
  *   pbxbink server          answer binkp calls (run it from pbxd [Services])
  *   pbxbink poll [addr...]  call links: the ones given, or every link with mail
  *                           waiting (not Hold), then exit.  Links with
@@ -69,10 +69,35 @@ dirOf(const std::string& p)
    return s == std::string::npos ? std::string(".") : p.substr(0, s);
 }
 
+/* the binkd configs go with FTN.INI (DATA): BINKD.CFG, BINKDPOL.CFG, BINKDONE.CFG */
+static std::string
+cfgDir(const FtnConfig& c)
+{
+   return dirOf(c.iniPath);
+}
+
 static std::string
 cfgPath(const FtnConfig& c)
 {
-   return c.workDir + SEP + "BINKD.CFG";
+   return cfgDir(c) + SEP + "BINKD.CFG";
+}
+
+/* the copies older versions wrote in FTN\ (they hold the session passwords):
+   removed when they are pbxbink's own (first line says so) */
+static void
+dropOldConfigs(const FtnConfig& c)
+{
+   if(cfgDir(c) == c.workDir) return;
+   for(const char *n : { "BINKD.CFG", "BINKDPOL.CFG", "BINKDONE.CFG" })
+   {
+      std::string p = c.workDir + SEP + n;
+      FILE *f = fopen(p.c_str(), "rt");
+      if(!f) continue;
+      char l[200] = "";
+      bool ours = fgets(l, sizeof l, f) && strstr(l, "written by pbxbink");
+      fclose(f);
+      if(ours) remove(p.c_str());
+   }
 }
 
 /* a link that our calls need a binkd run of its own for (binkd's timeout and block size are global) */
@@ -92,6 +117,7 @@ writeConfig(const FtnConfig& c, std::string& err, std::string p = "", const FtnL
    for(const std::string& d : { c.workDir, c.inbound, c.unsecure, c.outbound, c.fileBoxes, c.temp, c.temp + SEP + "BINKD" })
       ftn_mkdirs(d);
    if(p.empty()) p = cfgPath(c);
+   dropOldConfigs(c);
    std::string tmp = p + ".new";
    FILE *f = fopen(tmp.c_str(), "wt");
    if(!f) { err = "can't write " + tmp; return false; }
@@ -349,14 +375,14 @@ main(int argc, char **argv)
          if(!(l->session == SES_DIR ? ftn_dir_exchange(c, *l, log) : ftn_ftp_exchange(c, *l, log))) rc = 1;
       if(everyone || general.size() > 1)
       {
-         std::string p = c.workDir + SEP + "BINKDPOL.CFG";
+         std::string p = cfgDir(c) + SEP + "BINKDPOL.CFG";
          if(!writeConfig(c, err, p, nullptr, true)) { fprintf(stderr, "pbxbink: %s\n", err.c_str()); return 2; }
          general.push_back(p);
          if(run(general) != 0) rc = 1;
       }
       for(const FtnLink *l : own)
       {
-         std::string p = c.workDir + SEP + "BINKDONE.CFG";
+         std::string p = cfgDir(c) + SEP + "BINKDONE.CFG";
          if(!writeConfig(c, err, p, l)) { fprintf(stderr, "pbxbink: %s\n", err.c_str()); return 2; }
          if(run({ "-p", "-P", l->addr.str(false, true), p }) != 0) rc = 1;
       }

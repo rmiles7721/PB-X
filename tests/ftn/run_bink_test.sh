@@ -57,12 +57,20 @@ open(d + '/FILESIDX.PB', 'wb').write(b'HELLO.TXT'.ljust(13, b'\0') + struct.pack
 PY
 printf '[FileRequest]\nMagic = FILES C:\\PB\\ALLFILES.TXT\n' >> "$D/b/FTN.INI"
 printf 'B ! Sysop B\r\n#2 TEST.ECHO 2:250/1\r\n' > "$D/b/AREAS.BBS"
+# old versions wrote the binkd configs in FTN\ : pbxbink's own copies go, others stay
+mkdir -p "$D/b/FTN"
+printf '# BINKD.CFG - written by pbxbink from FTN.INI; changes here are replaced.\n' > "$D/b/FTN/BINKD.CFG"
+printf '# BINKDPOL.CFG - written by pbxbink from FTN.INI; changes here are replaced.\n' > "$D/b/FTN/BINKDPOL.CFG"
+printf '# my own file\n' > "$D/b/FTN/BINKDONE.CFG"
 # B answers
 (cd "$D/b" && "$BINK" server > "$D/b-server.txt" 2>&1) &
 SRV=$!
-trap 'kill $SRV 2>/dev/null || true; pkill -f "$D/b/FTN/BINKD.CFG" 2>/dev/null || true' EXIT
+trap 'kill $SRV 2>/dev/null || true; pkill -f "$D/b/BINKD.CFG" 2>/dev/null || true' EXIT
 sleep 1
-grep -q "^node 2:250/1@fidonet 127.0.0.1:$PA Secret1 h" "$D/b/FTN/BINKD.CFG" || fail "B's node line"
+grep -q "^node 2:250/1@fidonet 127.0.0.1:$PA Secret1 h" "$D/b/BINKD.CFG" || fail "B's node line"
+[ -f "$D/b/FTN/BINKD.CFG" ] && fail "old FTN\\BINKD.CFG not removed"
+[ -f "$D/b/FTN/BINKDPOL.CFG" ] && fail "old FTN\\BINKDPOL.CFG not removed"
+[ -f "$D/b/FTN/BINKDONE.CFG" ] || fail "a BINKDONE.CFG pbxbink didn't write was removed"
 # A writes and sends
 "$SN" post "$D/a" 2 "Sysop A" "Over binkp" "Echomail that travelled by binkp"
 "$SN" netmail "$D/a" 1 "Sysop B" 2:250/2 "Netmail by binkp" "Hello B"
@@ -140,7 +148,7 @@ grep -q "session Directory in $D/dirlink/in out $D/dirlink/out" "$D/a-config.txt
 grep -q "session FTP 127.0.0.1:$((PA + 2)) (ftp password set)" "$D/a-config.txt" || fail "config: ftp"
 grep -q "hide AKAs, timeout 45s, block 8192, limits up 64 / down 0 KB/s, crash limit 1 KB" "$D/a-config.txt" || fail "config: options"
 (cd "$D/a" && "$BINK" config) > /dev/null || fail "bink config"
-C="$D/a/FTN/BINKD.CFG"
+C="$D/a/BINKD.CFG"
 grep -q "^node 2:250/3@fidonet - " "$C" || fail "a directory link isn't called by binkp"
 grep -q "^node 2:250/5@fidonet -bw 64k/0 127.0.0.1:9 " "$C" || fail "bandwidth limit: $(grep 250/5 $C)"
 grep -q "^hide-aka 2:251/1@fidonet 2:250/5@fidonet" "$C" || fail "hide-aka"
@@ -152,7 +160,7 @@ mkdir -p "$D/dirlink/in"; echo "from the dir link" > "$D/dirlink/in/0000abcd.pkt
 # ftp session: the same over FTP
 mkdir -p "$D/ftp/toa" "$D/ftp/froma"; echo "from the ftp link" > "$D/ftp/toa/0000ef01.pkt"
 python3 "$HERE/mock_ftp.py" $((PA + 2)) "$D/ftp" ftpuser ftppw & FTPS=$!
-trap 'kill $SRV $FTPS 2>/dev/null || true; pkill -f "$D/b/FTN/BINKD.CFG" 2>/dev/null || true' EXIT
+trap 'kill $SRV $FTPS 2>/dev/null || true; pkill -f "$D/b/BINKD.CFG" 2>/dev/null || true' EXIT
 "$SN" netmail "$D/a" 1 "Ftp Sysop" 2:250/4 "To the ftp link" "x"
 (cd "$D/a" && "$TOSS" scan) > /dev/null
 # crash limiter: a 3 KB file for 2:250/5 (limit 1 KB) waits on hold
@@ -168,9 +176,9 @@ grep -q "2:250/3 (directory): 1 sent, 1 received" "$D/a-poll4.txt" || fail "dir 
 grep -q "2:250/4 (FTP 127.0.0.1:$((PA + 2))): 1 sent, 1 received" "$D/a-poll4.txt" || fail "ftp log"
 grep -q "crash limiter: $D/big.bin" "$D/a-poll4.txt" || fail "crash limiter log"
 [ ! -e "$D/a/FTN/OUT/fidonet/00fa0005.clo" ] && grep -q "big.bin" "$D/a/FTN/OUT/fidonet/00fa0005.hlo" || fail "crash limiter: not moved to hold"
-grep -q "^timeout 45" "$D/a/FTN/BINKDONE.CFG" 2>/dev/null && fail "a hold-only link got its own call"
+grep -q "^timeout 45" "$D/a/BINKDONE.CFG" 2>/dev/null && fail "a hold-only link got its own call"
 (cd "$D/a" && "$BINK" poll 2:250/5) > /dev/null 2>&1 || true
-grep -q "^timeout 45" "$D/a/FTN/BINKDONE.CFG" && grep -q "^oblksize 8192" "$D/a/FTN/BINKDONE.CFG" || fail "own run: timeout / block size"
-grep -q "^node 2:250/2@fidonet -" "$D/a/FTN/BINKDONE.CFG" || true
-grep "^node 2:250/2" "$D/a/FTN/BINKDONE.CFG" | grep -q "127.0.0.1" && fail "own run would call other links"
+grep -q "^timeout 45" "$D/a/BINKDONE.CFG" && grep -q "^oblksize 8192" "$D/a/BINKDONE.CFG" || fail "own run: timeout / block size"
+grep -q "^node 2:250/2@fidonet -" "$D/a/BINKDONE.CFG" || true
+grep "^node 2:250/2" "$D/a/BINKDONE.CFG" | grep -q "127.0.0.1" && fail "own run would call other links"
 echo "pbxbink link options test passed"
