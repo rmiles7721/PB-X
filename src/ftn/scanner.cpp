@@ -205,7 +205,10 @@ ftn_scan(FtnConfig& c, FtnOutbound& out, bool all, const std::function<void(cons
             load(msg, m);
             m.orig.zone = msg.origZone; m.orig.net = msg.origNet; m.orig.node = msg.origNode; m.orig.point = msg.origPoint;
             m.dest.zone = msg.destZone; m.dest.net = msg.destNet; m.dest.node = msg.destNode; m.dest.point = msg.destPoint;
-            if(!m.orig.zone) m.orig = c.akaFor(m.dest);
+            /* PB-X: the netmail area serves every network: our address
+               for the destination (its domain / zone / net, or the link's
+               own Aka), whatever AKA the area is set to */
+            if(!m.orig.zone || c.isOurs(m.orig)) m.orig = c.akaFor(m.dest);
             m.orig.domain = c.domainFor(m.orig.zone);
             m.dest.domain = c.domainFor(m.dest.zone);
             if(!m.dest.valid() || !m.dest.zone) { say("!netmail #%ld has no destination address", n); continue; }

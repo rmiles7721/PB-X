@@ -224,6 +224,26 @@ void Message::addOrigin()
      {
           a.read( msgArea->aka );
 
+          // PB-X: one netmail area serves every network: our address in
+          //       the destination's zone (same net if we have one there),
+          //       not the area's own AKA (sysop 2026-12-23)
+          if ( destZone && a.zone != destZone )
+          {
+               aka  k;
+               int  best = -1;
+
+               for ( int i = 0 ; i < 100 && k.read( i ) == 0 && k.zone ; i++ )
+               {
+                    int score = ( k.zone == destZone ? 2 : 0 ) + ( k.zone == destZone && k.net == destNet ? 1 : 0 );
+
+                    if ( score >= 2 && score > best )
+                    {
+                         best = score;
+                         a    = k;
+                    }
+               }
+          }
+
           origZone  = a.zone;
           origNet   = a.net;
           origNode  = a.node;

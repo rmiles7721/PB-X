@@ -21,6 +21,7 @@
 #include <cctype>
 #include <string>
 #include <vector>
+#include <map>
 
 #include <tswin.hpp>
 
@@ -565,6 +566,24 @@ PopMenu::process()
 {
    CursorState cs(FALSE);
    if(num_entries <= 0) return 0;
+   /* PB-X: a menu opened again starts on the item picked last time (sysop
+      2026-12-23), not on the top one.  Menus are told apart by their items. */
+   static std::map<std::string, int> last;
+   std::string key = std::to_string(num_entries);
+   for(int i = 0; i < num_entries; i++) { key += '|'; if(items[i].s) key += items[i].s; }
+   if(current == 0)
+   {
+      auto it = last.find(key);
+      if(it != last.end() && it->second < num_entries) current = it->second;
+   }
+   int r = processKeys();
+   last[key] = current;
+   return r;
+}
+
+int
+PopMenu::processKeys()
+{
    for(;;)
    {
       refresh();

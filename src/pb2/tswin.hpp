@@ -544,6 +544,7 @@ PopMenu();
 PopMenu(menu_item *i,ATTR b_attr=0x70,ATTR h_attr=0x70,KEY *hot=0,void (*func)(int)=0);
 void define(menu_item *i,ATTR b_attr=0x70,ATTR h_attr=0x70,KEY *hot=0,void (*func)(int)=0);
 int process();
+int processKeys();                     /* PB-X: process() without remembering the item */
 void refresh(int n=1);
 };
 class KeyBoard
