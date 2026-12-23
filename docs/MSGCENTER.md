@@ -130,3 +130,7 @@ After a message is written (Message Center posts and mailbox mail), a tagline ca
 - Each caller's mode is in `DATA\USERX\<n>.INI` (`TaglineMode`): **On** = the picker, **Global** / **Personal** = one at random, **Off** = none. New callers get `PBX.INI [Taglines] DefaultMode` (pbxcfg: PB-X Settings > Taglines; default On). Callers change theirs with menu function 82 `tagmode`.
 - The picker uses Mystic's `TAGLINES` screen and `TAGLINES.INI` (Coord1/Coord2 list window, Coord3 search text, [Percent] bar, str1-str13) from the theme. Keys: Up/Down/PgUp/PgDn/Home/End, Enter uses it, Esc none, typing searches (Ctrl-A next match, Ctrl-Y clears), Ctrl-R random, Ctrl-V the other database (str7), Ctrl-K copy to personal (str8), Ctrl-N new (str12/13; into the global list only for the sysop while viewing it), Ctrl-D delete (str9; global only for the sysop, else str11).
 - Without the screen or ANSI: prompt 441 (Enter use, R random, S search, N none).
+
+## Mandatory reading
+
+pbxcfg's message area editor has **Mandatory read** (stored in the area record's last spare byte, bit 0). A mandatory area is always part of the new-message scans (`scan`, `scanall`), even when the caller has it turned off. Menu function 82 `mandatory` (e.g. in the login sequence) goes through every mandatory area with new messages: prompt 426 (`|&1` = the area, `|&2` = how many), then each new message in the reader; quitting moves on to the next one, so the caller sees them all.

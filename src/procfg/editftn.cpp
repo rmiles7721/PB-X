@@ -858,7 +858,7 @@ setDataName(_MsgArea& ma, const std::string& g)
 {
    memset(ma.tag, 0, sizeof ma.tag);
    strncpy(ma.tag, g.c_str(), sizeof ma.tag - 1);
-   if(ma.extra[0] == 'D' && ma.extra[1] == 'N') memset(ma.extra, 0, sizeof ma.extra);
+   if(ma.extra[0] == 'D' && ma.extra[1] == 'N') memset(ma.extra, 0, sizeof ma.extra - 1);   /* PB-X: the last byte holds flags */
    if(g.size() > sizeof ma.tag - 1)
    {
       ma.extra[0] = 'D'; ma.extra[1] = 'N';

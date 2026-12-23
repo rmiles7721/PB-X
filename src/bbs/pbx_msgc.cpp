@@ -834,6 +834,40 @@ static void doRead(int area)
 }
 
 /* scans: every area of the scope with new messages, one after the other */
+/* PB-X: a message area callers must read (pbxcfg "Mandatory read": the
+   area record's last spare byte, bit 0) */
+bool pbx_mc_mandatory(MsgArea& ma) { return (ma.extra[sizeof ma.extra - 1] & 1) != 0; }
+
+/* 82 mandatory: every new message in the mandatory areas, one after another;
+   quitting goes on to the next one (prompt 426 before each area) */
+static void doMandatory()
+{
+   for(int a = 1; a <= MsgArea::highAreaNum(); a++)
+   {
+      Center c;
+      if(!c.ma.read(a) || !pbx_mc_can_read(c.ma) || !pbx_mc_mandatory(c.ma)) continue;
+      if(c.ma.lastRead(user_recnr) >= c.ma.highMsg()) continue;
+      if(!c.load(a)) continue;
+      long lr = c.lastRead();
+      std::vector<long> fresh;
+      for(long n : c.nums) if(n > lr) fresh.push_back(n);
+      if(fresh.empty()) continue;
+      pbx_mc_cls();
+      pbx_mc_info({ (char *)c.ma.name, std::to_string(fresh.size()) });
+      io << S_MC_MANDATORY;
+      for(size_t i = 0; i < fresh.size(); )
+      {
+         bool del = false;
+         int r = pbx_mc_read_one(a, fresh[i], del);
+         MsgArea ma;
+         if(ma.read(a) && ma.lastRead(user_recnr) < fresh[i]) ma.setLastRead(user_recnr, fresh[i]);
+         if(r == 2 && i > 0) { i--; continue; }        /* previous */
+         i++;                                          /* next, list or quit: on to the next one */
+      }
+   }
+   pbx_mc_cls();
+}
+
 static void doScan(int scope, bool toMeOnly, const std::string& search)
 {
    bool any = false;
@@ -845,7 +879,8 @@ static void doScan(int scope, bool toMeOnly, const std::string& search)
       if(!c.ma.read(a) || !pbx_mc_can_read(c.ma)) continue;
       if(scope == 1 && !pbx_mc_in_group(c.ma, group)) continue;
       if(scope == 0 && a != user.msgArea) continue;
-      if(search.empty() && !toMeOnly && scope != 0 && !user.combinedBoards.connected(a)) continue;
+      if(search.empty() && !toMeOnly && scope != 0 && !user.combinedBoards.connected(a)
+         && !pbx_mc_mandatory(c.ma)) continue;          /* PB-X: mandatory areas are always scanned */
       if(search.empty() && c.ma.lastRead(user_recnr) >= c.ma.highMsg()) continue;
       pbx_mc_info({ (char *)c.ma.name });
       io << S_MC_SCANNING_AREA;
@@ -955,7 +990,8 @@ void pbx_msgcenter(char *data)
       else io << S_MC_NO_PERSONAL;
    }
    else if(mode == "mailbox") pbx_mailbox(d);
-   else if(mode == "tagmode") pbx_tagline_mode_menu();       /* the caller sets their tagline mode */
+   else if(mode == "tagmode") pbx_tagline_mode_menu();
+   else if(mode == "mandatory") doMandatory();                /* new messages in the mandatory areas */       /* the caller sets their tagline mode */
    else if(mode == "groups") doGroups();
    else if(mode == "areas") pbx_mc_areas();
    else if(mode == "post") pbx_mc_post(area, nullptr);

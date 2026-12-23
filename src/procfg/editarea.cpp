@@ -433,7 +433,8 @@ ma_help(int i)
       "Does this message area belong to all groups?",
       "Messages will be killed after specified number of days",
       "Messages will be killed when received for specified number of days",
-      "Maximum number of messages allowed in this area"
+      "Maximum number of messages allowed in this area",
+      "Callers must read new messages here (82 mandatory; always in new-message scans)"
       };
 
    tsw_showfooter(txt[i], BAR_COLOR);
@@ -502,7 +503,8 @@ MsgArea::edit()
          { FRM_YESNO   , 0 , 0,0 , 0         , 3,  3,   61,7  },
          { FRM_INT     , 0 , 0,0 , 0         , 3 , 4 ,  60,15 },
          { FRM_INT     , 0 , 0,0 , 0         , 3 , 4 ,  60,16 },
-         { FRM_INT     , 0 , 0,0 , 0         , 4 , 5 ,  60,17 }
+         { FRM_INT     , 0 , 0,0 , 0         , 4 , 5 ,  60,17 },
+         { FRM_YESNO   , 0 , 0,0 , 0         , 3,  3,   61,8  }    // PB-X: mandatory read
       };
 
 
@@ -554,6 +556,8 @@ MsgArea::edit()
    frm[23].value = &msgKillDays;
    frm[24].value = &rcvKillDays;
    frm[25].value = &maxMsgs;
+   pbbool mandatory = (extra[sizeof extra - 1] & 1) ? TRUE : FALSE;   // PB-X: last spare byte, bit 0
+   frm[26].value = &mandatory;
 
    KEY form_keys[] = { KEY_PGUP , KEY_PGDN, 0 };
 
@@ -569,7 +573,7 @@ MsgArea::edit()
                  0x10 );
 
    w.define( frm,
-             26,
+             27,
              0x1B,
              0x4E,
              form_keys,
@@ -585,7 +589,7 @@ MsgArea::edit()
           "  Message Type:                                   Group #4:\n"
           "  Name Options:\n"
           "  Message Base:                                 All groups:\n"
-          "\n"
+          "                                            Mandatory read:\n"
           "    Read Level:          Read Flags:\n"
           "   Write Level:         Write Flags:\n"
           "   Sysop Level:         Sysop Flags:\n\n"
@@ -602,6 +606,7 @@ MsgArea::edit()
    tsw_cursoron();
    int retval = w.process();
    tsw_cursoroff();
+   if(mandatory) extra[sizeof extra - 1] |= 1; else extra[sizeof extra - 1] &= uint8_t(~1);
 
    if(retval == ED_HOT)
       return w.scanHotKey;
