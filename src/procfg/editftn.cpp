@@ -1435,6 +1435,16 @@ edit_pbx_menu()
       { "ACME script (ssacme.py)"    , "AcmeScript"  , K_STR, 70, "", NULL },
       { "Python command"             , "Python"      , K_STR, 40, "", NULL },
    };
+   static const char *pickers[] = { "PEX", "Built-in", NULL };
+   static const Item picker[] = {
+      { "Theme list shown by"        , "Picker"      , K_CHOICE, 0, "PEX", pickers },
+      { "Preview screen (each theme)", "Preview"     , K_STR, 8 , "THEMEPRV", NULL },
+      { "List colour (attribute)"    , "BarColor"    , K_STR, 3 , "7", NULL },
+      { "Highlight colour"           , "BarHighColor", K_STR, 3 , "31", NULL },
+      { "List row"                   , "ListRow"     , K_STR, 3 , "5", NULL },
+      { "List column"                , "ListColumn"  , K_STR, 3 , "3", NULL },
+      { "List width"                 , "ListWidth"   , K_STR, 3 , "34", NULL },
+   };
    static const Item draw[] = {
       { "Pictures folder"            , "ArtDir"      , K_STR, 70, "", NULL },
       { "TheDraw fonts (.TDF) folder" , "FontDir"     , K_STR, 70, "", NULL },
@@ -1455,11 +1465,19 @@ edit_pbx_menu()
          { 'W', 6, 6, "     WebSocket (web terminals)" },
          { 'R', 6, 6, "     Certificate (Let's Encrypt)" },
          { 'N', 6, 6, "     Get a new certificate now" },
+         { 'H', 6, 6, "     Theme picker before login" },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, "PB-X Settings", 40, 6, 76, 23);
+      int c = pickMenu(items, "PB-X Settings", 40, 6, 76, 24);
       if(c < 1) break;
       if(c == 1) edit_pbx_settings();
+      if(c == 14)
+      {
+         Ini ini;
+         ini.load("PBX.INI");
+         saved(ini, editItems(ini, "Themes", "Theme picker before login (PBX.INI [Themes])", picker, sizeof picker / sizeof *picker,
+                              "Built-in: lightbar list + each theme's preview.  Header/themes/Ask: General settings"));
+      }
       if(c == 2)
       {
          Ini ini;

@@ -1,4 +1,6 @@
 #include "pbx_themes.hpp"
+extern char pbx_picked_theme[9];
+void pbx_theme_picker();
 #include <string.h>
 #include <ctype.h>
 #include <stdlib.h>
@@ -184,7 +186,16 @@ int login()
           // PB-X: _LOGIN.PEX gets the *address* of username (a 16-bit far
           //       pointer into ProBoard) to fill in; the PEX host gives
           //       it a copy in the PEX's own memory and copies it back
-          if ( run_sdkfile( form( "/I _LOGIN %lu", 
+          // PB-X: with the built-in theme picker (PBX.INI [Themes] Picker = Built-in)
+          //       _LOGIN.PEX isn't run: it would show its own theme list again
+          static int pbx_builtin_picker = -1;
+          if ( pbx_builtin_picker < 0 )
+          {
+               PbxSettings ps;
+               ps.load( syspath );
+               pbx_builtin_picker = ps.themeAsk && ps.themePicker;
+          }
+          if ( ! pbx_builtin_picker  &&  run_sdkfile( form( "/I _LOGIN %lu", 
                                   (unsigned long) pbx_share_with_pex( username, sizeof username ) ) )  >=  0 )
           {
                login_pex_found = TRUE;
@@ -397,6 +408,10 @@ int login()
      login_date.today();
      login_time.now();
 
+
+     // PB-X: the theme picked before login is this user's theme from now on
+     if ( pbx_picked_theme[ 0 ] )
+          strcpy( user.language, pbx_picked_theme );
 
      if ( user.language[ 0 ] )
      {
@@ -829,7 +844,9 @@ bool newuser( char *username )
                if ( nm != "_DEFAULT" )  num_languages++;
 
 
-          if ( num_languages > 1 )
+          if ( pbx_picked_theme[ 0 ] )             // PB-X: picked before login
+               strcpy( user.language, pbx_picked_theme );
+          else if ( num_languages > 1 )
           {
                io << "\n\n";
 
@@ -1386,4 +1403,6 @@ void show_intro()
                                 2 );
           }
      }
+
+     pbx_theme_picker();     // PB-X: PBX.INI [Themes] Picker = Built-in (spec B)
 }

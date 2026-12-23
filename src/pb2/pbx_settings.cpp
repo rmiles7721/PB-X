@@ -1,6 +1,7 @@
 /*
  * pbx_settings.cpp - PBX.INI (see pbx_settings.hpp)
  */
+#include <strings.h>
 #include <ctype.h>
 #include <cstdio>
 #include <cstdlib>
@@ -194,6 +195,13 @@ PbxSettings::load(const char *sysPath)
    themeHeader = get("Themes", "Header");
    themePrompt = get("Themes", "Prompt");
    themesFolder = get("Themes", "Folder");
+   if(!(v = get("Themes", "Picker")).empty())  themePicker = !strncasecmp(v.c_str(), "built", 5);
+   if(!(v = get("Themes", "Preview")).empty()) themePreview = v;
+   if(!(v = get("Themes", "BarColor")).empty())     themeBar     = atoi(v.c_str());
+   if(!(v = get("Themes", "BarHighColor")).empty()) themeBarHigh = atoi(v.c_str());
+   if(!(v = get("Themes", "ListRow")).empty())   themeListRow   = atoi(v.c_str());
+   if(!(v = get("Themes", "ListColumn")).empty()) themeListCol  = atoi(v.c_str());
+   if(!(v = get("Themes", "ListWidth")).empty()) themeListWidth = atoi(v.c_str());
    if(firstNode < 1) firstNode = 1;
    if(numNodes < 1) numNodes = 1;
    if(numNodes > 255) numNodes = 255;
@@ -228,6 +236,11 @@ PbxSettings::save() const
    if(!themesFolder.empty())
       fprintf(f, "; Folder: where the themes are, one folder each (NAME\\NAME.PBL, MENUS, TXTFILES)\nFolder = %s\n",
               themesFolder.c_str());
+   fprintf(f, "; Picker: Built-in (PB-X's lightbar list with a preview of each theme) or PEX\n"
+              ";   (_LOGIN.PEX shows its own list).  Preview: screen in each theme's TXTFILES.\n"
+              ";   Bar colours are PC attributes; ListRow/ListColumn/ListWidth place the list.\n"
+              "Picker = %s\nPreview = %s\nBarColor = %d\nBarHighColor = %d\nListRow = %d\nListColumn = %d\nListWidth = %d\n",
+           themePicker ? "Built-in" : "PEX", themePreview.c_str(), themeBar, themeBarHigh, themeListRow, themeListCol, themeListWidth);
    for(const std::string& t : themes) fprintf(f, "Theme  = %s\n", t.c_str());
 
    /* everything else (other sections, comments in them) as it was */

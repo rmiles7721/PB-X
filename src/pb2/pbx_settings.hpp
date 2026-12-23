@@ -39,6 +39,12 @@ struct PbxSettings
    std::string themeHeader;               // screen shown above the list
    std::string themePrompt;               // prompt (Mystic |xx colours)
    std::string themesFolder;              // PB-X: [Themes] Folder - every theme's folder is in here (pbx_themes.hpp)
+   /* PB-X: the built-in theme picker before login (lightbar list + preview) */
+   bool        themePicker   = false;     // [Themes] Picker = Built-in (else _LOGIN.PEX's list, if any)
+   std::string themePreview  = "THEMEPRV";// preview screen in each theme's TXTFILES
+   int         themeBar      = 0x07;      // list colour
+   int         themeBarHigh  = 0x1F;      // the highlighted line
+   int         themeListRow  = 5, themeListCol = 3, themeListWidth = 34;
 
    std::string path;                      // where it was read from / goes
 

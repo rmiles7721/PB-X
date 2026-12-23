@@ -41,3 +41,13 @@ the file (a gap, or past the end) is taken from, in order:
 A prompt that *is* in the file with empty text stays empty (ProBoard uses that
 to hide a prompt). In pbxcfg a missing prompt shows the default; it stays
 "missing" when saved unless you edit it.
+
+## The theme picker before login
+
+`PBX.INI [Themes] Picker = Built-in` (pbxcfg: PB-X Settings > Theme picker before login), with `Ask = Yes`, shows PB-X's own picker after the bot check and INTRO, before the name prompt. With `Picker = PEX` (the default) `_LOGIN.PEX` shows its list as before; with `Built-in`, `_LOGIN.PEX` isn't run and PB-X asks for the name itself.
+
+- The frame: display file `THEMEHDR` (or `Header`) from the system's default theme.
+- The list: the `Theme` lines in order (every theme when there are none), hotkeys 1-9 then A-Z, at `ListRow` / `ListColumn`, `ListWidth` wide, colours `BarColor` / `BarHighColor` (PC attributes). Up/Down move the bar, a hotkey or Enter picks, Esc keeps the default. `Prompt`, when set, is shown under the list.
+- The preview: each theme's own `THEMEPRV` (or `Preview`) from its TXTFILES, shown again when the bar moves; use cursor codes so it only paints the right half. `THEMEPRV.C132.ANS` for callers 132+ columns wide; callers narrower than 80 columns, and plain-text callers, get the list only (hotkeys, no bar).
+- The choice is used for the rest of the call and saved as the user's theme at login (new users aren't asked again). The bar starts on the system default theme: the caller isn't known yet.
+- Not shown to rlogin callers.
