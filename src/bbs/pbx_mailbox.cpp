@@ -300,7 +300,7 @@ void send()
    else
    {
       if(emailAddress().empty()) { io << S_MB_NO_EMAIL; return; }
-      to = trimS(pbx_mc_ask(S_MB_ASK_ADDRESS, 35, ""));
+      to = trimS(pbx_mc_ask(S_MB_ASK_ADDRESS, 50, ""));   /* PB-X: 50 (longer than the 35 of Message.to: TO-ADDR kludge) */
       if(to.empty()) return;
       if(to.find('@') == std::string::npos || to.find(' ') != std::string::npos) { io << S_MB_BAD_ADDRESS; return; }
    }

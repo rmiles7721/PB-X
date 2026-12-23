@@ -1,3 +1,5 @@
+#include <vector>
+#include <string>
 #define Use_MsgBase
 
 #include <string.h>
@@ -190,6 +192,8 @@ void clearmarked( char * )
 
 
 
+std::vector<std::string> pbx_msg_add_kludges;   // PB-X: see addOrigin
+
 void Message::addOrigin()
 {
      aka  a;
@@ -201,12 +205,19 @@ void Message::addOrigin()
 
      if ( ! fi.opened() )
      {
+          pbx_msg_add_kludges.clear();
           return;
      }
 
 
      fo.open( "MSGTMP.$$$",
               fmode_create | fmode_text );
+
+
+     // PB-X: kludges the program adds (the caller's own ^A lines are dropped below)
+     for ( const std::string& k : pbx_msg_add_kludges )
+          fo << '\1' << (char *) k.c_str() << '\n';
+     pbx_msg_add_kludges.clear();
 
 
      if ( msgArea->msgKind == MSG_NET )

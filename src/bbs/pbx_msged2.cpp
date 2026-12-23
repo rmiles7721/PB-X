@@ -698,6 +698,13 @@ static std::string trimS(std::string s)
 }
 
 static long postWith(int area, Message *orig, const std::string& presetTo);
+/* the email area (PBX.INI [Email] MailArea), 0 = none */
+static int pbx_email_area()
+{
+   static int a = -1;
+   if(a < 0) { PbxSettings st; st.load(syspath); a = atoi(st.get("Email", "MailArea", "0").c_str()); }
+   return a;
+}
 std::vector<std::string> pbx_g_resume_text;        /* the text of a draft being resumed */
 static std::string g_resumeTo, g_resumeSubj;
 static bool g_resuming = false;
@@ -734,7 +741,7 @@ static long postWith(int area, Message *orig, const std::string& presetTo)
    }
 
    pbx_mc_cls();
-   std::string to = g_resuming ? g_resumeTo : orig ? orig->from : !presetTo.empty() ? presetTo : trimS(pbx_mc_ask(S_MC_ASK_TO, 35, ""));
+   std::string to = g_resuming ? g_resumeTo : orig ? orig->from : !presetTo.empty() ? presetTo : trimS(pbx_mc_ask(S_MC_ASK_TO, target == pbx_email_area() ? 50 : 35, ""));
    if(to.empty()) to = (ta.msgType == MSG_PVT) ? "" : "All";
    if(to.empty()) { io << S_MC_POST_ABORTED; pbx_mc_key(); return 0; }
    if((orig || !presetTo.empty()) && !g_resuming) { io << S_MC_ASK_TO; pbx_mc_raw(to); io << "\r\n"; }
@@ -773,6 +780,12 @@ static long postWith(int area, Message *orig, const std::string& presetTo)
    pbx_g_resume_text.clear();
    if(!pbx_mystic_editor(to, subj, q, orig ? orig->from : "", qd, resumed)) { if(pbx_editor_draft) return 0; io << S_MC_POST_ABORTED; LOG(1, "Msg aborted (Area %d)", target); pbx_mc_key(); return 0; }
    pbx_add_tagline("MSGTMP");                               /* PB-X: Mystic's taglines (pbx_taglines.cpp) */
+   /* PB-X: an Internet address longer than the 35 characters of the To field
+      is kept whole in a TO-ADDR kludge (pbxmail sends to that) */
+   /* PB-X: an Internet address longer than the 35 characters of the To field
+      is kept whole in a TO-ADDR kludge (pbxmail sends to that) */
+   if(to.find('@') != std::string::npos && to.size() > sizeof msg.to - 1)
+      pbx_msg_add_kludges.push_back("TO-ADDR: " + to);
    strncpy(msg.subj, subj.c_str(), sizeof msg.subj - 1);
    msg.postDate.today();
    msg.postTime.now();

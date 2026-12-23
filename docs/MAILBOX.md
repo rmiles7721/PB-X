@@ -59,3 +59,7 @@ During the call, when a menu is shown (at most once a minute), new mail to
 the caller in the email area or a netmail area since the call began shows
 prompt 462 (`|&1` from, `|&2` how many).  Put `|AU<sound>|` in it for a
 sound (Shadowscope: `|AUyouGotmail|`).
+
+## Long Internet addresses
+
+The send question takes addresses up to 50 characters (as does the To question in the email area). A message's To field holds 35, so a longer address is also kept whole in a `TO-ADDR` kludge, which pbxmail sends to (the To field shows the first 35 characters).

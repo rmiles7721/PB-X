@@ -59,6 +59,9 @@ class MsgBase
    virtual bool readKludges(Message&, std::vector<std::string>&)               { return false; }
   };
 
+/* PB-X: kludge lines ("TO-ADDR: x") the next Message::add() puts in front of the text */
+extern std::vector<std::string> pbx_msg_add_kludges;
+
 class SquishMsgBase : public MsgBase
   {
    SQMSG *lastarea;          // PB-X: MSGAPI 2.00 calls it SQMSG
