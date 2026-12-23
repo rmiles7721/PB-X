@@ -16,6 +16,7 @@
 #include <ctype.h>
 #include <string>
 #include <vector>
+#include <algorithm>
 #include <tswin.hpp>
 #ifdef _WIN32
 #include <windows.h>
@@ -693,6 +694,202 @@ showText(const char *title, const std::string& text)
    KB.get();
 }
 
+/* ----------------------------------------- the server's newsgroup list */
+
+struct GRow { std::string name, desc; long count; };
+std::vector<GRow>       g_grp;          /* every group the server has (GROUPS<n>.TXT) */
+std::vector<int>        g_view;         /* the ones the filter lets through */
+std::vector<std::string> g_subNames;    /* groups this server is linked to */
+
+bool
+isSub(const std::string& g)
+{
+   for(auto& x : g_subNames) if(same(x, g)) return true;
+   return false;
+}
+
+void
+groupLine(int i, int x, int y)
+{
+   const GRow& r = g_grp[g_view[i]];
+   std::string l = isSub(r.name) ? "\xFE " : "  ";
+   std::string n = r.name;
+   if(n.size() > 38) n = n.substr(0, 37) + "~";
+   l += n;
+   while(l.size() < 41) l += ' ';
+   char c[16];
+   snprintf(c, sizeof c, "%8ld ", r.count);
+   l += c;
+   l += r.desc;
+   if(l.size() > 72) l.resize(72);
+   while(l.size() < 72) l += ' ';
+   tsw_maputs(x + 1, y, 0x5F, l.c_str());
+}
+
+/* * and ? wildcards, no case */
+bool
+wildMatch(const char *p, const char *s)
+{
+   for(; *p; p++, s++)
+   {
+      if(*p == '*')
+      {
+         while(p[1] == '*') p++;
+         if(!p[1]) return true;
+         for(; *s; s++) if(wildMatch(p + 1, s)) return true;
+         return false;
+      }
+      if(!*s) return false;
+      if(*p != '?' && tolower((unsigned char)*p) != tolower((unsigned char)*s)) return false;
+   }
+   return !*s;
+}
+
+/* the filter: words separated by spaces or commas; a word with * or ? is a
+   wildcard for the group name, any other word is looked for in the name and
+   the description.  A group shows if any word matches (no words: all). */
+bool
+filterHit(const GRow& r, const std::vector<std::string>& words)
+{
+   if(words.empty()) return true;
+   for(const std::string& w : words)
+   {
+      if(w.find_first_of("*?") != std::string::npos) { if(wildMatch(w.c_str(), r.name.c_str())) return true; continue; }
+      std::string lw = w, ln = r.name, ld = r.desc;
+      for(char& c : lw) c = char(tolower((unsigned char)c));
+      for(char& c : ln) c = char(tolower((unsigned char)c));
+      for(char& c : ld) c = char(tolower((unsigned char)c));
+      if(ln.find(lw) != std::string::npos || ld.find(lw) != std::string::npos) return true;
+   }
+   return false;
+}
+
+std::string
+groupsFile(const std::string& n)
+{
+   std::string d = pbx_data_dir() ? pbx_data_dir() : "";
+   if(d.empty()) { char h[1024]; pbx_host_path(syspath, h, sizeof h); d = h; }
+   if(!d.empty() && d.back() != '/' && d.back() != '\\')
+#ifdef _WIN32
+      d += '\\';
+#else
+      d += '/';
+#endif
+#ifdef _WIN32
+   return d + "NEWS\\GROUPS" + n + ".TXT";
+#else
+   return d + "NEWS/GROUPS" + n + ".TXT";
+#endif
+}
+
+bool
+loadGroups(const std::string& n)
+{
+   g_grp.clear();
+   FILE *f = fopen(groupsFile(n).c_str(), "rb");
+   if(!f) return false;
+   char buf[2048];
+   while(fgets(buf, sizeof buf, f))
+   {
+      std::string l = buf;
+      while(!l.empty() && (l.back() == '\n' || l.back() == '\r')) l.pop_back();
+      std::vector<std::string> c;
+      size_t p = 0;
+      for(int k = 0; k < 4; k++) { size_t t = l.find('\t', p); if(t == std::string::npos) break; c.push_back(l.substr(p, t - p)); p = t + 1; }
+      c.push_back(p <= l.size() ? l.substr(p) : "");
+      if(c.empty() || c[0].empty()) continue;
+      GRow r;
+      r.name = c[0];
+      long hi = c.size() > 1 ? atol(c[1].c_str()) : 0, lo = c.size() > 2 ? atol(c[2].c_str()) : 0;
+      r.count = hi >= lo && hi > 0 ? hi - lo + 1 : 0;
+      r.desc = c.size() > 4 ? c[4] : "";
+      g_grp.push_back(r);
+   }
+   fclose(f);
+   std::sort(g_grp.begin(), g_grp.end(), [](const GRow& a, const GRow& b) { return a.name < b.name; });
+   return true;
+}
+
+/* "Check for newsgroups": every group the server has, filtered */
+void
+browseGroups(Ini& ini, const std::string& sec)
+{
+   std::string n = sec.substr(12);
+   PbxSettings stx;
+   stx.load(syspath);
+   NewsCfgAll all;
+   all.load(stx);
+   bool hideBin = all.hideBinaryGroups;
+   if(!loadGroups(n))
+   {
+      tsw_showfooter("Getting the newsgroup list from the server (can take a minute) ...", BAR_NORM, BAR_HIGH);
+      std::string out = runPbxnews("-s " + n + " list");
+      if(!loadGroups(n)) { showText("Can't get the newsgroup list", out); return; }
+   }
+   static char filter[61] = "";
+   KEY hot[] = { 'F', 'f', 'R', 'r', ' ', 0 };
+   int pos = 0;
+   for(;;)
+   {
+      g_subNames.clear();
+      for(const std::string& a : ini.getAll(sec, "Area"))
+      {
+         NewsLinkCfg k;
+         if(k.parse(a)) g_subNames.push_back(k.group);
+      }
+      std::vector<std::string> words;
+      {
+         std::string w;
+         for(const char *c = filter; ; c++)
+         {
+            if(!*c || *c == ' ' || *c == ',') { if(!w.empty()) words.push_back(w); w.clear(); if(!*c) break; }
+            else w += *c;
+         }
+      }
+      g_view.clear();
+      long hidden = 0;
+      for(int i = 0; i < (int)g_grp.size(); i++)
+      {
+         if(hideBin && NewsCfgAll::isBinaryGroup(g_grp[i].name)) { hidden++; continue; }
+         if(filterHit(g_grp[i], words)) g_view.push_back(i);
+      }
+      if(pos >= (int)g_view.size()) pos = g_view.empty() ? 0 : int(g_view.size()) - 1;
+      SelectWindow sw(int(g_view.size()), 0x70, groupLine, 0, NULL, hot);
+      sw.open(2, 2, 77, 22, 0x5F, SHADOW | BRACKETS, CHISEL_BORDER, 0x5D, NULL, 0x51);
+      std::string t = "Newsgroups on server " + n + ": " + std::to_string(g_view.size()) + " of " + std::to_string(g_grp.size());
+      if(filter[0]) t += std::string("  filter: ") + filter;
+      if(hideBin) t += "  (binaries hidden)";
+      if(t.size() > 70) t.resize(70);
+      sw.title(t.c_str(), 0x5E);
+      if(!g_view.empty()) sw.show(pos);
+      tsw_showfooter("\x1<F>\x1 Filter (words, or wildcards like comp.os.*)  \x1<R>\x1 Reload list  \x1<Esc>\x1 Back", BAR_NORM, BAR_HIGH);
+      int c = sw.process();
+      pos = sw.current;
+      if(c == SL_ESC) break;
+      if(c == SL_HOTKEY && (sw.hotkey == 'F' || sw.hotkey == 'f'))
+      {
+         Window w(6, 10, 74, 13, 0x3F, SHADOW | BRACKETS, CHISEL_BORDER, 0x3B, NULL, 0x31);
+         w.open();
+         w.title("Filter the newsgroups", 0x3E);
+         w << "\n  Filter : ";
+         tsw_showfooter("e.g.  bbs   or   comp.os.*   or   *.retro.* alt.bbs.*   (empty = all)", BAR_NORM, BAR_HIGH);
+         tsw_cursoron();
+         w.scan(filter, 60, 52);
+         tsw_cursoroff();
+         pos = 0;
+         continue;
+      }
+      if(c == SL_HOTKEY && (sw.hotkey == 'R' || sw.hotkey == 'r'))
+      {
+         tsw_showfooter("Getting the newsgroup list from the server (can take a minute) ...", BAR_NORM, BAR_HIGH);
+         std::string out = runPbxnews("-s " + n + " list");
+         if(!loadGroups(n)) { showText("Can't get the newsgroup list", out); return; }
+         continue;
+      }
+      /* Space / Enter: task 6 (tag = subscribe) */
+   }
+}
+
 void
 editNewsServer(Ini& ini, const std::string& sec)
 {
@@ -714,11 +911,12 @@ editNewsServer(Ini& ini, const std::string& sec)
          { 'S', 6, 6, "     Server settings" },
          { 'L', 6, 6, "     Area links (newsgroups)" },
          { 'T', 6, 6, "     Test server" },
+         { 'C', 6, 6, "     Check for newsgroups" },
          { 0, 0, 0, NULL }
       };
       std::string title = sec + " - " + ini.get(sec, "Name", ini.get(sec, "Server"));
       if(title.size() > 38) title.resize(38);
-      int c = pickMenu(items, title.c_str(), 36, 12, 76, 16);
+      int c = pickMenu(items, title.c_str(), 36, 12, 76, 17);
       if(c < 1) break;
       bool ch = false;
       if(c == 1) ch = editItems(ini, sec, (sec + " - settings").c_str(), main, sizeof main / sizeof *main,
@@ -733,6 +931,7 @@ editNewsServer(Ini& ini, const std::string& sec)
          bool ok = out.find("TEST OK") != std::string::npos;
          showText(ok ? "Server settings are VALID" : "Server settings are NOT valid", out);
       }
+      if(c == 4) browseGroups(ini, sec);
    }
 }
 
