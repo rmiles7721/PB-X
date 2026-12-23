@@ -64,6 +64,7 @@ public:
    std::string peerAddress()  override { return peerName; }
    std::string rloginClientUser() override { return rClient; }
    std::string rloginServerUser() override { return rUser; }
+   std::string rloginTerminal()   override { return rTerm; }
    bool        rloginTrusted() override    { return rTrusted; }
    void        setRloginTrusted(bool t)    { rTrusted = t; }
    int         termCols()     override { return cols; }

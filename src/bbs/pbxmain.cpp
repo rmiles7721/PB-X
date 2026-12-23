@@ -18,6 +18,7 @@
 #include <new>
 #include <tswin.hpp>
 #include "proboard.hpp"
+#include "pbx_rlogin.hpp"
 #include "pbx_platform.h"
 #include "session.hpp"
 
@@ -482,6 +483,17 @@ node_main(int argc,char *argv[])
    if(pbx_debug_on())
       pbx_debug("login: user \"%s\" record %d (user.record %ld) level %u, sysop name \"%s\", msg area %d group %d, language \"%s\"",
                 user.name, int(user_recnr), long(user.record), unsigned(user.level), cfg.sysopname, int(user.msgArea), int(user.msgGroup), user.language);
+   // PB-X: an rlogin caller goes straight to the game or app it asked for
+   //       (terminal field "xtrn=CODE", PBX.INI [RLogin Doors]) and is hung
+   //       up after it; one with no code skips the logon screens and starts
+   //       in [RLogin] Menu (docs/RLOGIN-DOORS.md)
+   if(pbx_rlogin_session())
+   {
+      if(pbx_rlogin_run_door()) exit_proboard();
+      menu_processor();
+      return;
+   }
+
    showansascrip("WELCOME");
    for(i=1;i<10;i++)
    {

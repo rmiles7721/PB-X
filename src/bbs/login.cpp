@@ -1335,6 +1335,13 @@ void show_intro()
      // PB-X: the login header is the display file LOGINHDR (ANS/RIP/ASC/AVT,
      //       size variants, every display code), shown now that ANSI/RIP is
      //       known; without one: "PB-X v0.2" (was "ProBoard v2.22b ... Freeware")
+     // PB-X: rlogin callers (BBS links, door servers) get no screens before
+     //       the login at all (sysop 2026-12-23): no bot check, LOGINHDR or INTRO
+     if ( pbx_session_console  &&  ! strcmp( pbx_session_console->protocol(), "rlogin" ) )
+     {
+          return;
+     }
+
      // PB-X: a pre-login PEX (PBX.INI [Login] BotCheck, e.g. ANTIBOT), as
      //       ProBoard 2.30 runs ANTIBOT.PEX; not for the connection types in
      //       BotCheckSkip (default "rlogin ssh local": BBS links, SSH, the console)

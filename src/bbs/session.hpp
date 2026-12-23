@@ -36,6 +36,8 @@ public:
       server-user); empty for other callers */
    virtual std::string rloginClientUser() { return ""; }
    virtual std::string rloginServerUser() { return ""; }
+   /* PB-X: the rlogin terminal/speed field ("ansi/38400", "xtrn=LORD") */
+   virtual std::string rloginTerminal()   { return ""; }
    /* PB-X: rlogin from a trusted host (PBX.INI [RLogin] TrustedHosts):
       a known user name logs in without a password */
    virtual bool        rloginTrusted()    { return false; }

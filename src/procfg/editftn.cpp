@@ -1369,6 +1369,52 @@ runAnsiEditor()
 }
 
 /* Shift-F7: PB-X Settings - the general screen, and display codes / scripts */
+/* PB-X: rlogin callers straight to a game - PBX.INI [RLogin] Menu and
+   [RLogin Door 1..20] Code / Function / Data (pbx_rlogin.cpp) */
+static void
+editRloginDoors()
+{
+   static const Item general[] = {
+      { "First menu (no xtrn code)"  , "Menu"     , K_STR, 8 , "", NULL },
+   };
+   static const Item door[] = {
+      { "Code (xtrn=CODE)"           , "Code"     , K_STR, 20, "", NULL },
+      { "Menu function"              , "Function" , K_STR, 3 , "7", NULL },
+      { "Data"                       , "Data"     , K_STR, 70, "", NULL },
+   };
+   for(;;)
+   {
+      Ini ini;
+      ini.load("PBX.INI");
+      std::string lines[21];
+      menu_item si[22];
+      lines[0] = "  M  First menu: " + (ini.get("RLogin", "Menu").empty() ? std::string("TOP") : ini.get("RLogin", "Menu"));
+      si[0] = { 'M', 3, 3, (char *)lines[0].c_str() };
+      for(int i = 0; i < 20; i++)
+      {
+         std::string sec = "RLogin Door " + std::to_string(i + 1);
+         std::string c = ini.get(sec, "Code");
+         char key = i < 9 ? char('1' + i) : char('A' + i - 9);
+         lines[i + 1] = std::string("  ") + key + "  " + (c.empty() ? "(not used)" : c + " - " + ini.get(sec, "Function", "7") + " " + ini.get(sec, "Data"));
+         if(lines[i + 1].size() > 44) lines[i + 1].resize(44);
+         si[i + 1] = { key, 3, 3, (char *)lines[i + 1].c_str() };
+      }
+      si[21] = { 0, 0, 0, NULL };
+      int k = pickMenu(si, "RLogin doors", 30, 2, 78, 24);
+      if(k < 1) break;
+      if(k == 1)
+      {
+         saved(ini, editItems(ini, "RLogin", "RLogin callers (PBX.INI [RLogin])", general, sizeof general / sizeof *general,
+                              "Callers with no xtrn=CODE start in this menu (empty = TOP), with no logon screens"));
+         continue;
+      }
+      std::string sec = "RLogin Door " + std::to_string(k - 1);
+      saved(ini, editItems(ini, sec, ("RLogin door " + std::to_string(k - 1) + " (PBX.INI [" + sec + "])").c_str(),
+                           door, sizeof door / sizeof *door,
+                           "rlogin terminal field xtrn=CODE runs this menu function; then the call ends"));
+   }
+}
+
 void
 edit_pbx_menu()
 {
@@ -1442,9 +1488,10 @@ edit_pbx_menu()
          { 'W', 6, 6, "     WebSocket (web terminals)" },
          { 'R', 6, 6, "     Certificate (Let's Encrypt)" },
          { 'N', 6, 6, "     Get a new certificate now" },
+         { 'O', 6, 6, "     RLogin doors (xtrn=CODE)" },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, "PB-X Settings", 40, 6, 76, 23);
+      int c = pickMenu(items, "PB-X Settings", 40, 6, 76, 24);
       if(c < 1) break;
       if(c == 1) edit_pbx_settings();
       if(c == 2)
@@ -1512,6 +1559,7 @@ edit_pbx_menu()
          showText("Get a new certificate", f ? "pbxd asks Let's Encrypt within a minute (pbxd must be running).\nThe result is in PBXD.LOG; the request's own messages in the\ncertificate folder's acme.log."
                                             : "Can't write CERTNOW.FLG in the data folder.");
       }
+      if(c == 14) editRloginDoors();
    }
 }
 

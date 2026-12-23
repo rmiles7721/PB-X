@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include "proboard.hpp"
 #include "pbx_msgc.hpp"
+#include "pbx_rlogin.hpp"
 #include "pbx_codes.hpp"
 #include "pbx_lang.hpp"
 #include "pbx_settings.hpp"
@@ -681,7 +682,7 @@ menu_processor()
 
  menufile = new _MenuFile;
 
- strcpy(curmenu,"TOP");
+ strcpy(curmenu,pbx_rlogin_start_menu());   // PB-X: [RLogin] Menu for rlogin callers
 
  for(;;)
    {
