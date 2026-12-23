@@ -457,7 +457,9 @@ void (*menufunctions[])(char *) =
      (void (*)(char *)) pbx_msgcenter,    // function 82 -> PB-X: Message center (Mystic style)
      (void (*)(char *)) pbx_node_message, // function 83 -> PB-X: node message (Mystic NS)
      (void (*)(char *)) pbx_validate_email,// function 84 -> PB-X: e-mail validation (Mystic -V)
-     (void (*)(char *)) pbx_2fa_menu      // function 85 -> PB-X: two-factor login set up / off
+     (void (*)(char *)) pbx_2fa_menu,     // function 85 -> PB-X: two-factor login set up / off
+     (void (*)(char *)) pbx_bbslink,      // function 86 -> PB-X: BBSLink door
+     (void (*)(char *)) pbx_doorparty     // function 87 -> PB-X: DoorParty
     };
 
 // PB-X: the table size, for callers outside menus (PEX MenuFunction)

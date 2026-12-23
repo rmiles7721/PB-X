@@ -1454,6 +1454,21 @@ edit_pbx_menu()
       { "Two-factor login"           , "TwoFactor"     , K_CHOICE, 0, "Off", tfaModes },
       { "Required from level"        , "TwoFactorLevel", K_STR, 5 , "0", NULL },
    };
+   static const Item bbslink[] = {
+      { "System code (SysCode)"      , "SysCode"     , K_STR, 40, "", NULL },
+      { "Auth code (AuthCode)"       , "AuthCode"    , K_STR, 40, "", NULL },
+      { "Scheme code (SchemeCode)"   , "SchemeCode"  , K_STR, 40, "", NULL },
+      { "Server"                     , "Host"        , K_STR, 60, "games.bbslink.net", NULL },
+      { "Port"                       , "Port"        , K_STR, 5 , "23", NULL },
+   };
+   static const Item doorparty[] = {
+      { "User name"                  , "Username"    , K_STR, 40, "", NULL },
+      { "Password"                   , "Password"    , K_STR, 40, "", NULL },
+      { "BBS tag"                    , "BbsTag"      , K_STR, 20, "", NULL },
+      { "Server"                     , "Host"        , K_STR, 60, "dp.throwbackbbs.com", NULL },
+      { "SSH port"                   , "SshPort"     , K_STR, 5 , "2022", NULL },
+      { "RLogin port (in the tunnel)", "RloginPort"  , K_STR, 5 , "513", NULL },
+   };
    static const Item editor[] = {
       { "New callers: spell check on", "SpellCheck"  , K_YES, 0 , "No", NULL },
    };
@@ -1481,11 +1496,22 @@ edit_pbx_menu()
          { 'I', 6, 6, "     Taglines" },
          { 'K', 6, 6, "     Message editor (spell check)" },
          { 'F', 6, 6, "     Two-factor login" },
+         { 'B', 6, 6, "     BBSLink (door network)" },
+         { 'Y', 6, 6, "     DoorParty (door network)" },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, "PB-X Settings", 40, 3, 76, 24);
+      int c = pickMenu(items, "PB-X Settings", 40, 2, 76, 24);
       if(c < 1) break;
       if(c == 1) edit_pbx_settings();
+      if(c == 18 || c == 19)
+      {
+         Ini ini;
+         ini.load("PBX.INI");
+         if(c == 18) saved(ini, editItems(ini, "BBSLink", "BBSLink (PBX.INI [BBSLink])", bbslink, sizeof bbslink / sizeof *bbslink,
+                                          "Codes from bbslink.net.  Menu function 86, data = the door code (e.g. lord)"));
+         else saved(ini, editItems(ini, "DoorParty", "DoorParty (PBX.INI [DoorParty])", doorparty, sizeof doorparty / sizeof *doorparty,
+                                   "Account from DoorParty.  Menu function 87, data = door code (empty = their menu)"));
+      }
       if(c == 17)
       {
          Ini ini;

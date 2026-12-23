@@ -3,7 +3,7 @@
 add_library(pbbs STATIC
   hudson.cpp jam.cpp squish.cpp pbx_sqapi.c msgbase.cpp msg.cpp msgarea.cpp mark.cpp postmsg.cpp
   aka.cpp msgexprt.cpp msgfind.cpp wordwrap.cpp msgdel.cpp
-  io.cpp pbx_codes.cpp pbx_js.cpp pbx_js_msg.cpp pbx_js_files.cpp pbx_js_user.cpp pbx_js_bbs.cpp pbx_js_atcode.cpp pbx_js_con.cpp pbx_js_sys.cpp pbx_js_glob.cpp pbx_js_xtrn.cpp pbx_msgc.cpp pbx_msgc_areas.cpp pbx_msged2.cpp pbx_rlogin.cpp pbx_mailbox.cpp pbx_themepick.cpp pbx_taglines.cpp pbx_nodemsg.cpp pbx_emailval.cpp pbx_2fa.cpp pbx_jsplat.cpp language.cpp misc.cpp showmsg.cpp readmsg.cpp qscanmsg.cpp msged.cpp
+  io.cpp pbx_codes.cpp pbx_js.cpp pbx_js_msg.cpp pbx_js_files.cpp pbx_js_user.cpp pbx_js_bbs.cpp pbx_js_atcode.cpp pbx_js_con.cpp pbx_js_sys.cpp pbx_js_glob.cpp pbx_js_xtrn.cpp pbx_msgc.cpp pbx_msgc_areas.cpp pbx_msged2.cpp pbx_rlogin.cpp pbx_mailbox.cpp pbx_themepick.cpp pbx_taglines.cpp pbx_nodemsg.cpp pbx_emailval.cpp pbx_2fa.cpp pbx_doorlinks.cpp pbx_sshtunnel.cpp pbx_jsplat.cpp language.cpp misc.cpp showmsg.cpp readmsg.cpp qscanmsg.cpp msged.cpp
   replymsg.cpp writemsg.cpp forward.cpp msgmove.cpp showans.cpp stacking.cpp
   timer.cpp rip.cpp event.cpp online.cpp filearea.cpp
   terminal.cpp binlog.cpp strvars.cpp setarea.cpp nodelist.cpp
@@ -16,7 +16,9 @@ add_library(pbbs STATIC
   modem.cpp protocol.cpp
   session.cpp fossil.cpp pbx_glue.cpp pbx_addon_node.cpp shell.cpp extprog.cpp dropfile.cpp pbxmain.cpp telout.cpp pbx_net.cpp pbx_lang.cpp pbx_debug.cpp)
 target_include_directories(pbbs PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(pbbs PUBLIC pb2 tswin tslib pbxaddon quickjs mbedtls_pbx PRIVATE smapi hunspell_pbx qrcodegen_pbx)
+target_link_libraries(pbbs PUBLIC pb2 tswin tslib pbxaddon quickjs mbedtls_pbx PRIVATE smapi hunspell_pbx qrcodegen_pbx ssh)
+target_compile_definitions(pbbs PRIVATE LIBSSH_STATIC)
+target_include_directories(pbbs PRIVATE ${CMAKE_SOURCE_DIR}/src/ext/libssh/include ${CMAKE_BINARY_DIR}/src/ext/libssh/include)
 if(WIN32)
   target_link_libraries(pbbs PUBLIC ws2_32)
 endif()
