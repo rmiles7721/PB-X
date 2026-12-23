@@ -312,6 +312,11 @@ node_main(int argc,char *argv[])
       for(int k = 1; k < argc; k++) { a += ' '; a += argv[k]; }
       pbx_debug("node %d start: system %s, working folder %s, caller %s, args:%s", node_number, syspath, mypath,
                 pbx_session_console ? pbx_session_console->peerAddress().c_str() : "?", a.c_str());
+      if(pbx_session_console)       /* the connection (rlogin user fields can hold a password: not logged) */
+         pbx_debug("connection: %s, socket %ld, screen %dx%d%s", pbx_session_console->protocol(),
+                   long(pbx_session_console->socketHandle()), pbx_session_console->termCols(), pbx_session_console->termRows(),
+                   pbx_session_console->rloginServerUser().empty() && pbx_session_console->rloginClientUser().empty() ? ""
+                   : pbx_session_console->rloginTrusted() ? ", rlogin names given, trusted host" : ", rlogin names given");
    }
 
    if(!ReadLanguage(cfg.defaultLanguage))

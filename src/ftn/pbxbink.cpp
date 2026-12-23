@@ -25,6 +25,9 @@
 #include <ctime>
 #include <string>
 #include <vector>
+#include <thread>
+#include <atomic>
+#include <chrono>
 #include <unistd.h>
 #include <sys/stat.h>
 #ifdef _WIN32
@@ -47,6 +50,7 @@ static const char *EXE = "";
 #endif
 
 static std::string g_self, g_sysDir;
+static std::string g_binkdLog;          /* PB-X debug: BINKD.LOG, copied into the debug log while binkd runs */
 
 /* binkd's config words: backslashes doubled, quoted when there are spaces */
 static std::string
@@ -192,10 +196,57 @@ run(const std::vector<std::string>& args)
 #ifdef _WIN32
    cmd = "\"" + cmd + "\"";              /* cmd.exe strips one pair of outer quotes */
 #endif
+   /* PB-X debug: every new BINKD.LOG line (the whole session) also goes to
+      PBXDEBUG.PBXBINK, while binkd runs; password lines are left out */
+   std::atomic<bool> done(false);
+   std::thread tail;
+   if(pbx_dbg_on() && !g_binkdLog.empty())
+   {
+      long start = 0;
+      if(FILE *f = fopen(g_binkdLog.c_str(), "rb")) { fseek(f, 0, SEEK_END); start = ftell(f); fclose(f); }
+      pbx_dbg("binkd start: %s", cmd.c_str());
+      tail = std::thread([start, &done]() {
+         long pos = start;
+         std::string part;
+         for(bool last = false; !last; )
+         {
+            last = done.load();
+            if(FILE *f = fopen(g_binkdLog.c_str(), "rb"))
+            {
+               fseek(f, 0, SEEK_END);
+               long end = ftell(f);
+               if(end < pos) pos = 0;                 /* the log was started again */
+               fseek(f, pos, SEEK_SET);
+               char buf[4096];
+               size_t n;
+               while((n = fread(buf, 1, sizeof buf, f)) > 0) { part.append(buf, n); pos += long(n); }
+               fclose(f);
+            }
+            size_t nl;
+            while((nl = part.find('\n')) != std::string::npos)
+            {
+               std::string line = part.substr(0, nl);
+               part.erase(0, nl + 1);
+               while(!line.empty() && (line.back() == '\r')) line.pop_back();
+               size_t pw = line.find(" PWD ");
+               if(pw != std::string::npos) line = line.substr(0, pw) + " PWD (not logged)";
+               pbx_dbg("binkd: %s", line.c_str());
+            }
+            if(!last) std::this_thread::sleep_for(std::chrono::milliseconds(300));
+         }
+      });
+   }
    int r = system(cmd.c_str());
 #ifndef _WIN32
    if(r != -1 && WIFEXITED(r)) r = WEXITSTATUS(r);
 #endif
+   if(tail.joinable())
+   {
+      std::this_thread::sleep_for(std::chrono::milliseconds(400));   /* binkd's last lines */
+      done = true;
+      tail.join();
+      pbx_dbg("binkd end: exit code %d", r);
+   }
    return r;
 }
 
@@ -256,6 +307,7 @@ main(int argc, char **argv)
    FtnConfig c;
    if(!c.load(sysDos.c_str())) { for(auto& e : c.errors) fprintf(stderr, "pbxbink: %s\n", e.c_str()); return 2; }
    std::string err;
+   g_binkdLog = c.workDir + SEP + "BINKD.LOG";
    if(!writeConfig(c, err)) { fprintf(stderr, "pbxbink: %s\n", err.c_str()); return 2; }
    if(command.empty() || command == "config") { printf("written: %s\n", cfgPath(c).c_str()); return 0; }
    if(command == "server") return run({ "-s", cfgPath(c) });
