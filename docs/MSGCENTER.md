@@ -143,3 +143,11 @@ pbxcfg's message area editor has **Mandatory read** (stored in the area record's
 - **Tagline Settings** (Esc menu `T`, Mystic str19): S select when saving / D don't ask / G global / P personal.
 - **Export** (reader `X`): the sysop types a file name as before; every other caller gets the message as `MSG<n>.TXT` to download.
 - A `|PA` pause now waits once (it waited twice), and Esc ends it as well as Enter.
+
+## Spell check (Mystic style, Hunspell)
+
+The editor checks spelling with Hunspell (src/ext/hunspell) and Mystic's dictionary files `DATA\DICTIONARY.AFF` and `DATA\DICTIONARY.DIC` (Mystic's own can be copied as they are). Without them spell check stays off.
+- **Ctrl-L** turns it on or off for the caller (kept in `DATA\USERX\<n>.INI`); new callers get `PBX.INI [Editor] SpellCheck` (pbxcfg: PB-X Settings > Message editor; default No). The header shows str14 (on) / str15 (off).
+- Words the dictionary doesn't know are drawn in `spell_attr` (MSG_EDITOR.INI [Options]); quoted lines aren't checked.
+- **Ctrl-W**: suggestions for the word under the cursor in a box; pick one to replace it.
+- `auto_suggest = true`: suggestions for the word being typed on the Coord6 line after str16 (str17 clears it); `suggest_delay = true` waits until the caller stops typing for half a second.

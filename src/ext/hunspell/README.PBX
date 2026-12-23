@@ -1,0 +1,5 @@
+Hunspell 1.7.2 (https://github.com/hunspell/hunspell, tag v1.7.2), src/hunspell only,
+built as a static library for the PB-X message editor's spell check (the same
+engine and dictionary format Mystic BBS uses: DATA\dictionary.aff / .dic).
+Licence: MPL 1.1 / GPL 2.0 / LGPL 2.1 (see COPYING*); used here under the LGPL.
+hunvisapi.h is written by hand (static build).  hunzip/ is kept for .hz dictionaries.

@@ -16,7 +16,7 @@ add_library(pbbs STATIC
   modem.cpp protocol.cpp
   session.cpp fossil.cpp pbx_glue.cpp pbx_addon_node.cpp shell.cpp extprog.cpp dropfile.cpp pbxmain.cpp telout.cpp pbx_net.cpp pbx_lang.cpp pbx_debug.cpp)
 target_include_directories(pbbs PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(pbbs PUBLIC pb2 tswin tslib pbxaddon quickjs mbedtls_pbx PRIVATE smapi)
+target_link_libraries(pbbs PUBLIC pb2 tswin tslib pbxaddon quickjs mbedtls_pbx PRIVATE smapi hunspell_pbx)
 if(WIN32)
   target_link_libraries(pbbs PUBLIC ws2_32)
 endif()

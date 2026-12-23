@@ -1449,6 +1449,9 @@ edit_pbx_menu()
    static const Item tags[] = {
       { "New callers' tagline mode"  , "DefaultMode" , K_CHOICE, 0, "On", tagModes },
    };
+   static const Item editor[] = {
+      { "New callers: spell check on", "SpellCheck"  , K_YES, 0 , "No", NULL },
+   };
    static const Item draw[] = {
       { "Pictures folder"            , "ArtDir"      , K_STR, 70, "", NULL },
       { "TheDraw fonts (.TDF) folder" , "FontDir"     , K_STR, 70, "", NULL },
@@ -1471,11 +1474,19 @@ edit_pbx_menu()
          { 'N', 6, 6, "     Get a new certificate now" },
          { 'H', 6, 6, "     Theme picker before login" },
          { 'I', 6, 6, "     Taglines" },
+         { 'K', 6, 6, "     Message editor (spell check)" },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, "PB-X Settings", 40, 5, 76, 24);
+      int c = pickMenu(items, "PB-X Settings", 40, 4, 76, 24);
       if(c < 1) break;
       if(c == 1) edit_pbx_settings();
+      if(c == 16)
+      {
+         Ini ini;
+         ini.load("PBX.INI");
+         saved(ini, editItems(ini, "Editor", "Message editor (PBX.INI [Editor])", editor, sizeof editor / sizeof *editor,
+                              "Dictionary: DATA\\DICTIONARY.AFF + .DIC (Hunspell, as Mystic).  Callers: Ctrl-L"));
+      }
       if(c == 15)
       {
          Ini ini;

@@ -82,35 +82,30 @@ userx_file()
 #endif
 }
 
+/* PB-X per-user settings: DATA\USERX\<n>.INI, "Key = value" lines */
 std::string
-pbx_tagline_mode()
+pbx_userx_get(const std::string& key, const std::string& def)
 {
    if(FILE *f = fopen(userx_file().c_str(), "rt"))
    {
-      char b[256];
+      char b[512];
       while(fgets(b, sizeof b, f))
-         if(!strncasecmp(b, "TaglineMode", 11))
-         {
-            char *e = strchr(b, '=');
-            if(e)
-            {
-               std::string v = e + 1;
-               while(!v.empty() && (v.back() == '\n' || v.back() == '\r' || v.back() == ' ')) v.pop_back();
-               while(!v.empty() && v[0] == ' ') v.erase(0, 1);
-               fclose(f);
-               return v;
-            }
-         }
+      {
+         char *e = strchr(b, '=');
+         if(!e) continue;
+         std::string k(b, size_t(e - b)), v = e + 1;
+         while(!k.empty() && k.back() == ' ') k.pop_back();
+         while(!v.empty() && (v.back() == '\n' || v.back() == '\r' || v.back() == ' ')) v.pop_back();
+         while(!v.empty() && v[0] == ' ') v.erase(0, 1);
+         if(!strcasecmp(k.c_str(), key.c_str())) { fclose(f); return v; }
+      }
       fclose(f);
    }
-   PbxSettings st;
-   st.load(syspath);
-   std::string d = st.get("Taglines", "DefaultMode", "On");
-   return d.empty() ? "On" : d;
+   return def;
 }
 
 void
-pbx_set_tagline_mode(const std::string& mode)
+pbx_userx_set(const std::string& key, const std::string& value)
 {
    std::vector<std::string> keep;
    if(FILE *f = fopen(userx_file().c_str(), "rt"))
@@ -120,12 +115,30 @@ pbx_set_tagline_mode(const std::string& mode)
       {
          std::string l = b;
          while(!l.empty() && (l.back() == '\n' || l.back() == '\r')) l.pop_back();
-         if(strncasecmp(l.c_str(), "TaglineMode", 11)) keep.push_back(l);
+         size_t e = l.find('=');
+         std::string k = e == std::string::npos ? l : l.substr(0, e);
+         while(!k.empty() && k.back() == ' ') k.pop_back();
+         if(strcasecmp(k.c_str(), key.c_str())) keep.push_back(l);
       }
       fclose(f);
    }
-   keep.push_back("TaglineMode = " + mode);
+   keep.push_back(key + " = " + value);
    if(FILE *f = fopen(userx_file().c_str(), "wt")) { for(auto& l : keep) fprintf(f, "%s\n", l.c_str()); fclose(f); }
+}
+
+std::string
+pbx_tagline_mode()
+{
+   PbxSettings st;
+   st.load(syspath);
+   std::string d = st.get("Taglines", "DefaultMode", "On");
+   return pbx_userx_get("TaglineMode", d.empty() ? "On" : d);
+}
+
+void
+pbx_set_tagline_mode(const std::string& mode)
+{
+   pbx_userx_set("TaglineMode", mode);
 }
 
 /* ------------------------------------------------------ the picker */

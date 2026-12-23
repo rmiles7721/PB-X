@@ -56,3 +56,4 @@ int  pbx_draft_count();
 void pbx_mc_post_draft(int area, Message *orig, const std::string& subj, const std::string& to);
 void pbx_editor_emergency_draft();                   /* exit_proboard while the editor is open */
 void pbx_mc_help(const char *name);                  /* help screen + a key (none if it paused itself) */
+bool pbx_mc_key_within(int ms);                       /* a key within ms? (it is kept) */

@@ -33,11 +33,55 @@
 #include <algorithm>
 #include <ctime>
 #include "pbx_platform.h"
+#include "pbx_settings.hpp"
 #include <dirent.h>
+
 #include "proboard.hpp"
 #include "pbx_codes.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_msgc_ini.hpp"
+#include "hunspell.hxx"
+
+/* ------------------------------------------------------- spell check
+   Hunspell with Mystic's dictionary: DATA\DICTIONARY.AFF / .DIC.  Each
+   caller turns it on or off with Ctrl-L (DATA\USERX\<n>.INI SpellCheck;
+   new callers: PBX.INI [Editor] SpellCheck, default No). */
+static Hunspell *g_speller = nullptr;
+static bool g_spellTried = false;
+static Hunspell *speller()
+{
+   if(g_spellTried) return g_speller;
+   g_spellTried = true;
+   const char *dd = pbx_data_dir();
+   std::string base;
+   if(dd) base = dd;
+   else { char host[1024]; pbx_host_path(FileName(syspath, ""), host, sizeof host); base = host; }
+   std::string aff = base + "DICTIONARY.AFF", dic = base + "DICTIONARY.DIC";
+#ifndef _WIN32
+   { char b[1024]; snprintf(b, sizeof b, "%s", aff.c_str()); pbx_resolve_case(b, sizeof b); aff = b; }
+   { char b[1024]; snprintf(b, sizeof b, "%s", dic.c_str()); pbx_resolve_case(b, sizeof b); dic = b; }
+#endif
+   FILE *a = fopen(aff.c_str(), "rb"), *d = fopen(dic.c_str(), "rb");
+   if(a) fclose(a);
+   if(d) fclose(d);
+   if(!a || !d) { LOG(2, "Spell check: no %s / %s", aff.c_str(), dic.c_str()); return nullptr; }
+   try { g_speller = new Hunspell(aff.c_str(), dic.c_str()); } catch(...) { g_speller = nullptr; }
+   return g_speller;
+}
+static bool word_char(unsigned char c) { return isalpha(c) || c == '\'' || c >= 128; }
+static bool spell_ok(const std::string& w)
+{
+   Hunspell *h = speller();
+   if(!h || w.size() < 2) return true;
+   for(char c : w) if(isdigit((unsigned char)c)) return true;
+   std::string t = w;
+   while(!t.empty() && t.back() == '\'') t.pop_back();
+   while(!t.empty() && t[0] == '\'') t.erase(0, 1);
+   if(t.size() < 2) return true;
+   return h->spell(t);
+}
+std::string pbx_userx_get(const std::string& key, const std::string& def);
+void pbx_userx_set(const std::string& key, const std::string& value);
 
 bool pbx_editor_draft = false;             /* the last editor run ended with "Save as draft" */
 
@@ -141,6 +185,9 @@ struct Editor
    int qsel = 0, qtop = 0;
    std::string to, subj;
    bool tmpl = false;
+   bool spellOn = false;
+   int spellAttr = 12;
+   bool autoSuggest = true, suggestDelay = true, suggestShown = false;
 
    std::string str(int n, const char *def = "") { return ini.get("prompts", (std::string("str") + std::to_string(n)).c_str(), def); }
    int width() { return std::max(10, x2 - x1 + 1); }
@@ -160,6 +207,16 @@ struct Editor
       if(ini.coord("Coord6", sx, sy, a) && a >= 0) sAttr = a;
       textAttr = ini.num("options", "text_attr", 7);
       quoteAttr = ini.num("options", "quote_attr", 9);
+      spellAttr = ini.num("options", "spell_attr", 12);
+      autoSuggest = ini.flag("options", "auto_suggest", true);
+      suggestDelay = ini.flag("options", "suggest_delay", true);
+      {
+         PbxSettings st;
+         st.load(syspath);
+         std::string def = st.get("Editor", "SpellCheck", "No");
+         std::string v = pbx_userx_get("SpellCheck", def);
+         spellOn = !v.empty() && strchr("YyTt1", v[0]) && speller();
+      }
       if(x1 < 1) x1 = 1;
       if(x2 < x1) x2 = 79;
       if(y2 < y1) y2 = pbx_mc_rows() - 2;
@@ -171,7 +228,7 @@ struct Editor
       io << (char *)str(1, "").c_str();
       io << (char *)str(2, "").c_str();
       io << (char *)str(insert ? 3 : 4, "").c_str();
-      io << (char *)str(15, "").c_str();
+      io << (char *)str(spellOn ? 14 : 15, "").c_str();
    }
 
    void drawScreen()
@@ -199,8 +256,28 @@ struct Editor
       pbx_mc_goto(x1, y);
       if(i < int(lines.size()))
       {
-         io.fullcolor(byte(isQuote(lines[size_t(i)]) ? quoteAttr : textAttr));
-         pbx_mc_raw(lines[size_t(i)]);
+         const std::string& t = lines[size_t(i)];
+         if(spellOn && !isQuote(t))
+         {
+            /* words the dictionary doesn't know in spell_attr */
+            size_t p = 0;
+            while(p < t.size())
+            {
+               size_t e = p;
+               if(word_char((unsigned char)t[p])) { while(e < t.size() && word_char((unsigned char)t[e])) e++; }
+               else { while(e < t.size() && !word_char((unsigned char)t[e])) e++; }
+               std::string part = t.substr(p, e - p);
+               bool bad = word_char((unsigned char)t[p]) && !(int(i) == cy && int(e) == cx) && !spell_ok(part);
+               io.fullcolor(byte(bad ? spellAttr : textAttr));
+               pbx_mc_raw(part);
+               p = e;
+            }
+         }
+         else
+         {
+            io.fullcolor(byte(isQuote(t) ? quoteAttr : textAttr));
+            pbx_mc_raw(t);
+         }
       }
       io.fullcolor(byte(textAttr));
       int len = i < int(lines.size()) ? int(lines[size_t(i)].size()) : 0;
@@ -309,6 +386,71 @@ struct Editor
    }
 
    /* ---------------------------------------------------------- run */
+   /* the word at (or just before) the cursor: its start and end */
+   bool wordAt(size_t& a, size_t& b)
+   {
+      const std::string& l = lines[size_t(cy)];
+      size_t p = size_t(cx);
+      if(p > l.size()) p = l.size();
+      if((p == l.size() || !word_char((unsigned char)l[p])) && p > 0 && word_char((unsigned char)l[p - 1])) p--;
+      if(p >= l.size() || !word_char((unsigned char)l[p])) return false;
+      a = p; b = p;
+      while(a > 0 && word_char((unsigned char)l[a - 1])) a--;
+      while(b < l.size() && word_char((unsigned char)l[b])) b++;
+      return true;
+   }
+
+   /* Ctrl-W: suggestions for the word under the cursor */
+   void suggestBox()
+   {
+      Hunspell *h = speller();
+      size_t a, b;
+      if(!h || !wordAt(a, b)) return;
+      std::string w = lines[size_t(cy)].substr(a, b - a);
+      std::vector<std::string> sug = h->suggest(w);
+      if(sug.empty()) return;
+      std::string items;
+      static const char keys[] = "123456789";
+      for(size_t i = 0; i < sug.size() && i < 9; i++) { if(!items.empty()) items += ","; items += std::string(1, keys[i]) + "-" + sug[i]; }
+      int k = pbx_mc_popup((" " + w + " ").c_str(), items);
+      const char *p = k ? strchr(keys, k) : nullptr;
+      if(p && size_t(p - keys) < sug.size())
+      {
+         std::string r = sug[size_t(p - keys)];
+         lines[size_t(cy)].replace(a, b - a, r);
+         cx = int(a + r.size());
+         wrap(cy);
+      }
+      drawScreen();
+   }
+
+   /* the suggestion line (Coord6, str16 / str17) for the word being typed */
+   void autoSuggestLine()
+   {
+      if(!spellOn || !autoSuggest) return;
+      size_t a, b;
+      std::string text;
+      if(wordAt(a, b))
+      {
+         std::string w = lines[size_t(cy)].substr(a, b - a);
+         if(!spell_ok(w))
+         {
+            std::vector<std::string> sug = speller()->suggest(w);
+            for(size_t i = 0; i < sug.size() && i < 6; i++) text += (i ? "  " : "") + sug[i];
+         }
+      }
+      if(text.empty())
+      {
+         if(suggestShown) { io << (char *)str(17, "").c_str(); status(""); suggestShown = false; }
+         return;
+      }
+      io << (char *)str(16, "").c_str();
+      io.fullcolor(byte(sAttr));
+      pbx_mc_raw(" " + text);
+      io.clreol();
+      suggestShown = true;
+   }
+
    /* U: a text file the caller uploads goes in at the cursor (Mystic "Upload Content") */
    void uploadContent()
    {
@@ -362,8 +504,18 @@ struct Editor
          if(cy >= int(lines.size())) cy = int(lines.size()) - 1;
          if(cx > int(lines[size_t(cy)].size())) cx = int(lines[size_t(cy)].size());
          place();
+         if(spellOn && autoSuggest && !pbx_mc_key_within(suggestDelay ? 500 : 0)) { autoSuggestLine(); place(); }
          int k = pbx_mc_key();
          std::string& l = lines[size_t(cy)];
+         if(k == 23 && spellOn) { suggestBox(); continue; }    /* Ctrl-W */
+         if(k == 12)                                          /* Ctrl-L: spell check on / off */
+         {
+            spellOn = !spellOn && speller();
+            pbx_userx_set("SpellCheck", spellOn ? "Yes" : "No");
+            if(tmpl) io << (char *)str(spellOn ? 14 : 15, "").c_str();
+            drawText(top);
+            continue;
+         }
          if(k == MK_UP) { if(cy > 0) cy--; }
          else if(k == MK_DOWN) { if(cy + 1 < int(lines.size())) cy++; }
          else if(k == MK_LEFT) { if(cx > 0) cx--; else if(cy > 0) { cy--; cx = int(lines[size_t(cy)].size()); } }

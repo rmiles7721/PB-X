@@ -49,6 +49,16 @@ int rawk(int ms)
 }
 }
 
+/* PB-X: wait up to ms for a key; false = none came (the key stays for pbx_mc_key) */
+bool pbx_mc_key_within(int ms)
+{
+   if(g_pend >= 0 || io.inputbuffer.pollnext()) return true;
+   int c = rawk(ms);
+   if(c < 0) return false;
+   g_pend = c;
+   return true;
+}
+
 int pbx_mc_key()
 {
    int c = rawk(-1);
