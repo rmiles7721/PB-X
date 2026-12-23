@@ -57,7 +57,8 @@
 #  include <unistd.h>
 #endif
 
-#define PBXD_VERSION "0.2"
+#include "pbx_version.h"
+#define PBXD_VERSION PBX_VERSION
 
 struct Node
 {

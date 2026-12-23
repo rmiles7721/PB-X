@@ -365,21 +365,8 @@ void Message::addOrigin()
           }
 
 
-          fo  <<  "--- ProBoard v" TEARVERSION;
+          fo  <<  "--- PB-X v" TEARVERSION;     // PB-X (was "--- ProBoard v2.22b [Reg]")
 
-
-          //----------------------------  
-          // JDR: REGISTRATION REFERENCE
-          //----------------------------  
-
-          if ( registered ) 
-          {
-               fo << " [Reg]";
-          }
-          else   
-          {
-               fo << " [EVALUATION]";
-          }
 
 
           fo  <<  "\n * Origin: ";

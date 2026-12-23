@@ -13,6 +13,7 @@
  * Settings: DATA\FTN.INI, DATA\AREAS.BBS, AKA.PRO.  GPLv3, part of PB-X.
  */
 #include "pbx_dbglog.hpp"
+#include "pbx_version.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -33,7 +34,7 @@
 #include <cstdarg>
 #include <ctime>
 
-static const char *REVISION = "0.1";
+static const char *REVISION = PBX_VERSION;
 #ifdef _WIN32
 static const char PBX_SEP = '\\';
 #else

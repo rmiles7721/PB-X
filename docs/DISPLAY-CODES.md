@@ -71,3 +71,18 @@ only work in display files.
 
 So a prompt can be replaced by a screen: set the prompt's text in the
 language editor to `|DFP123|` and make `P123.ANS` (and `.ASC`).
+
+## Login header (LOGINHDR)
+
+The first thing a caller sees (it replaced "ProBoard v2.22b ... Freeware")
+is the display file `LOGINHDR` in the text files folder: `.RIP`, `.AVP`,
+`.AVT`, `.ANS` or `.ASC` as for any screen, with the size variants
+(`LOGINHDR.C40.ANS`, `LOGINHDR.C132.ANS`) and every display code.  It is
+shown right after PB-X has found out whether the caller has ANSI/RIP, then
+`INTRO<node>` / `INTRO` / `LOGO` follow as before.  Without a LOGINHDR file
+the caller sees `PB-X v0.2`.
+
+Messages written on PB-X get the tear line `--- PB-X v0.2` and the PID
+`PB-X 0.2 J` (H Hudson, S Squish, J JAM).  Every PB-X program shows the
+same version (src/pb2/pbx_version.h).  ProBoard's own version number
+(2.22b), which PEX files and the `VERSION` codes report, is unchanged.

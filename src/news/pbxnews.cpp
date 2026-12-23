@@ -54,6 +54,7 @@
 
 #include "pbx_dbglog.hpp"
 #include "pbx_newscfg.hpp"
+#include "pbx_version.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdarg>
@@ -85,7 +86,7 @@
 #  define MKDIR(p) mkdir(p, 0775)
 #endif
 
-static const char *REVISION = "1.0";
+static const char *REVISION = PBX_VERSION;
 
 #ifdef _WIN32
 static const char PBX_SEP = '\\';

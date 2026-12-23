@@ -6,7 +6,8 @@
 
 #include <string>
 
-#define PBX_DROP_VERSION "0.1"
+#include "pbx_version.h"
+#define PBX_DROP_VERSION PBX_VERSION
 
 extern std::string pbx_drop_template;              /* pbx -T: DOS path, '#' = node number */
 std::string pbx_node_dir();                       /* <syspath>NODE<n>\\ or -T (DOS path) */

@@ -1238,11 +1238,6 @@ bool check_trashcan( char *username )
 
 void show_intro()
 {
-     char *notregstr = " [FREEWARE] Ä Node %d\nCopyright (c) 1990-2019  ProBoard Development Ninja Team. All Rights Reserved\n";
-//   char *notregstr = " [UNREGISTERED] Ä Node %d Ä Copyright (c) 1990,99  TeleGrafix Communications\n\n";
-//   char *notregstr = " [UNREGISTERED]  ÄÄ Node %d ÄÄ   (c) 1990-1997  Philippe Leybaert\n\n";
-     long  checksum  = 0;
-     int   i;
 
 
      /*for ( i = 0;  i  <  strlen( notregstr );  i++ )
@@ -1261,71 +1256,6 @@ void show_intro()
 
 
      io << "\x1b[5n\x1b[!\r";
-
-     io << "\fProBoard v" VERSION;
-
-
-     //----------------------------  
-     // JDR: REGISTRATION REFERENCE
-     //----------------------------  
-
-     if ( registered )
-     {
-          int l  =  38  -  strlen( VERSION );
-          char *pUserName;
-
-
-          pUserName  =  registered_user_name();
-
-
-          if (  cfg.numnodes > 1 )
-          {
-               io  <<  form( "  ÄÄ Node %d ÄÄ   ", node_number );
-          }
-          else 
-          {
-               l += 17;
-          }
-
-
-          for ( i = 0;  i  <  l - strlen( pUserName );  i++ )
-          {
-               io << ' ';
-          }
-
-
-          checksum = 0;
-
-          //char *regtostr = "Registered to %s\n\n";
-		  char* regtostr = "                      Freeware\n\n";
-
-
-          /*for ( i = 0;  i  <  strlen( regtostr );  i++ )
-          {
-               checksum  +=  regtostr[ i ];
-          }
-
-
-          if ( checksum != 1501 ) 
-          {
-               exit_proboard();
-          } */
-
-
-          //io  <<  form( regtostr, pUserName )  <<  char( 0xFF );
-		  io << regtostr << char(0xFF);
-     }
-     else
-     {
-          io  <<  form( notregstr, node_number )  <<  char( 0xFF );
-
-          
-          if ( io.baud ) 
-          {
-               sleep( 2 );
-          }
-     }
-
 
   // io  <<  form( "Checksum=%ld\n", checksum );
 
@@ -1395,6 +1325,15 @@ void show_intro()
      if ( ! io.baud )
      {
           user.uFlags |= UFLAG_ANSI;
+     }
+
+
+     // PB-X: the login header is the display file LOGINHDR (ANS/RIP/ASC/AVT,
+     //       size variants, every display code), shown now that ANSI/RIP is
+     //       known; without one: "PB-X v0.2" (was "ProBoard v2.22b ... Freeware")
+     if ( showansascrip( "LOGINHDR" )  ==  ANS_NOFILE )
+     {
+          io << "\fPB-X v" PBX_VERSION "\n\n" << char( 0xFF );
      }
 
 
