@@ -54,4 +54,5 @@ void num(JSContext *ctx, JSValue obj, const char *name, double v);
 /* the object files */
 void pbx_js_define_areas(JSContext *ctx, JSValue global);      /* pbx_js_msg.cpp: msg_area */
 void pbx_js_define_msgbase(JSContext *ctx, JSValue global);    /* pbx_js_msg.cpp: MsgBase */
-void pbx_js_define_files(JSContext *ctx, JSValue global);      /* pbx_js_files.cpp: file_area, FileBase */
+void pbx_js_define_files(JSContext *ctx, JSValue global);      /* pbx_js_files.cpp: file_area */
+void pbx_js_define_filebase(JSContext *ctx, JSValue global);   /* pbx_js_files.cpp: FileBase */

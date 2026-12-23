@@ -3,7 +3,7 @@
 add_library(pbbs STATIC
   hudson.cpp jam.cpp squish.cpp pbx_sqapi.c msgbase.cpp msg.cpp msgarea.cpp mark.cpp postmsg.cpp
   aka.cpp msgexprt.cpp msgfind.cpp wordwrap.cpp msgdel.cpp
-  io.cpp pbx_codes.cpp pbx_js.cpp pbx_js_msg.cpp pbx_jsplat.cpp language.cpp misc.cpp showmsg.cpp readmsg.cpp qscanmsg.cpp msged.cpp
+  io.cpp pbx_codes.cpp pbx_js.cpp pbx_js_msg.cpp pbx_js_files.cpp pbx_jsplat.cpp language.cpp misc.cpp showmsg.cpp readmsg.cpp qscanmsg.cpp msged.cpp
   replymsg.cpp writemsg.cpp forward.cpp msgmove.cpp showans.cpp stacking.cpp
   timer.cpp rip.cpp event.cpp online.cpp filearea.cpp
   terminal.cpp binlog.cpp strvars.cpp setarea.cpp nodelist.cpp

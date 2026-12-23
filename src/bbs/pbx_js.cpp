@@ -2000,12 +2000,10 @@ static void setupGlobals(JSContext *ctx, const std::string& script)
    /* message areas and the MsgBase class (pbx_js_msg.cpp) */
    pbx_js_define_areas(ctx, g);
    pbx_js_define_msgbase(ctx, g);
-   /* file / door areas: not mapped from PB-X yet (empty) */
-   JSValue fa = JS_NewObject(ctx);
-   JS_SetPropertyStr(ctx, fa, "lib_list", JS_NewArray(ctx));
-   JS_SetPropertyStr(ctx, fa, "dir", JS_NewObject(ctx));
-   JS_SetPropertyStr(ctx, fa, "lib", JS_NewObject(ctx));
-   JS_SetPropertyStr(ctx, g, "file_area", fa);
+   /* file areas and the FileBase class (pbx_js_files.cpp) */
+   pbx_js_define_files(ctx, g);
+   pbx_js_define_filebase(ctx, g);
+   /* door areas: not mapped from PB-X yet (empty) */
    JSValue xa = JS_NewObject(ctx);
    JS_SetPropertyStr(ctx, xa, "sec_list", JS_NewArray(ctx));
    JS_SetPropertyStr(ctx, xa, "prog", JS_NewObject(ctx));
