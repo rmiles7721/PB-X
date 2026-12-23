@@ -496,6 +496,7 @@ struct Proc
    uint16_t r[8], s[4], ip, flags;
    std::vector<Handle> parentHandles;
    bool viaStub = false;
+   bool viaCommandCom = false;        /* run for COMMAND.COM /C: the parent sees COMMAND.COM's errorlevel (0) */
 };
 static std::vector<Proc> procs;
 static std::string g_env;                     /* environment "A=B\0...\0" */
@@ -633,6 +634,11 @@ static bool endProgram(int code, bool keepResident = false)
    if(!keepResident) freeOwnedBy(curPSP);
    if(procs.empty()) return true;
    Proc pr = procs.back(); procs.pop_back();
+   if(pr.viaCommandCom)
+   {
+      if(errorLevel) logf("(COMMAND.COM /C: the program's errorlevel %d, COMMAND.COM's 0)", errorLevel);
+      errorLevel = 0;
+   }
    memcpy(cpu.r, pr.r, sizeof cpu.r); memcpy(cpu.s, pr.s, sizeof cpu.s);
    cpu.ip = pr.ip; cpu.flags = pr.flags;
    curPSP = pr.psp; dta = pr.parentDTA;
@@ -955,7 +961,7 @@ static bool int14()
          for(size_t i = 0; i < sizeof ident; i++) mem.setb(linear(STUBSEG, uint16_t(0x400 + i)), uint8_t(ident[i]));
          uint8_t info[19] = { 19, 0, 5, 1 };
          info[4] = 0x00; info[5] = 0x04; info[6] = STUBSEG & 0xFF; info[7] = STUBSEG >> 8;
-         info[8] = 0x00; info[9] = 0x10; info[10] = 0x00; info[11] = 0x08; info[12] = 0x00; info[13] = 0x10; info[14] = 0x00; info[15] = 0x00;
+         info[8] = 0x00; info[9] = 0x10; info[10] = 0x00; info[11] = 0x08; info[12] = 0x00; info[13] = 0x10; info[14] = 0x00; info[15] = 0x10;   /* output buffer: all free (sent at once) */
          info[16] = 80; info[17] = 25; info[18] = 0x23;
          uint16_t n = cpu.r[C::CX] < 19 ? cpu.r[C::CX] : 19;
          for(uint16_t i = 0; i < n; i++) cpu.wb(es, uint16_t(di + i), info[i]);
@@ -1390,6 +1396,7 @@ static bool int21()
                   logf("COMMAND.COM /C %s -> %s", t.c_str(), f.empty() ? "not found" : f.c_str());
                   if(f.empty() || (uf.size() > 4 && uf.substr(uf.size() - 4) == ".BAT")) { dosErr(2); return true; }
                   prog = f; tail = rest; up = uf;
+                  pr.viaCommandCom = true;
                }
                else { logf("COMMAND.COM %s: no /C (a DOS shell) - not available", tail.c_str()); dosErr(2); return true; }
             }
