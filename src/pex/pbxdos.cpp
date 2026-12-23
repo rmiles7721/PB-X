@@ -1818,9 +1818,25 @@ static int runCommand(std::string line, std::vector<std::string>& args, int dept
       return 0; }
    if(uc == "DEL" || uc == "ERASE")
    {
-      std::string spec = rest.substr(0, rest.find(' '));
-      if(spec.find_first_of("*?") == std::string::npos) { remove(hostPath(spec).c_str()); return 0; }
-      if(findFirst(spec, 0)) for(auto& h : g_find.hits) remove(h.second.c_str());
+      /* every word that isn't a switch (/Q /P /F ...) is a file name or pattern */
+      std::string t;
+      std::vector<std::string> specs;
+      for(size_t i = 0; i <= rest.size(); i++)
+      {
+         char ch = i < rest.size() ? rest[i] : ' ';
+         if(ch == ' ' || ch == '\t' || ch == '/')
+         {
+            if(!t.empty()) { specs.push_back(t); t.clear(); }
+            if(ch == '/') { while(i + 1 < rest.size() && rest[i + 1] != ' ' && rest[i + 1] != '\t' && rest[i + 1] != '/') i++; }
+            continue;
+         }
+         t += ch;
+      }
+      for(const std::string& spec : specs)
+      {
+         if(spec.find_first_of("*?") == std::string::npos) { remove(hostPath(spec).c_str()); continue; }
+         if(findFirst(spec, 0)) for(auto& h : g_find.hits) remove(h.second.c_str());
+      }
       return 0;
    }
    if(uc == "COPY")

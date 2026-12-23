@@ -396,7 +396,13 @@ listenOn(int port)
       long long s = (long long)socket(a->ai_family, a->ai_socktype, a->ai_protocol);
       if(s < 0) continue;
       int one = 1;
+#ifdef _WIN32
+      /* PB-X: on Windows SO_REUSEADDR lets a second pbxmail listen on a port
+         that's already in use; SO_EXCLUSIVEADDRUSE makes that bind fail */
+      setsockopt((SOCKET)s, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, (const char *)&one, sizeof one);
+#else
       setsockopt((int)s, SOL_SOCKET, SO_REUSEADDR, (const char *)&one, sizeof one);
+#endif
 #ifdef IPV6_V6ONLY
       if(a->ai_family == AF_INET6) setsockopt((int)s, IPPROTO_IPV6, IPV6_V6ONLY, (const char *)&one, sizeof one);
 #endif

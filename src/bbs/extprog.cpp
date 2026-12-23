@@ -240,9 +240,9 @@ run_program_impl(const char *cmd, int mode, const char *dir)
    }
    bool bridged = mode == PBX_RUN_SOCKET && g_bridgeOurs != BSOCK_BAD;
 
-   /* PB-X: a DOOR32 door runs in a job, so that after a hang-up PB-X can
-      end the door and anything it started (cmd.exe /C starts the door) */
-   HANDLE job = mode == PBX_RUN_SOCKET ? CreateJobObjectA(NULL, NULL) : NULL;
+   /* PB-X: a door (DOOR32 or console) runs in a job, so that after a hang-up
+      PB-X can end the door and anything it started (cmd.exe /C starts the door) */
+   HANDLE job = mode != PBX_RUN_LOCAL ? CreateJobObjectA(NULL, NULL) : NULL;
    BOOL ok = CreateProcessA(NULL, &line[0], NULL, NULL, TRUE, job ? CREATE_SUSPENDED : 0, NULL,
                             (dir && *dir) ? dir : NULL, &si, &pi);
    if(ok && job)
@@ -300,7 +300,10 @@ run_program_impl(const char *cmd, int mode, const char *dir)
          }
          if(!pumpKeys(pending))
          {
-            TerminateProcess(pi.hProcess, 1);         /* the caller hung up */
+            /* the caller hung up: end the door and what it started (cmd.exe /C
+               alone would leave the door program running) */
+            if(job) TerminateJobObject(job, 1);
+            else    TerminateProcess(pi.hProcess, 1);
             break;
          }
          if(!pending.empty())
@@ -348,13 +351,13 @@ run_program_impl(const char *cmd, int mode, const char *dir)
          close(in[0]); close(in[1]); close(out[0]); close(out[1]);
       }
       if(dir && *dir && chdir(dir) != 0) _exit(127);
-      if(mode == PBX_RUN_SOCKET) setpgid(0, 0);     /* PB-X: its own group, ended together after a hang-up */
+      if(mode != PBX_RUN_LOCAL) setpgid(0, 0);      /* PB-X: its own group, ended together after a hang-up */
       signal(SIGPIPE, SIG_DFL);
       execl("/bin/sh", "sh", "-c", cmd, (char *)NULL);
       _exit(127);
    }
 
-   if(mode == PBX_RUN_SOCKET) setpgid(pid, pid);   /* (also here: no race with the child) */
+   if(mode != PBX_RUN_LOCAL) setpgid(pid, pid);    /* (also here: no race with the child) */
    if(bridged) { close(g_bridgeDoor); g_bridgeDoor = BSOCK_BAD; }   /* the door has its copy */
    if(mode == PBX_RUN_STDIO)
    {
@@ -386,8 +389,10 @@ run_program_impl(const char *cmd, int mode, const char *dir)
 
          if(!pumpKeys(pending))
          {
-            kill(pid, SIGHUP);                        /* the caller hung up */
+            kill(-pid, SIGHUP);                       /* the caller hung up: the door and what it started */
+            kill(pid, SIGHUP);
             usleep(200000);
+            kill(-pid, SIGKILL);
             kill(pid, SIGKILL);
          }
          if(!pending.empty())
