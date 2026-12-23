@@ -1554,12 +1554,21 @@ main(int argc, char **argv)
 #endif
             int rc = system(cmd.c_str());
             if(rc != 0) logLine("binkp: \"pbxbink config\" failed (%d) - see PBXDEBUG / FTN.INI", rc);
-            Service bp;
-            bp.name = "binkp";
-            bp.port = atoi(fi.get("Mailer", "Port", "24554").c_str());
-            listenService(bp);
-            bp.enabled = bp.sock >= 0 || bp.sock6 >= 0;
-            services.push_back(bp);
+            /* one port or several (24554, 24556): links can call on any */
+            std::string ports = fi.get("Mailer", "Port", "24554");
+            for(char& c : ports) if(c == ',' || c == ';') c = ' ';
+            const char *pp = ports.c_str();
+            char *end;
+            for(long n; (n = strtol(pp, &end, 10)), end != pp; pp = end)
+            {
+               if(n <= 0 || n > 65535) continue;
+               Service bp;
+               bp.name = "binkp";
+               bp.port = int(n);
+               listenService(bp);
+               bp.enabled = bp.sock >= 0 || bp.sock6 >= 0;
+               services.push_back(bp);
+            }
          }
       }
    }

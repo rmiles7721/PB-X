@@ -147,7 +147,7 @@ writeConfig(const FtnConfig& c, std::string& err, std::string p = "", const FtnL
    fprintf(f, "sysop %s\n", q(c.sysopName.empty() ? "Sysop" : c.sysopName).c_str());
    fprintf(f, "location %s\n", q(in.get(M, "Location", "Somewhere")).c_str());
    fprintf(f, "nodeinfo %s\n", in.get(M, "NodeInfo", "115200,TCP,BINKP").c_str());
-   fprintf(f, "iport %s\n", in.get(M, "Port", "24554").c_str());
+   fprintf(f, "iport %d\n", atoi(in.get(M, "Port", "24554").c_str()));   /* binkd: the first of a list */
    std::string listen = in.get(M, "Listen");
    if(!listen.empty()) fprintf(f, "listen %s\n", listen.c_str());
    /* PB-X debug: with [Debug] Log on, binkd logs everything (level 7) */

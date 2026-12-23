@@ -173,11 +173,12 @@ DirOut          =                   ; our mail for them
 ```
 [Mailer]
 AnswerCalls = Yes                   ; pbxd answers binkp (pbxcfg: FidoNet > Mailer)
-Port        = 24554
+Port        = 24554 24556           ; one port or several: links may call on any
 MaxServers  = 4                     ; calls at the same time
 ```
 
-With `AnswerCalls = Yes`, pbxd listens on the binkp port itself, next to
+Ports for calling a link are per link (`Host = host:port` in its [Link]
+section).  With `AnswerCalls = Yes`, pbxd listens on the binkp port(s) itself, next to
 telnet, SSH and the rest, so one program owns all the ports (as Mystic's MIS
 and Synchronet do; no two programs fight over a port).  Each call runs
 `pbxbink answer <ip>`, which runs binkd on that caller's socket (binkd's

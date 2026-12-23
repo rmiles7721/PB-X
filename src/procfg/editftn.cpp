@@ -565,7 +565,7 @@ editFtn()
    };
    static const Item mailer[] = {
       { "pbxd answers binkp calls"   , "AnswerCalls"   , K_CHOICE, 0, "No", noyes },
-      { "Binkp port"                 , "Port"          , K_STR, 5 , "24554", NULL },
+      { "Binkp port(s) (24554 24556)", "Port"          , K_STR, 40, "24554", NULL },
       { "Listen on (empty = all)"    , "Listen"        , K_STR, 60, "", NULL },
       { "Location"                   , "Location"      , K_STR, 60, "Somewhere", NULL },
       { "Node info"                  , "NodeInfo"      , K_STR, 60, "115200,TCP,BINKP", NULL },
