@@ -70,11 +70,21 @@ static void ansi_editor(char *data)
 #ifdef _WIN32
    cmd = "\"" + cmd + "\"";                 /* cmd.exe /C takes the outer quotes off */
 #endif
-   LOG(1, "ANSI editor %s", file.c_str());
+   LOG(1, "ANSI editor %.120s", file.c_str());
    io.flush();
    if(pbx_run_program(cmd.c_str(), PBX_RUN_STDIO, NULL) < 0)
       io << "\n\7The ANSI editor (pbxdraw) didn't start.\n";
    io << "\x1b[0m\f";
+}
+
+/* PB-X: function 81 - run a JavaScript module (Synchronet-style API,
+   pbx_js.cpp).  Data: script and arguments, e.g. "lord.js" or
+   "C:\PB\JS\mods\game.js /nodeinfo". */
+static void run_js_module(char *data)
+{
+   if(!data || !*data) return;
+   LOG(2, "JavaScript %.120s", data);
+   pbx_js_run(data);
 }
 
 struct MenuItem : public _MenuItem
@@ -440,7 +450,8 @@ void (*menufunctions[])(char *) =
      (void (*)(char *)) telnet_out,       // function 77 -> PB-X: telnet to another system
      (void (*)(char *)) rlogin_out,       // function 78 -> PB-X: rlogin to another system
      (void (*)(char *)) ask_yesno,        // function 79 -> PB-X: Yes/No question (sets OK)
-     (void (*)(char *)) ansi_editor       // function 80 -> PB-X: ANSI editor (sysop only)
+     (void (*)(char *)) ansi_editor,      // function 80 -> PB-X: ANSI editor (sysop only)
+     (void (*)(char *)) run_js_module     // function 81 -> PB-X: run a JavaScript module
     };
 
 // PB-X: the table size, for callers outside menus (PEX MenuFunction)

@@ -12,6 +12,7 @@ extern int pbx_read_max;        /* |IS## for the next text input (0: none) */
 
 /* the JavaScript engine (task 17) puts itself here: run "name args"; -1 = can't */
 extern int (*pbx_run_js)(const char *args);
+int pbx_js_run(const char *args);   /* pbx_js.cpp: run "script.js args"; the exit code, -1 = not found */
 
 /* TERMinator TAP+ (OSC 800): one command, sent raw and flushed (ANSI callers) */
 #include <string>

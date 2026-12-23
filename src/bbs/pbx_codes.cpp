@@ -315,7 +315,8 @@ runCode(int a, int b, const std::string& arg)
    shell((char *)cmd.c_str());
 }
 
-int (*pbx_run_js)(const char *args) = NULL;
+int pbx_js_hook(const char *args);                  /* pbx_js.cpp (task 17) */
+int (*pbx_run_js)(const char *args) = pbx_js_hook;
 
 /* ------------------------------------------------------------ TAP+ */
 /* TERMinator's TAP+ (OSC 800).  As TERMinator 1.17 reads it: the

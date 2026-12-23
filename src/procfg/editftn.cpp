@@ -1391,6 +1391,11 @@ edit_pbx_menu()
       { "stopall on a menu change"   , "StopAllMenu"   , K_YES, 0 , "Yes", NULL },
       { "stopall at logoff"          , "StopAllLogoff" , K_YES, 0 , "Yes", NULL },
    };
+   static const Item jsItems[] = {
+      { "Synchronet exec folder"     , "ExecDir"     , K_STR, 70, "", NULL },
+      { "JS modules/doors folder"    , "ModsDir"     , K_STR, 70, "", NULL },
+      { "JS data folder"             , "DataDir"     , K_STR, 70, "", NULL },
+   };
    static const Item draw[] = {
       { "Pictures folder"            , "ArtDir"      , K_STR, 70, "", NULL },
       { "TheDraw fonts (.TDF) folder" , "FontDir"     , K_STR, 70, "", NULL },
@@ -1405,9 +1410,10 @@ edit_pbx_menu()
          { 'C', 6, 6, "     TAP+ files cached at login" },
          { 'A', 6, 6, "     ANSI editor settings" },
          { 'E', 6, 6, "     Run the ANSI editor" },
+         { 'J', 6, 6, "     JavaScript (Synchronet API)" },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, "PB-X Settings", 40, 12, 76, 20);
+      int c = pickMenu(items, "PB-X Settings", 40, 12, 76, 21);
       if(c < 1) break;
       if(c == 1) edit_pbx_settings();
       if(c == 2)
@@ -1443,6 +1449,13 @@ edit_pbx_menu()
                               "Pictures folder blank = the text files folder.  Online: menu function 80"));
       }
       if(c == 7) runAnsiEditor();
+      if(c == 8)
+      {
+         Ini ini;
+         ini.load("PBX.INI");
+         saved(ini, editItems(ini, "JS", "JavaScript (PBX.INI [JS])", jsItems, sizeof jsItems / sizeof *jsItems,
+                              "Blank = JS\\exec, JS\\mods, JS\\data in the system folder.  Menu function 81"));
+      }
    }
 }
 
