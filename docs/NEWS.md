@@ -34,6 +34,8 @@ FirstImport  = 100                 ; articles taken the first time a group is li
 MaxNewsgroups = 5                  ; more than this many groups = spam, skipped (0 = any)
 Timeout      = 60
 Disabled     = No                  ; Yes = pbxnews does nothing
+HideBinaryGroups = No              ; Yes = group lists in pbxcfg leave out *.binaries.* / *.binary.*
+IgnoreBinaries = No                ; Yes = a post with a file in it (uuencode, yEnc, MIME attachment) is never imported
 ```
 
 One section per news server, numbered from 1:

@@ -123,4 +123,34 @@ grep -q "TEST OK: server 2 (Second)" "$D/test2.txt" || fail "test server 2 text"
 sed -i "s/^Port = $PORT2/Port = 1/" "$D/pb/PBX.INI"
 "$NEWS" -s 2 test > "$D/test3.txt" 2>&1 && fail "test of a dead server said OK"
 grep -q "TEST FAILED: server 2" "$D/test3.txt" || { cat "$D/test3.txt"; fail "test failed text"; }
+# IgnoreBinaries: a post with a uuencoded file isn't imported at all
+mkdir -p "$D/mock3"
+python3 - "$D/mock3" <<'PY'
+import binascii, json, sys
+uu = binascii.b2a_uu(b'hello uuencode\n').decode().rstrip('\n')
+t = 'From: a@b.c\nNewsgroups: alt.test.bin\nSubject: Plain text\nMessage-ID: <b1@b.c>\n\nJust text\n'
+b = 'From: a@b.c\nNewsgroups: alt.test.bin\nSubject: Has a file\nMessage-ID: <b2@b.c>\n\nbegin 644 hello.txt\n' + uu + '\n`\nend\n'
+json.dump({'alt.test.bin': [t, b]}, open(sys.argv[1] + '/groups.json', 'w'))
+PY
+PORT3=$((PORT + 2))
+python3 "$HERE/mock_nntp.py" $PORT3 "$D/mock3" &
+MOCK3=$!
+trap 'kill $MOCK $MOCK2 $MOCK3 2>/dev/null' EXIT
+sleep 1
+cat > "$D/pb/PBX.INI" <<INI
+[News]
+Hostname = test.bbs
+IgnoreBinaries = Yes
+[News Server 1]
+Server = 127.0.0.1
+Port = $PORT3
+User = test
+Password = secret
+Area = 1 alt.test.bin b
+INI
+"$NEWS" > "$D/run5.txt" 2>&1 || { cat "$D/run5.txt"; fail "run 5 (IgnoreBinaries)"; }
+cat "$D/run5.txt"
+grep -q "binary post - not imported (IgnoreBinaries)" "$D/run5.txt" || fail "binary post skipped"
+grep -q "done: 0 exported, 1 imported" "$D/run5.txt" || fail "only the text post imported"
+grep -q "attachments saved" "$D/run5.txt" && fail "IgnoreBinaries but a file was saved"
 echo "pbxnews test passed"

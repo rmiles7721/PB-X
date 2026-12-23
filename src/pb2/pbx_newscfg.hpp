@@ -4,7 +4,7 @@
  *
  *   [News]              general settings for every server
  *     Hostname, Organization, Tagline, Flags, FirstImport, MaxNewsgroups,
- *     Timeout, Disabled
+ *     Timeout, Disabled, HideBinaryGroups, IgnoreBinaries
  *   [News Server 1]     one section per news server, numbered from 1
  *     Name, Server, Port, TLS, User, Password, ReaderMode, VerifyCert,
  *     CAFile, Disabled
@@ -44,7 +44,11 @@ struct NewsCfgAll
    std::string hostname, org, tagline, flags;
    int         firstImport = 100, maxGroups = 5, timeout = 60;
    bool        disabled = false;
+   bool        hideBinaryGroups = false;        /* group lists leave out *.binaries.* / *.binary.* */
+   bool        ignoreBinaries = false;          /* binary posts (files, attachments) never imported */
    std::vector<NewsServerCfg> servers;
+
+   static bool isBinaryGroup(const std::string& name);
 
    void load(const PbxSettings& st);
    void save(PbxSettings& st) const;            /* st.save() is the caller's */

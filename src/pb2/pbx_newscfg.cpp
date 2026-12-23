@@ -88,6 +88,8 @@ NewsCfgAll::load(const PbxSettings& st)
    maxGroups   = atoi(st.get("News", "MaxNewsgroups", "5").c_str());
    timeout     = atoi(st.get("News", "Timeout", "60").c_str());
    disabled    = yes(st.get("News", "Disabled"), false);
+   hideBinaryGroups = yes(st.get("News", "HideBinaryGroups"), false);
+   ignoreBinaries   = yes(st.get("News", "IgnoreBinaries"), false);
    servers.clear();
 
    /* [News Server N], in number order */
@@ -125,6 +127,8 @@ NewsCfgAll::save(PbxSettings& st) const
    st.set("News", "MaxNewsgroups", std::to_string(maxGroups < 0 ? 0 : maxGroups));
    st.set("News", "Timeout", std::to_string(timeout < 5 ? 5 : timeout));
    st.set("News", "Disabled", yn(disabled));
+   st.set("News", "HideBinaryGroups", yn(hideBinaryGroups));
+   st.set("News", "IgnoreBinaries", yn(ignoreBinaries));
    /* the old single-server keys move to [News Server 1] */
    for(const char *k : { "Server", "Port", "TLS", "User", "Password", "ReaderMode", "VerifyCert", "CAFile", "Area" })
       st.remove("News", k);
@@ -149,4 +153,20 @@ NewsCfgAll::save(PbxSettings& st) const
       for(const NewsLinkCfg& k : s.links) l.push_back(k.line());
       st.setAll(c, "Area", l);
    }
+}
+
+/* alt.binaries.x, de.alt.binaries.y, alt.binary.z ... : a name part "binaries" or "binary" */
+bool
+NewsCfgAll::isBinaryGroup(const std::string& name)
+{
+   size_t p = 0;
+   while(p <= name.size())
+   {
+      size_t e = name.find('.', p);
+      if(e == std::string::npos) e = name.size();
+      std::string part = name.substr(p, e - p);
+      if(strcasecmp(part.c_str(), "binaries") == 0 || strcasecmp(part.c_str(), "binary") == 0) return true;
+      p = e + 1;
+   }
+   return false;
 }

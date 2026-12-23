@@ -142,7 +142,7 @@ struct NewsCfg
 {
    std::string hostname, org, tagline, globalFlags;
    int  timeout = 60, firstImport = 100, maxGroups = 5;
-   bool disabled = false;
+   bool disabled = false, ignoreBinaries = false;
    std::vector<NewsServerCfg> servers;        /* PBX.INI [News Server N] */
    std::vector<Link> links;                   /* every server's links, server by server */
 };
@@ -162,6 +162,7 @@ loadCfg(const PbxSettings& st)
    c.firstImport = a.firstImport;
    c.maxGroups   = a.maxGroups;
    c.disabled    = a.disabled;
+   c.ignoreBinaries = a.ignoreBinaries;
    c.servers     = a.servers;
    for(size_t i = 0; i < a.servers.size(); i++)
       for(const NewsLinkCfg& k : a.servers[i].links)
@@ -617,10 +618,17 @@ importArea(Nntp& nntp, const NewsCfg& nc, const Link& l, MsgArea& ma, Ids& ids, 
          if(groups > nc.maxGroups) { say("  article %ld: posted to %d groups - not imported (spam?)", num, groups); continue; }
       }
 
+      /* [News] IgnoreBinaries: a post with a file in it (uuencode / yEnc,
+         or a MIME part that isn't text) isn't imported at all */
+      if(nc.ignoreBinaries && !decode_attachments(a.body).empty())
+      { say("  article %ld: binary post - not imported (IgnoreBinaries)", num); continue; }
+
       if(l.flag('b') && saveAttachments(a, l, attachments)) continue;
 
       bool otherParts = false;
       std::vector<std::string> text = article_text(a, otherParts);
+      if(nc.ignoreBinaries && otherParts)
+      { say("  article %ld: binary post - not imported (IgnoreBinaries)", num); continue; }
       bool blank = true;
       for(auto& t : text) if(!trim(t).empty()) { blank = false; break; }
       if(blank) { say("  article %ld: blank - not imported", num); continue; }

@@ -811,6 +811,8 @@ editNews()
       { "Max groups/post (0=any)"    , "MaxNewsgroups", K_STR, 4 , "5", NULL },
       { "Timeout (seconds)"          , "Timeout"      , K_STR, 5 , "60", NULL },
       { "Gateway turned off"         , "Disabled"     , K_YES, 0 , "No", NULL },
+      { "Hide binary groups (lists)" , "HideBinaryGroups", K_YES, 0 , "No", NULL },
+      { "Ignore binary posts"        , "IgnoreBinaries", K_YES, 0 , "No", NULL },
    };
    for(;;)
    {
