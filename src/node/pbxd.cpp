@@ -1125,7 +1125,7 @@ startServices(const PbxSettings& st)
             SetInformationJobObject(job, JobObjectExtendedLimitInformation, &li, sizeof li);
          }
       }
-      std::string line = "cmd.exe /C " + cmd;
+      std::string line = "cmd.exe /C \"" + cmd + "\"";     /* outer quotes: see schedStart */
       STARTUPINFOA si; PROCESS_INFORMATION pi;
       memset(&si, 0, sizeof si); si.cb = sizeof si;
       if(CreateProcessA(NULL, &line[0], NULL, NULL, FALSE, CREATE_NO_WINDOW | CREATE_SUSPENDED, NULL,
@@ -1239,7 +1239,9 @@ schedStart(Scheduled& s, const char *why)
    s.out = sysDir + "PBXDRUN" + std::to_string(++seq % 1000) + ".TMP";
    s.started = time(nullptr);
 #ifdef _WIN32
-   std::string line = "cmd.exe /C " + s.cmd + " > \"" + s.out + "\" 2>&1";
+   /* cmd.exe /C takes off the first and last quote of the line: the outer
+      pair keeps "C:\PB\pbxtoss.exe" toss > "file" whole */
+   std::string line = "cmd.exe /C \"" + s.cmd + " > \"" + s.out + "\" 2>&1\"";
    STARTUPINFOA si; PROCESS_INFORMATION pi;
    memset(&si, 0, sizeof si); si.cb = sizeof si;
    if(CreateProcessA(NULL, &line[0], NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL,
