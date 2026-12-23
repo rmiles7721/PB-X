@@ -4,6 +4,10 @@
  *
  *   pbxbink config          write DATA\BINKD.CFG (has the session passwords)
  *   pbxbink server          answer binkp calls (run it from pbxd [Services])
+ *   pbxbink answer [ip]     one call pbxd has answered (FTN.INI [Mailer]
+ *                           AnswerCalls = Yes): pbxd owns the binkp port,
+ *                           as Mystic's MIS, and passes each caller's socket
+ *                           in PBX_BINKD_SOCKET; binkd runs it in -i mode
  *   pbxbink poll [addr...]  call links: the ones given, or every link with mail
  *                           waiting (not Hold), then exit.  Links with
  *                           Session = Directory / FTP exchange mail that way
@@ -290,7 +294,7 @@ main(int argc, char **argv)
       else if(a == "-h" || a == "-?" || a == "/?")
       {
          printf("pbxbink - PB-X binkp mailer (binkd)\n"
-                "usage: pbxbink [-D<dir>] config | server | poll [address...] | freq <address> <file> [!pw]...\n"
+                "usage: pbxbink [-D<dir>] config | server | answer [ip] | poll [address...] | freq <address> <file> [!pw]...\n"
                 "settings: DATA\\FTN.INI [Mailer] and [Link ...]; see docs/FTN.md\n");
          return 0;
       }
@@ -334,9 +338,29 @@ main(int argc, char **argv)
    if(!c.load(sysDos.c_str())) { for(auto& e : c.errors) fprintf(stderr, "pbxbink: %s\n", e.c_str()); return 2; }
    std::string err;
    g_binkdLog = c.workDir + SEP + "BINKD.LOG";
-   if(!writeConfig(c, err)) { fprintf(stderr, "pbxbink: %s\n", err.c_str()); return 2; }
+   /* answer: pbxd wrote the settings when it started (and every pbxbink
+      run rewrites them); a call only writes them if they are missing, so
+      calls at the same time don't write the file under each other */
+   if(command != "answer" || !ftn_exists(cfgPath(c)))
+      if(!writeConfig(c, err)) { fprintf(stderr, "pbxbink: %s\n", err.c_str()); return 2; }
    if(command.empty() || command == "config") { printf("written: %s\n", cfgPath(c).c_str()); return 0; }
-   if(command == "server") return run({ "-s", cfgPath(c) });
+   bool pbxdAnswers = strchr("YyTt1", (c.ini.get("Mailer", "AnswerCalls", "No") + "N")[0]) != NULL;
+   if(command == "server")
+   {
+      if(pbxdAnswers)
+      {
+         fprintf(stderr, "pbxbink: pbxd answers binkp calls (FTN.INI [Mailer] AnswerCalls = Yes) - server not started\n");
+         return 1;
+      }
+      return run({ "-s", cfgPath(c) });
+   }
+   if(command == "answer")
+   {
+      std::vector<std::string> a = { "-i" };
+      if(!args.empty()) a.push_back("-a" + args[0]);
+      a.push_back(cfgPath(c));
+      return run(a);
+   }
    if(command == "poll")
    {
       std::string log;

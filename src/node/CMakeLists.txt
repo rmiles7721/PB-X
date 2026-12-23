@@ -10,7 +10,7 @@ add_executable(pbx pbx.cpp)
 target_link_libraries(pbx PRIVATE pbxconn pex)
 
 add_executable(pbxd pbxd.cpp pbxsecure.cpp pbxmqtt.cpp)
-target_link_libraries(pbxd PRIVATE pbxconn tswin_console ssh mbedtls_pbx mqttc)
+target_link_libraries(pbxd PRIVATE pbxconn tswin_console ssh mbedtls_pbx mqttc pbxftn)
 target_compile_definitions(pbxd PRIVATE LIBSSH_STATIC)
 target_include_directories(pbxd PRIVATE ${CMAKE_SOURCE_DIR}/src/ext/libssh/include ${CMAKE_BINARY_DIR}/src/ext/libssh/include)
 

@@ -403,6 +403,7 @@ editEmail()
 
 const char *packers[]  = { "ZIP", "None", NULL };
 const char *md5s[]     = { "Yes", "No", "Required", NULL };
+const char *noyes[]    = { "No", "Yes", NULL };
 const char *fboxes[]   = { "No", "Hold", "Crash", NULL };
 const char *ips[]      = { "Any", "4", "6", NULL };
 const char *flavours[] = { "Normal", "Crash", "Hold", "Direct", NULL };
@@ -563,6 +564,7 @@ editFtn()
       { "File echo list"             , "FileEchoesFile", K_STR, 70, "", NULL },
    };
    static const Item mailer[] = {
+      { "pbxd answers binkp calls"   , "AnswerCalls"   , K_CHOICE, 0, "No", noyes },
       { "Binkp port"                 , "Port"          , K_STR, 5 , "24554", NULL },
       { "Listen on (empty = all)"    , "Listen"        , K_STR, 60, "", NULL },
       { "Location"                   , "Location"      , K_STR, 60, "Somewhere", NULL },

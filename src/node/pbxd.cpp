@@ -58,6 +58,7 @@
 #endif
 
 #include "pbx_version.h"
+#include "ftncfg.hpp"
 #include "pbxsecure.hpp"
 #include "pbxmqtt.hpp"
 #define PBXD_VERSION PBX_VERSION
@@ -268,6 +269,120 @@ closeSocket(intptr_t s)
 #else
    close((int)s);
 #endif
+}
+
+/* PB-X: binkp answered by pbxd (FTN.INI [Mailer] AnswerCalls = Yes), as
+   Mystic's MIS and Synchronet's services do: pbxd owns the port, and each
+   call runs "pbxbink answer <ip>", which runs binkd (pbxbinkd -i) on the
+   caller's socket (PBX_BINKD_SOCKET).  Tossing stays pbxtoss's job. */
+struct BinkpCall
+{
+#ifdef _WIN32
+   HANDLE process = NULL;
+#else
+   pid_t  pid = 0;
+#endif
+   std::string peer;
+};
+static std::vector<BinkpCall> g_binkp;
+static int g_binkpMax = 4;
+
+static std::string
+ftnIniPath()
+{
+   const char *dd = pbx_data_dir();
+   std::string p = (dd ? std::string(dd) : sysDir) + "FTN.INI";
+   auto there = [](const std::string& f) { FILE *x = fopen(f.c_str(), "rb"); if(x) fclose(x); return x != NULL; };
+   if(there(p)) return p;
+#ifndef _WIN32
+   for(const char *n : { "ftn.ini", "Ftn.ini" })
+   {
+      std::string q = (dd ? std::string(dd) : sysDir) + n;
+      if(there(q)) return q;
+   }
+#endif
+   return sysDir + "FTN.INI";
+}
+
+static std::string
+pbxbinkPath()
+{
+   std::string d = pbxPath;
+   size_t sl = d.find_last_of("/\\");
+   d = sl == std::string::npos ? std::string() : d.substr(0, sl + 1);
+#ifdef _WIN32
+   return d + "pbxbink.exe";
+#else
+   return d + "pbxbink";
+#endif
+}
+
+static void
+reapBinkp()
+{
+   for(size_t i = 0; i < g_binkp.size(); )
+   {
+#ifdef _WIN32
+      DWORD code;
+      bool ended = GetExitCodeProcess(g_binkp[i].process, &code) && code != STILL_ACTIVE;
+      if(ended) CloseHandle(g_binkp[i].process);
+      long rc = ended ? long(code) : 0;
+#else
+      int status = 0;
+      bool ended = waitpid(g_binkp[i].pid, &status, WNOHANG) == g_binkp[i].pid;
+      long rc = ended ? (WIFEXITED(status) ? WEXITSTATUS(status) : -1) : 0;
+#endif
+      if(!ended) { i++; continue; }
+      logLine("binkp: session with %s ended (exit code %ld)", g_binkp[i].peer.c_str(), rc);
+      g_binkp.erase(g_binkp.begin() + i);
+   }
+}
+
+static void
+startBinkp(intptr_t s, const std::string& ip)
+{
+   reapBinkp();
+   if((int)g_binkp.size() >= g_binkpMax)
+   {
+      closeSocket(s);
+      logLine("binkp: %s turned away (%d sessions running, FTN.INI [Mailer] MaxServers)", ip.c_str(), (int)g_binkp.size());
+      return;
+   }
+   std::vector<std::string> args = { pbxbinkPath(), "-D" + sysDir, "answer", ip };
+   std::string sockStr = std::to_string((long long)s);
+   BinkpCall bc;
+   bc.peer = ip;
+#ifdef _WIN32
+   SetHandleInformation((HANDLE)s, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
+   SetEnvironmentVariableA("PBX_BINKD_SOCKET", sockStr.c_str());
+   std::string cmd = quoteArgs(args);
+   STARTUPINFOA si; memset(&si, 0, sizeof si); si.cb = sizeof si;
+   PROCESS_INFORMATION pi;
+   BOOL ok = CreateProcessA(NULL, &cmd[0], NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, sysDir.c_str(), &si, &pi);
+   SetEnvironmentVariableA("PBX_BINKD_SOCKET", NULL);
+   SetHandleInformation((HANDLE)s, HANDLE_FLAG_INHERIT, 0);
+   if(ok) { CloseHandle(pi.hThread); bc.process = pi.hProcess; }
+#else
+   pid_t pid = fork();
+   if(pid == 0)
+   {
+      int devnull = open("/dev/null", O_RDWR);
+      if(devnull >= 0) { dup2(devnull, 0); dup2(devnull, 1); dup2(devnull, 2); }
+      setenv("PBX_BINKD_SOCKET", sockStr.c_str(), 1);
+      if(!sysDir.empty() && chdir(sysDir.c_str())) _exit(127);
+      std::vector<char *> av;
+      for(auto& a : args) av.push_back(&a[0]);
+      av.push_back(nullptr);
+      execv(args[0].c_str(), av.data());
+      _exit(127);
+   }
+   bool ok = pid > 0;
+   if(ok) bc.pid = pid;
+#endif
+   closeSocket(s);                        /* the session has its own copy */
+   if(!ok) { logLine("binkp: can't start %s", args[0].c_str()); return; }
+   g_binkp.push_back(bc);
+   logLine("binkp: call from %s", ip.c_str());
 }
 
 /* run a program on the sysop's console: in its own window on Windows (the
@@ -760,7 +875,7 @@ answer(Service& svc, intptr_t ls)
       std::string why, cc;
       if(!acc.check(h, why, cc))
       {
-         if(!acc.blockedMessage.empty())
+         if(!acc.blockedMessage.empty() && svc.name != "binkp")
          {
             std::string m = "\r\n" + acc.blockedMessage + "\r\n";
             send((int)s, m.c_str(), (int)m.size(), 0);
@@ -793,7 +908,7 @@ answer(Service& svc, intptr_t ls)
                fclose(f);
             }
             recent.erase(h);
-            if(!acc.blockedMessage.empty())
+            if(!acc.blockedMessage.empty() && svc.name != "binkp")
             {
                std::string m = "\r\n" + acc.blockedMessage + "\r\n";
                send((int)s, m.c_str(), (int)m.size(), 0);
@@ -805,6 +920,8 @@ answer(Service& svc, intptr_t ls)
       }
       if(!cc.empty()) h += " (" + cc + ")";
    }
+
+   if(svc.name == "binkp") { startBinkp(s, hostOnly); return; }
 
    Node *free = nullptr;
    for(Node& n : nodes) if(!n.busy) { free = &n; break; }
@@ -1387,6 +1504,33 @@ main(int argc, char **argv)
       }
    }
 
+   /* PB-X: binkp (FTN.INI [Mailer] AnswerCalls = Yes, Port) */
+   {
+      FtnIni fi;
+      if(fi.load(ftnIniPath()))
+      {
+         std::string on = fi.get("Mailer", "AnswerCalls", "No");
+         if(!on.empty() && strchr("YyTt1", on[0]))
+         {
+            g_binkpMax = atoi(fi.get("Mailer", "MaxServers", "4").c_str());
+            if(g_binkpMax < 1) g_binkpMax = 1;
+            /* write BINKD.CFG now: calls only write it if it's missing */
+            std::string cmd = quoteArgs({ pbxbinkPath(), "-D" + sysDir, "config" });
+#ifdef _WIN32
+            cmd = "\"" + cmd + "\"";
+#endif
+            int rc = system(cmd.c_str());
+            if(rc != 0) logLine("binkp: \"pbxbink config\" failed (%d) - see PBXDEBUG / FTN.INI", rc);
+            Service bp;
+            bp.name = "binkp";
+            bp.port = atoi(fi.get("Mailer", "Port", "24554").c_str());
+            listenService(bp);
+            bp.enabled = bp.sock >= 0 || bp.sock6 >= 0;
+            services.push_back(bp);
+         }
+      }
+   }
+
    screen = !quiet && tsw_console_open();
    tsw_keys_block = true;
 
@@ -1425,6 +1569,7 @@ main(int argc, char **argv)
       struct timeval tv = { 0, screen ? 250000 : 1000000 };
       int ready = select(int(maxfd + 1), &rs, NULL, NULL, &tv);
       reap();
+      reapBinkp();
       watchServices();
       for(const std::string& l : sec_take_log()) logLine("%s", l.c_str());
       checkCertificate();

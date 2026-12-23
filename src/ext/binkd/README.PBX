@@ -5,3 +5,7 @@ from FTN.INI and runs it.  Licence: GNU GPL (COPYING); md5b.c is the RSA
 Data Security, Inc. MD5 Message-Digest Algorithm; pmatch.c is BSD; getopt.c,
 getw.c, rfc2553.c and snprintf.c are public domain.  perl hooks, zlib/bzip2
 compression and the OS/2, DOS and Amiga files were left out.
+
+PB-X change (2026-12-23): in -i (inetd) mode the socket can be given in the
+environment variable PBX_BINKD_SOCKET (binkd.c), so pbxd can answer the
+binkp port itself and hand each call to pbxbinkd, as Mystic's MIS does.

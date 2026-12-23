@@ -168,6 +168,27 @@ DirIn           =                   ; Session = Directory: their mail for us
 DirOut          =                   ; our mail for them
 ```
 
+### Answering binkp calls: pbxd (like Mystic's MIS)
+
+```
+[Mailer]
+AnswerCalls = Yes                   ; pbxd answers binkp (pbxcfg: FidoNet > Mailer)
+Port        = 24554
+MaxServers  = 4                     ; calls at the same time
+```
+
+With `AnswerCalls = Yes`, pbxd listens on the binkp port itself, next to
+telnet, SSH and the rest, so one program owns all the ports (as Mystic's MIS
+and Synchronet do; no two programs fight over a port).  Each call runs
+`pbxbink answer <ip>`, which runs binkd on that caller's socket (binkd's
+inetd mode); pbxd's allow/deny lists and country blocks apply to binkp
+callers too.  pbxd writes `DATA\BINKD.CFG` when it starts, so restart pbxd
+after changing FTN.INI.  Tossing stays separate: run `pbxtoss toss` from an
+event as now.  `pbxbink server` refuses to start while AnswerCalls = Yes.
+pbxd listens on all addresses (`Listen` is only used by `pbxbink server`).
+With `AnswerCalls = No` (the default) nothing changes: run `pbxbink server`
+from PBX.INI [Services] if you want binkp answered.
+
 The link's node number and domain are the `[Link 7777:1/0@sstest]` line;
 `Address =` and `Domain =` in the section say the same and win if both are
 there (the importer writes both).  binkd sends all our addresses with their

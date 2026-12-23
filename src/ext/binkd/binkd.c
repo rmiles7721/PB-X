@@ -670,6 +670,10 @@ int main (int argc, char *argv[])
 	if (p) *p = '\0';
       }
     }
+    /* PB-X: pbxd answers the binkp port and hands the call over as an
+       inherited socket (a Windows socket can't be stdin) */
+    if (getenv("PBX_BINKD_SOCKET") && *getenv("PBX_BINKD_SOCKET"))
+      inetd_socket_in = inetd_socket_out = (SOCKET) strtoull(getenv("PBX_BINKD_SOCKET"), NULL, 10);
     /* not using stdin/stdout itself to avoid possible collisions */
     if (inetd_socket_in == -1)
       inetd_socket_in = dup(fileno(stdin));
