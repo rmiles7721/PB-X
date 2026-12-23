@@ -33,6 +33,7 @@ edit_pbx_settings()
    char    only[60];
    char    bmsg[80];
    int16_t fcalls, fsecs;
+   char    bot[9], botskip[23];                 // PB-X: [Login] BotCheck / BotCheckSkip
 
    themes[0] = 0;
    for(size_t i = 0; i < s.themes.size(); i++)
@@ -50,6 +51,8 @@ edit_pbx_settings()
    snprintf(bmsg, sizeof bmsg, "%s", s.get("Access", "BlockedMessage").c_str());
    fcalls = int16_t(atoi(s.get("Access", "FloodCalls", "0").c_str()));
    fsecs  = int16_t(atoi(s.get("Access", "FloodSeconds", "60").c_str()));
+   snprintf(bot, sizeof bot, "%s", s.get("Login", "BotCheck").c_str());
+   snprintf(botskip, sizeof botskip, "%s", s.get("Login", "BotCheckSkip", "rlogin ssh local").c_str());
    static const char *mfmts[] = { "Hudson", "Squish", "Fido *.MSG", "JAM", NULL };
    static const char *mkeys[] = { "Hudson", "Squish", "MSG", "JAM" };
    byte mfmt = 3;
@@ -77,10 +80,12 @@ edit_pbx_settings()
       { FRM_INT    , &fcalls , 0,0 , 0 , 3  , 3  , 26,19 },
       { FRM_INT    , &fsecs  , 0,0 , 0 , 5  , 5  , 40,19 },
       { FRM_CHOICE , &mfmt   , (void *)mfmts,0 , 0 , 10 , 10 , 26,21 },
+      { FRM_STRING , bot     , 0,0 , 0 , 8  , 8  , 26,22 },
+      { FRM_STRING , botskip , 0,0 , 0 , 22 , 22 , 46,22 },
    };
 
    FormWindow w( 5, 1, 72, 24, 0x3F, SHADOW | BRACKETS | CENTERED_X, CHISEL_BORDER, 0x3B, NULL, 0x31 );
-   w.define( frm, 17, 0x3E, 0x4E );
+   w.define( frm, 19, 0x3E, 0x4E );
    w.escKeeps = true;
    w.open();
    w.attrib( 0x3F );
@@ -105,9 +110,10 @@ edit_pbx_settings()
         "   Blocked message    :\n"
         "   Ban after (0 = off):      calls in       seconds\n"
         "\n"
-        "   Default msg format :";
+        "   Default msg format :\n"
+        "   Pre-login PEX      :           Skip for:";
 
-   tsw_showfooter("Themes: NAME.PBL names (empty = all).  Countries: 2-letter codes, empty = all", BAR_NORM, BAR_HIGH);
+   tsw_showfooter("Themes: NAME.PBL names.  Pre-login PEX (e.g. ANTIBOT): skipped for these connection types", BAR_NORM, BAR_HIGH);
    tsw_cursoron();
    w.process();
    tsw_cursoroff();
@@ -139,7 +145,9 @@ edit_pbx_settings()
          || s.get("Access", "BlockedMessage") != bmsg
          || fcalls != int16_t(atoi(s.get("Access", "FloodCalls", "0").c_str()))
          || fsecs != int16_t(atoi(s.get("Access", "FloodSeconds", "60").c_str()))
-         || mfmt != omf;
+         || mfmt != omf
+         || s.get("Login", "BotCheck") != bot
+         || s.get("Login", "BotCheckSkip", "rlogin ssh local") != botskip;
       if(!changed || ask_save() != 0) return;
    }
 
@@ -158,6 +166,8 @@ edit_pbx_settings()
    s.set("Access", "FloodCalls", std::to_string(fcalls < 0 ? 0 : fcalls));
    s.set("Access", "FloodSeconds", std::to_string(fsecs < 1 ? 60 : fsecs));
    s.set("Messages", "DefaultFormat", mkeys[mfmt < 4 ? mfmt : 3]);
+   s.set("Login", "BotCheck", bot);
+   s.set("Login", "BotCheckSkip", botskip);
    if(!s.save())
    {
       // nothing else to do: the window shows the old values next time

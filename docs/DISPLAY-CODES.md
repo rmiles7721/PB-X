@@ -167,6 +167,13 @@ display files alone.
 So a prompt can be replaced by a screen: set the prompt's text in the
 language editor to `|DFP123|` and make `P123.ANS` (and `.ASC`).
 
+## Pre-login check (PBX.INI [Login])
+
+`BotCheck = ANTIBOT` runs that PEX right before LOGINHDR, as ProBoard 2.30
+runs ANTIBOT.PEX.  `BotCheckSkip` lists the connection types that don't get
+it (default `rlogin ssh local`; others: telnet, telnet-tls, websocket,
+websocket-tls).  pbxcfg: PB-X Settings, "Pre-login PEX" / "Skip for".
+
 ## Login header (LOGINHDR)
 
 The first thing a caller sees (it replaced "ProBoard v2.22b ... Freeware")

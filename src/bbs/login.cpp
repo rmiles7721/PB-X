@@ -4,6 +4,8 @@
 #include <dos.h>
 #include <tswin.hpp>
 #include "proboard.hpp"
+#include "pbx_settings.hpp"
+#include "session.hpp"
 #include "pbx_codes.hpp"
 #include <string>
 #include "session.hpp"
@@ -1333,6 +1335,24 @@ void show_intro()
      // PB-X: the login header is the display file LOGINHDR (ANS/RIP/ASC/AVT,
      //       size variants, every display code), shown now that ANSI/RIP is
      //       known; without one: "PB-X v0.2" (was "ProBoard v2.22b ... Freeware")
+     // PB-X: a pre-login PEX (PBX.INI [Login] BotCheck, e.g. ANTIBOT), as
+     //       ProBoard 2.30 runs ANTIBOT.PEX; not for the connection types in
+     //       BotCheckSkip (default "rlogin ssh local": BBS links, SSH, the console)
+     {
+          PbxSettings st;
+          st.load( syspath );
+          std::string pex  = st.get( "Login", "BotCheck" );
+          std::string skip = " " + st.get( "Login", "BotCheckSkip", "rlogin ssh local" ) + " ";
+          for ( char& c : skip ) { c = char( tolower( (unsigned char) c ) ); if ( c == ',' ) c = ' '; }
+          std::string how = pbx_session_console ? pbx_session_console->protocol() : "local";
+          if ( ! io.baud ) how = "local";
+          if ( ! pex.empty()  &&  skip.find( " " + how + " " ) == std::string::npos )
+          {
+               LOG( 2, "Pre-login check %s (%s)", pex.c_str(), how.c_str() );
+               run_sdkfile( (char *) pex.c_str() );
+          }
+     }
+
      if ( showansascrip( "LOGINHDR" )  ==  ANS_NOFILE )
      {
           io << "\fPB-X v" PBX_VERSION "\n\n" << char( 0xFF );
