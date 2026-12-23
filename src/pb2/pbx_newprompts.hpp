@@ -92,10 +92,16 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 465, "MC_NO_DRAFTS",       7, 15,  0, 0, "",       "|CR|07You have no saved draft messages.|CR|PA" },
    { 466, "MC_DRAFT_SAVED",     7, 15,  0, 0, "",       "|CR|07Your message was saved as a draft.|CR|PA" },
    { 467, "MC_UPLOAD_NONE",     7, 15,  0, 0, "",       "|CR|12No file was received.|CR|PA" },   /* editor: Upload content */
+   { 468, "NS_ASK_NODE",        7, 15, 15, 1, "",       "|09Send a message to which node |08(|150|08=|07everybody|08)|07: " },   /* function 83 (Mystic NS) */
+   { 469, "NS_ASK_TEXT",        7, 15, 15, 1, "",       "|CR|09Message|08: |07" },
+   { 470, "NS_SENT",            7, 15,  0, 0, "",       "|CR|CR|07Message sent.|CR|PA" },
+   { 471, "NS_NO_NODE",         7, 15,  0, 0, "",       "|CR|CR|12Nobody is on node |15|&1|12.|CR|PA" },
+   { 472, "NS_RECEIVED",        7, 15,  0, 0, "",       "|CR|CR|14Message from |15|&1|14 (node |15|&2|14):|CR|07|&3|CR|PA" },   /* &1 name, &2 node, &3 text */
+   { 473, "NS_SYSTEM",          7, 15,  0, 0, "",       "|CR|CR|14System message:|CR|07|&3|CR|PA" },
    { 441, "MC_TAGLINE_ASK",     7, 15, 15, 1, "",       "|CR|09Tagline |08(|15Enter|08=|07use, |15R|08=|07random, |15S|08=|07search, |15N|08=|07none|08)|07: " },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 468;                  /* 0 .. 467: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 474;                  /* 0 .. 473: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

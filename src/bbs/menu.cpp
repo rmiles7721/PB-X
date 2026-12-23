@@ -454,7 +454,8 @@ void (*menufunctions[])(char *) =
      (void (*)(char *)) ask_yesno,        // function 79 -> PB-X: Yes/No question (sets OK)
      (void (*)(char *)) ansi_editor,      // function 80 -> PB-X: ANSI editor (sysop only)
      (void (*)(char *)) run_js_module,    // function 81 -> PB-X: run a JavaScript module
-     (void (*)(char *)) pbx_msgcenter     // function 82 -> PB-X: Message center (Mystic style)
+     (void (*)(char *)) pbx_msgcenter,    // function 82 -> PB-X: Message center (Mystic style)
+     (void (*)(char *)) pbx_node_message  // function 83 -> PB-X: node message (Mystic NS)
     };
 
 // PB-X: the table size, for callers outside menus (PEX MenuFunction)
@@ -779,6 +780,7 @@ menu_processor()
        }
 
     pbx_mail_notify();                       // PB-X: "You've got mail" (pbx_mailbox.cpp)
+    pbx_node_message_check();                // PB-X: node messages (pbx_nodemsg.cpp)
     io.disablestop();
     {
        /* PB-X: a menu with a picture (function 40) always starts on a clear

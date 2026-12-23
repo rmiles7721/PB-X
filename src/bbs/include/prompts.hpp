@@ -569,3 +569,15 @@
 #define K_MC_DRAFT_SAVED                                     pb_lang[ 466 ].hotkeys
 #define S_MC_UPLOAD_NONE                                     pb_lang[ 467 ].s
 #define K_MC_UPLOAD_NONE                                     pb_lang[ 467 ].hotkeys
+#define S_NS_ASK_NODE                                        pb_lang[ 468 ].s
+#define K_NS_ASK_NODE                                        pb_lang[ 468 ].hotkeys
+#define S_NS_ASK_TEXT                                        pb_lang[ 469 ].s
+#define K_NS_ASK_TEXT                                        pb_lang[ 469 ].hotkeys
+#define S_NS_SENT                                            pb_lang[ 470 ].s
+#define K_NS_SENT                                            pb_lang[ 470 ].hotkeys
+#define S_NS_NO_NODE                                         pb_lang[ 471 ].s
+#define K_NS_NO_NODE                                         pb_lang[ 471 ].hotkeys
+#define S_NS_RECEIVED                                        pb_lang[ 472 ].s
+#define K_NS_RECEIVED                                        pb_lang[ 472 ].hotkeys
+#define S_NS_SYSTEM                                          pb_lang[ 473 ].s
+#define K_NS_SYSTEM                                          pb_lang[ 473 ].hotkeys

@@ -1,0 +1,158 @@
+/*
+ * pbx_nodemsg.cpp - PB-X: node messages (Mystic NS), menu function 83
+ *
+ *   83 (no data)        asks which node (0 = everybody) and the text
+ *   83 <node>;<text>    sends <text> to that node, 0 = everybody online, as
+ *                       Mystic's NS does; &1 in the text = the sender's
+ *                       name, &2 = the sender's node (e.g. login notices:
+ *                       "0;&1 just logged in on node &2")
+ * Messages wait in <data>\NODEMSG\<node>.TXT and are shown when the caller
+ * on that node gets to the next menu (prompt 472 from a person, 473 for a
+ * message sent with data to everybody).  Prompts 468-473.
+ */
+#include "proboard.hpp"
+#include "pbx_platform.h"
+#include "pbx_msgc.hpp"
+#include <string>
+#include <vector>
+#include <cstdio>
+#include <cstring>
+#include <cstdlib>
+
+static std::string
+box_file(int node)
+{
+   const char *dd = pbx_data_dir();
+   std::string d;
+   if(dd) d = std::string(dd) + "NODEMSG";
+   else { char host[1024]; pbx_host_path(FileName(syspath, "NODEMSG"), host, sizeof host); d = host; }
+   pbx_mkdir(d.c_str());
+#ifdef _WIN32
+   return d + "\\" + std::to_string(node) + ".TXT";
+#else
+   return d + "/" + std::to_string(node) + ".TXT";
+#endif
+}
+
+static bool
+node_online(int node, std::string& name)
+{
+   user_online uo;
+   memset(&uo, 0, sizeof uo);
+   uo.read(node);
+   name = uo.name;
+   return uo.name[0] != 0;
+}
+
+static std::string
+fill(const std::string& t)
+{
+   std::string o;
+   for(size_t i = 0; i < t.size(); i++)
+   {
+      if(t[i] == '&' && i + 1 < t.size() && t[i + 1] == '1') { o += user.name; i++; continue; }
+      if(t[i] == '&' && i + 1 < t.size() && t[i + 1] == '2') { o += std::to_string(node_number); i++; continue; }
+      o += t[i];
+   }
+   return o;
+}
+
+/* one message into node n's box: kind P (person) or S (system) */
+static void
+put(int n, char kind, const std::string& text)
+{
+   FILE *f = fopen(box_file(n).c_str(), "ab");
+   if(!f) return;
+   std::string t = text;
+   for(char& c : t) if(c == '\r' || c == '\n' || c == '\t') c = ' ';
+   fprintf(f, "%c\t%s\t%d\t%s\n", kind, user.name, node_number, t.c_str());
+   fclose(f);
+}
+
+void
+pbx_node_message(char *data)
+{
+   std::string d = data ? data : "";
+   while(!d.empty() && d[0] == ' ') d.erase(0, 1);
+   size_t semi = d.find(';');
+   if(semi != std::string::npos && semi > 0 && isdigit((unsigned char)d[0]))
+   {
+      /* Mystic NS data: <node>;<text>; 0 = everybody but this node */
+      int n = atoi(d.c_str());
+      std::string t = fill(d.substr(semi + 1));
+      if(n == 0)
+      {
+         for(int i = 1; i <= cfg.numnodes; i++)
+         {
+            std::string nm;
+            if(i != node_number && node_online(i, nm)) put(i, 'S', t);
+         }
+      }
+      else if(n != node_number)
+      {
+         std::string nm;
+         if(node_online(n, nm)) put(n, 'P', t);
+      }
+      return;
+   }
+
+   io << "\n\n" << S_NS_ASK_NODE;
+   char b[8] = "";
+   io.read(b, 3, READMODE_DIGITS);
+   if(!b[0]) return;
+   int n = atoi(b);
+   std::string nm;
+   if(n != 0 && (n < 1 || n > cfg.numnodes || !node_online(n, nm)))
+   {
+      pbx_mc_info({ std::to_string(n) });
+      io << S_NS_NO_NODE;
+      return;
+   }
+   io << S_NS_ASK_TEXT;
+   char t[200] = "";
+   io.read(t, 70, 0);
+   if(!t[0]) return;
+   if(n == 0)
+   {
+      for(int i = 1; i <= cfg.numnodes; i++)
+         if(i != node_number && node_online(i, nm)) put(i, 'P', t);
+   }
+   else put(n, 'P', t);
+   LOG(2, "Node message to %s", n ? std::to_string(n).c_str() : "everybody");
+   io << S_NS_SENT;
+}
+
+/* at the menu: messages waiting for this node */
+void
+pbx_node_message_check()
+{
+   std::string fn = box_file(node_number);
+   FILE *f = fopen(fn.c_str(), "rb");
+   if(!f) return;
+   std::vector<std::string> lines;
+   char b[512];
+   while(fgets(b, sizeof b, f))
+   {
+      std::string l = b;
+      while(!l.empty() && (l.back() == '\n' || l.back() == '\r')) l.pop_back();
+      if(!l.empty()) lines.push_back(l);
+   }
+   fclose(f);
+   remove(fn.c_str());
+   for(const std::string& l : lines)
+   {
+      std::vector<std::string> p;
+      size_t a = 0;
+      for(int i = 0; i < 3; i++)
+      {
+         size_t e = l.find('\t', a);
+         if(e == std::string::npos) break;
+         p.push_back(l.substr(a, e - a));
+         a = e + 1;
+      }
+      if(p.size() < 3) continue;
+      p.push_back(l.substr(a));
+      pbx_mc_info({ p[1], p[2], p[3] });
+      io << (p[0] == "S" ? S_NS_SYSTEM : S_NS_RECEIVED);
+   }
+}
