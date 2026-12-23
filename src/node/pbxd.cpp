@@ -547,7 +547,7 @@ draw()
 
    /* keys */
    tsw_fillrect(1, H, W, H, ' ', A_HEAD);
-   put(1, H, A_HEAD, " \x18\x19 Select   L Local logon   K Kick off   C Configure   Q Quit");
+   put(1, H, A_HEAD, " \x18\x19 Select   L Local logon   K Kick off   C Configure   R Restart   Q Quit");
    (void)A_KEY;
 
    if(tsw_refresh) tsw_refresh();
@@ -570,6 +570,12 @@ confirm(const char *question)
       if(k == 'n' || k == 'N' || k == KEY_ESC) { dirty = true; return false; }
    }
 }
+
+/* PB-X: R = restart pbxd (sysop 2026-12-23) */
+static bool g_restart = false;
+#ifdef _WIN32
+static HANDLE g_serviceJob = NULL;   /* [Services] programs (startServices) */
+#endif
 
 /* a key on the monitor; returns false to quit */
 static bool
@@ -606,6 +612,15 @@ handleKey(KEY k)
       case 'C':
          if(!runLocal({ cfgPath }, nullptr)) logLine("can't start %s", cfgPath.c_str());
          return true;
+      case 'R':
+      {
+         bool anyone = false;
+         for(Node& n : nodes) if(n.busy) anyone = true;
+         if(!confirm(anyone ? "Callers are on - they will be cut off. Restart pbxd?" : "Restart pbxd?")) return true;
+         for(Node& n : nodes) if(n.busy) hangUp(n);
+         g_restart = true;
+         return false;
+      }
       case 'Q':
       case 0x1B:
       {
@@ -1095,7 +1110,7 @@ startServices(const PbxSettings& st)
          in any way (Q, closing the window, a crash): PPESERVER and the rest
          stop with it.  (They run through cmd.exe, so stopping cmd.exe alone
          left the program itself running.) */
-      static HANDLE job = NULL;
+      HANDLE& job = g_serviceJob;
       if(!job)
       {
          job = CreateJobObjectA(NULL, NULL);
@@ -1678,6 +1693,37 @@ main(int argc, char **argv)
             {
                tsw_console_close();
                mqtt_shutdown();
+               if(g_restart)
+               {
+                  /* PB-X: R - stop everything, let go of the ports, start
+                     a new pbxd with the same command line */
+                  logLine("PB-X server restarting (sysop)");
+                  stopServices();
+#ifdef _WIN32
+                  if(g_serviceJob) TerminateJobObject(g_serviceJob, 0);
+#endif
+                  for(auto& sv : services)
+                  {
+                     if(sv.sock >= 0) closeSocket(sv.sock);
+                     if(sv.sock6 >= 0) closeSocket(sv.sock6);
+                     sv.sock = sv.sock6 = -1;
+                  }
+#ifdef _WIN32
+                  Sleep(1500);                       /* the services' ports come free */
+                  std::string line = GetCommandLineA();
+                  STARTUPINFOA si; PROCESS_INFORMATION pi;
+                  memset(&si, 0, sizeof si); si.cb = sizeof si;
+                  if(CreateProcessA(NULL, &line[0], NULL, NULL, FALSE, CREATE_NEW_CONSOLE, NULL, NULL, &si, &pi))
+                  { CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
+                  else logLine("restart: could not start pbxd again");
+                  return 0;
+#else
+                  sleep(1);
+                  execv("/proc/self/exe", argv);
+                  logLine("restart: could not start pbxd again");
+                  return 1;
+#endif
+               }
                logLine("PB-X server stopped by the sysop");
                return 0;
             }
