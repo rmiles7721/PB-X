@@ -1531,6 +1531,7 @@ main(int argc, char **argv)
       }
    }
 
+   tsw_console_resizable = true;            /* PB-X: a bigger window shows more */
    screen = !quiet && tsw_console_open();
    tsw_keys_block = true;
 
@@ -1594,6 +1595,7 @@ main(int argc, char **argv)
                return 0;
             }
          time_t now = time(nullptr);
+         if(tsw_console_resized()) dirty = true;    /* PB-X: the window was resized */
          if(dirty || now != lastDraw) { draw(); lastDraw = now; }
       }
    }

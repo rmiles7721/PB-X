@@ -46,7 +46,8 @@ const unsigned short tsw_cp437_unicode[256] = {
    0x2261,0x00B1,0x2265,0x2264,0x2320,0x2321,0x00F7,0x2248,0x00B0,0x2219,0x00B7,0x221A,0x207F,0x00B2,0x25A0,0x00A0 };
 #define cp437 tsw_cp437_unicode
 
-static const int MAXC = 80, MAXR = 50;
+static const int MAXC = 256, MAXR = 100;   /* PB-X: tswin.cpp MAXCOLS / MAXROWS */
+bool tsw_console_resizable = false;      /* pbxd: follow the window size */
 static word shown[MAXR][MAXC];          /* what the console shows now */
 static bool shownValid = false;
 
@@ -70,7 +71,7 @@ static KEY    pending = 0;
 static void
 refresh()
 {
-   CHAR_INFO buf[MAXR * MAXC];
+   static CHAR_INFO buf[MAXR * MAXC];
    bool any = false;
    for(int y = 1; y <= tsw_vsize; y++)
    {
@@ -167,6 +168,38 @@ keyGet()
    }
 }
 
+/* PB-X: the window was made bigger or smaller: the screen follows it (same
+   letter size, more or fewer rows and columns).  true = the size changed */
+bool
+tsw_console_resized()
+{
+   CONSOLE_SCREEN_BUFFER_INFO bi;
+   if(!GetConsoleScreenBufferInfo(hOut, &bi)) return false;
+   int w = bi.srWindow.Right - bi.srWindow.Left + 1, h = bi.srWindow.Bottom - bi.srWindow.Top + 1;
+   if(w < 80) w = 80;
+   if(h < 25) h = 25;
+   if(w > MAXC) w = MAXC;
+   if(h > MAXR) h = MAXR;
+   bool bufOk = bi.dwSize.X == w && bi.dwSize.Y == h && bi.srWindow.Left == 0 && bi.srWindow.Top == 0;
+   if(w == tsw_hsize && h == tsw_vsize && bufOk) return false;
+   /* buffer = window (no scroll bars) */
+   SMALL_RECT win = { 0, 0, SHORT(w - 1), SHORT(h - 1) };
+   COORD size = { SHORT(w), SHORT(h) };
+   if(bi.dwSize.X > w || bi.dwSize.Y > h)
+   {
+      SetConsoleWindowInfo(hOut, TRUE, &win);
+      SetConsoleScreenBufferSize(hOut, size);
+   }
+   else
+   {
+      SetConsoleScreenBufferSize(hOut, size);
+      SetConsoleWindowInfo(hOut, TRUE, &win);
+   }
+   tsw_hsize = w; tsw_vsize = h;
+   shownValid = false;
+   return true;
+}
+
 extern bool tsw_window_active;
 bool tsw_window_open(const char *title);
 void tsw_window_close();
@@ -183,6 +216,15 @@ tsw_console_open()
    GetConsoleMode(hOut, &oldOutMode);
    SetConsoleMode(hIn, ENABLE_EXTENDED_FLAGS);      /* no mouse, no quick-edit, raw keys */
 
+   if(tsw_console_resizable)
+   {
+      /* PB-X (pbxd): use the window as it is, at least 80x25; the buffer
+         is made the window's size, and tsw_console_resized() follows it */
+      tsw_hsize = 0;
+      tsw_console_resized();
+   }
+   else
+   {
    /* an 80x25 window and buffer */
    SMALL_RECT tiny = { 0, 0, 0, 0 };
    SetConsoleWindowInfo(hOut, TRUE, &tiny);
@@ -191,6 +233,7 @@ tsw_console_open()
    SMALL_RECT win = { 0, 0, 79, 24 };
    SetConsoleWindowInfo(hOut, TRUE, &win);
    tsw_hsize = 80; tsw_vsize = 25;
+   }
    SetConsoleTitleA("PB-X pbxcfg");
 
    tsw_refresh = refresh;
@@ -359,6 +402,24 @@ parse()
 
 static bool keyReady() { while(fill(0)) {} return !inbuf.empty(); }
 
+/* PB-X: the terminal's size changed: the screen follows it */
+bool
+tsw_console_resized()
+{
+   struct winsize ws;
+   if(ioctl(1, TIOCGWINSZ, &ws) != 0 || !ws.ws_col || !ws.ws_row) return false;
+   int w = ws.ws_col, h = ws.ws_row;
+   if(w < 80) w = 80;
+   if(h < 25) h = 25;
+   if(w > MAXC) w = MAXC;
+   if(h > MAXR) h = MAXR;
+   if(w == tsw_hsize && h == tsw_vsize) return false;
+   tsw_hsize = w; tsw_vsize = h;
+   shownValid = false;
+   if(write(1, "\x1b[2J", 4) < 0) {}
+   return true;
+}
+
 static KEY
 keyGet()
 {
@@ -380,6 +441,7 @@ tsw_console_open()
    tcsetattr(0, TCSANOW, &t);
    rawOn = true;
    tsw_hsize = 80; tsw_vsize = 25;
+   if(tsw_console_resizable) tsw_console_resized();
    if(write(1, "\x1b[?1049h\x1b[2J", 12) < 0) {}
    tsw_refresh = refresh;
    pbx_local_key_ready = keyReady;

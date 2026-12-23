@@ -25,7 +25,7 @@
 /* The screen                                                          */
 /* ------------------------------------------------------------------ */
 
-const int MAXROWS = 50, MAXCOLS = 80;
+const int MAXROWS = 100, MAXCOLS = 256;     /* PB-X: pbxd uses a bigger console */
 
 int   tsw_vsize = 25;
 int   tsw_hsize = 80;
