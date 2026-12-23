@@ -274,7 +274,7 @@ FormWindow::editField(int i)
          int len = fd.type == FRM_CHAR ? 1 : fd.type == FRM_DATE ? 10 : fd.len;
          bool num = fd.type == FRM_INT || fd.type == FRM_UNSIGNED || fd.type == FRM_LONG || fd.type == FRM_SHORT;
          KEY k = editLine(s, len, sx, sy, w, selAttr, (fd.flags & FRM_UPPER) != 0, num, hotkeys, true);
-         if(k == KEY_ESC) return k;
+         if(k == KEY_ESC && !escKeeps) return k;
          switch(fd.type)                     /* any other key keeps the edit */
          {
             case FRM_STRING:   /* only the text and its NUL: bytes after it stay as they were */

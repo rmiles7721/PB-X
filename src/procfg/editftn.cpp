@@ -226,6 +226,7 @@ editItems(Ini& ini, const std::string& sec, const char *title, const Item *it, i
    if(y1 < 1) y1 = 1;
    FormWindow w(3, y1, 77, y1 + h - 1, 0x3F, SHADOW | BRACKETS | CENTERED_X, CHISEL_BORDER, 0x3B, NULL, 0x31);
    w.define(frm.data(), n, 0x3E, 0x4E);
+   w.escKeeps = true;
    w.open();
    w.attrib(0x3F);
    w.title(title, 0x3E);
@@ -242,16 +243,23 @@ editItems(Ini& ini, const std::string& sec, const char *title, const Item *it, i
    w.process();
    tsw_cursoroff();
 
+   /* Esc: if something changed, Save or Cancel (as ProBoard's own screens) */
+   std::vector<std::string> nvs(n);
    bool changed = false;
    for(int i = 0; i < n; i++)
    {
-      std::string nv = it[i].kind == K_STR ? trimS(v[i].s) : it[i].kind == K_YES ? (v[i].b ? "Yes" : "No") : it[i].choices[v[i].b];
+      nvs[i] = it[i].kind == K_STR ? trimS(v[i].s) : it[i].kind == K_YES ? (v[i].b ? "Yes" : "No") : it[i].choices[v[i].b];
       std::string old = ini.get(sec, it[i].key, it[i].def);
-      if(it[i].kind == K_STR ? nv == old : same(nv, old)) continue;
-      ini.set(sec, it[i].key, nv);
-      changed = true;
+      if(!(it[i].kind == K_STR ? nvs[i] == old : same(nvs[i], old))) changed = true;
    }
-   return changed;
+   if(!changed || ask_save() != 0) return false;
+   for(int i = 0; i < n; i++)
+   {
+      std::string old = ini.get(sec, it[i].key, it[i].def);
+      if(it[i].kind == K_STR ? nvs[i] == old : same(nvs[i], old)) continue;
+      ini.set(sec, it[i].key, nvs[i]);
+   }
+   return true;
 }
 
 /* a list of "Key = value" lines of one section as up to n strings */

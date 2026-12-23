@@ -81,6 +81,7 @@ edit_pbx_settings()
 
    FormWindow w( 5, 1, 72, 24, 0x3F, SHADOW | BRACKETS | CENTERED_X, CHISEL_BORDER, 0x3B, NULL, 0x31 );
    w.define( frm, 17, 0x3E, 0x4E );
+   w.escKeeps = true;
    w.open();
    w.attrib( 0x3F );
    w.title( "PB-X Settings (PBX.INI)", 0x3E );
@@ -110,6 +111,37 @@ edit_pbx_settings()
    tsw_cursoron();
    w.process();
    tsw_cursoroff();
+
+   /* Esc: if something changed, Save or Cancel */
+   {
+      std::string th;
+      for(size_t i = 0; i < s.themes.size(); i++) th += (i ? " " : "") + s.themes[i];
+      std::string th2;
+      {
+         char tmp[80];
+         snprintf(tmp, sizeof tmp, "%s", themes);
+         for(char *t = strtok(tmp, " ,"); t; t = strtok(NULL, " ,")) th2 += (th2.empty() ? "" : " ") + std::string(t);
+      }
+      std::string ocb = s.get("Access", "CountryBlock");
+      bool ocblock = ocb.empty() || strchr("YyTt1", ocb[0]);
+      std::string of = s.get("Messages", "DefaultFormat", "JAM");
+      byte omf = 3;
+      for(int i = 0; i < 4; i++) if(!strcasecmp(of.c_str(), mkeys[i]) || !strcasecmp(of.c_str(), mfmts[i])) omf = byte(i);
+      bool changed =
+            telnet != s.telnetEnabled || tport != int16_t(s.telnetPort)
+         || cset != byte(s.charset == 0 ? 1 : s.charset == 1 ? 2 : 0)
+         || rlogin != s.rloginEnabled || rport != int16_t(s.rloginPort)
+         || first != int16_t(s.firstNode) || count != int16_t(s.numNodes)
+         || ask != s.themeAsk || th != th2
+         || s.themeHeader != header || s.themePrompt != prompt
+         || cblock != ocblock
+         || s.get("Access", "AllowCountries") != only
+         || s.get("Access", "BlockedMessage") != bmsg
+         || fcalls != int16_t(atoi(s.get("Access", "FloodCalls", "0").c_str()))
+         || fsecs != int16_t(atoi(s.get("Access", "FloodSeconds", "60").c_str()))
+         || mfmt != omf;
+      if(!changed || ask_save() != 0) return;
+   }
 
    s.telnetEnabled = telnet;  s.telnetPort = tport;
    s.charset       = cset == 1 ? 0 : cset == 2 ? 1 : 2;
