@@ -1322,6 +1322,13 @@ fossilio::ask(int def)
 
  if(pbx_ask_default >= 0) { def = pbx_ask_default; pbx_ask_default = -1; }   // PB-X: |-Y / |-N
 
+ if(pbx_yn_answer >= 0)                     // PB-X: a |#Y box already answered it
+ {
+   ret = pbx_yn_answer;
+   pbx_yn_answer = -1;
+   return ret;
+ }
+
  if(def)
  {
    io  << S_ASK_YES_NO;

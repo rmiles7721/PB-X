@@ -27,3 +27,4 @@ struct PbxScreenInfo { int x = 0, y = 0, attr = 7; bool set = false; };
 extern std::string   pbx_prompt_info[15];
 extern PbxScreenInfo pbx_screen_info[10];
 void pbx_clear_screen_info();
+extern int pbx_yn_answer;       /* |#Y: the next Yes/No question's answer (-1: none) */

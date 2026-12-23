@@ -80,8 +80,16 @@ character C, `|PD` a space each side.  `|$D##C` / `|$X##C` repeat C.
 | `|T1`-`|T0` theme colours (PBX.INI [Codes] ThemeColors) | `|AA` `|AO` `|PO` accepted (ProBoard's ^B/^C/^E do this) |
 | `|DFname|` show display file `name` | `|#B#style#y#header#text#` box, wait for a key; `|#I...` box, no wait; `|#X#style#header#x1#y1#x2#y2#` draw a box |
 
-Not done yet: `|#Y` `|#V` `|#H` (pop-up yes/no and lightbar menus) and
-Mystic's prompt info codes `|&1`-`|&E` (ProBoard prompts have their own).
+Pop-ups (Mystic's format; the screen behind a pop-up is put back afterwards):
+
+| Code | Does |
+|------|------|
+| `|#Y#style#y#header#text#` | a Yes/No box at row y (centred). Y / N, Left / Right and Enter. The answer is used by the next Yes/No question, which then isn't asked. |
+| `|#V#style#x#y#header#K-text,K-text,...#` | a lightbar list at x,y. Up / Down / Enter or a hotkey. `K-` with no text is a hidden hotkey, an empty entry is a blank line. The key chosen is typed into the next input (a menu or prompt). |
+| `|#H#colour#highlight#desc#nK-text,K-text#` | a horizontal lightbar at the cursor; n is the option picked first (`2A-Option A,B-Option B`). Left / Right / Enter or a hotkey; the key goes to the next input. |
+
+The style number is accepted; the box uses the `|#B` frame. Esc closes a pop-up
+with no key (No for `|#Y`).
 
 ## Running programs
 

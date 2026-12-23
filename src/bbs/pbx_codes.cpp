@@ -28,6 +28,7 @@
 #include "pbx_settings.hpp"
 #include "pbx_version.h"
 #include "pbx_codes.hpp"
+#include "pbx_msgc.hpp"
 
 /* ------------------------------------------------- input-field codes */
 int pbx_ask_default = -1;           /* |-Y / |-N: the next Yes/No question's default */
@@ -553,6 +554,224 @@ boxCode(const char *s)
    return int(q - s);
 }
 
+/* ------------------------------------------- pop-ups: |#Y |#V |#H */
+/* the screen behind a pop-up, from PB-X's copy of the caller's screen */
+struct Saved { int x1, y1, x2, y2; std::vector<std::vector<word>> rows; };
+static Saved saveRegion(int x1, int y1, int x2, int y2)
+{
+   Saved sv { x1, y1, x2, y2, {} };
+   for(int y = y1; y <= y2; y++)
+   {
+      std::vector<word> r;
+      const word *c = tsw_cells(y + SCREEN.minY - 1);
+      for(int x = x1; x <= x2; x++) r.push_back(c ? c[x + SCREEN.minX - 2] : word(0x0720));
+      sv.rows.push_back(r);
+   }
+   return sv;
+}
+static void restoreRegion(const Saved& sv)
+{
+   if(!ansi_mode) return;
+   byte last = 0xFF;
+   for(int y = sv.y1; y <= sv.y2; y++)
+   {
+      put(form("\x1b[%d;%dH", y, sv.x1));
+      for(word w : sv.rows[size_t(y - sv.y1)])
+      {
+         byte a = byte(w >> 8), ch = byte(w & 0xFF);
+         if(a != last) { io.fullcolor(a); last = a; }
+         char c = ch < 32 ? ' ' : char(ch);
+         put(std::string(1, c));
+      }
+   }
+}
+static std::vector<std::string> hashFields(const char *q, int n, const char **end)
+{
+   std::vector<std::string> f;
+   while((int)f.size() < n)
+   {
+      const char *e = strchr(q, '#');
+      if(!e || e - q > 400) { *end = NULL; return f; }
+      f.push_back(std::string(q, size_t(e - q)));
+      q = e + 1;
+   }
+   *end = q;
+   return f;
+}
+static std::vector<std::pair<char, std::string>> commands(const std::string& list)
+{
+   std::vector<std::pair<char, std::string>> v;
+   size_t a = 0;
+   while(a <= list.size())
+   {
+      size_t b = list.find(',', a);
+      std::string it = list.substr(a, b == std::string::npos ? std::string::npos : b - a);
+      a = b == std::string::npos ? list.size() + 1 : b + 1;
+      if(it.empty()) { v.push_back({ 0, "" }); continue; }           /* a blank line */
+      char k = it[0];
+      std::string t = it.size() > 1 && it[1] == '-' ? it.substr(2) : it.size() > 1 ? it.substr(1) : "";
+      v.push_back({ k, t });
+   }
+   return v;
+}
+static void pushKey(char k)
+{
+   if(!k) return;
+   char b[2] = { k, 0 };
+   io.inputbuffer.parse(b);
+}
+
+int pbx_yn_answer = -1;                      /* |#Y: the next Yes/No question's answer */
+
+/* |#V#style#x#y#header#K-text,K-text,...#  pop-up lightbar list; the hotkey goes to the input */
+static int popupV(const char *s)
+{
+   const char *end;
+   std::vector<std::string> f = hashFields(s + 4, 5, &end);
+   if(!end) return 0;
+   auto cmds = commands(f[4]);
+   if(!ansi_mode)
+   {
+      for(auto& c : cmds) if(c.first && !c.second.empty()) { io << "\r\n "; put(std::string(1, c.first)); io << " "; io << (char *)c.second.c_str(); }
+      io << "\r\n";
+      return int(end - s);
+   }
+   std::vector<int> shown;
+   size_t w = f[3].size();
+   for(size_t i = 0; i < cmds.size(); i++)
+      if(!cmds[i].first || !cmds[i].second.empty()) { shown.push_back(int(i)); w = std::max(w, cmds[i].second.size() + 4); }
+   int x1 = std::max(1, atoi(f[1].c_str())), y1 = std::max(1, atoi(f[2].c_str()));
+   int x2 = x1 + int(w) + 1, y2 = y1 + int(shown.size()) + 1;
+   Saved sv = saveRegion(x1, y1, x2, y2);
+   byte keepAttr = SCREEN.attrib();
+   box(x1, y1, x2, y2, f[3]);
+   int sel = 0;
+   while(sel < int(shown.size()) && !cmds[size_t(shown[size_t(sel)])].first) sel++;
+   char chosen = 0;
+   for(;;)
+   {
+      for(size_t r = 0; r < shown.size(); r++)
+      {
+         auto& c = cmds[size_t(shown[r])];
+         put(form("\x1b[%d;%dH", y1 + 1 + int(r), x1 + 1));
+         io.fullcolor(int(r) == sel ? 0x70 : keepAttr);
+         std::string t = c.first ? std::string(" ") + c.first + " " + c.second : "";
+         t.resize(w, ' ');
+         put(t);
+      }
+      io.fullcolor(keepAttr);
+      io.flush();
+      int k = pbx_mc_key();
+      if(k == MK_UP || k == MK_DOWN)
+      {
+         int d = k == MK_UP ? -1 : 1, n = sel;
+         for(size_t t = 0; t < shown.size(); t++) { n = (n + d + int(shown.size())) % int(shown.size()); if(cmds[size_t(shown[size_t(n)])].first) break; }
+         sel = n;
+         continue;
+      }
+      if(k == 13 && sel < int(shown.size())) { chosen = cmds[size_t(shown[size_t(sel)])].first; break; }
+      if(k == MK_ESC) break;
+      bool hit = false;
+      for(auto& c : cmds) if(c.first && k < 256 && toupper(k) == toupper((unsigned char)c.first)) { chosen = c.first; hit = true; break; }
+      if(hit) break;
+   }
+   restoreRegion(sv);
+   io.fullcolor(keepAttr);
+   pushKey(chosen);
+   return int(end - s);
+}
+
+/* |#Y#style#y#header#text#  pop-up Yes/No box; the answer is the next Yes/No question's */
+static int popupY(const char *s)
+{
+   const char *end;
+   std::vector<std::string> f = hashFields(s + 4, 4, &end);
+   if(!end) return 0;
+   if(!ansi_mode) { io << "\r\n"; io << (char *)f[3].c_str(); io << " "; return int(end - s); }
+   int w = int(std::max(f[2].size() + 4, f[3].size() + 6));
+   if(w < 24) w = 24;
+   if(w > 78) w = 78;
+   int x1 = (80 - w) / 2 + 1, y1 = std::max(1, atoi(f[1].c_str())), x2 = x1 + w - 1, y2 = y1 + 5;
+   Saved sv = saveRegion(x1, y1, x2, y2);
+   byte keepAttr = SCREEN.attrib();
+   box(x1, y1, x2, y2, f[2]);
+   put(form("\x1b[%d;%dH", y1 + 2, x1 + 3));
+   io << (char *)f[3].c_str();
+   int yes = pbx_ask_default == 0 ? 0 : 1;
+   for(;;)
+   {
+      put(form("\x1b[%d;%dH", y1 + 4, x1 + w / 2 - 6));
+      io.fullcolor(yes ? 0x70 : keepAttr); put(" Yes ");
+      io.fullcolor(keepAttr); put("  ");
+      io.fullcolor(!yes ? 0x70 : keepAttr); put(" No ");
+      io.fullcolor(keepAttr);
+      io.flush();
+      int k = pbx_mc_key();
+      if(k == MK_LEFT || k == MK_RIGHT || k == 9) { yes = !yes; continue; }
+      if(k == 13) break;
+      if(k < 256 && toupper(k) == 'Y') { yes = 1; break; }
+      if(k < 256 && toupper(k) == 'N') { yes = 0; break; }
+      if(k == MK_ESC) { yes = 0; break; }
+   }
+   restoreRegion(sv);
+   io.fullcolor(keepAttr);
+   pbx_yn_answer = yes;
+   return int(end - s);
+}
+
+/* |#H#colour#highlight#desccolour#selected#K-text,K-text#  horizontal lightbar at the cursor
+   (Mystic's example writes the selected number and the list without a # between) */
+static int popupH(const char *s)
+{
+   const char *end;
+   std::vector<std::string> f = hashFields(s + 4, 3, &end);
+   if(!end) return 0;
+   const char *e = strchr(end, '#');
+   if(!e) return 0;
+   std::string rest(end, size_t(e - end));
+   size_t d = 0;
+   while(d < rest.size() && isdigit((unsigned char)rest[d])) d++;
+   int sel = d ? atoi(rest.substr(0, d).c_str()) - 1 : 0;
+   std::string list = rest.substr(d);
+   if(!list.empty() && list[0] == '#') list.erase(0, 1);
+   if(list.empty())                                   /* the form with a # after the number */
+   {
+      const char *e2 = strchr(e + 1, '#');
+      if(e2) { list = std::string(e + 1, size_t(e2 - e - 1)); e = e2; }
+   }
+   auto cmds = commands(list);
+   std::vector<std::pair<char, std::string>> opt;
+   for(auto& c : cmds) if(c.first) opt.push_back(c);
+   int n = int(end - s) + int(e - end) + 1;
+   if(opt.empty()) return n;
+   byte norm = byte(atoi(f[0].c_str())), high = byte(atoi(f[1].c_str()));
+   if(sel < 0 || sel >= int(opt.size())) sel = 0;
+   int sx = SCREEN.getX(), sy = SCREEN.getY();
+   char chosen = 0;
+   for(;;)
+   {
+      if(ansi_mode) put(form("\x1b[%d;%dH", sy, sx));
+      for(size_t i = 0; i < opt.size(); i++)
+      {
+         io.fullcolor(int(i) == sel ? high : norm);
+         put(" " + opt[i].second + " ");
+         io.fullcolor(norm);
+         if(i + 1 < opt.size()) put(" ");
+      }
+      io.flush();
+      int k = pbx_mc_key();
+      if(k == MK_LEFT) { sel = (sel + int(opt.size()) - 1) % int(opt.size()); continue; }
+      if(k == MK_RIGHT || k == ' ') { sel = (sel + 1) % int(opt.size()); continue; }
+      if(k == 13) { chosen = opt[size_t(sel)].first; break; }
+      if(k == MK_ESC) break;
+      bool hit = false;
+      for(auto& c : cmds) if(c.first && k < 256 && toupper(k) == toupper((unsigned char)c.first)) { chosen = c.first; hit = true; break; }
+      if(hit) break;
+   }
+   pushKey(chosen);
+   return n;
+}
+
 /* ------------------------------------------------------- the engine */
 int
 pbx_mci(const char *s, bool file)
@@ -756,6 +975,9 @@ pbx_mci(const char *s, bool file)
 
    /* boxes */
    if(a == '#' && strchr("BIX", b)) { int n = boxCode(s + 1); return n ? n + 1 : 0; }
+   if(a == '#' && b == 'V' && s[3] == '#') return popupV(s);       /* PB-X: Mystic pop-ups */
+   if(a == '#' && b == 'Y' && s[3] == '#') return popupY(s);
+   if(a == '#' && b == 'H' && s[3] == '#') return popupH(s);
 
    /* one character / hex byte */
    if(a == 'C' && b == 'H' && s[3]) { io << s[3]; return 4; }
