@@ -8,11 +8,11 @@
  * (pbxmail's DATA\MAIL\FORWARD.TXT).
  *
  * Screens (theme TXTFILES, size variants, Mystic codes):
- *   EMAIL      the list.  |!1 top line of the list, |!2 bottom line, |!3
+ *   MAILBOX    the list.  |!1 top line of the list, |!2 bottom line, |!3
  *              where the cursor goes on quit.  |&1 folder name (prompt 446 /
  *              447), |&2 messages in it, |&3 new ones, |&4 the caller's
  *              e-mail address, |&5 forwarding address (empty: off)
- *   EMAILHLP   help (?)
+ *   MAILBOXH   help (?)
  * Prompts 443-460 (pbx_newprompts.hpp); reading uses the Message Center
  * reader (ANSIMRD, prompts 404 ...).  docs/MAILBOX.md.
  *
@@ -326,8 +326,18 @@ void drawLine(std::vector<MailItem>& v, int i, int x, int y, bool bar, bool tmpl
 
 void pbx_mailbox(const std::string& data)
 {
-   (void)data;
-   bool sent = false;
+   /* "mailbox send": the send pop-up, then back to the menu;
+      "mailbox sent": the list opens on the Sent folder */
+   std::string arg;
+   {
+      std::string d = lowerS(data);
+      size_t sp = d.find(' ');
+      if(sp != std::string::npos) arg = trimS(d.substr(sp + 1));
+      size_t sl = arg.find(' ');
+      if(sl != std::string::npos) arg.resize(sl);
+   }
+   if(arg == "send") { send(); return; }
+   bool sent = arg == "sent";
    std::string keys = S_MB_KEYS;
    auto K = [&](int k, int i) { return k < 256 && i < int(keys.size()) && toupper(k) == toupper((unsigned char)keys[size_t(i)]); };
    int sel = 0;
@@ -338,7 +348,7 @@ void pbx_mailbox(const std::string& data)
       for(auto& it : v) if(it.fresh) fresh++;
       pbx_mc_info({ sent ? S_MB_FOLDER_SENT : S_MB_FOLDER_INBOX, std::to_string(v.size()), std::to_string(fresh),
                     emailAddress(), forwardOf() });
-      bool tmpl = pbx_mc_screen("EMAIL");
+      bool tmpl = pbx_mc_screen("MAILBOX");
       int x = 1, y1 = 3, y2 = pbx_mc_rows() - 2, yq = pbx_mc_rows();
       if(tmpl && pbx_screen_info[1].set) { x = pbx_screen_info[1].x; y1 = pbx_screen_info[1].y; }
       if(tmpl && pbx_screen_info[2].set) y2 = pbx_screen_info[2].y;
@@ -376,7 +386,7 @@ void pbx_mailbox(const std::string& data)
          else if(k == MK_END) sel = int(v.size()) - 1;
          else if(k == 9 || k == MK_LEFT || k == MK_RIGHT) { sent = !sent; sel = 0; rebuild = true; }
          else if(K(k, 3) || k == MK_ESC) { pbx_mc_goto(1, yq); pbx_mc_cls(); return; }
-         else if(K(k, 4)) { pbx_mc_screen("EMAILHLP"); pbx_mc_key(); rebuild = true; }
+         else if(K(k, 4)) { pbx_mc_screen("MAILBOXH"); pbx_mc_key(); rebuild = true; }
          else if(K(k, 0)) { send(); rebuild = true; }
          else if(K(k, 2)) { pbx_mc_goto(1, yq); forwarding(); rebuild = true; }
          else if(K(k, 5)) { pbx_mc_cls(); download((char *)"/P"); rebuild = true; }   /* attachments = personal files */

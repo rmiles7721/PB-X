@@ -1,5 +1,8 @@
 # Mailbox (menu function 82 `mailbox`)
 
+Menu data: `mailbox` (the list, Inbox), `mailbox sent` (the list on the Sent
+folder), `mailbox send` (the send pop-up straight away, then back to the menu).
+
 One lightbar list of everything addressed to the caller, newest first:
 
 | Mark (prompt 445) | What |
@@ -16,7 +19,7 @@ does; there is no separate Trash list.
 ## Keys (prompt 448, in this order)
 
 W write (pop-up, prompts 450 / 451: L local email, N netmail, I Internet
-email), D delete, F forwarding on / off, Q quit, ? help (screen EMAILHLP), A
+email), D delete, F forwarding on / off, Q quit, ? help (screen MAILBOXH), A
 attachments (ProBoard's personal-files download).  Arrows / PgUp / PgDn /
 Home / End move, Enter reads with the Message Center's reader (ANSIMRD);
 N / P in the reader go through the whole mailbox.
@@ -42,12 +45,12 @@ F turns forwarding of new mail to the caller's own address on (prompt 457,
 
 ## Screens
 
-`EMAIL`: `|!1` top line of the list (and its column), `|!2` bottom line,
+`MAILBOX`: `|!1` top line of the list (and its column), `|!2` bottom line,
 `|!3` where the cursor goes on quit; `|&1` folder name (446 / 447), `|&2`
 messages, `|&3` new ones, `|&4` the caller's e-mail address, `|&5` the
 forwarding address (empty: off).  List lines: prompts 443 / 444 (`|&1`
 mark, `|&2` from (Sent: to), `|&3` subject, `|&4` date, `|&5` new mark,
-`|&6` number, `|&7` area).  `EMAILHLP`: help.  Without EMAIL PB-X draws a
+`|&6` number, `|&7` area).  `MAILBOXH`: help.  Without MAILBOX PB-X draws a
 plain list.
 
 ## You've got mail
