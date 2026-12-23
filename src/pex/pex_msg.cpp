@@ -108,7 +108,7 @@ runInSession(const char *pexFile, int argc, char *argv[])
    static SessionBBS sessionBBS;
    PexHost root(sessionBBS);
    root.sysPath    = syspath;
-   root.myPath     = mypath;
+   root.myPath     = pbx_node_workdir_dos.empty() ? std::string(mypath) : pbx_node_workdir_dos;
    root.nodeNumber = node_number;
    root.baud       = int(io.baud);
    root.numUsers   = num_users;

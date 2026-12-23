@@ -41,7 +41,7 @@ void near dolog( int   level,
      Time  time( NOW   );
 
 
-     File  fp( "PROBOARD.LOG",
+     File  fp( FileName( syspath, "PROBOARD.LOG" ),   // PB-X: system dir, not the node's own (shared log)
                fmode_write    | 
                  fmode_text   | 
                  fmode_copen  | 

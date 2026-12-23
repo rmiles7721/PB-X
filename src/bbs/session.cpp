@@ -92,6 +92,8 @@ fossilio io;
 
 char user_firstname[36] = "";
 char mypath[64]         = "";
+std::string pbx_host_sysdir;          // PB-X: system directory (host path), set by pbx
+std::string pbx_node_workdir_dos;     // PB-X: the node's working directory, DOS form ("" = system dir)
 char syspath[64]        = "";
 char curmenu[9]         = "";
 char page_reason[81]    = "";

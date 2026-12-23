@@ -209,7 +209,7 @@ PexHost::int21(DosRegs& r)
 
       case 0x47:                                                       /* get current directory */
       {
-         std::string d = sysPath;   /* "C:\PB\" -> "PB" */
+         std::string d = myPath.empty() ? sysPath : myPath;   /* "C:\PB\NODE1\" -> "PB\NODE1" */
          if(d.size() > 3 && d[1] == ':') d = d.substr(3);
          while(!d.empty() && d.back() == '\\') d.pop_back();
          writeStr(FarPtr{r.si, r.ds}, d);

@@ -238,7 +238,10 @@ shell(char *data)
  LOG("EFLDEBUG: [SP=%04X] Before swapshell()",_SP);
 #endif
 
- returnvalue = pbx_run_program(commandline, run_mode, NULL);
+ // PB-X: doors and programs still start in the system directory (as before
+ //       nodes got their own working directories), so commands like
+ //       *SPBXCFG.EXE keep working
+ returnvalue = pbx_run_program(commandline, run_mode, pbx_host_sysdir.empty() ? NULL : pbx_host_sysdir.c_str());
 
  if(returnvalue < 0)
    {

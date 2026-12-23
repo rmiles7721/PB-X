@@ -97,6 +97,8 @@ mapSystemDrive(const std::string& dir, const std::string& dos)
    return true;
 }
 
+extern std::string pbx_host_sysdir, pbx_node_workdir_dos;   /* bbs/session.cpp */
+
 int
 main(int argc, char **argv)
 {
@@ -205,6 +207,35 @@ main(int argc, char **argv)
    }
    pbx_session_console = conn.get();
    pbx_run_pex = pbx_pex_run;
+
+   /* PB-X: each node works in its own directory <system>\NODE<n>\, as
+      ProBoard nodes were started from their own directories: MSGTMP,
+      MSGINF, EXITINFO.BBS, DOOR.SYS and DORINFOx.DEF are per node there.
+      Two nodes in one directory shared those files, and a door's
+      EXITINFO.BBS from one node was read back as the user of another. */
+   {
+      int node = 0;
+      for(size_t i = 1; i < pbArgs.size(); i++)
+         if((pbArgs[i][0] == '-' || pbArgs[i][0] == '/') && toupper((unsigned char)pbArgs[i][1]) == 'N')
+            node = atoi(pbArgs[i] + 2);
+      pbx_host_sysdir = sysDir;
+      if(pbx_host_sysdir.back() != '/' && pbx_host_sysdir.back() != '\\') {
+#ifdef _WIN32
+         pbx_host_sysdir += '\\';
+#else
+         pbx_host_sysdir += '/';
+#endif
+      }
+      if(node > 0)
+      {
+         std::string nd = pbx_host_sysdir + "NODE" + std::to_string(node);
+         pbx_mkdir(nd.c_str());
+         if(chdir(nd.c_str()) == 0)
+            pbx_node_workdir_dos = sysDos + "NODE" + std::to_string(node) + "\\";
+         else
+            fprintf(stderr, "pbx: can't change to %s - node works in %s\n", nd.c_str(), sysDir.c_str());
+      }
+   }
 
    pbArgs.push_back(nullptr);
    int level = pbx_node_main(int(pbArgs.size() - 1), pbArgs.data());

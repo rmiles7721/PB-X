@@ -119,7 +119,7 @@ pbx_node_addons()
 
    char cwd[1024] = "";
    if(!getcwd(cwd, sizeof cwd)) cwd[0] = 0;
-   g_sysDir = cwd;
+   g_sysDir = pbx_host_sysdir.empty() ? std::string(cwd) : pbx_host_sysdir;   // PB-X: nodes work in NODEn
    if(!g_sysDir.empty() && g_sysDir.back() != '\\' && g_sysDir.back() != '/') g_sysDir += SEP;
    if(!pbx_data_dir()) pbx_set_data_dir(g_sysDir.c_str());
    g_dataDir = pbx_data_dir() ? pbx_data_dir() : g_sysDir;

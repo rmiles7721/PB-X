@@ -430,6 +430,9 @@ extern int  node_number;
 bool pbx_debug_on();                       // PB-X: PBX.INI [Debug] Log
 void pbx_debug(const char *fmt, ...);
 extern const char *pbx_debug_where;
+#include <string>
+extern std::string pbx_host_sysdir;        // PB-X: system directory (host path)
+extern std::string pbx_node_workdir_dos;   // PB-X: the node's own working directory, DOS form
 extern bool desqview;
 extern int  num_limits;
 extern int  returnvalue;
