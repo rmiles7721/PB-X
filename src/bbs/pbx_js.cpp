@@ -261,10 +261,12 @@ int visibleLen(const std::string& s)
 /* ------------------------------------------------------------------ */
 
 static int g_pending = -1;
+std::string g_ungot;                     /* console.ungetstr / ungetkeys: read before the caller's keys */
 
 int rawKey(int timeoutMs)       /* -1 = none in time */
 {
    if(g_pending >= 0) { int k = g_pending; g_pending = -1; return k; }
+   if(!g_ungot.empty()) { int k = (unsigned char)g_ungot[0]; g_ungot.erase(0, 1); return k; }
    auto start = std::chrono::steady_clock::now();
    for(;;)
    {
@@ -634,7 +636,7 @@ JSFN(con_ansi)
    snprintf(s, sizeof s, "\x1b[0;%s%s3%d;4%dm", (a & 8) ? "1;" : "", (a & 0x80) ? "5;" : "", ansi[a & 7], ansi[(a >> 4) & 7]);
    return JS_NewString(ctx, s);
 }
-JSFN(con_ungetstr) { UNUSED; std::string s = argc ? jsStr(ctx, argv[0]) : ""; if(!s.empty()) g_pending = (unsigned char)s[0]; return JS_UNDEFINED; }
+JSFN(con_ungetstr) { UNUSED; std::string s = argc ? jsStr(ctx, argv[0]) : ""; g_ungot += s; return JS_UNDEFINED; }
 JSFN(con_noop)    { UNUSED; return JS_UNDEFINED; }
 JSFN(con_true)    { UNUSED; return JS_TRUE; }
 
@@ -1527,6 +1529,74 @@ FILEFN(file_iniRemoveSection)
    return JS_NewBool(ctx, found);
 }
 
+/* PB-X: the rest of Synchronet's File class */
+FILEFN(file_rewind) if(!jf->f) return JS_FALSE; rewind(jf->f); return JS_TRUE; }
+FILEFN(file_clearError) jf->error = 0; if(jf->f) clearerr(jf->f); return JS_UNDEFINED; }
+FILEFN(file_raw_read)
+   if(!jf->f) return JS_NULL;
+   int n = argc ? (int)jsInt(ctx, argv[0], 1) : 1;
+   std::string b(size_t(n > 0 ? n : 1), '\0');
+   size_t got = fread(&b[0], 1, b.size(), jf->f);
+   b.resize(got);
+   return JS_NewStringLen(ctx, b.data(), b.size());
+}
+FILEFN(file_raw_write)
+   if(!jf->f || !argc) return JS_FALSE;
+   std::string d = jsStr(ctx, argv[0]);
+   return JS_NewBool(ctx, fwrite(d.data(), 1, d.size(), jf->f) == d.size());
+}
+FILEFN(file_raw_pollin) return JS_NewBool(ctx, jf->f && !feof(jf->f)); }
+/* iniReadAll(): every line as an array */
+FILEFN(file_iniReadAll)
+   std::vector<std::string> v = iniLines(jf);
+   JSValue a = JS_NewArray(ctx);
+   for(size_t i = 0; i < v.size(); i++) JS_SetPropertyUint32(ctx, a, uint32_t(i), JS_NewString(ctx, v[i].c_str()));
+   return a;
+}
+/* iniRemoveSections([prefix]) */
+FILEFN(file_iniRemoveSections)
+   std::string pfx = argc > 0 && !JS_IsUndefined(argv[0]) ? lower(jsStr(ctx, argv[0])) : "";
+   std::vector<std::string> v = iniLines(jf), out;
+   bool in = false, any = false;
+   for(const std::string& l : v)
+   {
+      std::string n;
+      if(iniSection(l, n)) { in = lower(n).compare(0, pfx.size(), pfx) == 0; if(in) { any = true; continue; } }
+      if(!in) out.push_back(l);
+   }
+   if(any) iniSave(jf, out);
+   return JS_TRUE;
+}
+/* iniSetAllObjects(array [,name_property="name"]) */
+FILEFN(file_iniSetAllObjects)
+   if(!argc || !JS_IsArray(argv[0])) return JS_FALSE;
+   std::string key = argc > 1 ? jsStr(ctx, argv[1]) : "name";
+   JSValue lv = JS_GetPropertyStr(ctx, argv[0], "length");
+   int64_t len = jsInt(ctx, lv, 0);
+   JS_FreeValue(ctx, lv);
+   for(int64_t i = 0; i < len; i++)
+   {
+      JSValue o = JS_GetPropertyUint32(ctx, argv[0], uint32_t(i));
+      JSValue nm = JS_GetPropertyStr(ctx, o, key.c_str());
+      JSValue copy = JS_NewObject(ctx);
+      JSPropertyEnum *props = nullptr; uint32_t n = 0;
+      if(JS_GetOwnPropertyNames(ctx, &props, &n, o, JS_GPN_STRING_MASK | JS_GPN_ENUM_ONLY) == 0)
+      {
+         for(uint32_t k = 0; k < n; k++)
+         {
+            const char *pn = JS_AtomToCString(ctx, props[k].atom);
+            if(pn && key != pn) JS_SetProperty(ctx, copy, props[k].atom, JS_GetProperty(ctx, o, props[k].atom));
+            if(pn) JS_FreeCString(ctx, pn);
+         }
+         JS_FreePropertyEnum(ctx, props, n);
+      }
+      JSValueConst args[2] = { nm, copy };
+      JSValue r = file_iniSetObject(ctx, this_val, 2, args);
+      JS_FreeValue(ctx, r); JS_FreeValue(ctx, copy); JS_FreeValue(ctx, nm); JS_FreeValue(ctx, o);
+   }
+   return JS_TRUE;
+}
+
 static void defineFileClass(JSContext *ctx)
 {
    JSRuntime *rt = JS_GetRuntime(ctx);
@@ -1564,6 +1634,13 @@ static void defineFileClass(JSContext *ctx)
    fn(ctx, proto, "iniSetObject", file_iniSetObject, 2);
    fn(ctx, proto, "iniRemoveKey", file_iniRemoveKey, 2);
    fn(ctx, proto, "iniRemoveSection", file_iniRemoveSection, 1);
+   fn(ctx, proto, "iniRemoveSections", file_iniRemoveSections, 1);
+   fn(ctx, proto, "iniReadAll", file_iniReadAll, 0);
+   fn(ctx, proto, "iniSetAllObjects", file_iniSetAllObjects, 2);
+   fn(ctx, proto, "rewind", file_rewind, 0);
+   fn(ctx, proto, "clearError", file_clearError, 0); fn(ctx, proto, "clear_error", file_clearError, 0);
+   fn(ctx, proto, "raw_read", file_raw_read, 1); fn(ctx, proto, "raw_write", file_raw_write, 1);
+   fn(ctx, proto, "raw_pollin", file_raw_pollin, 1);
    getset(ctx, proto, "name", file_get_name, nullptr);
    getset(ctx, proto, "exists", file_get_exists, nullptr);
    getset(ctx, proto, "is_open", file_get_is_open, nullptr);
@@ -1699,6 +1776,105 @@ SOCKFN(sock_get_nread)
 SOCKFN(sock_get_error) return JS_NewInt32(ctx, js->error); }
 SOCKFN(sock_get_desc)  return JS_NewInt64(ctx, (int64_t)js->s); }
 
+/* PB-X: server sockets, TLS, binary data, peek - the rest of Synchronet's Socket */
+struct JsSockExtra { std::string bindAddr; int bindPort = 0; };
+static std::map<JsSock *, JsSockExtra> g_sockExtra;
+
+SOCKFN(sock_bind)
+   g_sockExtra[js].bindPort = argc ? (int)jsInt(ctx, argv[0], 0) : 0;
+   g_sockExtra[js].bindAddr = argc > 1 ? jsStr(ctx, argv[1]) : "";
+   return JS_TRUE;
+}
+SOCKFN(sock_listen)
+   JsSockExtra& x = g_sockExtra[js];
+   if(js->s >= 0) { jsplat_close(js->s); js->s = -1; }
+   int bound = 0;
+   js->s = jsplat_listen(x.bindAddr.c_str(), x.bindPort, argc ? (int)jsInt(ctx, argv[0], 5) : 5, &bound);
+   if(js->s < 0) { js->error = -1; return JS_FALSE; }
+   x.bindPort = bound;
+   return JS_TRUE;
+}
+SOCKFN(sock_accept)
+   if(js->s < 0) return JS_NULL;
+   std::string peer;
+   int pport = 0;
+   intptr_t c = jsplat_accept(js->s, argc ? (int)(jsInt(ctx, argv[0], 0) * 1000) : -1, &peer, &pport);
+   if(c < 0) return JS_NULL;
+   JSValue glob = JS_GetGlobalObject(ctx);
+   JSValue ctor = JS_GetPropertyStr(ctx, glob, "Socket");
+   JSValue o = JS_CallConstructor(ctx, ctor, 0, nullptr);
+   JS_FreeValue(ctx, ctor); JS_FreeValue(ctx, glob);
+   JsSock *n = (JsSock *)JS_GetOpaque(o, g_sockClass);
+   if(n) { n->s = c; n->connected = true; }
+   return o;
+}
+SOCKFN(sock_connectTLS)
+   JSValue r = sock_connect(ctx, this_val, argc, argv);
+   if(!JS_ToBool(ctx, r)) return r;
+   std::string host = argc ? jsStr(ctx, argv[0]) : "";
+   if(!jsplat_tls_start(js->s, host.c_str())) { jsplat_close(js->s); js->s = -1; js->connected = false; return JS_FALSE; }
+   return JS_TRUE;
+}
+SOCKFN(sock_starttls)
+   if(js->s < 0) return JS_FALSE;
+   return JS_NewBool(ctx, jsplat_tls_start(js->s, argc ? jsStr(ctx, argv[0]).c_str() : ""));
+}
+/* sendBin(value, bytes=4) / recvBin(bytes=4): network byte order */
+SOCKFN(sock_sendBin)
+   if(js->s < 0 || !argc) return JS_FALSE;
+   int64_t v = jsInt(ctx, argv[0], 0);
+   int n = argc > 1 ? (int)jsInt(ctx, argv[1], 4) : 4;
+   if(n != 1 && n != 2 && n != 4) n = 4;
+   char b[4];
+   for(int i = 0; i < n; i++) b[i] = char((v >> (8 * (n - 1 - i))) & 0xFF);
+   return JS_NewBool(ctx, jsplat_send(js->s, b, size_t(n)));
+}
+SOCKFN(sock_recvBin)
+   int n = argc ? (int)jsInt(ctx, argv[0], 4) : 4;
+   if(n != 1 && n != 2 && n != 4) n = 4;
+   auto start = std::chrono::steady_clock::now();
+   while((int)js->rbuf.size() < n && std::chrono::steady_clock::now() - start < std::chrono::seconds(30))
+      if(!sockFill(js, 100) && !js->connected) break;
+   if((int)js->rbuf.size() < n) return JS_NULL;
+   int64_t v = 0;
+   for(int i = 0; i < n; i++) v = (v << 8) | (unsigned char)js->rbuf[size_t(i)];
+   js->rbuf.erase(0, size_t(n));
+   return JS_NewInt64(ctx, v);
+}
+SOCKFN(sock_peek)
+   int max = argc ? (int)jsInt(ctx, argv[0], 512) : 512;
+   if(js->rbuf.empty()) sockFill(js, 0);
+   if(js->rbuf.empty()) return JS_NULL;
+   std::string r = js->rbuf.substr(0, size_t(max > 0 ? max : 512));
+   return JS_NewStringLen(ctx, r.data(), r.size());
+}
+SOCKFN(sock_sendfile)
+   if(js->s < 0 || !argc) return JS_FALSE;
+   FILE *f = fopen(jsStr(ctx, argv[0]).c_str(), "rb");
+   if(!f) return JS_FALSE;
+   char b[8192];
+   size_t n;
+   bool ok = true;
+   while(ok && (n = fread(b, 1, sizeof b, f)) > 0) ok = jsplat_send(js->s, b, n);
+   fclose(f);
+   return JS_NewBool(ctx, ok);
+}
+SOCKFN(sock_true) return JS_TRUE; }
+SOCKFN(sock_zero) return JS_NewInt32(ctx, 0); }
+SOCKFN(sock_null) return JS_NULL; }
+static JSValue sockAddr(JSContext *ctx, JsSock *js, bool local, bool wantPort)
+{
+   std::string h;
+   int p = 0;
+   if(js->s < 0 || !jsplat_peer(js->s, local, h, p)) return wantPort ? JS_NewInt32(ctx, 0) : JS_NewString(ctx, "");
+   return wantPort ? JS_NewInt32(ctx, p) : JS_NewString(ctx, h.c_str());
+}
+SOCKFN(sock_get_local_ip)    return sockAddr(ctx, js, true, false); }
+SOCKFN(sock_get_local_port)  return sockAddr(ctx, js, true, true); }
+SOCKFN(sock_get_remote_ip)   return sockAddr(ctx, js, false, false); }
+SOCKFN(sock_get_remote_port) return sockAddr(ctx, js, false, true); }
+SOCKFN(sock_get_is_writeable) return JS_NewBool(ctx, js->s >= 0); }
+
 static void defineSocketClass(JSContext *ctx)
 {
    JSRuntime *rt = JS_GetRuntime(ctx);
@@ -1719,6 +1895,24 @@ static void defineSocketClass(JSContext *ctx)
    fn(ctx, proto, "recvline", sock_recvline, 2); fn(ctx, proto, "readln", sock_recvline, 2);
    fn(ctx, proto, "poll", sock_poll, 1);
    fn(ctx, proto, "close", sock_close, 0);
+   fn(ctx, proto, "bind", sock_bind, 2);       fn(ctx, proto, "listen", sock_listen, 1);
+   fn(ctx, proto, "accept", sock_accept, 1);   fn(ctx, proto, "acceptTLS", sock_accept, 1);
+   fn(ctx, proto, "connectTLS", sock_connectTLS, 3);
+   fn(ctx, proto, "sendBin", sock_sendBin, 2); fn(ctx, proto, "writeBin", sock_sendBin, 2);
+   fn(ctx, proto, "recvBin", sock_recvBin, 1); fn(ctx, proto, "readBin", sock_recvBin, 1);
+   fn(ctx, proto, "peek", sock_peek, 1);       fn(ctx, proto, "readline", sock_recvline, 2);
+   fn(ctx, proto, "sendfile", sock_sendfile, 1);
+   fn(ctx, proto, "sendto", sock_send, 3);     fn(ctx, proto, "recvfrom", sock_recv, 2);
+   fn(ctx, proto, "getoption", sock_zero, 1);  fn(ctx, proto, "setoption", sock_true, 2);
+   fn(ctx, proto, "ioctl", sock_zero, 2);
+   fn(ctx, proto, "once", sock_zero, 2);       fn(ctx, proto, "on", sock_zero, 2);
+   fn(ctx, proto, "clearOn", sock_true, 2);    fn(ctx, proto, "clearOnce", sock_true, 2);
+   getset(ctx, proto, "local_ip_address", sock_get_local_ip, nullptr);
+   getset(ctx, proto, "local_port", sock_get_local_port, nullptr);
+   getset(ctx, proto, "remote_ip_address", sock_get_remote_ip, nullptr);
+   getset(ctx, proto, "remote_port", sock_get_remote_port, nullptr);
+   getset(ctx, proto, "is_writeable", sock_get_is_writeable, nullptr);
+   getset(ctx, proto, "ssl_session", sock_get_is_writeable, nullptr);
    getset(ctx, proto, "is_connected", sock_get_connected, nullptr);
    getset(ctx, proto, "data_waiting", sock_get_waiting, nullptr);
    getset(ctx, proto, "nread", sock_get_nread, nullptr);
@@ -1879,6 +2073,7 @@ static void setupGlobals(JSContext *ctx, const std::string& script)
    num(ctx, c, "inactivity_warning", 0);
    num(ctx, c, "max_socket_inactivity", 0);
    str(ctx, c, "charset", "CP437");
+   pbx_js_extend_console(ctx, c);        /* the rest of console (pbx_js_con.cpp) */
    JS_SetPropertyStr(ctx, g, "console", c);
 
    /* bbs */
@@ -1940,10 +2135,7 @@ static void setupGlobals(JSContext *ctx, const std::string& script)
    fn(ctx, s, "secondstr", sys_secondstr, 1);
    fn(ctx, s, "matchuser", sys_matchuser, 1);
    fn(ctx, s, "username", sys_username, 1);
-   JSValue stats = JS_NewObject(ctx);
-   num(ctx, stats, "total_logons", 0);
-   JS_SetPropertyStr(ctx, s, "stats", stats);
-   JS_SetPropertyStr(ctx, s, "node_list", JS_NewArray(ctx));
+   pbx_js_extend_system(ctx, s);         /* node_list, stats, the system.* functions (pbx_js_sys.cpp) */
    JS_SetPropertyStr(ctx, g, "system", s);
 
    /* message areas and the MsgBase class (pbx_js_msg.cpp) */
@@ -1952,13 +2144,37 @@ static void setupGlobals(JSContext *ctx, const std::string& script)
    /* file areas and the FileBase class (pbx_js_files.cpp) */
    pbx_js_define_files(ctx, g);
    pbx_js_define_filebase(ctx, g);
-   /* door areas: not mapped from PB-X yet (empty) */
-   JSValue xa = JS_NewObject(ctx);
-   JS_SetPropertyStr(ctx, xa, "sec_list", JS_NewArray(ctx));
-   JS_SetPropertyStr(ctx, xa, "prog", JS_NewObject(ctx));
-   JS_SetPropertyStr(ctx, xa, "sec", JS_NewObject(ctx));
-   JS_SetPropertyStr(ctx, xa, "event", JS_NewObject(ctx));
-   JS_SetPropertyStr(ctx, g, "xtrn_area", xa);
+   /* client (the caller's connection) and server (this node's service) */
+   {
+      JSValue c = JS_NewObject(ctx);
+      std::string ip = pbx_session_console ? pbx_session_console->peerAddress() : "";
+      std::string proto = pbx_session_console ? pbx_session_console->protocol() : "local";
+      str(ctx, c, "ip_address", ip);
+      str(ctx, c, "host_name", ip);
+      str(ctx, c, "protocol", proto);
+      str(ctx, c, "user_name", user.name);
+      num(ctx, c, "user_number", user_recnr + 1);
+      num(ctx, c, "port", 0);
+      num(ctx, c, "connect_time", double(time(nullptr) - long(timer.online()) * 60));
+      num(ctx, c, "socket", pbx_session_console ? double(pbx_session_console->socketHandle()) : -1.0);
+      JS_SetPropertyStr(ctx, g, "client", c);
+      JSValue sv = JS_NewObject(ctx);
+      str(ctx, sv, "version", std::string("PB-X v") + PBX_VERSION);
+      str(ctx, sv, "version_detail", std::string("PB-X v") + PBX_VERSION + " (pbxd)");
+      str(ctx, sv, "interface_ip_address", "0.0.0.0");
+      JSValue ifl = JS_NewArray(ctx);
+      JS_SetPropertyUint32(ctx, ifl, 0, JS_NewString(ctx, "0.0.0.0"));
+      JS_SetPropertyStr(ctx, sv, "interface_ip_addr_list", ifl);
+      num(ctx, sv, "options", 0);
+      num(ctx, sv, "clients", 1);
+      JS_SetPropertyStr(ctx, g, "server", sv);
+   }
+   /* door areas from the menus' run-a-program items (pbx_js_xtrn.cpp) */
+   {
+      JSValue bo = JS_GetPropertyStr(ctx, g, "bbs");
+      pbx_js_define_xtrn(ctx, g, bo);
+      JS_FreeValue(ctx, bo);
+   }
 
    /* js */
    JSValue j = JS_NewObject(ctx);
@@ -2000,6 +2216,7 @@ static void setupGlobals(JSContext *ctx, const std::string& script)
    fn(ctx, g, "mkdir", g_mkdir, 1);          fn(ctx, g, "rmdir", g_rmdir, 1);
    fn(ctx, g, "directory", g_directory, 1);  fn(ctx, g, "word_wrap", g_word_wrap, 2);
    fn(ctx, g, "base64_encode", g_base64_encode, 1); fn(ctx, g, "base64_decode", g_base64_decode, 1);
+   pbx_js_extend_global(ctx, g);         /* hashes, text/file helpers, Queue (pbx_js_glob.cpp) */
    JS_FreeValue(ctx, g);
 
    defineFileClass(ctx);
@@ -2053,6 +2270,7 @@ pbx_js_run(const char *args)
    g_exitCode = 0;
    g_attr = 7;
    g_pending = -1;
+   g_ungot.clear();
    JSRuntime *rt = JS_NewRuntime();
    if(!rt) return -1;
    JS_SetMaxStackSize(rt, 1024 * 1024);

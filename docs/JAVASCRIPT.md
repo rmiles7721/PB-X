@@ -58,8 +58,22 @@ gttrivia, for example, needs `sbbsdefs.js` and the files that one requires
   - Time and waiting: `time`, `random`, `mswait`, `sleep`.
   - Files and folders: `file_exists`, `file_isdir`, `file_remove`, `file_rename`, `file_copy`, `file_date`, `file_size`, `file_touch`, `file_getname`, `file_getext`, `file_cfgname`, `backslash`, `fullpath`, `directory`, `mkdir`, `rmdir`.
 
-## Not there yet
+## Added 2026-12-23 (BBS side complete)
 
-- Message and file bases: `msg_area`, `file_area` and `xtrn_area` exist but are empty, and there's no `MsgBase` or `FileBase`. Scripts that post scores to sub-boards skip that part (gttrivia logs "invalid sub-board code").
-- `server`/`client` objects (Synchronet service scripts), `Queue`, `User` class for other users, `bbs` menu/message functions, node messages, `console.term_supports` details.
-- `@-codes` in `putmsg`/`printfile` (only Ctrl-A codes are done).
+- **msg_area** (groups from MGROUPS.PB, subs by tag code) and the **MsgBase** class: open/close, get_msg_header/body/tail/index, get_all_msg_headers, save_msg (local, echo and netmail; `rcpt_list`), remove_msg, put_msg_header, first/last/total_msgs. JAM, Squish and Hudson (Squish numbers are UMSGIDs).
+- **file_area** (libs from FGROUPS.PB, dirs by name) and the **FileBase** class: get, get_list, get_names, add, remove, update, dump, format_name.
+- **User** class for any user (`new User(n)`), live properties with setters, `compare_ars`.
+- **bbs**: the menu-type functions mapped to ProBoard menu functions (logoff, page_sysop, list_users, read/scan mail, post, file list/download/upload, menu ...), finduser, check_name, good_password, expand_atcodes, `exec_xtrn`, `xtrn_sec`.
+- **@-codes** in putmsg/printfile (Synchronet codes with -L/-R/-C/-Z/-T, |n and >n), `P_NOATCODES` turns them off.
+- **console**: ansi_* functions, pushxy/popxy, uselect, marquee, progress, getbyte/putbyte, ungetkeys, mnemonics, play_sound (TAP+/PB-X sound code), putmsg_boxed and more.
+- **system**: node_list (ONLINE.PRO), get_node, stats (TIMELOG.PRO, BINLOG.PB), freediskspace, findstr, trashcan, filter_ip (DENYLIST.TXT), hacklog/spamlog, del_user/undel_user, check_pid/terminate_pid, popen.
+- **xtrn_area**: ProBoard has no door list, so each menu file with "run a program" items (function 7) is a section and each item a program (code `<menu>_<hotkey>`; hidden ";" items are named after their program).
+- **client**/**server** objects (caller's address, protocol, user; PB-X version).
+- **Global functions**: md5_calc, sha1_calc, sha256_calc (hex or base64), crc16/crc32/chksum, strip_ansi, strip_ctrl_a, utf8_encode/decode (CP437), html_encode/decode, lfexpand, rot13, wildmatch, quote_msg, file_* helpers, mkpath, rmfiles, resolve_ip/host, and the **Queue** class (named queues inside the node).
+- **Socket**: bind/listen/accept, connectTLS (Mbed TLS), sendBin/recvBin, peek, readline, sendfile, local/remote address properties.
+- **File**: rewind, clear_error, raw_read/raw_write, iniReadAll, iniRemoveSections, iniSetAllObjects.
+
+## Not there (by choice, 2026-12-23 scope)
+
+- uifc, conio, CryptContext/crypto objects, SQLite, COM ports, Archive and MQTT objects.
+- Node messages/telegrams (ProBoard has none), socket events (`on`/`once` accept but never fire).
