@@ -32,9 +32,16 @@ void pbx_mc_area_index();                            /* pbx_msgc_areas.cpp: MSG_
 
 /* pbx_msged2.cpp: posting and the built-in editor */
 void pbx_mc_post(int area, Message *replyTo);        /* asks To / Subject, edits, saves */
+long pbx_mc_post_to(int area, const std::string& to);   /* the mailbox: To already chosen */
 void pbx_mc_edit(int area, Message& m);              /* edit an existing message (E) */
 /* the editor: writes MSGTMP; quote = the original's lines for the quote window */
 bool pbx_mystic_editor(const std::string& to, std::string& subj, const std::vector<std::string>& quote,
                        const std::string& quoteFrom, const std::string& quoteDate, bool startFromMsgtmp);
+
+int  pbx_mc_read_one(int area, long num, bool& deleted);   /* 0 list, 1 next, 2 previous, 3 quit */
+bool pbx_mc_to_me(Message& m);
+bool pbx_mc_from_me(Message& m);
+void pbx_mailbox(const std::string& data);           /* pbx_mailbox.cpp: mode "mailbox" */
+void pbx_mail_notify();                              /* "You've got mail" at the next menu (prompt 462) */
 
 void pbx_msgcenter(char *data);                      /* menu function 82 */

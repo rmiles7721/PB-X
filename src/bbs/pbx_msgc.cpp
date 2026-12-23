@@ -305,7 +305,7 @@ int key(const char *keys, const char *order, char cmd)
 const char *RD_ORDER = "NPAJGITHL[]+RDEFMXKQ?";
 const char *IX_ORDER = "EJAGQ?";
 
-enum { R_QUIT, R_NEXTAREA, R_LIST };
+enum { R_QUIT, R_NEXTAREA, R_LIST, R_NEXTMSG, R_PREVMSG };
 
 struct Center
 {
@@ -314,6 +314,8 @@ struct Center
    std::vector<long> nums;              /* the messages being read */
    bool scanning = false;               /* in a new-message scan (G, I) */
    bool filtered = false;
+   bool single = false;                 /* the mailbox: one message, N/P go back to it */
+   bool mailbox = false;                /* the mailbox: the receiver may delete too */
    long high = 0;
 
    bool load(int a)
@@ -396,6 +398,7 @@ struct Center
       }
    }
    int lastPos = 0;
+   bool lastDeleted = false;
 
    void drawLine(int i, int y, bool bar)
    {
@@ -419,6 +422,7 @@ struct Center
          if(pos < 0) pos = 0;
          if(pos >= int(nums.size()))
          {
+            if(single) return R_NEXTMSG;
             if(!scanning) { pbx_mc_goto(1, pbx_mc_rows()); io << S_MC_END_OF_AREA; }
             lastPos = int(nums.size()) - 1;
             return scanning ? R_NEXTAREA : R_LIST;
@@ -429,8 +433,9 @@ struct Center
          setLastRead(nums[size_t(pos)]);
          if(toMe(m) && !(m.attr & MSGATTR_RECEIVED)) { m.setFlag(MSGATTR_RECEIVED); }
 
+         long highest = single ? ma.highMsg() : (nums.empty() ? 0 : nums.back());
          pbx_mc_info({ m.from, m.to, m.subj, dateStr(m.postDate), std::to_string(nums[size_t(pos)]),
-                       std::to_string(nums.empty() ? 0 : nums.back()), m.prev ? std::to_string(m.prev) : "",
+                       std::to_string(highest), m.prev ? std::to_string(m.prev) : "",
                        m.next ? std::to_string(m.next) : "", status(m), timeStr(m.postTime) });
          std::string saved[15];
          for(int i = 0; i < 15; i++) saved[i] = pbx_prompt_info[i];
@@ -473,7 +478,7 @@ struct Center
             if(!tmpl || !pbx_screen_info[2].set)
             {
                pbx_mc_goto(1, pbx_mc_rows());
-               pbx_mc_info({ std::to_string(nums[size_t(pos)]), std::to_string(nums.empty() ? 0 : nums.back()) });
+               pbx_mc_info({ std::to_string(nums[size_t(pos)]), std::to_string(highest) });
                io << S_MC_READER_PROMPT;
                io.clreol();
             }
@@ -491,7 +496,7 @@ struct Center
             if(k == MK_DOWN) { if(top + rows < int(text.size())) top++; continue; }
             if(k == MK_UP) { if(top > 0) top--; continue; }
             if(k == MK_RIGHT || K('N')) { pos++; break; }
-            if(k == MK_LEFT || K('P')) { if(pos > 0) pos--; break; }
+            if(k == MK_LEFT || K('P')) { if(single && pos == 0) return R_PREVMSG; if(pos > 0) pos--; break; }
             if(K('A')) break;
             if(K('Q')) return R_QUIT;
             if(K('L')) return R_LIST;
@@ -560,7 +565,7 @@ struct Center
                pos = it == nums.end() ? pos : int(it - nums.begin());
                break;
             }
-            bool owner = fromMe(m) || ma.sysopAccess();
+            bool owner = fromMe(m) || ma.sysopAccess() || (mailbox && toMe(m));
             if(K('D') && owner)
             {
                pbx_mc_goto(1, pbx_mc_rows());
@@ -570,6 +575,7 @@ struct Center
                   m.remove();
                   nums.erase(nums.begin() + pos);
                   io << S_MC_DELETED;
+                  if(single) { lastDeleted = true; return R_LIST; }
                }
                break;
             }
@@ -654,6 +660,23 @@ struct Center
    }
 };
 } // namespace
+
+/* the mailbox reads one message with the Message Center's reader:
+   0 back to the list, 1 next, 2 previous, 3 quit; deleted: D was used */
+int pbx_mc_read_one(int area, long num, bool& deleted)
+{
+   Center c;
+   deleted = false;
+   if(!c.ma.read(area)) return 0;
+   c.area = area;
+   c.nums = { num };
+   c.single = c.mailbox = c.filtered = true;
+   int r = c.reader(0);
+   deleted = c.lastDeleted;
+   return r == R_NEXTMSG ? 1 : r == R_PREVMSG ? 2 : r == R_QUIT ? 3 : 0;
+}
+bool pbx_mc_to_me(Message& m)   { return toMe(m); }
+bool pbx_mc_from_me(Message& m) { return fromMe(m); }
 
 /* ------------------------------------------------- pop-up box (|#V style) */
 int pbx_mc_popup(const char *title, const std::string& items)
@@ -929,6 +952,7 @@ void pbx_msgcenter(char *data)
          if(io.ask(1)) doScan(2, true, "");
       }
    }
+   else if(mode == "mailbox") pbx_mailbox(d);
    else if(mode == "groups") doGroups();
    else if(mode == "areas") pbx_mc_areas();
    else if(mode == "post") pbx_mc_post(area, nullptr);

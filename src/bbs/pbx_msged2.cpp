@@ -423,15 +423,21 @@ static std::string trimS(std::string s)
    return i == std::string::npos ? "" : s.substr(i);
 }
 
-void pbx_mc_post(int area, Message *orig)
+static long postWith(int area, Message *orig, const std::string& presetTo);
+
+void pbx_mc_post(int area, Message *orig) { postWith(area, orig, ""); }
+long pbx_mc_post_to(int area, const std::string& to) { return postWith(area, nullptr, to); }
+
+/* returns the new message's number, 0 if none was saved */
+static long postWith(int area, Message *orig, const std::string& presetTo)
 {
    MsgArea ma;
-   if(!ma.read(area)) return;
-   if(!pbx_mc_can_write(ma)) { io << S_MC_NO_POST_ACCESS; pbx_mc_key(); return; }
-   if(ma.msgKind == MSG_NET && !orig)                 /* new netmail: ProBoard's own questions (address) */
+   if(!ma.read(area)) return 0;
+   if(!pbx_mc_can_write(ma)) { io << S_MC_NO_POST_ACCESS; pbx_mc_key(); return 0; }
+   if(ma.msgKind == MSG_NET && !orig && presetTo.empty())   /* new netmail: ProBoard's own questions (address) */
    {
       writemsg((char *)form("%d", area));
-      return;
+      return 0;
    }
    int target = (orig && ma.replyBoard) ? ma.replyBoard : area;
    Message msg(target);
@@ -445,15 +451,16 @@ void pbx_mc_post(int area, Message *orig)
    }
 
    pbx_mc_cls();
-   std::string to = orig ? orig->from : trimS(pbx_mc_ask(S_MC_ASK_TO, 35, ""));
+   std::string to = orig ? orig->from : !presetTo.empty() ? presetTo : trimS(pbx_mc_ask(S_MC_ASK_TO, 35, ""));
    if(to.empty()) to = (ta.msgType == MSG_PVT) ? "" : "All";
-   if(to.empty()) { io << S_MC_POST_ABORTED; pbx_mc_key(); return; }
-   if(orig) { io << S_MC_ASK_TO; pbx_mc_raw(to); io << "\r\n"; }
+   if(to.empty()) { io << S_MC_POST_ABORTED; pbx_mc_key(); return 0; }
+   if(orig || !presetTo.empty()) { io << S_MC_ASK_TO; pbx_mc_raw(to); io << "\r\n"; }
    std::string subj = trimS(pbx_mc_ask(S_MC_ASK_SUBJECT, 63, orig ? orig->subj : ""));
-   if(subj.empty()) { io << S_MC_POST_ABORTED; pbx_mc_key(); return; }
+   if(subj.empty()) { io << S_MC_POST_ABORTED; pbx_mc_key(); return 0; }
    strncpy(msg.to, to.c_str(), sizeof msg.to - 1);
 
-   switch(ta.msgType)
+   if(!presetTo.empty()) msg.attr |= MSGATTR_PRIVATE;      /* the mailbox: mail is private */
+   else switch(ta.msgType)
    {
       case MSG_BOTH: io << "\r\n" << S_ASK_PRIVATE_MESSAGE; if(io.ask(orig && (orig->attr & MSGATTR_PRIVATE))) msg.attr |= MSGATTR_PRIVATE; break;
       case MSG_PVT:  msg.attr |= MSGATTR_PRIVATE; break;
@@ -474,17 +481,18 @@ void pbx_mc_post(int area, Message *orig)
       qd = b;
    }
    unlink("MSGTMP");
-   if(!pbx_mystic_editor(to, subj, q, orig ? orig->from : "", qd, false)) { io << S_MC_POST_ABORTED; LOG(1, "Msg aborted (Area %d)", target); pbx_mc_key(); return; }
+   if(!pbx_mystic_editor(to, subj, q, orig ? orig->from : "", qd, false)) { io << S_MC_POST_ABORTED; LOG(1, "Msg aborted (Area %d)", target); pbx_mc_key(); return 0; }
    strncpy(msg.subj, subj.c_str(), sizeof msg.subj - 1);
    msg.postDate.today();
    msg.postTime.now();
    long nr = msg.add();
    unlink("MSGTMP");
-   if(nr < 1) { io << S_SAVING_MESSAGE_ERROR; pbx_mc_key(); return; }
+   if(nr < 1) { io << S_SAVING_MESSAGE_ERROR; pbx_mc_key(); return 0; }
    if(orig && target == area) msg.addReply(*orig);
    user.msgsPosted++;
    LOG(1, "Msg #%ld entered (Area %d)%s", msg.msgBase()->msgNum(*msg.msgArea, nr), target, orig ? " (reply)" : "");
    io << S_MC_SAVED;
+   return msg.msgBase()->msgNum(*msg.msgArea, nr);
 }
 
 /* E: the author or sysop edits a message (its text is replaced) */

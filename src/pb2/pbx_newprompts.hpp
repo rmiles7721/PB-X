@@ -66,10 +66,31 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 439, "MC_FORWARDED_NOTE",  7, 15,  0, 2, "",       "* Forwarded from |&1 by |&2" },
    { 440, "MC_SET_LASTREAD",    7, 15,  0, 0, "",       "|CR|07Last read set to message |15|&1|07.|CR" },
    { 442, "MC_PERSONAL_ASK",    7, 15, 15, 1, "YN",     "|CR|15You have |14|&1 |15new personal message(s).  |07Read them now? " },   /* Mystic personalscan; |AU<sound>| in it plays a sound */
+   /* --- Mailbox (function 82 "mailbox"): email + netmail + private messages --- */
+   { 443, "MB_LINE",            7, 15,  0, 2, "",       "|11 |&1 |10|&5 |07|$R22|&2 |15|$R32|&3 |03|&4" },   /* &1 type &2 from (or to) &3 subject &4 date &5 new mark &6 number &7 area */
+   { 444, "MB_LINE_BAR",        7, 15,  0, 2, "",       "|17|11 |&1 |10|&5 |15|$R22|&2 |$R32|&3 |&4|16" },
+   { 445, "MB_TYPE_MARKS",      7, 15,  0, 2, "",       "E,I,N,P" },        /* BBS email, Internet email, netmail, private message */
+   { 446, "MB_FOLDER_INBOX",    7, 15,  0, 2, "",       "Inbox" },
+   { 447, "MB_FOLDER_SENT",     7, 15,  0, 2, "",       "Sent" },
+   { 448, "MB_KEYS",            7, 15,  0, 2, "",       "WDFQ?A" },         /* write, delete, forwarding, quit, help, attachments (download); Tab: Inbox / Sent */
+   { 449, "MB_EMPTY",           7, 15,  0, 0, "",       "|CR|07No mail in |15|&1|07.|CR|PA" },
+   { 450, "MB_SEND_TITLE",      7, 15,  0, 2, "",       " Send " },
+   { 451, "MB_SEND_LIST",       7, 15,  0, 2, "",       "L-Local email,N-Netmail,I-Internet email" },
+   { 452, "MB_ASK_USER",        7, 15, 15, 1, "",       "|CR|09Send to which user: |15" },
+   { 453, "MB_ASK_ADDRESS",     7, 15, 15, 1, "",       "|CR|09Internet address: |15" },
+   { 454, "MB_NO_USER",         7, 15,  0, 0, "",       "|CR|12There is no user |15|&1|12 here.|CR|PA" },
+   { 455, "MB_BAD_ADDRESS",     7, 15,  0, 0, "",       "|CR|12That is not an e-mail address.|CR|PA" },
+   { 456, "MB_FWD_IS_ON",       7, 15, 15, 1, "YN",     "|CR|07Your mail is forwarded to |15|&1|07.  Turn forwarding off? " },
+   { 457, "MB_FWD_ASK",         7, 15, 15, 1, "",       "|CR|09Forward your mail to (e-mail address, Enter = no): |15" },
+   { 458, "MB_FWD_ON",          7, 15,  0, 0, "",       "|CR|07New mail will be forwarded to |15|&1|07.|CR|PA" },
+   { 459, "MB_FWD_OFF",         7, 15,  0, 0, "",       "|CR|07Forwarding is off.|CR|PA" },
+   { 460, "MB_NO_EMAIL",        7, 15,  0, 0, "",       "|CR|12You don't have an e-mail address on this BBS.|CR|PA" },
+   { 461, "MB_ATTACH_ASK",      7, 15, 15, 1, "YN",     "|CR|09Attach a file to this mail? " },
+   { 462, "MB_YOU_GOT_MAIL",    7, 15,  0, 0, "",       "|CR|14You've got mail from |15|&1|14!  |07(|&2 new)|CR|PA" },   /* during the call, at the next menu; |AU<sound>| plays a sound */
    { 441, "MC_TAGLINE_ASK",     7, 15, 15, 1, "",       "|CR|09Tagline |08(|15Enter|08=|07use, |15R|08=|07random, |15S|08=|07search, |15N|08=|07none|08)|07: " },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 443;                  /* 0 .. 442 */
+static const int PBX_LANG_PROMPTS = 463;                  /* 0 .. 462 */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

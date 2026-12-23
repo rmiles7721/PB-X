@@ -778,6 +778,7 @@ menu_processor()
         continue;
        }
 
+    pbx_mail_notify();                       // PB-X: "You've got mail" (pbx_mailbox.cpp)
     io.disablestop();
     {
        /* PB-X: a menu with a picture (function 40) always starts on a clear

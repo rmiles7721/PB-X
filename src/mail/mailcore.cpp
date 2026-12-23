@@ -572,7 +572,7 @@ mail_to_rfc(const BbsMail& m, const std::string& toAddr)
    std::string re = m.kludge("IN-REPLY-TO");
    if(!re.empty()) r += "In-Reply-To: " + angle(re) + "\r\nReferences: " + angle(re) + "\r\n";
    std::vector<std::pair<std::string, std::string>> files;
-   if(!(m.attr & MSGATTR_LOCAL)) files = mail_attachments_of(m.num);
+   files = mail_attachments_of(m.num);          /* PB-X: also mail written on the BBS (the mailbox's uploads) */
    if(!files.empty())
    {
       std::vector<std::string> t;
