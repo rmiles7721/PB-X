@@ -860,3 +860,5 @@ bool pbx_js_can_access_sub(const std::string& code)
    MsgArea ma;
    return a && ma.read(a) && (check_access(ma.readLevel, ma.readFlags, ma.readFlagsNot) || ma.sysopAccess());
 }
+
+int pbx_js_sub_number(const std::string& code) { return areaByCode(code); }

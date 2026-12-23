@@ -58,3 +58,6 @@ void pbx_js_define_files(JSContext *ctx, JSValue global);      /* pbx_js_files.c
 void pbx_js_define_filebase(JSContext *ctx, JSValue global);   /* pbx_js_files.cpp: FileBase */
 void pbx_js_define_user(JSContext *ctx, JSValue global);       /* pbx_js_user.cpp: user, User */
 bool pbx_js_compare_ars(const std::string& ars);
+void pbx_js_extend_bbs(JSContext *ctx, JSValue bbs);            /* pbx_js_bbs.cpp */
+std::string pbx_js_expand_atcodes(const std::string& s);   /* pbx_js_atcode.cpp */
+bool pbx_js_atcode(const std::string& code, std::string& v);

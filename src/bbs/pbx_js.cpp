@@ -576,7 +576,7 @@ void showFile(const std::string& path, int mode)
    fclose(f);
    size_t z = s.find('\x1a');                 /* SAUCE */
    if(z != std::string::npos) s.resize(z);
-   (void)mode;
+   if(!(mode & (1 << 2))) s = pbx_js_expand_atcodes(s);      /* unless P_NOATCODES */
    printCtrlA(s);
 }
 JSFN(con_printfile)
@@ -619,6 +619,7 @@ JSFN(con_putmsg)
    UNUSED;
    std::string t = argc ? jsStr(ctx, argv[0]) : "";
    int mode = argc > 1 ? (int)jsInt(ctx, argv[1], 0) : 0;
+   if(!(mode & (1 << 2))) t = pbx_js_expand_atcodes(t);      /* @-codes unless P_NOATCODES */
    if(mode & (1 << 7))                              /* P_WORDWRAP */
       t = wrapCtrlA(t, (user.screenWidth ? user.screenWidth : 80) - 1);
    printCtrlA(t);
@@ -706,21 +707,14 @@ JSFN(bbs_exec)
    return JS_NewInt32(ctx, rc);
 }
 JSFN(bbs_log_str) { UNUSED; std::string s = argc ? jsStr(ctx, argv[0]) : ""; jsLog(1, "JS: %s", s.c_str()); return JS_TRUE; }
+bool pbx_js_atcode(const std::string& code, std::string& v);
+std::string pbx_js_expand_atcodes(const std::string& s);
 JSFN(bbs_atcode)
 {
    UNUSED;
-   std::string c = argc ? jsStr(ctx, argv[0]) : "";
-   for(char& ch : c) ch = char(toupper((unsigned char)ch));
-   std::string r;
-   if(c == "ALIAS" || c == "USER" || c == "HANDLE") r = user.alias[0] ? user.alias : user.name;
-   else if(c == "NAME" || c == "REALNAME") r = user.name;
-   else if(c == "BBS" || c == "BOARDNAME") r = cfg.bbsname;
-   else if(c == "SYSOP") r = cfg.sysopname;
-   else if(c == "NODE") r = std::to_string(node_number);
-   else if(c == "LOCATION") r = user.city;
-   else if(c == "TLEFT" || c == "MINLEFT") r = std::to_string(timer.left());
-   else return JS_NULL;
-   return JS_NewString(ctx, r.c_str());
+   std::string c = argc ? jsStr(ctx, argv[0]) : "", v;
+   if(!pbx_js_atcode(c, v)) return JS_NULL;
+   return JS_NewString(ctx, v.c_str());
 }
 
 JSFN(sys_datestr)
@@ -1892,10 +1886,6 @@ static void setupGlobals(JSContext *ctx, const std::string& script)
    num(ctx, b, "node_num", node_number);
    num(ctx, b, "sys_status", 1 << 3);           /* SS_USERON */
    num(ctx, b, "node_action", 0);
-   num(ctx, b, "logon_time", double(time(nullptr) - timer.online() * 60));
-   num(ctx, b, "start_time", double(time(nullptr) - timer.online() * 60));
-   num(ctx, b, "smb_group", 0); num(ctx, b, "smb_sub", 0); num(ctx, b, "curgrp", 0); num(ctx, b, "cursub", 0);
-   num(ctx, b, "curlib", 0); num(ctx, b, "curdir", 0);
    getset(ctx, b, "time_left", bbs_get_timeleft, nullptr);
    getset(ctx, b, "online", bbs_get_online, nullptr);
    fn(ctx, b, "exec", bbs_exec, 2);
@@ -1904,6 +1894,7 @@ static void setupGlobals(JSContext *ctx, const std::string& script)
    fn(ctx, b, "atcode", bbs_atcode, 1);
    fn(ctx, b, "nodesync", con_noop, 0);
    fn(ctx, b, "hangup", g_exit, 0);
+   pbx_js_extend_bbs(ctx, b);            /* the rest of bbs (pbx_js_bbs.cpp) */
    JS_SetPropertyStr(ctx, g, "bbs", b);
 
    /* user */
