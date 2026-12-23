@@ -304,6 +304,18 @@ ftnIniPath()
    return sysDir + "FTN.INI";
 }
 
+/* the system folder for a program's -D: without the last \ (Windows reads
+   \" at the end of a quoted argument as a quote: "-DC:\PB\" broke the
+   command line) */
+static std::string
+sysDirArg()
+{
+   std::string d = sysDir;
+   while(d.size() > 1 && (d.back() == '\\' || d.back() == '/')) d.pop_back();
+   if(d.size() == 2 && d[1] == ':') d += '.';
+   return d;
+}
+
 static std::string
 pbxbinkPath()
 {
@@ -348,7 +360,7 @@ startBinkp(intptr_t s, const std::string& ip)
       logLine("binkp: %s turned away (%d sessions running, FTN.INI [Mailer] MaxServers)", ip.c_str(), (int)g_binkp.size());
       return;
    }
-   std::vector<std::string> args = { pbxbinkPath(), "-D" + sysDir, "answer", ip };
+   std::vector<std::string> args = { pbxbinkPath(), "-D" + sysDirArg(), "answer", ip };
    std::string sockStr = std::to_string((long long)s);
    BinkpCall bc;
    bc.peer = ip;
@@ -1536,7 +1548,7 @@ main(int argc, char **argv)
             g_binkpMax = atoi(fi.get("Mailer", "MaxServers", "4").c_str());
             if(g_binkpMax < 1) g_binkpMax = 1;
             /* write BINKD.CFG now: calls only write it if it's missing */
-            std::string cmd = quoteArgs({ pbxbinkPath(), "-D" + sysDir, "config" });
+            std::string cmd = quoteArgs({ pbxbinkPath(), "-D" + sysDirArg(), "config" });
 #ifdef _WIN32
             cmd = "\"" + cmd + "\"";
 #endif
