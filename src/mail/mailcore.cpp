@@ -73,6 +73,17 @@ MailCfg::load(const PbxSettings& st, const std::string& dataDir, std::string& er
    relayTls = st.get(E, "RelayTLS", "StartTLS");
    relayUser = st.get(E, "RelayUser");
    relayPass = st.get(E, "RelayPassword");
+   direct = !strcasecmp_pbx(trim(st.get(E, "Delivery", "Relay")).c_str(), "Direct");
+   dnsServers = trim(st.get(E, "DnsServers"));
+   heloName = trim(st.get(E, "HeloName"));
+   dane = yes(st.get(E, "DANE"), true);
+   mtaSts = yes(st.get(E, "MTASTS"), true);
+   {
+      std::string ca = trim(st.get(E, "CaFile"));
+      if(ca.empty()) caFile = dataDir + "CACERT.PEM";
+      else { char h[1024]; pbx_host_path(ca.c_str(), h, sizeof h); caFile = h; }
+   }
+   caWarnDays = atoi(st.get(E, "CaWarnDays", "45").c_str());
    retryMinutes = atoi(st.get(E, "RetryMinutes", "15").c_str());
    giveUpHours = atoi(st.get(E, "GiveUpHours", "72").c_str());
    std::string im = st.get(E, "Imap");
@@ -694,6 +705,17 @@ smtp_send(const std::string& from, const std::vector<std::string>& to, const std
           std::string& err, bool& permanent)
 {
    permanent = false;
+   if(g_mail.direct)                                     /* PB-X: no relay, straight to their MX */
+   {
+      bool all = true;
+      for(const std::string& r : to)
+      {
+         bool perm = false;
+         std::string e;
+         if(!direct_send(from, r, data, e, perm)) { all = false; err = e; permanent = permanent || perm; }
+      }
+      return all;
+   }
    if(g_mail.relayHost.empty()) { err = "no relay (PBX.INI [Email] Relay)"; return false; }
    NetConn c;
    bool implicitTls = !strcasecmp_pbx(g_mail.relayTls.c_str(), "TLS");

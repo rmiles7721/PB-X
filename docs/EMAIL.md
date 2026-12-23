@@ -113,6 +113,33 @@ VirusHost       = 127.0.0.1:3310
 - **From mail programs.** Users log in on port 587 or 465 and send. Mail for BBS users is delivered here. Other mail is queued and sent exactly as the program wrote it, attachments included. A copy also shows in the email area as sent mail.
 - **Failures.** A permanent refusal, or `GiveUpHours` of failures, sends the writer a "Not delivered" message on the BBS.
 
+### Direct delivery (no relay)
+
+`Delivery = Direct` (pbxcfg: Email > Sending) sends mail straight to the other system's mail server on port 25 instead of through the relay. The relay stays the default: many home connections block port 25, and mail from a home address is often treated as spam unless it has proper reverse DNS, SPF and DKIM.
+
+| Setting | Default | |
+|-|-|-|
+| `Delivery` | `Relay` | `Relay` or `Direct` |
+| `DnsServers` | the system's | DNS servers to ask, e.g. `1.1.1.1, 9.9.9.9` (`ip:port` works) |
+| `HeloName` | `Domain` | the name pbxmail gives in EHLO; should match your IP's reverse DNS |
+| `DANE` | `Yes` | check TLSA records (RFC 7672) |
+| `MTASTS` | `Yes` | follow MTA-STS policies (RFC 8461) |
+| `CaFile` | `DATA\CACERT.PEM` | trusted CAs (PEM) for MTA-STS certificate checks |
+| `CaWarnDays` | `45` | email the sysop when the CA list is older than this |
+
+For each message:
+
+1. The mail servers come from the domain's MX records, or the domain itself when it has none. A "null MX" (RFC 7505) means the domain takes no mail: the message is returned at once.
+2. **DANE:** when the DNS server says the MX answer *and* the server's `_25._tcp` TLSA records passed DNSSEC (the AD flag), TLS is required and the certificate must match a TLSA record (DANE-EE usage 3, or DANE-TA usage 2). PB-X doesn't check DNSSEC signatures itself, so DANE only works with a DNS server that does (1.1.1.1, 9.9.9.9, 8.8.8.8, or your own unbound). With one that doesn't, mail still goes out, without DANE.
+3. **MTA-STS:** when the domain publishes a policy in `enforce` mode, only the servers it lists are used, with TLS and a certificate signed by a CA in `CaFile` for that server's name. Policies are kept in `DATA\MAIL\MTASTS\` until their `max_age`. DANE wins when both apply.
+4. Otherwise STARTTLS is used when offered (without checks) and plain SMTP when it isn't.
+
+A server that refuses (5xx) returns the message; anything else tries the next server, then waits for the next retry.
+
+**The CA list:** `tools\pbxcaupd.py` (standard Python 3) downloads curl's copy of Mozilla's trusted CAs, checks its SHA-256 and replaces `CaFile`; it writes `CACERT.PEM.STATUS` (`OK ...` / `FAIL ... why`). Run it from an event every week or so. pbxmail checks every hour and emails the sysop (once a day) when the list is missing, older than `CaWarnDays`, or the last update failed.
+
+**Checking a domain:** `pbxmail checkmx example.com` prints the mail servers, whether DANE applies, and the MTA-STS policy.
+
 ## Reading mail in a mail program
 
 - **POP3:** `USER`/`PASS` or `AUTH PLAIN`/`LOGIN`, with `UIDL`, `TOP` and `DELE`. A deleted message is removed from the email area.
@@ -170,10 +197,10 @@ Captain Obvious = captain@gmail.com
 
 ## Not yet
 
-- **Sending straight to other servers on port 25, with MTA-STS and DANE:** on the list for before release. Until then everything goes through the relay, and the web host does these checks.
+- DKIM signing of mail sent directly (use the relay, or a relay that signs, for now).
 
 ## Standards
 
-RFC 8620 and 8621 (JMAP), RFC 5321 (SMTP), 5322 (message format), 2045-2047 (MIME), 3207 (STARTTLS), 4954 (SMTP AUTH), 6409 (submission), 8314 (implicit TLS), 1939 (POP3), 2595 (STLS), 9051/3501 (IMAP4rev1), 2177 (IDLE), 7888 (LITERAL+), 2971 (ID), 2342 (NAMESPACE), 3691 (UNSELECT), 6851 (MOVE).
+RFC 8620 and 8621 (JMAP), RFC 5321 (SMTP), 7505 (null MX), 7672 (DANE for SMTP), 6698 (TLSA), 8461 (MTA-STS), 7435 (opportunistic security), 5322 (message format), 2045-2047 (MIME), 3207 (STARTTLS), 4954 (SMTP AUTH), 6409 (submission), 8314 (implicit TLS), 1939 (POP3), 2595 (STLS), 9051/3501 (IMAP4rev1), 2177 (IDLE), 7888 (LITERAL+), 2971 (ID), 2342 (NAMESPACE), 3691 (UNSELECT), 6851 (MOVE).
 
 Tests: ctest `smoke_pbxmail` (tests/mail: mock relay, IMAP mailbox and filters).

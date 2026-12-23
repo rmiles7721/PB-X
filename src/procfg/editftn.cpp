@@ -311,6 +311,7 @@ pickMenu(menu_item *items, const char *title, int x1, int y1, int x2, int y2)
 const char *relayTls[] = { "StartTLS", "TLS", "No", NULL };
 const char *spamF[]    = { "None", "SpamAssassin", "Rspamd", NULL };
 const char *virusF[]   = { "None", "ClamAV", NULL };
+const char *delivery[] = { "Relay", "Direct", NULL };
 
 void
 editEmail()
@@ -363,15 +364,25 @@ editEmail()
       { "Virus scanner"              , "VirusFilter"    , K_CHOICE, 0, "None", virusF },
       { "Virus scanner host:port"    , "VirusHost"      , K_STR, 60, "", NULL },
    };
+   static const Item sending[] = {
+      { "Send mail through"          , "Delivery"       , K_CHOICE, 0, "Relay", delivery },
+      { "DNS servers (empty=system)" , "DnsServers"     , K_STR, 70, "", NULL },
+      { "EHLO name (empty=domain)"   , "HeloName"       , K_STR, 60, "", NULL },
+      { "Check DANE (TLSA)"          , "DANE"           , K_YES, 0 , "Yes", NULL },
+      { "Follow MTA-STS policies"    , "MTASTS"         , K_YES, 0 , "Yes", NULL },
+      { "CA list (PEM, empty=default)","CaFile"         , K_STR, 80, "", NULL },
+      { "Warn when CA list older (days)","CaWarnDays"   , K_STR, 5 , "45", NULL },
+   };
    for(;;)
    {
       menu_item items[] = {
          { 'S', 6, 6, "     Servers and security" },
          { 'R', 6, 6, "     Relay and catch-all mailbox" },
+         { 'D', 6, 6, "     Sending: relay or direct" },
          { 'F', 6, 6, "     Spam and virus filters" },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, "Email (PBX.INI [Email], PBXMAIL)", 36, 12, 76, 16);
+      int c = pickMenu(items, "Email (PBX.INI [Email], PBXMAIL)", 36, 12, 76, 17);
       if(c < 1) break;
       Ini ini;
       ini.load("PBX.INI");
@@ -380,7 +391,9 @@ editEmail()
       if(c == 1) ch = editItems(ini, "Email", "Email - servers and security", servers, sizeof servers / sizeof *servers, foot);
       if(c == 2) ch = editItems(ini, "Email", "Email - relay and catch-all mailbox", relay, sizeof relay / sizeof *relay,
                                 "Relay: sends mail out.  Catch-all: the mailbox at your web host");
-      if(c == 3) ch = editItems(ini, "Email", "Email - spam and virus filters", filters, sizeof filters / sizeof *filters,
+      if(c == 3) ch = editItems(ini, "Email", "Email - sending: relay or direct", sending, sizeof sending / sizeof *sending,
+                                "Direct = straight to their mail server, port 25.  CA list: tools\\pbxcaupd.py");
+      if(c == 4) ch = editItems(ini, "Email", "Email - spam and virus filters", filters, sizeof filters / sizeof *filters,
                                 "spamd 783, rspamd 11333, clamd 3310.  Filter down: mail still gets in");
       saved(ini, ch);
    }

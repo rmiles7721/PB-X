@@ -38,6 +38,13 @@ struct MailCfg
    std::string relayTls = "StartTLS";   // StartTLS / TLS / No
    std::string relayUser, relayPass;
    int         retryMinutes = 15, giveUpHours = 72;
+   /* direct delivery (direct.cpp): Delivery = Relay / Direct */
+   bool        direct = false;
+   std::string dnsServers;              // empty = the system's own
+   std::string heloName;                // EHLO name for direct delivery (default: domain)
+   bool        dane = true, mtaSts = true;
+   std::string caFile;                  // PEM list of trusted CAs (host path), for MTA-STS
+   int         caWarnDays = 45;         // warn the sysop when the CA list is older than this
    /* fetching from a mailbox at the web host (IMAP) - Email 2 */
    std::string imapHost, imapUser, imapPass, imapFolder = "INBOX", imapDone = "BBS-Delivered", imapRejected = "BBS-Rejected";
    int         imapPort = 993, imapPoll = 120;
@@ -62,6 +69,14 @@ struct MailCfg
 extern MailCfg g_mail;
 extern std::mutex g_pbLock;              // the PB-X message base code is not thread safe
 void mail_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+
+/* ---- direct delivery (direct.cpp) ----------------------------------- */
+bool direct_send(const std::string& from, const std::string& to, const std::string& data,
+                 std::string& err, bool& permanent);
+/* "pbxmail checkmx <domain>": what direct delivery would do, printed */
+int  direct_check(const std::string& domain);
+/* the CA list's age and the updater's last result; warns the sysop (once a day) */
+void direct_check_ca();
 
 /* ---- users ---------------------------------------------------------- */
 std::string mail_local_part(const std::string& name);         // "Captain Obvious" -> "captain.obvious"

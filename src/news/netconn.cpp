@@ -29,6 +29,9 @@
 #include "mbedtls/x509_crt.h"
 #include "mbedtls/pk.h"
 #include "psa/crypto.h"
+#include "mbedtls/sha256.h"
+#include "mbedtls/sha512.h"
+#include <vector>
 
 void
 netconn_startup()
@@ -384,4 +387,61 @@ NetConn::readBytes(size_t n, std::string& out)
    bufPos += n;
    if(bufPos > 65536) { buf.erase(0, bufPos); bufPos = 0; }
    return true;
+}
+
+/* PB-X mail: DANE TLSA matching - see netconn.hpp */
+static bool
+tlsa_matches(const mbedtls_x509_crt *c, int selector, int mtype, const std::vector<uint8_t>& data)
+{
+   std::vector<uint8_t> what;
+   if(selector == 0) what.assign(c->raw.p, c->raw.p + c->raw.len);
+   else if(selector == 1)
+   {
+      unsigned char b[4096];
+      int n = mbedtls_pk_write_pubkey_der((mbedtls_pk_context *)&c->pk, b, sizeof b);
+      if(n <= 0) return false;
+      what.assign(b + sizeof b - n, b + sizeof b);
+   }
+   else return false;
+   if(mtype == 0) return what == data;
+   if(mtype == 1)
+   {
+      unsigned char h[32];
+      if(mbedtls_sha256(what.data(), what.size(), h, 0) != 0) return false;
+      return data.size() == 32 && memcmp(h, data.data(), 32) == 0;
+   }
+   if(mtype == 2)
+   {
+      unsigned char h[64];
+      if(mbedtls_sha512(what.data(), what.size(), h, 0) != 0) return false;
+      return data.size() == 64 && memcmp(h, data.data(), 64) == 0;
+   }
+   return false;
+}
+
+bool
+NetConn::daneMatch(int usage, int selector, int mtype, const std::vector<uint8_t>& data, const std::string& host)
+{
+   if(!tls) return false;
+   const mbedtls_x509_crt *chain = mbedtls_ssl_get_peer_cert(&tls->ssl);
+   if(!chain) return false;
+   if(usage == 3) return tlsa_matches(chain, selector, mtype, data);   /* DANE-EE: names aren't checked (RFC 7672 3.1.1) */
+   if(usage != 2) return false;                                        /* PKIX-TA / PKIX-EE aren't used for SMTP */
+   for(const mbedtls_x509_crt *c = chain->next; c; c = c->next)
+   {
+      if(!tlsa_matches(c, selector, mtype, data)) continue;
+      /* the trust anchor: does it vouch for the server's certificate and name? */
+      mbedtls_x509_crt ta;
+      mbedtls_x509_crt_init(&ta);
+      bool ok = false;
+      if(mbedtls_x509_crt_parse_der(&ta, c->raw.p, c->raw.len) == 0)
+      {
+         uint32_t flags = 0;
+         int r = mbedtls_x509_crt_verify((mbedtls_x509_crt *)chain, &ta, NULL, host.c_str(), &flags, NULL, NULL);
+         ok = r == 0;
+      }
+      mbedtls_x509_crt_free(&ta);
+      if(ok) return true;
+   }
+   return false;
 }

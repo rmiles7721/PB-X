@@ -4,6 +4,8 @@
  */
 #pragma once
 #include <string>
+#include <vector>
+#include <cstdint>
 
 class NetConn
 {
@@ -25,6 +27,11 @@ public:
    /* take over an accepted socket (server side) */
    void attach(long long s, int timeoutSec);
    bool isTls() const { return tls != nullptr; }
+   /* PB-X mail (DANE, RFC 7672): does a TLSA record (usage 2 or 3,
+      selector 0/1, matching type 0/1/2) match the server's certificate?
+      usage 3: the server's own certificate; usage 2: a certificate in the
+      chain it sent, which must have signed the server's one for `host` */
+   bool daneMatch(int usage, int selector, int mtype, const std::vector<uint8_t>& data, const std::string& host);
    const std::string& peer() const { return peerAddr; }
    void setPeer(const std::string& p) { peerAddr = p; }
    bool isOpen() const { return sock >= 0; }

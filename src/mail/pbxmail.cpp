@@ -8,6 +8,7 @@
  *   pbxmail [-D<dir>] server     SMTP + POP3, the send queue (run from pbxd [Services])
  *   pbxmail [-D<dir>] send       send the queue once
  *   pbxmail [-D<dir>] users      list the users' addresses
+ *   pbxmail [-D<dir>] checkmx <domain>   what direct delivery would do (MX, DANE, MTA-STS)
  *
  * Settings: PBX.INI [Email]; see docs/EMAIL.md.  GPLv3, part of PB-X.
  */
@@ -64,7 +65,7 @@ main(int argc, char **argv)
       else if(a.size() > 2 && a[0] == '-' && a[1] == 'S') sysDos = a.substr(2);
       else if(a == "-h" || a == "-?" || a == "/?")
       {
-         printf("pbxmail - PB-X mail server\nusage: pbxmail [-D<dir>] server | send | fetch | forward | purge | users\n"
+         printf("pbxmail - PB-X mail server\nusage: pbxmail [-D<dir>] server | send | fetch | forward | purge | users | checkmx <domain>\n"
                 "settings: PBX.INI [Email]; see docs/EMAIL.md\n");
          return 0;
       }
@@ -109,6 +110,13 @@ main(int argc, char **argv)
       }
       return 0;
    }
+   if(command == "checkmx")
+   {
+      std::string dom;
+      for(int i = 1; i < argc; i++) { std::string a = argv[i]; if(a != "checkmx" && a[0] != '-') dom = a; }
+      if(dom.empty()) { fprintf(stderr, "usage: pbxmail checkmx <domain or address>\n"); return 2; }
+      return direct_check(dom);
+   }
    if(command == "send") { int n = mail_send_queue(); mail_log("%d message(s) sent", n); return 0; }
    if(command == "purge") { mail_purge_attachments(); return 0; }
    if(command == "forward") { int n = forward_scan(); mail_log("%d message(s) forwarded", n); return 0; }
@@ -131,7 +139,7 @@ main(int argc, char **argv)
          mail_send_queue();
       }
       if(!g_mail.imapHost.empty() && now - lastFetch >= g_mail.imapPoll) { lastFetch = now; mail_fetch(); }
-      if(now - lastPurge >= 3600) { lastPurge = now; mail_purge_attachments(); }
+      if(now - lastPurge >= 3600) { lastPurge = now; mail_purge_attachments(); direct_check_ca(); }
       if(now - lastForward >= 10) { lastForward = now; forward_scan(); }
       if(access(stop.c_str(), 0) == 0) { remove(stop.c_str()); g_mailStop = true; }
    });
