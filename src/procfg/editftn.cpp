@@ -17,6 +17,11 @@
 #include <string>
 #include <vector>
 #include <tswin.hpp>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
 #include "procfg.hpp"
 #include "pbx_platform.h"
 
@@ -624,6 +629,70 @@ newsRenumber(Ini& ini)
    }
 }
 
+/* run "pbxnews <args>" (next to pbxcfg) and give back what it printed */
+std::string
+runPbxnews(const std::string& args)
+{
+   char self[1024] = "";
+#ifdef _WIN32
+   GetModuleFileNameA(NULL, self, sizeof self);
+#else
+   ssize_t n = readlink("/proc/self/exe", self, sizeof self - 1);
+   if(n > 0) self[n] = 0;
+#endif
+   std::string dir = self;
+   size_t sl = dir.find_last_of("\\/");
+   dir = sl == std::string::npos ? std::string(".") : dir.substr(0, sl);
+   char sys[1024];
+   pbx_host_path(syspath, sys, sizeof sys);
+   std::string sd = sys;
+   while(sd.size() > 3 && (sd.back() == '\\' || sd.back() == '/')) sd.pop_back();
+#ifdef _WIN32
+   std::string cmd = "\"\"" + dir + "\\pbxnews.exe\" -D\"" + sd + "\" " + args + " 2>&1\"";
+   FILE *p = _popen(cmd.c_str(), "r");
+#else
+   std::string cmd = "\"" + dir + "/pbxnews\" -D\"" + sd + "\" " + args + " 2>&1";
+   FILE *p = popen(cmd.c_str(), "r");
+#endif
+   if(!p) return "can't start pbxnews";
+   std::string out;
+   char buf[512];
+   while(fgets(buf, sizeof buf, p)) out += buf;
+#ifdef _WIN32
+   _pclose(p);
+#else
+   pclose(p);
+#endif
+   return out;
+}
+
+/* a window with some lines of text; waits for a key */
+void
+showText(const char *title, const std::string& text)
+{
+   std::vector<std::string> l;
+   size_t p = 0;
+   while(p < text.size())
+   {
+      size_t e = text.find('\n', p);
+      if(e == std::string::npos) e = text.size();
+      std::string x = text.substr(p, e - p);
+      while(!x.empty() && x.back() == '\r') x.pop_back();
+      if(x.size() > 68) x.resize(68);
+      l.push_back(x);
+      p = e + 1;
+   }
+   if(l.size() > 16) l.erase(l.begin(), l.end() - 16);
+   int h = int(l.size()) + 3;
+   Window w(4, (25 - h) / 2, 76, (25 - h) / 2 + h - 1, 0x3F, SHADOW | BRACKETS, CHISEL_BORDER, 0x3B, NULL, 0x31);
+   w.open();
+   w.title(title, 0x3E);
+   w << "\n";
+   for(auto& x : l) { w << " "; w << x.c_str(); w << "\n"; }
+   tsw_showfooter("Press a key", BAR_NORM, BAR_HIGH);
+   KB.get();
+}
+
 void
 editNewsServer(Ini& ini, const std::string& sec)
 {
@@ -644,11 +713,12 @@ editNewsServer(Ini& ini, const std::string& sec)
       menu_item items[] = {
          { 'S', 6, 6, "     Server settings" },
          { 'L', 6, 6, "     Area links (newsgroups)" },
+         { 'T', 6, 6, "     Test server" },
          { 0, 0, 0, NULL }
       };
       std::string title = sec + " - " + ini.get(sec, "Name", ini.get(sec, "Server"));
       if(title.size() > 38) title.resize(38);
-      int c = pickMenu(items, title.c_str(), 36, 12, 76, 15);
+      int c = pickMenu(items, title.c_str(), 36, 12, 76, 16);
       if(c < 1) break;
       bool ch = false;
       if(c == 1) ch = editItems(ini, sec, (sec + " - settings").c_str(), main, sizeof main / sizeof *main,
@@ -656,6 +726,13 @@ editNewsServer(Ini& ini, const std::string& sec)
       if(c == 2) ch = editList(ini, sec, "Area", (sec + " - area links").c_str(), 12,
                                "<area #> <newsgroup> [flags x n t a r o b i s g] [attachment folder]");
       saved(ini, ch);
+      if(c == 3)
+      {
+         tsw_showfooter("Testing the server - logging in ...", BAR_NORM, BAR_HIGH);
+         std::string out = runPbxnews("-s " + sec.substr(12) + " test");
+         bool ok = out.find("TEST OK") != std::string::npos;
+         showText(ok ? "Server settings are VALID" : "Server settings are NOT valid", out);
+      }
    }
 }
 
