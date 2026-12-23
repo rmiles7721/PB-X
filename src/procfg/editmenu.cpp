@@ -425,7 +425,8 @@ char *menufunctions[]=
           "81 - Run JavaScript module",        // PB-X: pbx_js (Synchronet API)
           "82 - Message center (Mystic)",      // PB-X: pbx_msgc (docs/MSGCENTER.md)
           "83 - Node message (Mystic NS)",     // PB-X: pbx_nodemsg (docs/NODEMSG.md)
-          "84 - Validate e-mail (Mystic -V)"   // PB-X: pbx_emailval (docs/EMAILVAL.md)
+          "84 - Validate e-mail (Mystic -V)",  // PB-X: pbx_emailval (docs/EMAILVAL.md)
+          "85 - Two-factor login set up/off"   // PB-X: pbx_2fa (docs/2FA.md)
           };
 
 static void simulate();

@@ -456,7 +456,8 @@ void (*menufunctions[])(char *) =
      (void (*)(char *)) run_js_module,    // function 81 -> PB-X: run a JavaScript module
      (void (*)(char *)) pbx_msgcenter,    // function 82 -> PB-X: Message center (Mystic style)
      (void (*)(char *)) pbx_node_message, // function 83 -> PB-X: node message (Mystic NS)
-     (void (*)(char *)) pbx_validate_email // function 84 -> PB-X: e-mail validation (Mystic -V)
+     (void (*)(char *)) pbx_validate_email,// function 84 -> PB-X: e-mail validation (Mystic -V)
+     (void (*)(char *)) pbx_2fa_menu      // function 85 -> PB-X: two-factor login set up / off
     };
 
 // PB-X: the table size, for callers outside menus (PEX MenuFunction)

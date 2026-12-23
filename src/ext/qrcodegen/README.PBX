@@ -1,0 +1,3 @@
+QR Code generator library (C), Project Nayuki, MIT licence
+https://github.com/nayuki/QR-Code-generator (c/qrcodegen.c, qrcodegen.h).
+Used for the 2FA set-up QR code (otpauth:// URI).

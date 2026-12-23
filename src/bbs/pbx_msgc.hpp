@@ -61,3 +61,5 @@ void pbx_node_message(char *data);                   /* pbx_nodemsg.cpp: functio
 void pbx_node_message_check();                       /* at the menu: waiting node messages */
 void pbx_validate_email(char *data);                 /* pbx_emailval.cpp: function 84 (Mystic -V [level]) */
 bool pbx_email_validated();
+void pbx_2fa_menu(char *data);                       /* pbx_2fa.cpp: function 85 */
+void pbx_2fa_login();                                /* after the password */

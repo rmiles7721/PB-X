@@ -106,10 +106,20 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 479, "EV_FAILED",          7, 15,  0, 0, "",       "|CR|12E-mail validation failed.|CR|CR|PA" },            /* 552 */
    { 480, "EV_ASK_EMAIL",       7, 15, 15, 1, "",       "|CR|09Your e-mail address: |11" },
    { 481, "EV_ALREADY",         7, 15,  0, 0, "",       "|CR|07Your e-mail address |15|&1|07 is already verified.|CR|CR|PA" },
+   { 482, "TFA_ASK_CODE",        7, 15, 15, 1, "",        "|CR|09Authenticator code: |11" },
+   { 483, "TFA_WRONG",           7, 15,  0, 0, "",        "|CR|12That code isn't right.|CR" },
+   { 484, "TFA_SETUP",           7, 15,  0, 0, "",        "|15Two-factor login|07: add this account to your authenticator app (Google Authenticator, Authy, ...):|CR|07scan the code below, or type the key |15|&1|07 (account |15|&3|07 at |15|&2|07).|CR" },
+   { 485, "TFA_NOT_ON",          7, 15,  0, 0, "",        "|CR|12Two-factor login was not turned on.|CR|CR|PA" },
+   { 486, "TFA_ON",              7, 15,  0, 0, "",        "|CR|14Two-factor login is on.  You'll be asked for a code each time you log in.|CR|CR|PA" },
+   { 487, "TFA_DISABLED",        7, 15,  0, 0, "",        "|CR|07Two-factor login isn't used on this BBS.|CR|CR|PA" },
+   { 488, "TFA_IS_REQUIRED",     7, 15,  0, 0, "",        "|CR|07Two-factor login is required for your account; it can't be turned off.|CR|CR|PA" },
+   { 489, "TFA_ASK_OFF",         7, 15, 15, 1, "YN",      "|CR|09Turn two-factor login off? " },
+   { 490, "TFA_OFF",             7, 15,  0, 0, "",        "|CR|07Two-factor login is off.|CR|CR|PA" },
+   { 491, "TFA_MUST_SETUP",      7, 15,  0, 0, "",        "|CR|14Your account needs two-factor login.  Set it up now.|CR" },
    { 441, "MC_TAGLINE_ASK",     7, 15, 15, 1, "",       "|CR|09Tagline |08(|15Enter|08=|07use, |15R|08=|07random, |15S|08=|07search, |15N|08=|07none|08)|07: " },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 482;                  /* 0 .. 481: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 492;                  /* 0 .. 491: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

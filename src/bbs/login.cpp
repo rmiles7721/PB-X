@@ -1,4 +1,5 @@
 #include "pbx_themes.hpp"
+#include "pbx_msgc.hpp"
 extern char pbx_picked_theme[9];
 void pbx_theme_picker();
 #include <string.h>
@@ -635,6 +636,8 @@ int login()
           io << '\n';
      }
 
+
+     pbx_2fa_login();        // PB-X: two-factor login (PBX.INI [Login] TwoFactor)
 
      password_ok = TRUE;
 

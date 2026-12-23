@@ -1449,6 +1449,11 @@ edit_pbx_menu()
    static const Item tags[] = {
       { "New callers' tagline mode"  , "DefaultMode" , K_CHOICE, 0, "On", tagModes },
    };
+   static const char *tfaModes[] = { "Off", "Optional", "Required", NULL };
+   static const Item tfa[] = {
+      { "Two-factor login"           , "TwoFactor"     , K_CHOICE, 0, "Off", tfaModes },
+      { "Required from level"        , "TwoFactorLevel", K_STR, 5 , "0", NULL },
+   };
    static const Item editor[] = {
       { "New callers: spell check on", "SpellCheck"  , K_YES, 0 , "No", NULL },
    };
@@ -1475,11 +1480,19 @@ edit_pbx_menu()
          { 'H', 6, 6, "     Theme picker before login" },
          { 'I', 6, 6, "     Taglines" },
          { 'K', 6, 6, "     Message editor (spell check)" },
+         { 'F', 6, 6, "     Two-factor login" },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, "PB-X Settings", 40, 4, 76, 24);
+      int c = pickMenu(items, "PB-X Settings", 40, 3, 76, 24);
       if(c < 1) break;
       if(c == 1) edit_pbx_settings();
+      if(c == 17)
+      {
+         Ini ini;
+         ini.load("PBX.INI");
+         saved(ini, editItems(ini, "Login", "Two-factor login (PBX.INI [Login])", tfa, sizeof tfa / sizeof *tfa,
+                              "Authenticator app codes (TOTP).  Callers: menu function 85.  Not for rlogin / local"));
+      }
       if(c == 16)
       {
          Ini ini;
