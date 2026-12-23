@@ -98,6 +98,13 @@ group shows when any word matches.  Groups with a `\xFE` are linked.
 
 Then an `Area = <area> <group>` line is added to the server's section.
 
+**Space** on a tagged group, or on a group in the server's **Subscribed
+groups** list, asks "Unsubscribe from <group>?".  No changes nothing.  Yes
+removes the `Area` line, then asks each time "Delete message area #n and
+its files?": Yes deletes the area's message files (JAM .jhr/.jdt/.jdx/.jlr,
+Squish .sqd/.sqi/.sql, *.MSG files and their folder; a Hudson area's
+messages stay in the shared Hudson files) and empties the area record.
+
 Message areas have two new kinds: **QWK** (4) and **Newsgroup** (5).  The
 EchoMail Tag field is now called **Data name** (the echo tag or the
 newsgroup name).  It holds 60 characters; for a longer newsgroup name the

@@ -20,6 +20,7 @@
 #include <tswin.hpp>
 #ifdef _WIN32
 #include <windows.h>
+#include <direct.h>
 #else
 #include <unistd.h>
 #endif
@@ -961,6 +962,124 @@ subscribeGroup(Ini& ini, const std::string& sec, const std::string& g)
    saved(ini, true);
 }
 
+/* ------------------------------ unsubscribing from a group (task 7) */
+
+/* the message area's own files, then the record */
+void
+deleteMsgArea(int n)
+{
+   MsgArea ma;
+   if(!ma.read(n) || !ma.name[0]) return;
+   char h[1024];
+   pbx_host_path(ma.path, h, sizeof h);
+   std::string base = h;
+   std::vector<std::string> ext;
+   if(ma.msgBaseType == MSGBASE_JAM)    ext = { ".jhr", ".jdt", ".jdx", ".jlr" };
+   if(ma.msgBaseType == MSGBASE_SQUISH) ext = { ".sqd", ".sqi", ".sql" };
+   for(const std::string& e : ext)
+   {
+      std::string f = base + e;
+#ifndef _WIN32
+      char c[1024];
+      snprintf(c, sizeof c, "%s", f.c_str());
+      pbx_resolve_case(c, sizeof c);
+      f = c;
+#endif
+      remove(f.c_str());
+   }
+   if(ma.msgBaseType == MSGBASE_SDM && !base.empty())
+   {
+      while(base.size() > 3 && (base.back() == '\\' || base.back() == '/')) base.pop_back();
+#ifdef _WIN32
+      WIN32_FIND_DATAA fd;
+      HANDLE fh = FindFirstFileA((base + "\\*.MSG").c_str(), &fd);
+      if(fh != INVALID_HANDLE_VALUE)
+      {
+         do remove((base + "\\" + fd.cFileName).c_str()); while(FindNextFileA(fh, &fd));
+         FindClose(fh);
+      }
+      _rmdir(base.c_str());
+#else
+      std::string cmd = "rm -f \"" + base + "\"/*.[Mm][Ss][Gg] && rmdir \"" + base + "\" 2>/dev/null";
+      if(system(cmd.c_str())) {}
+#endif
+   }
+   ma.clear(n);
+}
+
+/* "Unsubscribe?"  Yes: the link goes, then "delete the area?"; true if unsubscribed */
+bool
+unsubscribeGroup(Ini& ini, const std::string& sec, const std::string& g)
+{
+   std::string t = g;
+   if(t.size() > 30) t = t.substr(0, 29) + "~";
+   if(!ask_confirm((char *)("Unsubscribe from " + t + "?").c_str())) return false;
+   std::vector<std::string> keep;
+   std::vector<int> areas;
+   for(const std::string& a : ini.getAll(sec, "Area"))
+   {
+      NewsLinkCfg k;
+      if(k.parse(a) && same(k.group, g)) { areas.push_back(k.area); continue; }
+      keep.push_back(a);
+   }
+   ini.setAll(sec, "Area", keep);
+   saved(ini, true);
+   for(int n : areas)
+   {
+      MsgArea ma;
+      if(n <= 0 || !ma.read(n) || !ma.name[0]) continue;
+      if(ask_confirm((char *)("Delete message area #" + std::to_string(n) + " and its files?").c_str()))
+         deleteMsgArea(n);
+   }
+   return true;
+}
+
+std::vector<std::string> g_subLines;
+
+void
+subLine(int i, int x, int y)
+{
+   std::string s = g_subLines[i];
+   if(s.size() > 70) s.resize(70);
+   while(s.size() < 70) s += ' ';
+   tsw_maputs(x + 1, y, 0x5F, s.c_str());
+}
+
+/* "Subscribed groups": the server's links; Space untags (unsubscribes) */
+void
+listSubscribed(Ini& ini, const std::string& sec)
+{
+   KEY hot[] = { ' ', 0 };
+   int pos = 0;
+   for(;;)
+   {
+      std::vector<NewsLinkCfg> links;
+      g_subLines.clear();
+      for(const std::string& a : ini.getAll(sec, "Area"))
+      {
+         NewsLinkCfg k;
+         if(!k.parse(a)) continue;
+         MsgArea ma;
+         std::string an = ma.read(k.area) && ma.name[0] ? ma.name : "(no such area)";
+         char b[200];
+         snprintf(b, sizeof b, "\xFE %5d  %-38.38s %s", k.area, k.group.c_str(), an.c_str());
+         g_subLines.push_back(b);
+         links.push_back(k);
+      }
+      if(pos >= (int)links.size()) pos = links.empty() ? 0 : int(links.size()) - 1;
+      SelectWindow sw(int(links.size()), 0x70, subLine, 0, NULL, hot);
+      sw.open(3, 3, 76, 21, 0x5F, SHADOW | BRACKETS, CHISEL_BORDER, 0x5D, NULL, 0x51);
+      sw.title(("Subscribed groups - " + sec + " (" + std::to_string(links.size()) + ")").c_str(), 0x5E);
+      if(!links.empty()) sw.show(pos);
+      tsw_showfooter("\x1<Space>\x1 Untag (unsubscribe)   \x1<Esc>\x1 Back", BAR_NORM, BAR_HIGH);
+      int c = sw.process();
+      pos = sw.current;
+      if(c == SL_ESC) break;
+      if(c == SL_HOTKEY && sw.hotkey == ' ' && pos >= 0 && pos < (int)links.size())
+         unsubscribeGroup(ini, sec, links[pos].group);
+   }
+}
+
 /* "Check for newsgroups": every group the server has, filtered */
 void
 browseGroups(Ini& ini, const std::string& sec)
@@ -1041,7 +1160,7 @@ browseGroups(Ini& ini, const std::string& sec)
       {
          const std::string g = g_grp[g_view[pos]].name;
          if(!isSub(g)) subscribeGroup(ini, sec, g);
-         /* a tagged group: untag = unsubscribe (task 7) */
+         else unsubscribeGroup(ini, sec, g);
          continue;
       }
    }
@@ -1069,11 +1188,12 @@ editNewsServer(Ini& ini, const std::string& sec)
          { 'L', 6, 6, "     Area links (newsgroups)" },
          { 'T', 6, 6, "     Test server" },
          { 'C', 6, 6, "     Check for newsgroups" },
+         { 'G', 6, 6, "     Subscribed groups" },
          { 0, 0, 0, NULL }
       };
       std::string title = sec + " - " + ini.get(sec, "Name", ini.get(sec, "Server"));
       if(title.size() > 38) title.resize(38);
-      int c = pickMenu(items, title.c_str(), 36, 12, 76, 17);
+      int c = pickMenu(items, title.c_str(), 36, 12, 76, 18);
       if(c < 1) break;
       bool ch = false;
       if(c == 1) ch = editItems(ini, sec, (sec + " - settings").c_str(), main, sizeof main / sizeof *main,
@@ -1089,6 +1209,7 @@ editNewsServer(Ini& ini, const std::string& sec)
          showText(ok ? "Server settings are VALID" : "Server settings are NOT valid", out);
       }
       if(c == 4) browseGroups(ini, sec);
+      if(c == 5) listSubscribed(ini, sec);
    }
 }
 
