@@ -108,6 +108,28 @@ All of Renegade's `%XX` MCI codes (`%UN` `%RN` `%BN` `%TL` `%DA` `%PA`
 language prompts switches the highlight colour).  A `%` right after a ^F
 or ^K code is ProBoard's fill character, as before.
 
+## RemoteAccess codes
+
+ProBoard's ^F / ^K codes are RemoteAccess's, and stay as ProBoard has
+them.  PB-X adds the RemoteAccess ones ProBoard didn't have:
+
+| Code | |
+|------|-|
+| `^K!NAME|` | show display file NAME |
+| `^K$` | callers today (BINLOG.PB) |
+| `^K&` / `^K'` | files tagged / their KB (0) |
+| `^K(` | the language's name |
+| `^K[cc` | colour cc (hex, as in RA's colour table) |
+| `^K/` | clear to the end of the line |
+| `^K]nnn` | language prompt nnn (three digits) |
+| `^F]` | the user's comment |
+| `^F_` | minutes left this session |
+| `.` between ^F / ^K and the letter | one more character of width (RA's padding; ProBoard's @ # % work as before) |
+| `^X<command>|` | run a command, as menu function 7 - only with PBX.INI [Codes] TextShells = Yes (pbxcfg Shift-F7, Display codes and scripts; default No, as RA's "Text shells") |
+
+`^F#` and `^F%` (RA: file group, address line 2) are left out because
+ProBoard reads `#` and `%` after ^F as fill characters.
+
 ## Screen sizes
 
 For a screen `NAME`, a caller narrower than 80 columns gets `NAME.C40.ANS`

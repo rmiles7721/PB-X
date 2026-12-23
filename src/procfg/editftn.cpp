@@ -1328,6 +1328,7 @@ edit_pbx_menu()
       { "Python command (|PY, #)"    , "Python"      , K_STR, 79, "python *SSCRIPTS\\pbxmpy.py *U %s", NULL },
       { "MPL command (|MX, !)"       , "MPL"         , K_STR, 79, "*SBATS\\PBXMPL.BAT *# *K %s *$", NULL },
       { "Theme colours |T1-|T0 (hex)", "ThemeColors" , K_STR, 29, "0F 03 0D 0B 09 0E 1F 0C 8C 0A", NULL },
+      { "Text shells (^X in files)"  , "TextShells"  , K_YES, 0 , "No", NULL },
    };
    for(;;)
    {

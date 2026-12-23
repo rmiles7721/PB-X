@@ -1,4 +1,6 @@
 #define Use_MsgBase
+#define Use_TagList
+#define Use_LinkedList
 
 #include <ctype.h>
 #include <string.h>
@@ -50,6 +52,7 @@ static uint32_t baud_start = 0;
 
 #include "fossil.hpp"
 #include "pbx_codes.hpp"
+#include "pbx_settings.hpp"
 
 static String align_string(char *s , int width , int alignment);
 
@@ -780,6 +783,12 @@ for(;;)
       continue;
      }
 
+   if((fflag || kflag) && input=='.')      // PB-X: RemoteAccess's padding character
+     {
+      fieldwidth++;
+      continue;
+     }
+
    if((fflag || kflag) && (input=='@' || input=='#' || input=='%'))
      {
       fieldwidth++;
@@ -881,6 +890,8 @@ for(;;)
                    }
                    break;
         case '=' : str = user.faxPhone;  break;
+        case ']' : str = user.comment;   break;                // PB-X: RemoteAccess
+        case '_' : str = form("%d",timer.left()); break;       // PB-X: RemoteAccess
         case '\\': str = user.language; break;
         case '^' : break;
 
@@ -967,6 +978,46 @@ for(;;)
                    break;
          case '1': str = form("%d",user.msgArea); break;
          case '2': str = form("%d",user.fileArea); break;
+         // PB-X: the RemoteAccess codes ProBoard didn't have
+         case '$': {                                           // callers today (BINLOG.PB)
+                     File bl(FileName(syspath,"BINLOG.PB"));
+                     BinLog b; long n = 0;
+                     while(bl.opened() && bl.read(&b, sizeof b) == sizeof b) if(b.date == dd) n++;
+                     str = form("%ld", n);
+                   } break;
+         case '&': str = form("%d", taglist.count()); break;
+         case '\'': str = "0"; break;                          // KB tagged: not counted
+         case '(': str = pb_curlang.name; break;
+         case '/': clreol(); kflag = 0; continue;
+         case '!':                                             // ^K!NAME| another text file
+         case ']': {                                           // ^K]nnn language prompt nnn
+                     char nm[81]; int n = 0, c;
+                     if(input == '!')
+                     {
+                        while((c = f.readByte()) >= 0 && c != '|' && c != '\r' && c != '\n' && n < 80) nm[n++] = char(c);
+                        nm[n] = 0;
+                        if(c == '|' && n) { flush(); showansasc(nm); }
+                     }
+                     else
+                     {
+                        while(n < 3 && (c = f.readByte()) >= 0 && isdigit(c)) nm[n++] = char(c);
+                        nm[n] = 0;
+                        int i = atoi(nm);
+                        if(n == 3 && i >= 0 && i < pb_num_lang) (*this) << pb_lang[i].s;
+                     }
+                     kflag = 0;
+                     continue;
+                   }
+         case '[': {                                           // ^K[cc colour (hex)
+                     int c1 = f.readByte(), c2 = f.readByte();
+                     if(c1 >= 0 && c2 >= 0 && isxdigit(c1) && isxdigit(c2))
+                     {
+                        char h[3] = { char(c1), char(c2), 0 };
+                        if(ansi_mode || avatar) fullcolor(byte(strtol(h, NULL, 16)));
+                     }
+                     kflag = 0;
+                     continue;
+                   }
          }
 
       (*this) << align_string(str, fieldwidth , alignment);
@@ -1009,7 +1060,23 @@ for(;;)
        case 19: break;                         // XON/XOFF
        case 23: sleep(1);
                 break;
-       case 24: break;
+       case 24: {                              // PB-X: RemoteAccess ^X<command>| (only with
+                                               //       PBX.INI [Codes] TextShells = Yes)
+                  std::string cmd; int c;
+                  while((c = f.readByte()) >= 0 && c != '|' && c != '\r' && c != '\n' && cmd.size() < 200) cmd += char(c);
+                  if(c == '|' && !cmd.empty())
+                  {
+                     static int shells = -1;
+                     if(shells < 0)
+                     {
+                        PbxSettings st; st.load(syspath);
+                        std::string v = st.get("Codes", "TextShells", "No");
+                        shells = !v.empty() && strchr("YyTt1", v[0]) ? 1 : 0;
+                     }
+                     if(shells) { flush(); shell((char *)cmd.c_str()); }
+                     else LOG("^X%s| in a text file: text shells are off (PBX.INI [Codes] TextShells)", cmd.c_str());
+                  }
+                } break;
        case 26: break;                         // EOF
        default: kflag = fflag = FALSE;
                 (*this) << input;
