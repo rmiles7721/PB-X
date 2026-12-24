@@ -32,7 +32,9 @@ static void setDir(const char *d)
    if(n && dir[n - 1] != '\\' && dir[n - 1] != '/' && n + 1 < sizeof dir) { dir[n] = '\\'; dir[n + 1] = '\0'; }
    /* the user files moved from the message folder to DATA: given the old folder, use the new one */
    auto there = [](const std::string &p) { FILE *f = fopen(p.c_str(), "rb"); if(f) fclose(f); return f != NULL; };
-   std::string here = dir, up = here + "../DATA/";
+   std::string here = dir;
+   for(char &c : here) if(c == '\\') c = '/';                  /* Windows takes both */
+   std::string up = here + "../DATA/";
    if(!there(here + "USERS.BBS") && there(up + "USERS.BBS")) snprintf(dir, sizeof dir, "%s", up.c_str());
    _User::setDir(dir);
 }
