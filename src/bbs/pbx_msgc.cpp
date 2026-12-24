@@ -24,6 +24,7 @@
 #include <thread>
 #include <algorithm>
 #include "proboard.hpp"
+void pbx_msggroup_screen();        /* setarea.cpp */
 #include "session.hpp"
 #include "pbx_codes.hpp"
 #include "pbx_msgc.hpp"
@@ -970,7 +971,7 @@ static void doGroups()
    }
    f.close();
    int n = atoi(pbx_mc_ask(S_MC_GROUP_ASK, 4, "").c_str());
-   if(n && std::find(ok.begin(), ok.end(), n) != ok.end()) user.msgGroup = uint16_t(n);
+   if(n && std::find(ok.begin(), ok.end(), n) != ok.end()) { user.msgGroup = uint16_t(n); pbx_msggroup_screen(); }
 }
 
 void pbx_mc_areas()

@@ -1462,6 +1462,7 @@ edit_pbx_menu()
    static const Item tfa[] = {
       { "Two-factor login"           , "TwoFactor"     , K_CHOICE, 0, "Off", tfaModes },
       { "Required from level"        , "TwoFactorLevel", K_STR, 5 , "0", NULL },
+      { "Invisible logon from level" , "InvisibleLevel", K_STR, 5 , "0", NULL },     /* 0 = nobody is asked */
    };
    static const Item bbslink[] = {
       { "System code (SysCode)"      , "SysCode"     , K_STR, 40, "", NULL },
@@ -1533,8 +1534,8 @@ edit_pbx_menu()
       {
          Ini ini;
          ini.load("PBX.INI");
-         saved(ini, editItems(ini, "Login", "Two-factor login (PBX.INI [Login])", tfa, sizeof tfa / sizeof *tfa,
-                              "Authenticator app codes (TOTP).  Callers: menu function 85.  Not for rlogin / local"));
+         saved(ini, editItems(ini, "Login", "Login: two-factor, invisible (PBX.INI [Login])", tfa, sizeof tfa / sizeof *tfa,
+                              "Two-factor: callers use menu function 85.  Invisible: 0 = off, else that level is asked"));
       }
       if(c == 16)
       {

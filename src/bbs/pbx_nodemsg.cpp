@@ -39,7 +39,7 @@ node_online(int node, std::string& name)
 {
    user_online uo;
    memset(&uo, 0, sizeof uo);
-   uo.read(node);
+   uo.readAny(node);                /* the sysop can message an invisible caller */
    name = uo.name;
    return uo.name[0] != 0;
 }

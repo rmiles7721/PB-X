@@ -3,6 +3,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include "proboard.hpp"
+void pbx_msggroup_screen();
 
 void select_filegroup(char *);
 void select_msggroup(char *);
@@ -406,8 +407,29 @@ select_msggroup(char *)
    }
 
    user.msgGroup = groupnum;
+   pbx_msggroup_screen();
 
    updatemenu = TRUE;
+}
+
+/* PB-X: the screen of the message group the caller just changed to:
+   MGROUP<n> or the group's name (letters and digits: "fsxNet" = FSXNET.ANS).
+   No such file: nothing is shown. */
+void
+pbx_msggroup_screen()
+{
+   File f;
+   AreaGroup g;
+   if(user.msgGroup < 1 || !f.open(FileName(syspath, "MGROUPS.PB"))) return;
+   f.seek(long(user.msgGroup - 1) * sizeof(g));
+   if(f.read(&g, sizeof(g)) != sizeof(g)) return;
+   f.close();
+   char name[sizeof(g.name) + 1];
+   int n = 0;
+   for(const char *p = g.name; *p && n < int(sizeof(g.name)); p++)
+      if(isalnum((unsigned char)*p)) name[n++] = char(toupper((unsigned char)*p));
+   name[n] = 0;
+   if(showansasc(form("MGROUP%d", int(user.msgGroup)), NULL) == ANS_NOFILE && n) showansasc(name, NULL);
 }
 
 

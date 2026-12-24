@@ -61,7 +61,7 @@ cleanup()
    // PB-X: add-ons (e.g. Telegram logoff post)
    if(!fatal && user_recnr >= 0)
    {
-      try { pbx_addon_event("logoff", user.name); } catch(...) {}
+      if(!pbx_invisible) try { pbx_addon_event("logoff", user.name); } catch(...) {}
    }
 
    if(!fatal)
@@ -121,7 +121,9 @@ cleanup()
       bl.yells  = num_yells;
       bl.uflags = user.uFlags;
 
-      if(io.baud || cfg.binloglocal) bl.append();
+      /* PB-X: an invisible call goes in its own log: last callers (_LC.PEX),
+         callers today, doors ... all read BINLOG.PB */
+      if(io.baud || cfg.binloglocal) bl.append(pbx_invisible ? (char *)FileName(syspath, "INVISLOG.PB") : NULL);
 
       write_taglist();
    }

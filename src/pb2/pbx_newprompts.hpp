@@ -157,10 +157,15 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 530, "BL_NOT_YOURS",        7, 15,  0, 0, "",        "|CR|12Only the caller who added this BBS can delete it.|CR" },
    { 531, "GF_ASK_NAME",         7, 15, 15, 1, "",        "|CR|09Name of the new file |08(|15Enter|08=|07none|08)|07: |15" },   /* function 90, sysop C */
    { 532, "GF_ASK_DELETE",       7, 15, 15, 1, "YN",      "|CR|09Delete the file |15|&1|09? " },                                    /* sysop K */
+   { 533, "ITEM_NOT_AVAILABLE",  7, 15,  0, 0, "",        "|CR|12That isn't available to you right now.|CR|PA" },   /* function 91 */
+   { 534, "ASK_INVISIBLE",       7, 15, 15, 1, "YN",      "|CR|09Log on invisibly? " },                       /* PBX.INI [Login] InvisibleLevel */
+   { 535, "INVISIBLE_STATUS",    7, 15,  0, 2, "",        "Invisible" },                                       /* who's online, sysop only */
+   { 536, "INVISIBLE_CALLS",     7, 15,  0, 0, "",        "|CR|15Invisible calls today|CR" },                 /* last callers, sysop only */
+   { 537, "INVISIBLE_LINE",      7, 15,  0, 0, "",        "|07|$R35|&1 |08node |07|&4  |15|&2|08-|15|&3|CR" },   /* &1 name &2 in &3 out &4 node */
    { 441, "MC_TAGLINE_ASK",     7, 15, 15, 1, "",       "|CR|09Tagline |08(|15Enter|08=|07use, |15R|08=|07random, |15S|08=|07search, |15N|08=|07none|08)|07: " },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 533;                  /* 0 .. 532: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 538;                  /* 0 .. 537: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

@@ -1,6 +1,69 @@
 #include <string.h>
 #include <dos.h>
 #include "proboard.hpp"
+#include "pbx_settings.hpp"
+bool pbx_rlogin_session();
+
+/* PB-X: invisible logon.  ONLINE.PRO keeps an empty name for that node (who's
+   online, node messages, the JavaScript node list, doors: they all read it);
+   the real record is in ONLINEX.PRO, for the sysop and the console. */
+bool pbx_invisible = false;
+
+static void
+onlinex(int node, user_online *rec)
+{
+   FileName fn(syspath, "ONLINEX.PRO");
+   File f(fn, fmode_rw);
+   if(!f.opened())
+   {
+      if(!rec) return;
+      if(!f.open(fn, fmode_create | fmode_rw)) return;
+   }
+   user_online none;
+   memset(&none, 0, sizeof none);
+   f.seek(f.len());
+   while(f.len() < long(node) * long(sizeof none)) if(f.write(&none, sizeof none) != sizeof none) return;
+   f.seek(long(node - 1) * sizeof none);
+   f.write(rec ? rec : &none, sizeof none);
+}
+
+bool
+pbx_sees_invisible()
+{
+   return user.level >= 255 || !strcmpl(user.name, cfg.sysopname);
+}
+
+bool
+user_online::readAny(int node)
+{
+   memset(this, 0, sizeof(*this));
+   read(node);
+   if(name[0] || !pbx_sees_invisible()) return FALSE;
+   File f(FileName(syspath, "ONLINEX.PRO"));
+   if(!f.opened()) return FALSE;
+   user_online x;
+   f.seek(long(node - 1) * sizeof x);
+   if(f.read(&x, sizeof x) != sizeof x || !x.name[0]) return FALSE;
+   int st = status;
+   *this = x;
+   status = st;
+   return TRUE;
+}
+
+/* after the password, before anyone is told: callers of [Login]
+   InvisibleLevel and up are asked (0 = off).  Not rlogin (no prompts). */
+void
+pbx_ask_invisible()
+{
+   PbxSettings st;
+   st.load(syspath);
+   int lvl = atoi(st.get("Login", "InvisibleLevel", "0").c_str());
+   if(lvl < 1 || int(user.level) < lvl || pbx_rlogin_session()) return;
+   io << S_ASK_INVISIBLE;
+   if(!io.ask(0)) return;
+   pbx_invisible = true;
+   LOG(1, "Invisible logon");
+}
 
 void
 user_online::write()
@@ -21,6 +84,14 @@ user_online::write()
    baud=io.baud;
    status=0;
 
+   onlinex(node_number, pbx_invisible ? this : NULL);
+   if(pbx_invisible)          // PB-X: ONLINE.PRO (read by everything) shows nobody here
+   {
+      memset(name,0,sizeof name);
+      memset(city,0,sizeof city);
+      baud=0;
+   }
+
    f.seek(long(node_number-1)*sizeof(*this));
    f.write(this,sizeof(*this));
 }
@@ -29,6 +100,7 @@ user_online::write()
 void
 user_online::clear()
 {
+if(pbx_invisible) onlinex(node_number, NULL);
 File f(FN_ONLINE_PRO,fmode_rw);
 
 memset(this,0,sizeof(*this));
@@ -81,6 +153,7 @@ show_users_online(char *data)
       {
       CLEAR_OBJECT(uo);
       f.read(&uo,sizeof(uo));
+      bool invis = !uo.name[0] && uo.readAny(i+1);          // PB-X: only for the sysop
       io << form("\1%5d    ",i+1);
       if(uo.name[0] && handles)
       {
@@ -93,7 +166,7 @@ show_users_online(char *data)
       }
 
       if(uo.name[0] && (strcmpl(uo.name,cfg.sysopname) || !cfg.discrete))
-            io << form("\6%-35s   \3%-15.15s  \7%s\n",uo.name,uo.city,status[(uo.status<=0)?(-uo.status):1]);
+            io << form("\6%-35s   \3%-15.15s  \7%s\n",uo.name,uo.city,invis ? S_INVISIBLE_STATUS : status[(uo.status<=0)?(-uo.status):1]);
          else io << S_USER_ONLINE_NO_USER_ONLINE << '\n';
       }
 

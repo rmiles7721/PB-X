@@ -51,3 +51,9 @@ to hide a prompt). In pbxcfg a missing prompt shows the default; it stays
 - The preview: each theme's own `THEMEPRV` (or `Preview`) from its TXTFILES, shown again when the bar moves; use cursor codes so it only paints the right half. `THEMEPRV.C132.ANS` for callers 132+ columns wide; callers narrower than 80 columns, and plain-text callers, get the list only (hotkeys, no bar).
 - The choice is used for the rest of the call and saved as the user's theme at login (new users aren't asked again). The bar starts on the system default theme: the caller isn't known yet.
 - Not shown to rlogin callers.
+
+## A screen for each message group
+When a caller changes message group (menu function 75 or in the message
+centre), PB-X shows `MGROUP<n>` from the theme's TXTFILES, or else the file
+named after the group (letters and digits: group "fsxNet" = `FSXNET.ANS`).
+If there is neither, nothing is shown.

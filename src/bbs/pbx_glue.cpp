@@ -59,6 +59,9 @@ run_sdkfile(char *data)
 
    param[i].trim();
 
+   /* PB-X: DOES.PEX tells the others what this node is doing */
+   if(pbx_invisible && !strcmpl(param[i], "DOES")) return 0;
+
    if(strchr(param[i], '\\'))
    {
       if(param[i][0] != '\\' && param[i][1] != ':')

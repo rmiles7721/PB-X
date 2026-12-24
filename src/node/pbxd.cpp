@@ -155,6 +155,18 @@ readOnline(int node, OnlineRec& r)
    if(!f) return false;
    bool ok = fseek(f, long(node - 1) * long(sizeof r), SEEK_SET) == 0 && fread(&r, sizeof r, 1, f) == 1;
    fclose(f);
+   if(ok && !r.name[0] && (f = fopen((sysDir + "ONLINEX.PRO").c_str(), "rb")) != NULL)
+   {                                         /* invisible logon: the console always shows it */
+      OnlineRec x;
+      if(fseek(f, long(node - 1) * long(sizeof x), SEEK_SET) == 0 && fread(&x, sizeof x, 1, f) == 1 && x.name[0])
+      {
+         int16_t st = r.status;
+         r = x;
+         r.status = st;
+         r.extra[0] = 1;
+      }
+      fclose(f);
+   }
    r.name[35] = r.city[15] = 0;
    return ok;
 }
@@ -165,6 +177,7 @@ statusText(const Node& n, const OnlineRec& r)
    static char b[40];
    if(!n.busy)           return "Waiting for a caller";
    if(!r.name[0])        return "Logging in";
+   if(r.extra[0] == 1 && r.status == 0) return "Online (invisible)";
    switch(r.status)
    {
       case  0: return "Online";

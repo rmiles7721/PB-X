@@ -431,7 +431,8 @@ char *menufunctions[]=
           "87 - DoorParty",                    // PB-X: pbx_doorlinks (docs/DOORNETS.md)
           "88 - Art gallery",                  // PB-X: pbx_browse (docs/BROWSE.md)
           "89 - BBS list",                     // PB-X: pbx_bbslist
-          "90 - Text files library"            // PB-X: pbx_browse
+          "90 - Text files library",           // PB-X: pbx_browse
+          "91 - Run a key of another menu"     // PB-X: menu.cpp (docs/DOORLIST.md)
           };
 
 static void simulate();

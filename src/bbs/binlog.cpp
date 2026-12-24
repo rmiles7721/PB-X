@@ -4,9 +4,9 @@
 const int BINLOG_BUF = 10;
 
 bool
-BinLog::append()
+BinLog::append(char *file)
 {
-    File f(FN_BINLOG_PB,fmode_rw | fmode_copen | fmode_denywr);
+    File f(file ? file : (char *)FN_BINLOG_PB,fmode_rw | fmode_copen | fmode_denywr);
 
     if(!f.opened()) return FALSE;
 

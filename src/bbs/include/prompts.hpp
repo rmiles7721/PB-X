@@ -699,3 +699,13 @@
 #define K_GF_ASK_NAME                                        pb_lang[ 531 ].hotkeys
 #define S_GF_ASK_DELETE                                      pb_lang[ 532 ].s
 #define K_GF_ASK_DELETE                                      pb_lang[ 532 ].hotkeys
+#define S_ITEM_NOT_AVAILABLE                                 pb_lang[ 533 ].s
+#define K_ITEM_NOT_AVAILABLE                                 pb_lang[ 533 ].hotkeys
+#define S_ASK_INVISIBLE                                      pb_lang[ 534 ].s
+#define K_ASK_INVISIBLE                                      pb_lang[ 534 ].hotkeys
+#define S_INVISIBLE_STATUS                                   pb_lang[ 535 ].s
+#define K_INVISIBLE_STATUS                                   pb_lang[ 535 ].hotkeys
+#define S_INVISIBLE_CALLS                                    pb_lang[ 536 ].s
+#define K_INVISIBLE_CALLS                                    pb_lang[ 536 ].hotkeys
+#define S_INVISIBLE_LINE                                     pb_lang[ 537 ].s
+#define K_INVISIBLE_LINE                                     pb_lang[ 537 ].hotkeys

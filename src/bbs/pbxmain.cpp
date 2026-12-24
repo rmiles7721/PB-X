@@ -425,7 +425,8 @@ node_main(int argc,char *argv[])
 
    if(login()) exit_proboard();
 
-   pbx_addon_event("logon", user.name);      // PB-X: add-ons (e.g. Telegram post)
+   pbx_ask_invisible();                      // PB-X: PBX.INI [Login] InvisibleLevel
+   if(!pbx_invisible) pbx_addon_event("logon", user.name);      // PB-X: add-ons (e.g. Telegram post)
 
    LOG(1,"Calling from %s - Level %u",user.city,user.level);
 

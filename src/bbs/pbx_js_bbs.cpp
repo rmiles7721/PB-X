@@ -305,6 +305,7 @@ BFN(b_show_msg)
 /* properties */
 BFN(b_get_cursub)      { B; return JS_NewInt32(ctx, user.msgArea > 0 ? user.msgArea - 1 : 0); }
 BFN(b_get_curdir)      { B; return JS_NewInt32(ctx, user.fileArea > 0 ? user.fileArea - 1 : 0); }
+BFN(b_get_invisible)   { B; return JS_NewBool(ctx, pbx_invisible); }
 BFN(b_get_curgrp)      { B; return JS_NewInt32(ctx, user.msgGroup); }
 BFN(b_get_curlib)      { B; return JS_NewInt32(ctx, user.fileGroup); }
 BFN(b_get_cursub_code)
@@ -380,6 +381,7 @@ void pbx_js_extend_bbs(JSContext *ctx, JSValue b)
    for(auto& f : fns) fn(ctx, b, f.n, f.f, f.a);
    getset(ctx, b, "cursub", b_get_cursub, nullptr);
    getset(ctx, b, "curdir", b_get_curdir, nullptr);
+   getset(ctx, b, "pbx_invisible", b_get_invisible, nullptr);      /* PB-X: invisible logon: a script that tells others about the caller should not */
    getset(ctx, b, "curgrp", b_get_curgrp, nullptr);
    getset(ctx, b, "curlib", b_get_curlib, nullptr);
    getset(ctx, b, "cursub_code", b_get_cursub_code, nullptr);

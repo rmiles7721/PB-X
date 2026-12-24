@@ -142,7 +142,7 @@ struct BinLog
 
     BinLog();
 
-    bool append();
+    bool append(char *file = NULL);
   };
 
 struct user_online
@@ -154,6 +154,7 @@ struct user_online
   byte extra[8];
 
   void read(int = 0);
+  bool readAny(int node);   // PB-X: read(), and for the sysop an invisible caller too (TRUE = invisible)
   void write();
   void clear();
   int chatreq(int);     // 0->Chat Granted   1->Timeout   2->Not Avail
@@ -471,6 +472,9 @@ extern LanguageString *pb_lang;
 extern int            pb_num_lang;
 
 extern BinLog        lastcaller;
+extern bool          pbx_invisible;      // PB-X: this caller logged on invisibly (docs/INVISIBLE.md)
+void pbx_ask_invisible();
+bool pbx_sees_invisible();               // the sysop (level 255 or the sysop name)
 
 #ifdef Use_TagList
    extern LinkedList<TagFile> taglist;   // PB-X: long names

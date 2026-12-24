@@ -15,6 +15,8 @@
 #include "pbx_msgc.hpp"
 #include "pbx_rlogin.hpp"
 #include "pbx_browse.hpp"
+void pbx_run_key(char *data);
+static int pbx_run_menu_key(const char *menu, const std::string& key);
 #include "pbx_codes.hpp"
 #include "pbx_lang.hpp"
 #include "pbx_settings.hpp"
@@ -176,9 +178,9 @@ typedef char *str;
 static
  class menu_stack
   {
+ public:
    str *menus;
    int sp;
- public:
    menu_stack()
      {
       menus = new str[MAX_MENUSTACK];
@@ -469,7 +471,8 @@ void (*menufunctions[])(char *) =
      (void (*)(char *)) pbx_doorparty,    // function 87 -> PB-X: DoorParty
      (void (*)(char *)) pbx_gallery,      // function 88 -> PB-X: art gallery (Mystic GA)
      (void (*)(char *)) pbx_bbslist,      // function 89 -> PB-X: BBS list (Mystic BA / BS / BL)
-     (void (*)(char *)) pbx_textfiles     // function 90 -> PB-X: text files library (gfiles)
+     (void (*)(char *)) pbx_textfiles,    // function 90 -> PB-X: text files library (gfiles)
+     (void (*)(char *)) pbx_run_key       // function 91 -> PB-X: run a key of another menu (door lists)
     };
 
 // PB-X: the table size, for callers outside menus (PEX MenuFunction)
@@ -562,9 +565,16 @@ execute_function(MenuItem *item)
    opened another menu (LORD's "play / instructions" menu): menu_processor
    goes on there, and the call ends when the caller leaves it. */
 static std::string rl_origin;                /* that menu, while a door's own menu is open */
+static int list_run = 0;                     /* inside function 91: leaving that menu returns to the list */
 
 int
 pbx_run_menu_key(const char *menu, int key)
+{
+   return pbx_run_menu_key(menu, std::string(1, char(toupper(key))));
+}
+
+static int
+pbx_run_menu_key(const char *menu, const std::string& key)
 {
    File f;
    if(!f.open(menu_path(menu))) return 0;
@@ -573,7 +583,7 @@ pbx_run_menu_key(const char *menu, int key)
    std::vector<MenuItem> todo;
    MenuItem it;
    while(f.read(&it, sizeof it) == sizeof it)
-      if(it.function && !is_timer(&it) && item_key(&it).size() == 1 && toupper(it.hotKey) == toupper(key)) todo.push_back(it);
+      if(it.function && !is_timer(&it) && item_key(&it) == key) todo.push_back(it);
    f.close();
    if(todo.empty()) return 0;
 
@@ -597,6 +607,41 @@ pbx_run_menu_key(const char *menu, int key)
       }
    }
    return ran ? 2 : 1;
+}
+
+/* PB-X: menu function 91, data "<menu> <key>": what that key does in that
+   menu (all its items, with the caller's access), then back here.  For door
+   lists (DOORLIST.PEX) that start doors by their place in the door menus.
+   #n = a key by its code (#91 = [).  A door with a menu of its own: that
+   menu runs until the caller leaves it. */
+void
+pbx_run_key(char *data)
+{
+   std::string d = data ? data : "";
+   size_t a = d.find_first_not_of(' '), b = d.find(' ', a == std::string::npos ? 0 : a);
+   if(a == std::string::npos || b == std::string::npos || b - a > 8) { LOG(1, "Function 91: \"%.60s\" is not <menu> <key>", d.c_str()); return; }
+   std::string menu = d.substr(a, b - a), key = d.substr(d.find_first_not_of(' ', b) == std::string::npos ? b : d.find_first_not_of(' ', b));
+   while(!key.empty() && key.back() == ' ') key.pop_back();
+   if(key.size() > 1 && key[0] == '#' && isdigit((unsigned char)key[1])) key = std::string(1, char(atoi(key.c_str() + 1)));
+   for(char& c : key) c = char(toupper((unsigned char)c));
+   if(list_run >= 4) return;
+
+   std::string saved = curmenu;
+   std::vector<std::string> stack;
+   for(int i = 0; i < mstack.sp; i++) stack.push_back(mstack.menus[i]);
+   std::string origin = rl_origin;
+   list_run++;
+   int r = pbx_run_menu_key(menu.c_str(), key);
+   if(r == 3) menu_processor();                       /* returns when the caller leaves that menu */
+   list_run--;
+   rl_origin = origin;
+   strcpy(curmenu, saved.c_str());
+   mstack.clear();
+   for(std::string& m : stack) mstack.push((char *)m.c_str());
+   menuchanged = FALSE;
+   updatemenu = TRUE;
+   if(r == 0) LOG(1, "Function 91: no key %.8s in menu %.8s", key.c_str(), menu.c_str());
+   if(r < 2) io << S_ITEM_NOT_AVAILABLE;
 }
 
 /* PB-X: keys longer than one character (/SYSOP) and Mystic's TIMER item
@@ -843,6 +888,12 @@ menu_processor()
    {
     if(!rl_origin.empty() && (!strcmpl(curmenu, rl_origin.c_str()) || !strcmpl(curmenu, "TOP") || !strcmpl(curmenu, "MAIN")))
     {                                        // PB-X: left the door's menu: back to the caller's own BBS
+       if(list_run)                          // PB-X: back to the list (function 91)
+       {
+          if(items) { for(i=0;i<numallocated;i++) delete items[i]; delete [] items; }
+          delete menufile;
+          return;
+       }
        LOG(1, "rlogin: door finished - call ended");
        exit_proboard();
     }
