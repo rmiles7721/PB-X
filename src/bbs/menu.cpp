@@ -954,6 +954,7 @@ menu_processor()
    }
 
    /* PB-X: the first key of every key (keys can be up to 8 characters) */
+   hotkeys[0] = 0;                           // (was left from the last menu: a menu loaded again had no keys)
    for(i=0,j=0;i<numitems;i++)
       if(items[i]->checkAccess())
          if(items[i]->hotKey>13 && items[i]->function && !is_timer(items[i])
