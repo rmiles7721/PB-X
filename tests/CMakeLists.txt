@@ -124,3 +124,10 @@ if(NOT WIN32)
            COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/mail/run_mail_test.sh
                    $<TARGET_FILE:pbxmail> $<TARGET_FILE:smoke_news> ${PBX_TEST_DIR}/mail)
 endif()
+
+# pbxqwk (QWK networking): hub and two nodes, by directory and by FTP
+if(UNIX)
+  add_test(NAME smoke_pbxqwk
+           COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/qwk/run_qwk_test.sh
+                   $<TARGET_FILE:pbxqwk> $<TARGET_FILE:smoke_news> ${PBX_TEST_DIR}/qwk)
+endif()

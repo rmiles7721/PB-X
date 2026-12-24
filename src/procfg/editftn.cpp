@@ -1435,6 +1435,55 @@ editSystem()
 }
 
 /* Shift-F7: PB-X Settings - the general screen, and display codes / scripts */
+/* QWK networking (pbxqwk): this board's packet name, hubs we call, boards that call us */
+static void
+editQwkLinks(bool hub)
+{
+   static const Item hubIt[] = {
+      { "On"                         , "Enabled"     , K_YES, 3, "Yes", NULL },
+      { "Hub's packet name (ID)"     , "ID"          , K_STR, 8, "", NULL },
+      { "Its name"                   , "Name"        , K_STR, 40, "", NULL },
+      { "FTP address[:port]"         , "Host"        , K_STR, 60, "", NULL },
+      { "FTP user (empty = our ID)"  , "User"        , K_STR, 40, "", NULL },
+      { "FTP password"               , "Password"    , K_PASS, 40, "", NULL },
+      { "Folder on its FTP server"   , "RemoteDir"   , K_STR, 60, "", NULL },
+      { "Or: folder on this computer", "Directory"   , K_STR, 70, "", NULL },
+      { "Tagline"                    , "Tagline"     , K_STR, 70, "", NULL },
+   };
+   static const Item nodeIt[] = {
+      { "On"                         , "Enabled"     , K_YES, 3, "Yes", NULL },
+      { "Its packet name (ID)"       , "ID"          , K_STR, 8, "", NULL },
+      { "Its name"                   , "Name"        , K_STR, 40, "", NULL },
+      { "Folder for its packets"     , "Directory"   , K_STR, 70, "", NULL },
+      { "Tagline"                    , "Tagline"     , K_STR, 70, "", NULL },
+   };
+   for(;;)
+   {
+      Ini ini;
+      ini.load("PBX.INI");
+      char txt[12][60];
+      menu_item m[13];
+      for(int i = 0; i < 12; i++)
+      {
+         std::string sec = std::string(hub ? "QWK Hub " : "QWK Node ") + std::to_string(i + 1);
+         std::string id = ini.get(sec, "ID"), n = ini.get(sec, "Name");
+         snprintf(txt[i], sizeof txt[i], " %2d  %-8.8s  %-25.25s ", i + 1, id.empty() ? "-" : id.c_str(), n.c_str());
+         m[i] = { i < 9 ? word('1' + i) : word('A' + i - 9), 2, 1, txt[i] };
+      }
+      m[12] = { 0, 0, 0, NULL };
+      int k = pickMenu(m, hub ? "QWK hubs we call" : "Boards that call us", 34, 8, 76, 21);
+      if(k < 1) return;
+      std::string sec = std::string(hub ? "QWK Hub " : "QWK Node ") + std::to_string(k);
+      std::string t = sec + " (PBX.INI [" + sec + "])";
+      bool ch = hub ? editItems(ini, sec, t.c_str(), hubIt, sizeof hubIt / sizeof *hubIt, "FTP address or folder.  The areas come next")
+                    : editItems(ini, sec, t.c_str(), nodeIt, sizeof nodeIt / sizeof *nodeIt, "Its FTP login must see this folder.  The areas come next");
+      if(!ini.get(sec, "ID").empty())
+         ch = editList(ini, sec.c_str(), "Area", "Message areas", 40,
+                       "<our area number> <conference number there>[ g]   e.g.  12 2001   (g = also pass on other networks)") || ch;
+      saved(ini, ch);
+   }
+}
+
 void
 edit_pbx_menu()
 {
@@ -1533,6 +1582,10 @@ edit_pbx_menu()
       { "  about the board"          , "InfoText"    , K_STR, 80, "", NULL },
       { "Port on this computer"      , "LocalPort"   , K_STR, 5 , "5005", NULL },
    };
+   static const Item qwk[] = {
+      { "This board's packet name"   , "BBSID"       , K_STR, 8, "", NULL },
+      { "Tagline"                    , "Tagline"     , K_STR, 70, "", NULL },
+   };
    static const Item doorparty[] = {
       { "User name"                  , "Username"    , K_STR, 40, "", NULL },
       { "Password"                   , "Password"    , K_PASS, 40, "", NULL },
@@ -1590,14 +1643,21 @@ edit_pbx_menu()
             { 'B', 6, 6, "     BBSLink (doors)" },
             { 'D', 6, 6, "     DoorParty (doors)" },
             { 'M', 6, 6, "     MRC (inter-BBS chat)" },
+            { 'Q', 6, 6, "     QWK: this board" },
+            { 'H', 6, 6, "     QWK: hubs we call" },
+            { 'N', 6, 6, "     QWK: boards calling us" },
             { 0, 0, 0, NULL }
          };
-         int k = pickMenu(nets, "Networks", 40, 12, 76, 16);
+         int k = pickMenu(nets, "Networks", 40, 12, 76, 19);
          if(k < 1) break;
          Ini ini;
          ini.load("PBX.INI");
          if(k == 1) saved(ini, editItems(ini, "BBSLink", "BBSLink (PBX.INI [BBSLink])", bbslink, sizeof bbslink / sizeof *bbslink,
                                           "Codes from bbslink.net.  Menu function 86, data = the door code (e.g. lord)"));
+         if(k == 4) saved(ini, editItems(ini, "QWK", "QWK networking (PBX.INI [QWK])", qwk, sizeof qwk / sizeof *qwk,
+                                   "Up to 8 letters, as registered with the hub.  pbxqwk does the work (Schedule)"));
+         if(k == 5) editQwkLinks(true);
+         if(k == 6) editQwkLinks(false);
          if(k == 3) saved(ini, editItems(ini, "MRC", "Multi Relay Chat (PBX.INI [MRC])", mrc, sizeof mrc / sizeof *mrc,
                                    "Menu function 92 (data = a room).  Restart pbxd after a change"));
          if(k == 2) saved(ini, editItems(ini, "DoorParty", "DoorParty (PBX.INI [DoorParty])", doorparty, sizeof doorparty / sizeof *doorparty,
