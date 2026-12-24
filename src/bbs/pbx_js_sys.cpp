@@ -75,7 +75,7 @@ SFN(s_get_node_list)
 {
    S;
    JSValue arr = JS_NewArray(ctx);
-   for(int i = 1; i <= cfg.numnodes; i++) JS_SetPropertyUint32(ctx, arr, uint32_t(i - 1), nodeObject(ctx, i));
+   for(int i = 1; i <= std::max(int(cfg.numnodes), int(node_number)); i++) JS_SetPropertyUint32(ctx, arr, uint32_t(i - 1), nodeObject(ctx, i));
    return arr;
 }
 SFN(s_get_node) { S; int nn = argc ? (int)jsInt(ctx, argv[0], 1) : 1; return nn >= 1 && nn <= cfg.numnodes ? nodeObject(ctx, nn) : JS_NULL; }

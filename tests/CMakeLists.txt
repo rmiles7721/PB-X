@@ -181,3 +181,9 @@ if(UNIX)
   add_test(NAME pbxz COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/run_pbxz_test.py $<TARGET_FILE:pbxz> ${CMAKE_CURRENT_SOURCE_DIR}/data-gntests.z5 ${PBX_TEST_DIR}/pbxz)
   set_tests_properties(pbxz PROPERTIES TIMEOUT 60)
 endif()
+
+# pbxpost (ads) and the new files announcer
+add_test(NAME post COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/post/run_post_test.py $<TARGET_FILE:pbxpost> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/tools/scripts/newfann.py ${PBX_TEST_DIR}/post)
+
+# pclink: Claude's desktop app works on another computer
+add_test(NAME pclink COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/pclink/run_pclink_test.py $<TARGET_FILE:pclink> ${PBX_TEST_DIR}/pclink)

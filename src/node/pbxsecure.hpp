@@ -56,6 +56,7 @@ struct WebCfg
    int  backPort = 0;                      /* pbxweb on 127.0.0.1 */
    std::string backKey, challengeDir;
    int  maxSessions = 20, perAddress = 3, perMinute = 10, idleMinutes = 30, requestsPerMinute = 600;
+   long long maxUpload = 0;                /* bytes; 0 = no uploads */
    int  tlsFailMinutes = 10;
    bool capture = false;
    std::string captureDir;

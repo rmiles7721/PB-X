@@ -1,0 +1,7 @@
+# pclink: Claude (desktop app, MCP) works on another computer of the home network (docs/PCLINK.md)
+add_executable(pclink pclink.cpp)
+target_include_directories(pclink PRIVATE ${CMAKE_SOURCE_DIR}/src/addons/tgrelay)
+target_link_libraries(pclink PRIVATE mbedtls_pbx)
+if(WIN32)
+  target_link_libraries(pclink PRIVATE ws2_32)
+endif()

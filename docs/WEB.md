@@ -38,6 +38,11 @@ To try it first: `Port = 8088`, `TLSPort = 0`, no host name, and open
 | `FrontPage` | Home | `Terminal`: visitors who aren't logged in get the terminal first |
 | `PublicLists` | Yes | everybody sees who's online, last callers and tops. No = only after logging in |
 | `Messages`, `Posting`, `Files` | Yes | |
+| `Uploads`, `UploadLevel` | Yes, 0 | uploading, from this level |
+| `UploadArea` | 0 | the file area uploads go to; 0 = the upload folder of pbxcfg |
+| `MaxUploadMB` | 50 | |
+| `SignUp` | No | new callers can make an account on the web site |
+| `SignUpsPerDay` | 3 | accounts a day from one address; 0 = no limit |
 | `LoginLevel` | 0 | level needed for the web login |
 | `LoginNeedsTLS` | Yes | no passwords over plain http (except on this computer) |
 | `SessionMinutes` | 60 | logged out after so long without a click |
@@ -67,7 +72,6 @@ Guests, locked and local-only accounts can't log in.  Areas follow the level,
 flags and age set in pbxcfg; private messages are shown only to the people they
 are from and to.  Signatures (function 94) go under messages here too.
 Downloads count for the daily limit and need an upload when the level says so.
-Not there yet: uploading, and signing up (that's in the terminal).
 
 "My account" shows a caller's own numbers (calls, time, level, messages, files,
 daily limit) and changes the password, email address, city, signature and the
@@ -76,6 +80,27 @@ new address must be confirmed on the BBS again (function 84); a new password
 ends the web logins in other browsers.
 
 Invisible callers are never on the pages or in the pictures.
+
+## Uploading
+
+"Upload a file" on the page Files.  The same rules as on the BBS (docs/UPLOADS.md):
+safe names, no file twice, ClamAV and then the scanner command of pbxcfg, a bad
+file goes where pbxcfg says, the description from the FILE_ID.DIZ when the caller
+types none, tags, the uploader's name.  It counts as an upload of the caller.  A
+file is written to `WEB\TMP` while it comes in and moved when it is accepted.
+
+## Signing up
+
+With `SignUp = Yes` there is a page "Sign up".  It asks what pbxcfg's new user
+settings ask (alias, state, country, phone, birth date, sex; the email address
+with `[NewUsers] AskEmail`), and the theme.  Names are checked as at the login:
+TRASHCAN.CTL, two words when one isn't allowed, no name or alias twice.  The
+account gets the new user level, flags and log level, and the caller is logged in.
+With a new user level of 0 the board is private and nobody can sign up.
+
+Against programs: a small sum that works once, a field people don't see, nothing
+accepted within 3 seconds, and `SignUpsPerDay`.  The screens and the questionnaire
+of new callers (NEWUSER, NEWUSER1, NEWUSER2) are not shown on the web.
 
 ## The front page, links and tutorials
 

@@ -5,7 +5,7 @@
  * they are.  All live in the DATA directory (or the system directory):
  *
  *   ALLOWLIST.TXT   addresses that are never blocked (one per line;
- *                   wildcards "192.168.86.*", "2001:db8:*", or CIDR
+ *                   wildcards "192.168.1.*", "2001:db8:*", or CIDR
  *                   "10.0.0.0/8"; ';' starts a comment)
  *   DENYLIST.TXT    addresses that are always blocked (same forms)
  *   IPLOCATION.BIN  IP2Location LITE DB1 "IPV6 BIN" country database

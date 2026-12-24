@@ -14,8 +14,8 @@ effect without restarting pbxd.
 | `IPLOCATION.TXT` | one line per country, `A  US  United States`; change `A` to `B` to block that country |
 
 List lines: one address per line, `;` starts a comment.  An address can be
-exact (`66.168.186.27`, `2001:db8::5`), a CIDR range (`10.0.0.0/8`,
-`2001:db8::/32`) or a wildcard (`192.168.86.*`, `014f:*`).
+exact (`192.0.2.27`, `2001:db8::5`), a CIDR range (`10.0.0.0/8`,
+`2001:db8::/32`) or a wildcard (`192.168.1.*`, `014f:*`).
 
 PBX.INI `[Access]` (pbxcfg Shift-F7):
 

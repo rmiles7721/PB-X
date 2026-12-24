@@ -134,7 +134,7 @@ Domain = sstest 7777                ; <domain> <zones...>  (5D addresses)
 Name            = SSTest Hub (Synchronet)
 Active          = Yes
 Aka             =                   ; our address to this link (default: same zone/domain)
-Host            = 192.168.86.10:24556   ; binkp host[:port]; empty = we never call it
+Host            = 192.0.2.10:24556   ; binkp host[:port]; empty = we never call it
 SessionPassword = ...
 PacketPassword  = ...               ; max 8 characters (FTS-0001)
 AreaFixPassword = ...
@@ -260,7 +260,7 @@ shown only as "set").
 ### Bringing settings over from Mystic
 
 `tools/mystic2pbx/ftn2pbx.py <mystic> <pb-x> [--areas] [--network sstest]
-[--address 7777:1/2] [--host 192.168.86.10:24556]` reads Mystic's
+[--address 7777:1/2] [--host 192.0.2.10:24556]` reads Mystic's
 mystic.dat, echonode.dat, mbases.dat and msgs\*.lnk (never writes them)
 and writes AKA.PRO, FTN.INI and AREAS.BBS (old copies kept as
 `.pre-ftnimport`).  `--areas` adds an empty PB-X JAM area per networked

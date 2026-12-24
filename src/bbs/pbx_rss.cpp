@@ -6,8 +6,9 @@
  *   99 <name>        the feed with this name
  *
  * pbxrss fetches the feeds (docs/RSS.md); nothing here goes out to the net.
- * Optional theme screens RSSFEEDS, RSSITEMS and RSSREAD, with |!1 and |!2 for
- * the first and last line of the list or text and |!3 for the bottom line.
+ * Optional theme screens RSSFEEDS, RSSITEMS and RSSREAD (RSSITEMS2, RSSREAD2:
+ * only for feed 2), with |!1 and |!2 for the first and last line of the list or
+ * text and |!3 for the bottom line.
  *
  * Copyright (C) 2026 PB-X contributors.  GPL 3.
  */
@@ -17,6 +18,7 @@
 #include <ctime>
 #include <string>
 #include <vector>
+#include <tswin.hpp>
 #include "proboard.hpp"
 #include "pbx_prompt.hpp"
 #include "pbx_settings.hpp"
@@ -78,15 +80,43 @@ static S pc(const S& s)
 
 static S low(S s) { for(char& c : s) c = char(tolower((unsigned char)c)); return s; }
 static S fit(S s, int w) { if(w < 0) w = 0; s.resize(size_t(w), ' '); return s; }
-static S when(long long t, const char *f)
+/* PBX.INI [News Reader] ShortDate (lists) and LongDate; month and day names are the theme's */
+static S g_short = "%e %b", g_long = "%d %b %Y %H:%M";
+static S when(long long t, const S& f)
 {
    if(!t) return "";
    time_t x = time_t(t); struct tm *m = localtime(&x);
    if(!m) return "";
-   char b[40];
-   if(!strcmp(f, "short")) snprintf(b, sizeof b, "%2d %s", m->tm_mday, months_short[m->tm_mon + 1]);
-   else snprintf(b, sizeof b, "%d %s %d %02d:%02d", m->tm_mday, months_short[m->tm_mon + 1], m->tm_year + 1900, m->tm_hour, m->tm_min);
-   return b;
+   S o; char b[16];
+   for(size_t i = 0; i < f.size() && o.size() < 40; i++)
+   {
+      if(f[i] != '%' || i + 1 >= f.size()) { o += f[i]; continue; }
+      switch(f[++i])
+      {
+         case 'd': snprintf(b, sizeof b, "%d", m->tm_mday); break;
+         case 'e': snprintf(b, sizeof b, "%2d", m->tm_mday); break;
+         case 'D': snprintf(b, sizeof b, "%02d", m->tm_mday); break;
+         case 'm': snprintf(b, sizeof b, "%02d", m->tm_mon + 1); break;
+         case 'b': o += months_short[m->tm_mon + 1]; continue;
+         case 'a': o += days_short[m->tm_wday]; continue;
+         case 'y': snprintf(b, sizeof b, "%02d", m->tm_year % 100); break;
+         case 'Y': snprintf(b, sizeof b, "%d", m->tm_year + 1900); break;
+         case 'H': snprintf(b, sizeof b, "%02d", m->tm_hour); break;
+         case 'I': snprintf(b, sizeof b, "%2d", (m->tm_hour + 11) % 12 + 1); break;
+         case 'M': snprintf(b, sizeof b, "%02d", m->tm_min); break;
+         case 'p': snprintf(b, sizeof b, "%s", m->tm_hour < 12 ? "am" : "pm"); break;
+         default: snprintf(b, sizeof b, "%c", f[i]);
+      }
+      o += b;
+   }
+   return o;
+}
+/* room for a date in a list: the longest there is with this format */
+static int shortWidth()
+{
+   size_t w = 0;
+   for(int i = 0; i < 12; i++) w = std::max(w, when(1767700800LL + i * 2629800LL + 20 * 86400, g_short).size());
+   return int(w);
 }
 
 static std::vector<S> wrapped(const S& t, int w)
@@ -121,11 +151,28 @@ static Lines place(bool tmpl, int first)
    return l;
 }
 
+/* the line under a header that was just printed, "first" at least */
+static int below(int first)
+{
+   int x = 1, y = 1;
+   SCREEN.getPos(x, y);
+   if(x > 1) y++;
+   return std::max(first, std::min(y, pbx_mc_rows() - 3));
+}
+/* the screen for this feed (RSSITEMS2), else the one for all (RSSITEMS); the
+   key help comes on the last line when the screen has no |!3 */
+static bool screenFor(const char *name, int feed, char *foot)
+{
+   bool t = (feed && pbx_mc_screen((name + std::to_string(feed)).c_str())) || pbx_mc_screen(name);
+   if(t && !pbx_screen_info[3].set) { pbx_mc_goto(1, pbx_mc_rows()); io << foot; }
+   return t;
+}
+
 static bool lightbar() { return ansi_mode && pbx_caller_set(PBX_SET_READER); }
 
 /* a list with a bar; row(i, bar) shows line i.  -1 = back */
 template<class Head, class Row>
-static int choose(int n, int& sel, const char *screen, Head head, Row row)
+static int choose(int n, int& sel, const char *screen, int feed, Head head, Row row)
 {
    if(!lightbar())
    {
@@ -138,9 +185,10 @@ static int choose(int n, int& sel, const char *screen, Head head, Row row)
       if(k < 1 || k > n) return -1;
       return sel = k - 1;
    }
-   bool tmpl = pbx_mc_screen(screen);
-   if(!tmpl) { pbx_mc_cls(); head(); pbx_mc_goto(1, pbx_mc_rows()); io << S_RSS_LIST_FOOT; }
-   Lines p = place(tmpl, 3);
+   bool tmpl = screenFor(screen, feed, (char *)S_RSS_LIST_FOOT);
+   int first = 3;
+   if(!tmpl) { pbx_mc_cls(); head(); first = below(3); pbx_mc_goto(1, pbx_mc_rows()); io << S_RSS_LIST_FOOT; }
+   Lines p = place(tmpl, first);
    int rows = p.y2 - p.y1 + 1, top = 0;
    auto draw = [&](int i) { pbx_mc_goto(1, p.y1 + i - top); io << "\x1b[0m"; if(i < n) { row(i, i == sel); io << "\x1b[0m"; } io.clreol(); };
    bool all = true;
@@ -178,7 +226,7 @@ static int readItem(const PbxRssFeed& f, const PbxRssItem& it, int pos, int coun
    if(int(title.size()) > cols - 1) text = title + "\n\n" + text;
    if(!it.link.empty()) text += "\n\n" + pc(it.link);
    std::vector<S> l = wrapped(text, cols - 2);
-   auto head = [&] { pbx_say((char *)S_RSS_READ_HEAD, { title.substr(0, size_t(cols - 1)), pc(f.name), when(it.date, "long"), std::to_string(pos + 1), std::to_string(count) }); };
+   auto head = [&] { pbx_say((char *)S_RSS_READ_HEAD, { title.substr(0, size_t(cols - 1)), pc(f.name), when(it.date, g_long), std::to_string(pos + 1), std::to_string(count) }); };
    if(!lightbar())
    {
       io << "\r\n";
@@ -189,11 +237,12 @@ static int readItem(const PbxRssFeed& f, const PbxRssItem& it, int pos, int coun
       io << "\r\n" << S_PRESS_ENTER_TO_CONTINUE;
       return 0;
    }
-   pbx_mc_info({ title.substr(0, size_t(cols - 1)), pc(f.name), when(it.date, "long"), std::to_string(pos + 1), std::to_string(count) });
-   bool tmpl = pbx_mc_screen("RSSREAD");
+   pbx_mc_info({ title.substr(0, size_t(cols - 1)), pc(f.name), when(it.date, g_long), std::to_string(pos + 1), std::to_string(count) });
+   bool tmpl = screenFor("RSSREAD", f.num, (char *)S_RSS_READ_FOOT);
    int attr = tmpl && pbx_screen_info[1].set ? pbx_screen_info[1].attr : 7;
-   if(!tmpl) { pbx_mc_cls(); head(); pbx_mc_goto(1, pbx_mc_rows()); io << S_RSS_READ_FOOT; }
-   Lines p = place(tmpl, 4);
+   int first = 4;
+   if(!tmpl) { pbx_mc_cls(); head(); first = below(4); pbx_mc_goto(1, pbx_mc_rows()); io << S_RSS_READ_FOOT; }
+   Lines p = place(tmpl, first);
    int rows = p.y2 - p.y1 + 1, top = 0, last = std::max(0, int(l.size()) - rows);
    for(;;)
    {
@@ -241,12 +290,12 @@ static void items(const PbxRssFeed& f)
    int sel = 0, n = int(v.size());
    for(;;)
    {
-      pbx_mc_info({ pc(f.name), std::to_string(n), when(got, "long") });
-      int k = choose(n, sel, "RSSITEMS",
-         [&] { pbx_say((char *)S_RSS_ITEMS_HEAD, { pc(f.name), std::to_string(n), when(got, "long") }); },
+      pbx_mc_info({ pc(f.name), std::to_string(n), when(got, g_long) });
+      int k = choose(n, sel, "RSSITEMS", f.num,
+         [&] { pbx_say((char *)S_RSS_ITEMS_HEAD, { pc(f.name), std::to_string(n), when(got, g_long) }); },
          [&](int i, bool bar) {
             const PbxRssItem& x = v[size_t(i)];
-            pbx_say((char *)(bar ? S_RSS_ITEM_BAR : S_RSS_ITEM), { x.date > seen ? "*" : " ", fit(when(x.date, "short"), 6), fit(pc(x.title), pbx_mc_cols() - (lightbar() ? 13 : 16)) }); });
+            pbx_say((char *)(bar ? S_RSS_ITEM_BAR : S_RSS_ITEM), { x.date > seen ? "*" : " ", fit(when(x.date, g_short), shortWidth()), fit(pc(x.title), pbx_mc_cols() - shortWidth() - (lightbar() ? 7 : 10)) }); });
       if(k < 0) return;
       for(int d; (d = readItem(f, v[size_t(sel)], sel, n)) != 0; ) sel += d;
    }
@@ -256,6 +305,8 @@ static void reader(char *data)
 {
    PbxSettings st;
    st.load(syspath);
+   g_short = st.get("News Reader", "ShortDate", "%e %b");
+   g_long  = st.get("News Reader", "LongDate", "%d %b %Y %H:%M");
    std::vector<PbxRssFeed> f;
    for(PbxRssFeed& x : pbx_rss_feeds(st)) if(user.level >= x.level) f.push_back(x);
    S d = data ? data : "";
@@ -283,11 +334,11 @@ static void reader(char *data)
          s.push_back(y);
       }
       pbx_mc_info({ std::to_string(f.size()) });
-      int k = choose(int(f.size()), sel, "RSSFEEDS",
+      int k = choose(int(f.size()), sel, "RSSFEEDS", 0,
          [&] { pbx_say((char *)S_RSS_FEEDS_HEAD, { std::to_string(f.size()) }); },
          [&](int i, bool bar) {
             char n[12]; snprintf(n, sizeof n, "%4d", s[size_t(i)].count);
-            pbx_say((char *)(bar ? S_RSS_FEED_BAR : S_RSS_FEED), { s[size_t(i)].fresh ? "*" : " ", fit(pc(f[size_t(i)].name), pbx_mc_cols() - (lightbar() ? 18 : 21)), n, fit(when(s[size_t(i)].last, "short"), 6) }); });
+            pbx_say((char *)(bar ? S_RSS_FEED_BAR : S_RSS_FEED), { s[size_t(i)].fresh ? "*" : " ", fit(pc(f[size_t(i)].name), pbx_mc_cols() - shortWidth() - (lightbar() ? 12 : 15)), n, fit(when(s[size_t(i)].last, g_short), shortWidth()) }); });
       if(k < 0) return;
       items(f[size_t(k)]);
    }

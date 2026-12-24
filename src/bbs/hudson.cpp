@@ -937,13 +937,13 @@ long HudsonMsgBase::appendMsg( Message &msg )
      }
 
 
-     readInfo( minfo );
-
-
      if ( ! lock() ) 
      {
           return -1;
      }
+
+
+     readInfo( minfo );            // PB-X: was before lock(): two nodes got the same number
 
 
      msg.id  = ++minfo.high;

@@ -33,3 +33,8 @@ if ext:
     f['NEWS.TXT'] = b'|15Welcome\r\n|07This is the news board. Replace this text with your own.\r\n'; pack('SSNWPB12', f)
     f = base('PBXZ'); f.update(exe('pbxz.exe')); f['ZGAMES/PBXZ.INI'] = rd(R + '/src/pbxz/ZGAMES/PBXZ.INI'); f['ZGAMES/ZORK1.Z3'] = rd(ext + '/zork1.z3'); f['ZGAMES/ZORK1.LIC'] = rd(ext + '/zork1.lic')
     f['COPYING'] = rd(R + '/src/ext/frotz/COPYING'); pack('SSZMPB10', f)
+# the new files announcer (Python) and pclink (one 32-bit program for both computers)
+f = {x.upper(): rd(P + 'NEWFANN/' + x) for x in ('FILE_ID.DIZ', 'PBXADDON.INI', 'NEWFANN.INI', 'NEWFANN.DOC')}; f['NEWFANN.PY'] = rd(R + '/tools/scripts/newfann.py').replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
+f.update({'newfann/' + x: rd(P + 'NEWFANN/newfann/' + x) for x in os.listdir(P + 'NEWFANN/newfann')}); pack('SSNFAN20', f)
+f = base('PCLINK'); f['PCLINK.EXE'] = exe('pclink.exe')['WIN32/PCLINK.EXE']; f['PCLINK.TXT'] = rd(R + '/docs/PCLINK.md').replace(b'\r\n', b'\n').replace(b'\n', b'\r\n'); f['LICENSE.TXT'] = rd(R + '/LICENSE').replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
+f.update({'SRC/' + x.split('/')[-1]: rd(R + '/src/' + x) for x in ('pclink/pclink.cpp', 'addons/tgrelay/minijson.hpp')}); f['SRC/BUILD.TXT'] = b'The files as in github.com/rmiles7721/PB-X, where the build files are.\r\n'; pack('SSPCLK10', f)

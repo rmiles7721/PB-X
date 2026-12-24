@@ -1746,6 +1746,9 @@ static int runCommand(std::string line, std::vector<std::string>& args, int dept
    /* strip redirection to NUL and leading @ */
    while(!line.empty() && (line[0] == ' ' || line[0] == '\t' || line[0] == '@')) line.erase(0, 1);
    if(line.empty() || line[0] == ':') return 0;
+   /* cmd.exe's own syntax ("(for /f ...) > file", "for /f"): not DOS.  The line is left out, and the file after
+      its > isn't touched - an empty one was copied over DOOR.SYS (Worldwide Programming doors) */
+   if(line[0] == '(' || upper(line.substr(0, 6)) == "FOR /F") { logf("batch line for cmd.exe skipped: %.60s", line.c_str()); return 0; }
    for(const char *r : { ">nul", ">NUL", "> nul", "> NUL", ">>nul", ">>NUL" })
    {
       size_t p = line.find(r);

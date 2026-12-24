@@ -10,7 +10,13 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <set>
+#include <vector>
 #include <unistd.h>
+#ifndef _WIN32
+#include <sys/wait.h>
+#include <sys/stat.h>
+#endif
 
 #include "proboard.hpp"
 #include "session.hpp"
@@ -153,6 +159,63 @@ main(int argc, char **argv)
       ma.setLastRead(0, ma.highMsg());
       CHECK(ma.lastRead(0) == ma.highMsg());
    }
+
+#ifndef _WIN32
+   /* six nodes post at the same time in every kind of area: nothing may get lost
+      or end up with another message's text */
+   {
+      msgbase.close();
+      cfg.multiline = TRUE;
+      const int nodes = 6, each = 40;
+      std::vector<long> before;
+      msgbase.open();
+      for(int a = 1; a <= 4; a++) { MsgArea ma; ma.read(a); before.push_back(ma.numMsgs()); }
+      msgbase.close();
+      std::vector<pid_t> kids;
+      for(int n = 0; n < nodes; n++)
+      {
+         pid_t k = fork();
+         if(!k)
+         {
+            std::string own = dir + "/node" + std::to_string(n);
+            mkdir(own.c_str(), 0755);
+            if(chdir(own.c_str())) _exit(3);
+            msgbase.open();
+            int bad = 0;
+            for(int i = 0; i < each; i++)
+               for(int a = 1; a <= 4; a++)
+               {
+                  char t[80]; snprintf(t, sizeof t, "Race %d %d %d", a, n, i);
+                  writeText((std::string("Text of ") + t + "\r\n" + std::string(size_t(i % 7) * 40, 'x') + "\r\n").c_str());
+                  if(post_message((char *)"Joe Sysop", (char *)"All", t, a, 0) < 1) bad++;
+               }
+            msgbase.close();
+            _exit(bad ? 1 : 0);
+         }
+         kids.push_back(k);
+      }
+      for(pid_t k : kids) { int st = 0; waitpid(k, &st, 0); if(st) printf("node ended with %x\n", st); CHECK(st == 0); }
+      msgbase.open();
+      for(int a = 1; a <= 4; a++)
+      {
+         MsgArea ma; ma.read(a);
+         long now = ma.numMsgs();
+         if(now - before[size_t(a - 1)] != nodes * each) { printf("area %d: %ld of %d messages\n", a, now - before[size_t(a - 1)], nodes * each); failures++; }
+         std::set<std::string> seen;
+         Message m;
+         m.setArea(a);
+         for(bool ok = m.readFirst(READMSG_ALL, 1, 1, (char *)""); ok; ok = m.readNext(READMSG_ALL, 1, (char *)""))
+         {
+            if(strncmp(m.subj, "Race ", 5)) continue;
+            seen.insert(m.subj);
+            char b[1000] = "";
+            m.createMsgTextString(b, sizeof b);
+            if(std::string(b).find(std::string("Text of ") + m.subj) == std::string::npos) { printf("area %d: \"%s\" has the text of another message\n", a, m.subj); failures++; break; }
+         }
+         if(int(seen.size()) != nodes * each) { printf("area %d: %d of %d subjects\n", a, int(seen.size()), nodes * each); failures++; }
+      }
+   }
+#endif
 
    pbx_session_end();
 

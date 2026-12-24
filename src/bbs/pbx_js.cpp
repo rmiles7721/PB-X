@@ -44,6 +44,7 @@
 #include "pbx_version.h"
 #include "pbx_codes.hpp"
 #include "extprog.hpp"
+#include "fossil.hpp"
 #include "pbx_jsplat.hpp"
 #include "pbx_js_int.hpp"
 #ifdef _WIN32
@@ -104,7 +105,17 @@ std::string jsStr(JSContext *ctx, JSValueConst v)
    size_t n = 0;
    const char *s = JS_ToCStringLen(ctx, &n, v);
    if(!s) return "";
-   std::string r(s, n);
+   std::string r;
+   r.reserve(n);
+   for(size_t i = 0; i < n; i++)          /* UTF-8 -> one byte a character */
+   {
+      unsigned char c = (unsigned char)s[i];
+      if(c < 0x80) { r += char(c); continue; }
+      int more = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : 1;
+      unsigned long u = c & (0x3F >> more);
+      while(more-- > 0 && i + 1 < n) u = (u << 6) | ((unsigned char)s[++i] & 0x3F);
+      r += u < 0x100 ? char(u) : '?';
+   }
    JS_FreeCString(ctx, s);
    return r;
 }
@@ -141,8 +152,15 @@ void jsLog(int level, const char *fmt, ...)
 /* output                                                              */
 /* ------------------------------------------------------------------ */
 
+/* the colour the caller's screen has now; -1 = not known.  A colour that is
+   there already is not sent again: games print every character with its own */
+static int g_sentAttr = -1;
+static bool g_atGoto = false;             /* nothing was printed since the last gotoxy */
+
 void rawOut(const std::string& s)
 {
+   if(s.find('\x1b') != std::string::npos) g_sentAttr = -1;
+   if(!s.empty()) g_atGoto = false;
    for(unsigned char c : s)
    {
       if(c == 0xFF) c = ' ';                 /* io: 0xFF means "flush" */
@@ -158,7 +176,8 @@ void ansiAttr(int a)
 {
    static const int ansi[8] = { 0, 4, 2, 6, 1, 5, 3, 7 };
    g_attr = a & 0xFF;
-   if(!ansi_mode) return;
+   if(!ansi_mode || g_attr == g_sentAttr) return;
+   g_sentAttr = g_attr;
    char s[32];
    snprintf(s, sizeof s, "\x1b[0;%s%s3%d;4%dm", (a & 8) ? "1;" : "", (a & 0x80) ? "5;" : "",
             ansi[a & 7], ansi[(a >> 4) & 7]);
@@ -169,8 +188,10 @@ void gotoxy(int x, int y)
 {
    if(x < 1) x = 1;
    if(y < 1) y = 1;
+   if(g_atGoto && x == g_curX && y == g_curY) return;      /* frame.js puts the cursor back in every round */
    g_curX = x; g_curY = y;
    if(!ansi_mode) return;
+   g_atGoto = true;
    char s[24];
    snprintf(s, sizeof s, "\x1b[%d;%dH", y, x);
    for(const char *p = s; *p; p++) io << *p;
@@ -181,6 +202,7 @@ void clearScreen()
    if(ansi_mode) { const char *s = "\x1b[2J\x1b[H"; for(; *s; s++) io << *s; }
    else io << char(12);
    g_curX = g_curY = 1;
+   g_atGoto = false;
    linecounter(0);
 }
 
@@ -261,6 +283,27 @@ int visibleLen(const std::string& s)
 /* input                                                               */
 /* ------------------------------------------------------------------ */
 
+/* A hang-up (or the end of the caller's time) may not jump out through the
+   script engine: the script is stopped, js.on_exit() code still runs - doors
+   free their locks there - and only then the node ends the call. */
+static bool g_hungUp = false, g_exitPending = false, g_closing = false;
+static int  g_exitLevel = 0;
+static bool noCaller()
+{
+   if(g_closing || !io.baud || fos_carrier(io.port)) return false;
+   if(!g_hungUp) jsLog(1, "JS: the caller hung up");
+   g_hungUp = true;
+   g_exitRequested = true;
+   return true;
+}
+static byte jsReadkey()
+{
+   if(g_closing || g_exitRequested || noCaller()) return 0;
+   try { return io.readkey(); }
+   catch(PbxExit& e) { g_exitPending = true; g_exitLevel = e.level; g_exitRequested = true; }
+   return 0;
+}
+
 static int g_pending = -1;
 std::string g_ungot;                     /* console.ungetstr / ungetkeys: read before the caller's keys */
 
@@ -272,8 +315,9 @@ int rawKey(int timeoutMs)       /* -1 = none in time */
    for(;;)
    {
       io.flush();
-      byte k = io.readkey();             /* hangs up the node itself on no carrier */
+      byte k = jsReadkey();
       if(k) return k;
+      if(g_exitRequested || g_closing) return -1;
       if(timeoutMs >= 0 &&
          std::chrono::steady_clock::now() - start >= std::chrono::milliseconds(timeoutMs)) return -1;
       std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -395,8 +439,13 @@ static std::string getStr(std::string s, int max, int mode)
 /* the interrupt handler: exit() and hang-ups end the script           */
 /* ------------------------------------------------------------------ */
 
+static std::chrono::steady_clock::time_point g_closeBy;     /* on_exit code gets 10 seconds */
 static int interruptHandler(JSContext *, void *)
 {
+   static auto last = std::chrono::steady_clock::now();
+   auto now = std::chrono::steady_clock::now();
+   if(g_closing) return now > g_closeBy ? 1 : 0;
+   if(now - last > std::chrono::milliseconds(500)) { last = now; noCaller(); }       /* a script that never reads a key */
    return g_exitRequested ? 1 : 0;
 }
 
@@ -481,8 +530,15 @@ JSFN(con_inkey)
    UNUSED;
    int mode = argc >= 1 ? (int)jsInt(ctx, argv[0], 0) : 0;
    int tmo  = argc >= 2 ? (int)jsInt(ctx, argv[1], 0) : 0;
-   int k = getKey(tmo);
-   if(k < 0) return JS_NewString(ctx, "");
+   JSValue pt = JS_GetPropertyStr(ctx, this_val, "ctrlkey_passthru");
+   bool raw = (jsInt(ctx, pt) >> 27) & 1;            /* ESC passed through: the caller's bytes as they are */
+   JS_FreeValue(ctx, pt);
+   int k = raw ? rawKey(tmo) : getKey(tmo);
+   if(k < 0)
+   {
+      if(tmo <= 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));   /* a game that only polls: leave the processor some air */
+      return JS_NewString(ctx, "");
+   }
    if(mode & K_UPPER) k = toupper(k);
    char c = char(k);
    return JS_NewStringLen(ctx, &c, 1);
@@ -570,6 +626,7 @@ JSFN(con_noyes) { UNUSED; return JS_NewBool(ctx, !askYesNo(ctx, argc ? argv[0] :
 
 void showFile(const std::string& path, int mode)
 {
+   struct Forget { ~Forget() { g_sentAttr = -1; g_atGoto = false; } } forget;      /* the file may have colours of its own */
    FILE *f = fopen(path.c_str(), "rb");
    if(!f) return;
    std::string s;
@@ -674,12 +731,16 @@ void fn(JSContext *ctx, JSValue obj, const char *name, JSCFunction *f, int n)
    JS_SetPropertyStr(ctx, obj, name, JS_NewCFunction(ctx, f, name, n));
 }
 
+/* Synchronet's read-only properties take an assignment and ignore it, in
+   'use strict' scripts too */
+JSFN(set_ignore) { (void)ctx; UNUSED; return JS_UNDEFINED; }
+
 void getset(JSContext *ctx, JSValue obj, const char *name, JSCFunction *get, JSCFunction *set)
 {
    JSAtom a = JS_NewAtom(ctx, name);
    JS_DefinePropertyGetSet(ctx, obj, a,
                            JS_NewCFunction(ctx, get, name, 0),
-                           set ? JS_NewCFunction(ctx, set, name, 1) : JS_UNDEFINED,
+                           JS_NewCFunction(ctx, set ? set : set_ignore, name, 1),
                            JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE);
    JS_FreeAtom(ctx, a);
 }
@@ -768,12 +829,16 @@ JSFN(sys_get_timer) { UNUSED; return JS_NewFloat64(ctx, double(clock()) / CLOCKS
 /* global functions                                                    */
 /* ------------------------------------------------------------------ */
 
+JSFN(g_load);
+JSFN(g_require);
 int runFile(JSContext *ctx, const std::string& path, JSValue *result, JSValueConst scope);
 
 std::string findScript(std::string name)
 {
    if(name.empty()) return "";
    if(fileExists(name)) return name;
+   if(name.compare(0, 3, "../") == 0 || name.compare(0, 3, "..\\") == 0)       /* "../xtrn/door/x.js": from exec, as in Synchronet */
+      if(!g_execDir.empty() && fileExists(g_execDir + name)) return g_execDir + name;
    std::vector<std::string> dirs = { g_modsDir, g_execDir, g_execDir.empty() ? "" : slash(g_execDir + "load"), g_scriptDir };
    for(int ext = 0; ext < 2; ext++)
    {
@@ -784,6 +849,31 @@ std::string findScript(std::string name)
    return "";
 }
 
+static JSContext *g_mainCtx = nullptr;     /* the main script's; load(scope, ...) makes others */
+
+/* js.load_path_list: folders a script added itself (dorkit) */
+static std::string findInPathList(JSContext *ctx, const std::string& name)
+{
+   std::string found;
+   JSValue g = JS_GetGlobalObject(ctx), j = JS_GetPropertyStr(ctx, g, "js"), l = JS_GetPropertyStr(ctx, j, "load_path_list");
+   if(JS_IsArray(l))
+   {
+      JSValue ln = JS_GetPropertyStr(ctx, l, "length");
+      int n = (int)jsInt(ctx, ln);
+      JS_FreeValue(ctx, ln);
+      for(int i = 0; i < n && found.empty(); i++)
+      {
+         JSValue e = JS_GetPropertyUint32(ctx, l, uint32_t(i));
+         std::string d = slash(jsStr(ctx, e));
+         JS_FreeValue(ctx, e);
+         for(const std::string& f : { d + name, d + name + ".js", g_execDir + d + name })
+            if(found.empty() && fileExists(f)) found = f;
+      }
+   }
+   JS_FreeValue(ctx, l); JS_FreeValue(ctx, j); JS_FreeValue(ctx, g);
+   return found;
+}
+
 /* load([scope,] file [, args...]) */
 JSFN(g_load)
 {
@@ -792,8 +882,18 @@ JSFN(g_load)
    JSValueConst scope = JS_UNDEFINED;
    if(argc > 0 && (JS_IsObject(argv[0]) || JS_IsBool(argv[0]))) { scope = argv[0]; a = 1; }
    if(argc <= a) return JS_ThrowTypeError(ctx, "load: no file");
+   if(JS_IsBool(scope)) scope = JS_UNDEFINED;
+   if(JS_IsObject(scope) && g_mainCtx)            /* load(js.global, file): the same as load(file) from the main script */
+   {
+      JSValue mg = JS_GetGlobalObject(g_mainCtx), tg = JS_GetGlobalObject(ctx);
+      bool isMain = JS_VALUE_GET_PTR(mg) == JS_VALUE_GET_PTR(scope), isThis = JS_VALUE_GET_PTR(tg) == JS_VALUE_GET_PTR(scope);
+      JS_FreeValue(g_mainCtx, mg); JS_FreeValue(ctx, tg);
+      if(isMain || isThis) scope = JS_UNDEFINED;
+      if(isMain) ctx = g_mainCtx;
+   }
    std::string name = jsStr(ctx, argv[a]);
-   std::string path = findScript(name);
+   std::string path = findInPathList(ctx, name);
+   if(path.empty()) path = findScript(name);
    if(path.empty()) return JS_ThrowReferenceError(ctx, "load: can't find %s", name.c_str());
    /* argv for the loaded script */
    JSValue glob = JS_GetGlobalObject(ctx);
@@ -855,7 +955,7 @@ JSFN(g_mswait)
       int step = ms > 50 ? 50 : ms;
       std::this_thread::sleep_for(std::chrono::milliseconds(step));
       ms -= step;
-      byte k = io.readkey();                    /* keeps carrier/time checks going */
+      byte k = jsReadkey();                     /* keeps carrier/time checks going */
       if(k) g_pending = k;
    }
    return JS_UNDEFINED;
@@ -1945,6 +2045,14 @@ static void showError(JSContext *ctx)
    JS_FreeValue(ctx, st);
    JS_FreeValue(ctx, e);
    jsLog(1, "JS error: %s %s", msg.c_str(), stack.c_str());
+   {
+      size_t a = stack.find("at "), b = a == std::string::npos ? a : stack.find('\n', a);
+      std::string at = a == std::string::npos ? "" : stack.substr(a, b == std::string::npos ? b : b - a);
+      size_t sl = at.find_last_of("/\\");
+      if(sl != std::string::npos) at = at.substr(sl + 1);
+      while(!at.empty() && at.back() == ')') at.pop_back();
+      if(!at.empty()) msg += " (" + at + ")";
+   }
    printCtrlA("\r\n\x01n\x01h\x01r!JavaScript error: " + msg + "\x01n\r\n");
 }
 
@@ -1958,6 +2066,9 @@ int runFile(JSContext *ctx, const std::string& path, JSValue *result, JSValueCon
    while((n = fread(buf, 1, sizeof buf, f)) > 0) src.append(buf, n);
    fclose(f);
    if(src.size() > 2 && src[0] == '#' && src[1] == '!') src[0] = src[1] = '/';
+   if(src.compare(0, 3, "\xEF\xBB\xBF") == 0) src.erase(0, 3);
+   src = pbx_js_modern(src);
+   src = pbxJsUtf8(src.data(), src.size());
    std::string saveDir = g_scriptDir;
    size_t cut = path.find_last_of("/\\");
    g_scriptDir = cut == std::string::npos ? "" : path.substr(0, cut + 1);
@@ -1969,6 +2080,9 @@ int runFile(JSContext *ctx, const std::string& path, JSValue *result, JSValueCon
          put on scope, and "this" as the result means scope */
       JSContext *c2 = JS_NewContext(JS_GetRuntime(ctx));
       JSValue g1 = JS_GetGlobalObject(ctx), g2 = JS_GetGlobalObject(c2);
+      JS_FreeValue(c2, JS_Eval(c2, pbx_js_prelude, strlen(pbx_js_prelude), "<prelude>", JS_EVAL_TYPE_GLOBAL));
+      fn(c2, g2, "load", g_load, 1);        /* what it loads goes to the same place */
+      fn(c2, g2, "require", g_require, 2);
       JSPropertyEnum *props = nullptr; uint32_t np = 0;
       std::vector<std::string> before;
       if(!JS_GetOwnPropertyNames(ctx, &props, &np, g1, JS_GPN_STRING_MASK))
@@ -2036,6 +2150,12 @@ int runFile(JSContext *ctx, const std::string& path, JSValue *result, JSValueCon
    return 0;
 }
 
+/* js.on_exit("code"): run when the script ends, the last one first */
+static std::vector<std::string> g_onExit;
+JSFN(js_on_exit) { UNUSED; if(argc) g_onExit.push_back(jsStr(ctx, argv[0])); return JS_UNDEFINED; }
+
+static std::string g_qwkId;
+
 static void setupGlobals(JSContext *ctx, const std::string& script)
 {
    JSValue g = JS_GetGlobalObject(ctx);
@@ -2101,7 +2221,7 @@ static void setupGlobals(JSContext *ctx, const std::string& script)
    str(ctx, s, "name", (char *)cfg.bbsname);
    str(ctx, s, "operator", (char *)cfg.sysopname);
    str(ctx, s, "location", (char *)cfg.location);
-   str(ctx, s, "qwk_id", "PBX");
+   str(ctx, s, "qwk_id", g_qwkId);        /* PBX.INI [JS] QwkId: doors keep their players by it */
    str(ctx, s, "inet_addr", "");
    str(ctx, s, "version", PBX_VERSION);
    str(ctx, s, "revision", "");
@@ -2157,7 +2277,10 @@ static void setupGlobals(JSContext *ctx, const std::string& script)
       num(ctx, c, "user_number", user_recnr + 1);
       num(ctx, c, "port", 0);
       num(ctx, c, "connect_time", double(time(nullptr) - long(timer.online()) * 60));
-      num(ctx, c, "socket", pbx_session_console ? double(pbx_session_console->socketHandle()) : -1.0);
+      JSValue so = JS_NewObject(ctx);
+      num(ctx, so, "descriptor", pbx_session_console ? double(pbx_session_console->socketHandle()) : -1.0);
+      str(ctx, so, "remote_ip_address", ip);
+      JS_SetPropertyStr(ctx, c, "socket", so);
       JS_SetPropertyStr(ctx, g, "client", c);
       JSValue sv = JS_NewObject(ctx);
       str(ctx, sv, "version", std::string("PB-X v") + PBX_VERSION);
@@ -2189,11 +2312,16 @@ static void setupGlobals(JSContext *ctx, const std::string& script)
    str(ctx, j, "startup_dir", g_scriptDir);
    str(ctx, j, "exec_file", baseName(script));
    str(ctx, j, "exec_path", script);
-   num(ctx, j, "load_path_list", 0);
+   JS_SetPropertyStr(ctx, j, "load_path_list", JS_NewArray(ctx));
    fn(ctx, j, "gc", con_noop, 0);
-   fn(ctx, j, "on_exit", con_noop, 1);
+   fn(ctx, j, "on_exit", js_on_exit, 1);
    JS_SetPropertyStr(ctx, g, "js", j);
 
+   {
+      static const char *const lv[] = { "LOG_EMERG", "LOG_ALERT", "LOG_CRIT", "LOG_ERR", "LOG_WARNING", "LOG_NOTICE", "LOG_INFO", "LOG_DEBUG" };
+      for(int i = 0; i < 8; i++) num(ctx, g, lv[i], i);
+      num(ctx, g, "LOG_ERROR", 3);
+   }
    /* server: not a server script */
    /* global functions */
    fn(ctx, g, "load", g_load, 1);            fn(ctx, g, "require", g_require, 2);
@@ -2251,6 +2379,7 @@ pbx_js_run(const char *args)
    std::string sys = slash(hostPath(syspath));
    g_execDir = st.get("JS", "ExecDir"); if(g_execDir.empty()) g_execDir = sys + "JS/exec/";
    g_modsDir = st.get("JS", "ModsDir"); if(g_modsDir.empty()) g_modsDir = sys + "JS/mods/";
+   g_qwkId   = st.get("JS", "QwkId");   if(g_qwkId.empty()) g_qwkId = "PBX";
    g_dataDir = st.get("JS", "DataDir"); if(g_dataDir.empty()) g_dataDir = sys + "JS/data/";
    g_execDir = slash(hostPath(g_execDir));
    g_modsDir = slash(hostPath(g_modsDir));
@@ -2270,6 +2399,8 @@ pbx_js_run(const char *args)
    g_exitRequested = false;
    g_exitCode = 0;
    g_attr = 7;
+   g_sentAttr = -1;
+   g_atGoto = false;
    g_pending = -1;
    g_ungot.clear();
    JSRuntime *rt = JS_NewRuntime();
@@ -2278,6 +2409,10 @@ pbx_js_run(const char *args)
    JS_SetInterruptHandler(rt, interruptHandler, nullptr);
    JSContext *ctx = JS_NewContext(rt);
    JSRuntime *saveRt = g_rt;
+   JSContext *saveMain = g_mainCtx;
+   bool saveCarrier = ignore_carrier;
+   ignore_carrier = TRUE;
+   g_mainCtx = ctx;
    g_rt = rt;
    size_t cut = path.find_last_of("/\\");
    g_scriptDir = cut == std::string::npos ? "" : path.substr(0, cut + 1);   /* js.exec_dir */
@@ -2289,6 +2424,13 @@ pbx_js_run(const char *args)
    JS_SetPropertyStr(ctx, g, "argc", JS_NewInt32(ctx, int(a.size() - 1)));
    JS_FreeValue(ctx, g);
 
+   {
+      JSValue p = JS_Eval(ctx, pbx_js_prelude, strlen(pbx_js_prelude), "<prelude>", JS_EVAL_TYPE_GLOBAL);
+      if(JS_IsException(p)) showError(ctx);
+      JS_FreeValue(ctx, p);
+   }
+   std::vector<std::string> saveExit;
+   saveExit.swap(g_onExit);
    jsLog(2, "JS: running %s", path.c_str());
    int rc = 0;
    if(runFile(ctx, path, nullptr, JS_UNDEFINED) < 0)
@@ -2297,12 +2439,35 @@ pbx_js_run(const char *args)
       rc = g_exitRequested ? g_exitCode : 1;
    }
    else rc = g_exitCode;
+   g_closing = true;
+   g_closeBy = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+   while(!g_onExit.empty())
+   {
+      std::string code = g_onExit.back();
+      g_onExit.pop_back();
+      g_exitRequested = false;
+      code = pbx_js_modern(code);
+      code = pbxJsUtf8(code.data(), code.size());
+      JSValue r = JS_Eval(ctx, code.data(), code.size(), "on_exit", JS_EVAL_TYPE_GLOBAL);
+      if(JS_IsException(r)) showError(ctx);
+      JS_FreeValue(ctx, r);
+   }
+   g_onExit.swap(saveExit);
+   g_closing = false;
+   g_exitRequested = false;
+   g_sentAttr = -1;
    ansiAttr(7);
+   g_sentAttr = -1;
    io.flush();
 
    JS_FreeContext(ctx);
    JS_FreeRuntime(rt);
    g_rt = saveRt;
+   g_mainCtx = saveMain;
+   ignore_carrier = saveCarrier;
+   if(g_mainCtx) { if(g_hungUp || g_exitPending) g_exitRequested = true; return rc; }        /* a script run by a script: that one ends too */
+   if(g_exitPending) { g_exitPending = g_hungUp = false; throw PbxExit(g_exitLevel); }
+   if(g_hungUp) { g_hungUp = false; io.readkey(); }                                          /* the node ends the call */
    return rc;
 }
 

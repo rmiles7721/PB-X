@@ -16,7 +16,7 @@
 
 static void MoveFailedFile(FileName full_fn);
 
-static bool file_in_index(FileName fn);
+       bool file_in_index(FileName fn);
        bool check_dszlog(protocol& p , LinkedList<String>& downloads , LinkedList<String>& uploads);
 
 void process_uploads(protocol& p , char *dir , LinkedList<String>& uploads , bool pvt , bool ask_desc ,  bool no_log ,  bool quiet_dl ,  String extra_log );
@@ -275,7 +275,7 @@ process_uploads(protocol& p , char *dir , LinkedList<String>& uploads , bool pvt
 
          ul_log.printf("%02d-%s-%02d %02d:%02d:%02d Upload of %-13s by %s\n",date[0],
                                                    pbx_log_month(date[1]),
-                                                   date[2],
+                                                   date[2] % 100,
                                                    time[0],time[1],time[2],
                                                    (char *)fn,user.name);
          ul_log.close();

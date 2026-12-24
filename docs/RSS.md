@@ -54,4 +54,18 @@ the bottom line:
 |---|---|
 | `RSSFEEDS` | `|&1` how many feeds |
 | `RSSITEMS` | `|&1` feed, `|&2` how many items, `|&3` when they were fetched |
+| `RSSITEMS2`, `RSSREAD2` | the same, only for feed 2 (any feed number); looked for first |
 | `RSSREAD` | `|&1` title, `|&2` feed, `|&3` date, `|&4` number, `|&5` of |
+
+Without `|!3` in a screen the key help (prompts 773 and 775) comes on the last
+line of the caller's window.  Without a screen the header prompts (767, 770, 774)
+may have more lines: the list or text starts below them.
+
+How dates look, for every feed (pbxcfg: News feeds, S):
+
+    [News Reader]
+    ShortDate = %e %b                 ; in the lists:  4 Dec
+    LongDate  = %d %b %Y %H:%M        ; 4 Dec 2026 12:07
+
+`%d` day, `%e` day in two places, `%D` 04, `%b` the theme's month name, `%m` 12, `%y` 26,
+`%Y` 2026, `%a` the theme's day name, `%H:%M` 24 hours, `%I:%M %p` 12 hours.

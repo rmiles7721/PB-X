@@ -1,0 +1,21 @@
+<h1>Sign up</h1>
+{{#error}}<p class="error">{{error}}</p>{{/error}}
+<form class="box" method="post" action="/signup">
+  <input type="hidden" name="key" value="{{key}}">
+  <label class="not">Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label>
+  <label>Name on the BBS{{#two_words}} <span class="dim">first and last name</span>{{/two_words}} <input name="name" value="{{name}}" maxlength="35" autocomplete="username" autofocus required></label>
+  {{#ask_alias}}<label>Alias <span class="dim">may be empty</span> <input name="alias" value="{{alias}}" maxlength="30" autocomplete="nickname"></label>{{/ask_alias}}
+  <label>Password <span class="dim">{{password_min}} to 15 characters</span> <input name="password" type="password" maxlength="15" autocomplete="new-password" required></label>
+  <label>Password again <input name="again" type="password" maxlength="15" autocomplete="new-password" required></label>
+  {{#ask_email}}<label>Email <span class="dim">may be empty</span> <input name="email" type="email" value="{{email}}" maxlength="60" autocomplete="email"></label>{{/ask_email}}
+  <label>City{{^ask_state}} and state{{/ask_state}} <input name="city" value="{{city}}" maxlength="25" required></label>
+  {{#ask_state}}<label>State <input name="state" value="{{state}}" maxlength="25" required></label>{{/ask_state}}
+  {{#ask_country}}<label>Country <input name="country" value="{{country}}" maxlength="25" autocomplete="country-name" required></label>{{/ask_country}}
+  {{#ask_phone}}<label>Phone <input name="phone" type="tel" value="{{phone}}" maxlength="15" autocomplete="tel" required></label>{{/ask_phone}}
+  {{#ask_birthdate}}<label>Birth date{{^need_birthdate}} <span class="dim">may be empty</span>{{/need_birthdate}} <input name="birthdate" type="date" value="{{birthdate}}"></label>{{/ask_birthdate}}
+  {{#ask_sex}}<label>Sex <select name="sex"><option value="1">Male</option><option value="2"{{#sex_2}} selected{{/sex_2}}>Female</option></select></label>{{/ask_sex}}
+  {{#has_themes}}<label>Theme <select name="theme">{{#themes}}<option value="{{theme}}"{{#chosen}} selected{{/chosen}}>{{theme_name}}</option>{{/themes}}</select></label>{{/has_themes}}
+  <label>How much is {{sum_a}} + {{sum_b}}? <input name="answer" inputmode="numeric" maxlength="4" autocomplete="off" required></label>
+  <button>Sign up</button>
+</form>
+<p>You have an account? <a href="/login">Log in</a>. You can also sign up in the <a href="/terminal">terminal</a>.</p>

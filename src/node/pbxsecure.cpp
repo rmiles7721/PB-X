@@ -1010,7 +1010,7 @@ static void webTerminal(Stream& st, sock_t caller, const WebReq& q, bool tls, co
 }
 
 /* a page or file: pbxweb makes it.  false = the connection ends */
-static bool webPass(Stream& st, const WebReq& q, bool tls, const std::string& peer, bool trusted, const std::string& body, bool keep)
+static bool webPass(Stream& st, const WebReq& q, bool tls, const std::string& peer, bool trusted, const std::string& body, bool keep, sock_t caller = sock_t(-1), long long more = 0)
 {
    sock_t b = socket(AF_INET, SOCK_STREAM, 0);
    sockaddr_in a; memset(&a, 0, sizeof a);
@@ -1021,15 +1021,30 @@ static bool webPass(Stream& st, const WebReq& q, bool tls, const std::string& pe
    for(auto& x : q.h)
       if(x.first.compare(0, 6, "x-pbx-") != 0 && x.first != "connection" && x.first != "content-length" && x.first != "transfer-encoding" && x.first != "expect")
          h += x.first + ": " + x.second + "\r\n";
-   h += "x-pbx-key: " + W.backKey + "\r\nx-pbx-peer: " + peer + "\r\nx-pbx-tls: " + (tls ? "1" : "0") + "\r\ncontent-length: " + std::to_string(body.size()) + "\r\n\r\n";
+   h += "x-pbx-key: " + W.backKey + "\r\nx-pbx-peer: " + peer + "\r\nx-pbx-tls: " + (tls ? "1" : "0") + "\r\ncontent-length: " + std::to_string((long long)body.size() + more) + "\r\n\r\n";
+   const bool upload = q.target == "/files/upload";
    std::string r;
    char buf[16384];
    bool ok = sendAll(b, h.data(), h.size()) && sendAll(b, body.data(), body.size());
+   /* the rest of an upload goes through as it comes, never all in memory.  pbxweb
+      may answer before the end (not logged in, too big): then the rest is dropped */
+   bool early = false;
+   for(time_t seen = time(nullptr); ok && more > 0;)
+   {
+      if(!early && waitRead(b, 0) > 0) { early = true; keep = false; }
+      if(time(nullptr) - seen > 60) { closeSock(b); return false; }
+      if(!st.pending() && waitRead(caller, 1000) <= 0) continue;
+      int n = st.read(buf, int(std::min<long long>(more, (long long)sizeof buf)));
+      if(n <= 0) { closeSock(b); return false; }
+      seen = time(nullptr);
+      more -= n;
+      if(!early && !sendAll(b, buf, size_t(n))) { early = true; keep = false; }
+   }
    size_t end = std::string::npos;
    time_t start = time(nullptr);
    while(ok && (end = r.find("\r\n\r\n")) == std::string::npos)
    {
-      if(r.size() > 65536 || time(nullptr) - start > 60) break;
+      if(r.size() > 65536 || time(nullptr) - start > (upload ? 300 : 60)) break;       /* a virus scan takes a while */
       if(waitRead(b, 1000) <= 0) continue;
       int n = (int)recv(b, buf, sizeof buf, 0);
       if(n <= 0) break;
@@ -1172,9 +1187,10 @@ static void webConnection(sock_t caller, bool tls, std::string peer, bool truste
             }
             if(!get("transfer-encoding").empty()) { webAnswer(st, tls, "411 Length Required", "Length required\n"); break; }
             size_t len = size_t(strtoul(get("content-length").c_str(), nullptr, 10));
-            if(len > 300000) { webAnswer(st, tls, "413 Payload Too Large", "Too big\n"); break; }
+            const bool upload = q.method == "POST" && q.target == "/files/upload" && len > 300000;
+            if(len > 300000 && !(upload && (long long)len <= W.maxUpload + 300000)) { webAnswer(st, tls, "413 Payload Too Large", "Too big\n"); break; }
             start = time(nullptr);
-            while(buf.size() < len)
+            while(!upload && buf.size() < len)
             {
                if(time(nullptr) - start > 60) { gone = true; break; }
                if(!st.pending() && waitRead(caller, 1000) <= 0) continue;
@@ -1186,7 +1202,7 @@ static void webConnection(sock_t caller, bool tls, std::string peer, bool truste
             std::string body = buf.substr(0, len);
             buf.erase(0, len);
             bool keep = q.version == "HTTP/1.1" && lowerStr(get("connection")).find("close") == std::string::npos;
-            if(!webPass(st, q, tls, peer, trusted, body, keep)) break;
+            if(!webPass(st, q, tls, peer, trusted, body, keep, caller, (long long)(len - body.size()))) break;
          }
       } while(false);
    }

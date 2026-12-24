@@ -11,6 +11,7 @@
 #include <dos.h>
 #include "desqview.hpp"
 #include "proboard.hpp"
+#include "pbx_anim.hpp"
 #include "pbx_lang.hpp"
 #include "session.hpp"
 #include "pbx_platform.h"
@@ -222,6 +223,7 @@ fossilio::readkey()
       else
       {
          external=0;
+         pbx_anim_key();
          return (byte)key;
       }
    }
@@ -293,8 +295,10 @@ fossilio::readkey()
    if(status_byteready(status))
    {
       external = 1;
+      pbx_anim_key();
       return fos_getch(port);
    }
+   pbx_anim_tick();                  // PB-X: |AN..| prompts
 
    return 0;
 }
@@ -347,6 +351,7 @@ fossilio::operator<<(char c)
       return *this;
    }
 
+   pbx_anim_output();
    if(baud && show_remote)
    {
       if(cfg.IObuffersize == 1)
@@ -1001,16 +1006,18 @@ for(;;)
                    sleep(2);
                    exit_proboard();
          case 'Y': {
+                   static char name[sizeof(((MsgArea*)0)->name) + 1];   // PB-X: ma is gone when str is shown
                    MsgArea ma;
                    if(ma.read(user.msgArea))
-                     str = ma.name;
+                     str = strcpy(name, ma.name);
                    else
                      str = S_AREA_NONE;
                    } break;
          case 'Z': {
+                   static char name[sizeof(((FileArea*)0)->name) + 1];
                    FileArea fa;
                    if(fa.read(user.fileArea))
-                     str = fa.name;
+                     str = strcpy(name, fa.name);
                    else
                      str = S_AREA_NONE;
                    } break;

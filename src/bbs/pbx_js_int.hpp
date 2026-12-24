@@ -6,9 +6,40 @@
 #include <string>
 #include <vector>
 #include <cstdint>
+#include <cstring>
 extern "C" {
 #include "quickjs.h"
 }
+
+/* Strings: as in Synchronet, one character is one byte (0-255) of text, a
+   CP437 character included.  QuickJS wants UTF-8 at the door. */
+inline std::string pbxJsUtf8(const char *p, size_t n)
+{
+   std::string r;
+   r.reserve(n);
+   for(size_t i = 0; i < n; i++)
+   {
+      unsigned char c = (unsigned char)p[i];
+      if(c < 0x80) r += char(c);
+      else { r += char(0xC0 | (c >> 6)); r += char(0x80 | (c & 0x3F)); }
+   }
+   return r;
+}
+inline JSValue pbxJsNewStringLen(JSContext *ctx, const char *p, size_t n)
+{
+   std::string u = pbxJsUtf8(p, n);
+   return JS_NewStringLen(ctx, u.data(), u.size());
+}
+inline JSValue pbxJsNewString(JSContext *ctx, const char *p) { return pbxJsNewStringLen(ctx, p, p ? strlen(p) : 0); }
+#define JS_NewStringLen(c, p, n) pbxJsNewStringLen(c, p, n)
+#ifdef JS_NewString
+#undef JS_NewString
+#endif
+#define JS_NewString(c, p) pbxJsNewString(c, p)
+
+/* pbx_js_sm.cpp: SpiderMonkey 1.8.5's JavaScript for QuickJS */
+std::string pbx_js_modern(const std::string& s);
+extern const char *const pbx_js_prelude;
 
 #define JSFN(name) static JSValue name(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv)
 #define UNUSED (void)this_val; (void)argc; (void)argv

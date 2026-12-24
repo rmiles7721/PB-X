@@ -29,6 +29,7 @@
 #include "pbx_settings.hpp"
 #include "pbx_version.h"
 #include "pbx_codes.hpp"
+#include "pbx_anim.hpp"
 #include "pbx_callerset.hpp"
 #include "pbx_msgc.hpp"
 
@@ -1104,6 +1105,17 @@ pbx_mci(const char *s, bool file)
       size_t dot = fn.rfind('.');
       if(dot != std::string::npos && fn.find_first_of("/\\", dot) == std::string::npos) fn.resize(dot);
       showansascrip((char *)fn.c_str());
+      return int(e - s) + 1;
+   }
+
+   /* |AN<name>| : NAME.ANM moves until a key is pressed (pbx_anim.cpp) */
+   if(a == 'A' && b == 'N')
+   {
+      const char *e = strchr(s + 3, '|');
+      if(!e || e == s + 3 || e - (s + 3) > 60) return 0;
+      std::string n(s + 3, size_t(e - (s + 3)));
+      if(n.find_first_of(" \r\n") != std::string::npos) return 0;
+      if(!pbx_caller_text) pbx_anim_start(n);
       return int(e - s) + 1;
    }
 

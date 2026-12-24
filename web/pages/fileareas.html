@@ -1,5 +1,6 @@
 <h1>File areas</h1>
 <form class="search" action="/files/search"><input name="q" maxlength="60" placeholder="Words, &quot;a phrase&quot;, -without, #tag"><button>Search</button></form>
+{{#can_upload}}<p><a class="button" href="/files/upload">Upload a file</a></p>{{/can_upload}}
 {{#groups}}
 <h2>{{group}}</h2>
 <table>

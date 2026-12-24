@@ -24,6 +24,7 @@ without `.js` added. `load()` and `require()` search the same places.
 
 | Key | Default | What goes there |
 |---|---|---|
+| `QwkId` | `PBX` | `system.qwk_id`: some doors keep their players under it. Change it only before the first caller plays |
 | `ExecDir` | `<system>\JS\exec\` | Synchronet's `exec` folder: its `load\` subfolder holds the libraries scripts load (`sbbsdefs.js`, `key_defs.js`, `dd_lightbar_menu.js`, `json-client.js` ...) |
 | `ModsDir` | `<system>\JS\mods\` | Doors and modules, each in its own folder if you like |
 | `DataDir` | `<system>\JS\data\` | `system.data_dir` (scripts keep their files here) |

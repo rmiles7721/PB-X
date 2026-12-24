@@ -20,6 +20,7 @@
 #include <stdio.h>
 #include <ctype.h>
 #include <stdlib.h>
+#include <errno.h>
 #include <string.h>
 
 #include <sys/types.h>
@@ -399,7 +400,30 @@ static MSGH * _XPENTRY SdmOpenMsg(MSGA * mh, word mode, dword msgnum)
     }
 
     sprintf((char *)msgname, (char *)sd_msg, Mhd->base, (int)msguid);
-    handle = sopen((char *)msgname, filemode | O_BINARY, SH_DENYNONE, FILEMODE(mh->isecho));
+    /* PB-X: a new message never replaces one that another node wrote just now
+       under the same number: look again, take the next number */
+    handle = sopen((char *)msgname, filemode | O_BINARY | (mode == MOPEN_CREATE && !owrite ? O_EXCL : 0), SH_DENYNONE, FILEMODE(mh->isecho));
+    {
+        int tries;
+
+        for(tries = 0; handle == -1 && errno == EEXIST && mode == MOPEN_CREATE && !owrite && tries < 1000; tries++)
+        {
+            if(Mhd->msgnum && Mhd->msgnum_len)
+            {
+                pfree(Mhd->msgnum);
+            }
+
+            if(!_SdmRescanArea(mh))
+            {
+                return NULL;
+            }
+
+            msgnum = mh->num_msg + 1;
+            msguid = ++mh->high_msg;
+            sprintf((char *)msgname, (char *)sd_msg, Mhd->base, (int)msguid);
+            handle = sopen((char *)msgname, filemode | O_BINARY | O_EXCL, SH_DENYNONE, FILEMODE(mh->isecho));
+        }
+    }
 
     if(handle == -1)
     {

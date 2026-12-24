@@ -1480,6 +1480,42 @@ editQwkLinks(bool hub)
    }
 }
 
+/* [Post 1] ...: pbxpost ads, docs/POST.md */
+static void
+editPosts()
+{
+   static const Item it[] = {
+      { "Name"                       , "Name"        , K_STR, 40, "", NULL },
+      { "Posted by \"pbxpost ads\""  , "Enabled"     , K_YES, 3, "Yes", NULL },
+      { "Text or ANSI file"          , "File"        , K_STR, 80, "", NULL },
+      { "Message areas (1, 5, 9)"    , "Areas"       , K_STR, 80, "", NULL },
+      { "From"                       , "From"        , K_STR, 35, "", NULL },
+      { "To"                         , "To"          , K_STR, 35, "All", NULL },
+      { "Subject ({date} {bbs})"     , "Subject"     , K_STR, 70, "", NULL },
+      { "Address (netmail areas only)", "Address"    , K_STR, 40, "", NULL },
+   };
+   for(;;)
+   {
+      Ini ini;
+      ini.load("PBX.INI");
+      const int N = 15;
+      char txt[N][60];
+      menu_item m[N + 1];
+      for(int i = 0; i < N; i++)
+      {
+         std::string n = ini.get("Post " + std::to_string(i + 1), "Name");
+         snprintf(txt[i], sizeof txt[i], " %2d  %-36.36s ", i + 1, n.empty() ? "-" : n.c_str());
+         m[i] = { i < 9 ? word('1' + i) : word('A' + i - 9), 2, 1, txt[i] };
+      }
+      m[N] = { 0, 0, 0, NULL };
+      int k = pickMenu(m, "Messages to post", 34, 6, 76, 22);
+      if(k < 1) return;
+      std::string sec = "Post " + std::to_string(k);
+      saved(ini, editItems(ini, sec, ("Message " + std::to_string(k) + " (PBX.INI [" + sec + "])").c_str(), it, sizeof it / sizeof *it,
+                           "Event (Shift-F1, Command): pbxpost.exe ads   or   ads <number>.  docs/POST.md"));
+   }
+}
+
 /* [RSS Feed 1] ...: pbxrss, menu function 99, docs/RSS.md */
 static void
 editFeeds()
@@ -1500,16 +1536,29 @@ editFeeds()
       ini.load("PBX.INI");
       const int N = 15;
       char txt[N][60];
-      menu_item m[N + 1];
+      menu_item m[N + 2];
       for(int i = 0; i < N; i++)
       {
          std::string sec = "RSS Feed " + std::to_string(i + 1), n = ini.get(sec, "Name");
          snprintf(txt[i], sizeof txt[i], " %2d  %-36.36s ", i + 1, n.empty() ? "-" : n.c_str());
          m[i] = { i < 9 ? word('1' + i) : word('A' + i - 9), 2, 1, txt[i] };
       }
-      m[N] = { 0, 0, 0, NULL };
-      int k = pickMenu(m, "News feeds", 34, 6, 76, 22);
+      char dates[60];
+      snprintf(dates, sizeof dates, "  S  %-36s ", "How dates look in the reader");
+      m[N] = { 'S', 2, 1, dates };
+      m[N + 1] = { 0, 0, 0, NULL };
+      int k = pickMenu(m, "News feeds", 34, 5, 76, 22);
       if(k < 1) return;
+      if(k == N + 1)
+      {
+         static const Item d[] = {
+            { "In lists"                  , "ShortDate"  , K_STR, 20, "%e %b", NULL },
+            { "Under a title"             , "LongDate"   , K_STR, 30, "%d %b %Y %H:%M", NULL },
+         };
+         saved(ini, editItems(ini, "News Reader", "News reader (PBX.INI [News Reader])", d, sizeof d / sizeof *d,
+                              "%d %e %D day  %b %m month  %y %Y year  %a weekday  %H %M time  %I %p am/pm"));
+         continue;
+      }
       std::string sec = "RSS Feed " + std::to_string(k);
       saved(ini, editItems(ini, sec, ("News feed " + std::to_string(k) + " (PBX.INI [" + sec + "])").c_str(), it, sizeof it / sizeof *it,
                            "pbxrss fetches them (Schedule).  Menu function 99.  docs/RSS.md"));
@@ -1562,6 +1611,7 @@ edit_pbx_menu()
       { "Synchronet exec folder"     , "ExecDir"     , K_STR, 70, "", NULL },
       { "JS modules/doors folder"    , "ModsDir"     , K_STR, 70, "", NULL },
       { "JS data folder"             , "DataDir"     , K_STR, 70, "", NULL },
+      { "QWK ID doors see (PBX)"     , "QwkId"       , K_STR, 8 , "", NULL },
    };
    static const Item sshItems[] = {
       { "SSH server on"              , "Enabled"     , K_YES, 0 , "No", NULL },
@@ -1592,6 +1642,12 @@ edit_pbx_menu()
       { "Message areas"              , "Messages"    , K_YES, 0 , "Yes", NULL },
       { "Writing messages"           , "Posting"     , K_YES, 0 , "Yes", NULL },
       { "File areas"                 , "Files"       , K_YES, 0 , "Yes", NULL },
+      { "Uploading files"            , "Uploads"     , K_YES, 0 , "Yes", NULL },
+      { "... from level"             , "UploadLevel" , K_STR, 5 , "0", NULL },
+      { "... to area (0: upload dir)", "UploadArea"  , K_STR, 5 , "0", NULL },
+      { "... at most (MB)"           , "MaxUploadMB" , K_STR, 4 , "50", NULL },
+      { "New callers can sign up"    , "SignUp"      , K_YES, 0 , "No", NULL },
+      { "... a day from one address" , "SignUpsPerDay", K_STR, 3, "3", NULL },
       { "Level to log in"            , "LoginLevel"  , K_STR, 5 , "0", NULL },
       { "Log in only over https"     , "LoginNeedsTLS", K_YES, 0, "Yes", NULL },
       { "Logged out after (minutes)" , "SessionMinutes", K_STR, 4, "60", NULL },
@@ -1765,9 +1821,10 @@ edit_pbx_menu()
             { 'N', 6, 6, "     QWK: boards calling us" },
             { 'I', 6, 6, "     Instant messages (MSP)" },
             { 'R', 6, 6, "     News feeds (RSS)" },
+            { 'P', 6, 6, "     Messages to post (ads)" },
             { 0, 0, 0, NULL }
          };
-         int k = pickMenu(nets, "Networks", 40, 12, 76, 21);
+         int k = pickMenu(nets, "Networks", 40, 12, 76, 22);
          if(k < 1) break;
          Ini ini;
          ini.load("PBX.INI");
@@ -1784,6 +1841,7 @@ edit_pbx_menu()
          if(k == 5) editQwkLinks(true);
          if(k == 6) editQwkLinks(false);
          if(k == 8) editFeeds();
+         if(k == 9) editPosts();
          if(k == 3) saved(ini, editItems(ini, "MRC", "Multi Relay Chat (PBX.INI [MRC])", mrc, sizeof mrc / sizeof *mrc,
                                    "Menu function 92 (data = a room).  Restart pbxd after a change"));
          if(k == 2) saved(ini, editItems(ini, "DoorParty", "DoorParty (PBX.INI [DoorParty])", doorparty, sizeof doorparty / sizeof *doorparty,

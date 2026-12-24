@@ -368,7 +368,7 @@ pipeCodeLen(const char *s)
    unsigned char a = (unsigned char)s[1], b = a ? (unsigned char)s[2] : 0;
    if(!a || !b) return 0;
    auto codeChar = [](unsigned char c) { return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'); };
-   static const char *withArg[] = { "DF", "PX", "JS", "PY", "MX", "DX", "TP", "AU", "AM", "IG", "#B", "#I", "#X", NULL };
+   static const char *withArg[] = { "DF", "PX", "JS", "PY", "MX", "DX", "TP", "AU", "AM", "IG", "AN", "#B", "#I", "#X", NULL };
    for(int i = 0; withArg[i]; i++)
       if(a == (unsigned char)withArg[i][0] && b == (unsigned char)withArg[i][1])
       {

@@ -12,14 +12,14 @@ os.makedirs(B + '/WEB')
 shutil.copytree(SRC + '/pages', B + '/WEB/PAGES')
 shutil.copytree(SRC + '/www', B + '/WEB/WWW')
 with open(B + '/PBX.INI', 'a') as f:
-    f.write('\n[Web]\nEnabled = Yes\nTitle = Test <Board>\n')
+    f.write('\n[Web]\nEnabled = Yes\nTitle = Test <Board>\nSignUp = Yes\nSignUpsPerDay = 2\nMaxUploadMB = 1\nUploadArea = 1\n[NewUsers]\nAskEmail = Yes\n[Uploads]\nVirusScan = None\n')
 os.makedirs(B + '/F1')
 open(B + '/F1/GAME.ZIP', 'wb').write(bytes(range(256)) * 1000)
 open(B + '/F1/FILES.BBS', 'wb').write(b'GAME.ZIP  [12] A game\r\n + with \x01 more\r\nGONE.ZIP  Not here\r\n')
 z = lambda t, n: t.encode().ljust(n, b'\0')
 open(B + '/FILECFG.PRO', 'wb').write(z('Games', 80) + z('', 80) + z('C:\\PB\\F1\\', 80) + struct.pack('<H4sBhhBB4sBB4sB2s', 10, b'', 0, 0, 0, 0, 0, b'\0' * 4, 1, 0, b'', 1, b''))
 open(B + '/LIMITS.PRO', 'wb').write(struct.pack('<Hhhh6sHBHHhh3s', 0, 60, 300, 0, b'', 0, 0, 0, 0, 0, 60, b''))
-c = bytearray(open(B + '/CONFIG.PRO', 'rb').read()); c[1675:1717] = b'\xff' * 42; open(B + '/CONFIG.PRO', 'wb').write(c)   # downloads at any time
+c = bytearray(open(B + '/CONFIG.PRO', 'rb').read()); c[1675:1717] = b'\xff' * 42; c[422:424] = b'\x32\0'; open(B + '/CONFIG.PRO', 'wb').write(c)   # downloads at any time
 s = socket.socket(); s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]; s.close()
 p = subprocess.Popen([WEB, '-D' + B, '-P%d' % port], env=dict(os.environ, PBXWEB_KEY='k3y'))
 fails = 0
@@ -89,6 +89,54 @@ try:
     check(req('POST', '/logout', {'csrf': csrf})[0] == 303 and req('GET', '/messages')[0] == 303, 'logout')
     check(req('GET', '/account')[0] == 303, 'account needs a login')
     check(req('POST', '/login', {'name': 'Joe Caller', 'password': 'secret'})[0] == 401 and req('POST', '/login', {'name': 'Joe Caller', 'password': 'newpass1'})[0] == 303, 'login with the new password')
+    # signing up
+    cookies.clear()
+    t = req('GET', '/signup')[1]
+    def sign(wait=3.2, peer='10.1.1.1', **f):
+        t = req('GET', '/signup', peer=peer)[1]
+        a, b = re.search(r'How much is (\d+) \+ (\d+)', t).groups()
+        d = dict(key=re.search(r'name="key" value="(\w+)"', t).group(1), answer=int(a) + int(b), name='mary-ann o\'neil', password='letmein1', again='letmein1', city='Here, FL', email='', website='')
+        d.update(f); time.sleep(wait)
+        return req('POST', '/signup', d, peer=peer)
+    check('Sign up' in t and 'name="email"' in t, 'sign-up page')
+    check(sign(wait=0)[0] == 400, 'a program that answers at once')
+    check(sign(website='http://spam')[0] == 400, 'the hidden field')
+    check(sign(answer=1)[0] == 400, 'a wrong answer')
+    for f in (dict(name='Joe Caller'), dict(name='sysop'), dict(name='a;b c'), dict(password='x', again='y'), dict(email='nope'), dict(city='x')):
+        check(sign(**f)[0] == 400, 'sign-up with ' + str(f))
+    st, t, h = sign(email='mary@a.test'); check(st == 303 and h['Location'] == '/account?done=Welcome', 'sign-up ' + re.sub('<[^>]+>', '', t)[-300:])
+    st, t, h = req('GET', '/account'); check('Mary-Ann O&#39;neil' in t and 'mary@a.test' in t, 'the new account')
+    cookies.clear()
+    st, t, h = req('POST', '/login', {'name': 'mary-ann o\'neil', 'password': 'letmein1'}); check(st == 303, 'login as the new user')
+    # uploading
+    def up(name, data, desc='', tags='', key=None, first=True):
+        t = req('GET', '/files/upload')[1]
+        k = key or re.search(r'name="csrf" value="(\w+)"', t).group(1)
+        fields = [('csrf', k), ('description', desc), ('tags', tags)]
+        b = b''.join(('--XyZ\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' % x).encode() for x in fields)
+        f = ('--XyZ\r\nContent-Disposition: form-data; name="file"; filename="%s"\r\nContent-Type: application/octet-stream\r\n\r\n' % name).encode() + data + b'\r\n'
+        b = (b + f if first else f + b) + b'--XyZ--\r\n'
+        c = http.client.HTTPConnection('127.0.0.1', port, timeout=20)
+        c.request('POST', '/files/upload', b, {'X-PBX-Key': 'k3y', 'X-PBX-Peer': '10.1.1.1', 'X-PBX-TLS': '1', 'Host': 'bbs.test', 'Cookie': '; '.join('%s=%s' % i for i in cookies.items()), 'Content-Type': 'multipart/form-data; boundary=XyZ'})
+        r = c.getresponse(); d = r.read().decode('utf-8', 'replace')
+        return r.status, d, r.headers
+    check('Upload a file' in req('GET', '/files')[1], 'the upload link')
+    data = os.urandom(200000) + b'\r\n--Xy\r\n--XyZa'
+    data = data.replace(b'\r\n--XyZa', b'\r\n--Xy')
+    st, t, h = up('..\\..\\my file.dat', data, 'Caf\u00e9 thing\n+second line', 'Tools, "x"')
+    check(st == 303, 'upload ' + re.sub('<[^>]+>', '', t)[-300:])
+    check(os.path.exists(B + '/F1/my_file.dat') and open(B + '/F1/my_file.dat', 'rb').read() == data, 'the uploaded file')
+    l = open(B + '/F1/FILES.BBS', 'rb').read(); check(b'my_file.dat  Caf\x82 thing\r\n++second line\r\n' in l and b'+#tools #x\r\n' in l, 'its description ' + repr(l[-150:]))
+    import io, zipfile
+    z = io.BytesIO(); zf = zipfile.ZipFile(z, 'w'); zf.writestr('FILE_ID.DIZ', 'From the archive\r\nline 2'); zf.close()
+    check(up('DOOR.ZIP', z.getvalue())[0] == 303 and b'DOOR.ZIP     From the archive\r\n+line 2' in open(B + '/F1/FILES.BBS', 'rb').read(), 'FILE_ID.DIZ')
+    check(up('DOOR.ZIP', z.getvalue())[0] == 400, 'the same file again')
+    check(up('files.bbs', b'x', 'd')[0] == 400 and up('+x.zip', b'abc')[0] == 400, 'no description')
+    check(up('big.zip', b'x' * 1100000, 'd')[0] == 400 and not os.path.exists(B + '/F1/big.zip'), 'too big')
+    check(up('con.txt', b'x', 'd')[0] == 303 and os.path.exists(B + '/F1/_con.txt'), 'a device name')
+    check(up('n.zip', b'x', 'd', key='bad')[0] == 403 and up('n.zip', b'x', 'd', first=False)[0] == 403, 'upload without the form key')
+    cookies.clear()
+    check(not os.path.exists(B + '/F1/n.zip') and not [x for x in os.listdir(B + '/WEB/TMP') if x.startswith('up')], 'nothing left over')
 finally:
     p.terminate(); p.wait(10)
 # pbxpng

@@ -418,6 +418,11 @@ JamMsgBase::jamLock()
 bool
 JamMsgBase::jamUnLock()
 {
+   /* PB-X: the index and the text are buffered.  They have to be in the files
+      before another node gets the lock, or it takes the same place in both */
+   f_jdx.flush();
+   f_jdt.flush();
+
    return f_jhr.unlock(0,1);
 }
 
@@ -645,7 +650,9 @@ JamMsgBase::appendMsg(Message& msg)
    if(!openArea(*msg.msgArea))
       return -1;
 
-   jamLock();
+   if(!jamLock())
+      return -1;
+
    readHeader();
 
    long next_num = f_jdx.len() / sizeof(JamIndex);
@@ -988,6 +995,9 @@ JamMsgBase::setLastRead(MsgArea& ma,long,long num)
 
    JamLastRead jlr;
 
+   /* PB-X: under the lock, or two new readers take the same place */
+   bool locked = jamLock();
+   f_jlr.flush();
    f_jlr.rewind();
 
    long rec;   // PB-X: was declared in for()
@@ -1003,6 +1013,8 @@ JamMsgBase::setLastRead(MsgArea& ma,long,long num)
          jlr.highReadMsg = num;
 
          f_jlr.write( &jlr , sizeof(JamLastRead) );
+         f_jlr.flush();
+         if(locked) jamUnLock();
 
          return;
       }
@@ -1015,6 +1027,8 @@ JamMsgBase::setLastRead(MsgArea& ma,long,long num)
 
    f_jlr.seek( rec * sizeof(JamLastRead) );
    f_jlr.write( &jlr , sizeof(JamLastRead) );
+   f_jlr.flush();
+   if(locked) jamUnLock();
 }
 
 long

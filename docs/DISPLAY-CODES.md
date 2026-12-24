@@ -80,6 +80,32 @@ character C, `|PD` a space each side.  `|$D##C` / `|$X##C` repeat C.
 | `|T1`-`|T0` theme colours (PBX.INI [Codes] ThemeColors) | `|AA` `|AO` `|PO` accepted (ProBoard's ^B/^C/^E do this) |
 | `|DFname|` show display file `name` | `|#B#style#y#header#text#` box, wait for a key; `|#I...` box, no wait; `|#X#style#header#x1#y1#x2#y2#` draw a box |
 
+### Prompts that move: `|ANname|`
+
+Plays `NAME.ANM` from the caller's theme (TXTFILES; `NAME.C40.ANM`,
+`NAME.C132.ANM` for those widths) while PB-X waits for a key: a spinner behind a
+menu prompt, a moving "press Enter".  Put it anywhere in a menu prompt, a
+language prompt or a display file.  Mystic's rcspause `.anm` files have the same
+format:
+
+    ; remarks above the first number
+    120
+    |10-
+    |10\
+    :wait 500
+
+| Line | |
+|---|---|
+| a number alone | milliseconds between the frames below it (30 or more). A second number starts another animation beside the first, up to 10 |
+| text | a frame, drawn from where the cursor waits. Display codes and ANSI codes work; `|[X##|[Y##` draw somewhere else. Cursor and colour are put back after each frame |
+| `:wait 500` | nothing for 500 milliseconds |
+| `:stop 30` | stand still after 30 seconds |
+| `:end text` | drawn once when a key is pressed, to tidy up |
+
+It starts once everything has been sent, and ends at a key or when something
+else writes on the screen (a node message).  Idle time counts as always.
+Callers without ANSI see nothing of it.
+
 Pop-ups (Mystic's format; the screen behind a pop-up is put back afterwards):
 
 | Code | Does |

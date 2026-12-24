@@ -1943,6 +1943,7 @@ main(int argc, char **argv)
          w.perMinute = num("ConnectsPerMinute", 10);
          w.idleMinutes = num("IdleMinutes", 30);
          w.requestsPerMinute = num("RequestsPerMinute", 600);
+         w.maxUpload = yes("Uploads", true) ? (long long)num("MaxUploadMB", 50) << 20 : 0;
          w.tlsFailMinutes = num("TLSFailRepeatMinutes", 10);
          w.failedLogins = num("FailedLogins", 5);
          w.windowMinutes = num("WindowMinutes", 30);

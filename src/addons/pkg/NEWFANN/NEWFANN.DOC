@@ -1,0 +1,42 @@
+NEWFANN 2.0 - New Files Announcer for PB-X
+==========================================
+
+Posts a message with the files that came in since its last run, sorted by file
+area, in one or more message areas (local, echomail).  Python 3, nothing else
+to install.  It needs pbxpost.exe, which comes with PB-X.
+
+  python newfann.py                every job with Enabled = yes
+  python newfann.py local          one job by name, also when not enabled
+  python newfann.py --dry-run      write PB\LOGS\newfann_<job>.txt, post nothing
+  python newfann.py --list-bases   the areas and their numbers
+
+New means: it wasn't in the area's FILES.BBS the last time.  NEWFANN.IDX keeps
+that.  The first run goes by the dates of the files.  Files that aren't on the
+disk are left out.
+
+NEWFANN.INI, [Job name]
+  MsgBase          message area number(s): 12 or 12, 15
+  From, To, Subject  {bbsName} {date} {fromDate} {toDate} {totalFiles} in Subject
+  Address          netmail areas only
+  Areas, Exclude   number, folder name or area name; * and ? work; comma between
+  Period           lastrun; day; week; or a number of days
+  FirstRun         days, for the first time with lastrun
+  MaxFilesPerArea  0 = all, else the newest so many
+  ShowUploader     yes / no
+  MaxLines         longer lists become several messages
+
+The look: the files in the folder newfann (header, area_header, entry,
+area_footer, footer).  An area can have its own:
+newfann\areas\<folder>.area_header.txt.
+  everywhere  {bbsName} {date} {fromDate} {toDate} {totalFiles} {totalBytes}
+              {totalAreas} {part} {parts}
+  area_*      {areaName} {areaTag} {areaFiles} {areaBytes} {areaMore}
+  entry       {fileName} {fileSize} {fileDate} {fileDesc} {uploader}
+              {uploaderLine}
+  {fileName:<30} = 30 wide, left; {fileSize:>10} = right.
+
+From the Mystic version: NEWFANN.INI and the templates can be used as they are.
+Change Mystic = to PBX = , and the numbers in MsgBase and names in Areas.
+
+GPL 3.  Template layout modelled on the Latest Files Announcement mod for
+ENiGMA 1/2 by NuSkooler.  Captain Obvious, Shadowscope BBS
