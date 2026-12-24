@@ -16,5 +16,11 @@ Always visible: to the sysop (level 255 or the sysop's name) in who's online
 console, and in PROBOARD.LOG.  A script that tells others about a caller can
 check `bbs.pbx_invisible`.
 
-Still public: the user's own record (last call date in a user list) and
-whatever the caller posts.
+In a user list and in JavaScript (`user.stats.laston_date`) others see the
+call before the first invisible one.  The menu items and scripts that tell
+others about a caller are skipped for invisible callers: PBX.INI `[Login]
+InvisibleSkip`, a list of words from the menu data (default `DOES MB-LOGIN`).
+
+MQTT messages include invisible callers (they are for the sysop).
+
+Still public: whatever the caller posts.

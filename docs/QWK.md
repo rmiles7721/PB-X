@@ -1,5 +1,7 @@
 # QWK networking (pbxqwk)
 
+(For callers' own mail packets see the end: menu function 98.)
+
 Exchanges message areas with other boards in QWK packets, as DOVE-Net,
 Synchronet and Mystic networks do.  A board can be a node (it calls a hub), a
 hub (others call it), or both.
@@ -53,3 +55,15 @@ the CONTROL.DAT of the first packet: `DATA\QWKNET\LAST_H1.QWK`.
 
 Files are in `DATA\QWKNET`: PBXQWK.LOG, PBXQWK.PTR (how far each link is),
 A<area>.IDS, the last packet of each link, and BAD_* = a packet that couldn't be read.
+
+## Callers' mail packets (menu function 98)
+
+    98 download     the caller's new messages, in the areas they picked for
+                    the combined scan, as <BBSID>.QWK
+    98 upload       a reply packet, <BBSID>.REP
+
+Conference numbers are the area numbers.  Replies in areas the caller may not
+write in are refused and counted.  With the caller's setting `qwke` (function
+94, docs/CALLERSET.md) the packet has QWKE's lines for names and subjects over
+25 characters and TOREADER.EXT; reply packets with them are always taken.
+QWK.PEX, ProBoard's own, is unchanged.

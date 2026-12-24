@@ -39,6 +39,9 @@ Everything is outside the program, per theme (language):
 
 The new scan is ProBoard's combined-areas selection (function 17 and T in the reader change it).
 
+`setread` asks a date and sets the last-read pointers of all areas to it (A =
+everything read).
+
 ## Screens
 
 | File | Codes |

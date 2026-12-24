@@ -36,6 +36,17 @@ thread and finish it in `unload()`.
 Windows add-ons should link their runtime statically (MinGW:
 `-static -static-libgcc -static-libstdc++`) so the DLL needs nothing else.
 
+## Loaded when used
+
+Only add-ons that listen (event(), start(), such as TGRELAY and WEATHER) need
+to be in PBX.INI `[Addons] Load`.  One that a menu item runs is loaded when it
+is run and unloaded right after, as a PEX is.  `[Addons] LoadOnUse = No` turns
+that off.  pbxcfg's add-on list shows which is which.
+
+Since 24 Dec 2026 PbxHost also has user_record, user_theme, user_screen,
+run_function (run a menu function) and send_file; check `host->size` before
+using them, so the add-on still works in an older PB-X.
+
 ## TGRELAY - Telegram (src/addons/tgrelay)
 
 The Shadowscope Telegram relay and logon/logoff posts, built in.  It does

@@ -139,6 +139,17 @@ main(int argc, char **argv)
       }
       CHECK(count == 3);
 
+      /* PB-X: mail written in a local area isn't sent until pbxmail says so
+         (Hudson called it sent at once: email never went out) */
+      CHECK(msg.read(1, area));
+      CHECK(msg.attr & MSGATTR_LOCAL);
+      CHECK(!(msg.attr & MSGATTR_SENT));
+      msg.setFlag(MSGATTR_SENT);
+      Message again;
+      again.setArea(area);
+      CHECK(again.read(1, area));
+      CHECK(again.attr & MSGATTR_SENT);
+
       ma.setLastRead(0, ma.highMsg());
       CHECK(ma.lastRead(0) == ma.highMsg());
    }

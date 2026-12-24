@@ -1,0 +1,34 @@
+# Callers' own settings (menu function 94)
+
+A menu item with function 94 changes one of the caller's settings. Data:
+
+    <setting>            the other way round (on -> off, off -> on)
+    <setting> on | off
+    autosig edit         write the signature
+    autosig view         show it
+
+| Setting | On | Off | New callers |
+|---|---|---|---|
+| `quote` | quote window in the editor | line numbers are asked | on |
+| `reader` | lightbar message reader | the text goes by, page by page | on |
+| `msgindex` | reading starts at the message list | at the first message | on |
+| `mailindex` | the mailbox starts at its list | at the first new mail | on |
+| `filelist` | lightbar file list | ProBoard's own | off |
+| `nodechat` | full screen chat between nodes | line by line | off |
+| `available` | others may chat and send node messages | they are told the caller isn't available | on |
+| `autosig` | the signature goes under new messages | not | off |
+| `qwke` | mail packets (function 98) in QWKE format | plain QWK | off |
+
+The caller sees what it is now (prompts 730 and up, `docs/PROMPTS.md`).
+
+What new callers get is in PBX.INI `[Callers]` (pbxcfg: PB-X Settings,
+"Login, matrix, callers' settings").  Each caller's own choices are in
+`DATA\USERX\<number>.INI`, the signature in `DATA\USERX\<number>.SIG`.
+
+## Lightbar file list
+
+Used by the menu functions that list one whole area (31 ...).  The theme can
+have a screen `FILELIST.ANS`: `|!1` first line of the list, `|!2` last line,
+`|!3` where the cursor waits; `|&1` the area's name, `|&2` the number of files.
+Without it the prompts FL_HEAD and FL_FOOT are used.  Tagged files are
+ProBoard's own: download with function 32, edit the list with 68.
