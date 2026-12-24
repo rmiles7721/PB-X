@@ -254,6 +254,7 @@ class QString
 #define TODAY (-1L)
 #define NOW   0
 
+void pbx_date_names();
 class QDate
 	{
 		// Stored as two 16-bit words (the layout Visual C++ produced).
@@ -271,6 +272,7 @@ class QDate
       static const char *weekdays[7];
       static const char *s_weekdays[7];
       static const char *l_weekdays[7];
+      friend void ::pbx_date_names();       // PB-X: names from the language file (src/bbs/pbx_scr.cpp)
       static const char *months[12];
       static const char *l_months[12];
 

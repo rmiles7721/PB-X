@@ -1,5 +1,6 @@
 #include <tswin.hpp>
 #include "proboard.hpp"
+#include "pbx_scr.hpp"
 
 
 
@@ -266,11 +267,11 @@ void toggle_help()
                win.clear();
                win.attrib( 0x71 );
 
-               win  <<  " [ShF1] Macro Help         [AltM] Edit Current Menu    [AltS] Static\n"
-                        " [AltC] Chat               [AltE] Edit User            [AltH] Hang Up\n"
-                        " [AltI] Image              [AltJ] DOS Shell            [AltL] Lock Out\n"
-                        " [AltR] Reset Chat   [Ctrl-Lt/Rt] Level               [Up/Dn] Timer\n"
-                        " [Home] Reset Status     [F2-F10] Status          [PgUp/PgDn] Cycle status";
+               for ( int i = 0;  i < 5;  i++ )
+               {
+                    win.setPos( 1, i + 1 );
+                    win  <<  pbx_scr( SCR_KEYS + i ).c_str();
+               }
 
                SCREEN.setPos( SCREEN.getX(),
                               SCREEN.getY() );

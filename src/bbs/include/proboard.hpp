@@ -672,6 +672,7 @@ extern "C"
 void exit_proboard(int level = 0);
 
 extern char *months_short[];
+const char *pbx_log_month(int m);            /* always English: the log files */
 extern char *months_full [];
 extern char *days_short  [];
 extern char *days_full   [];

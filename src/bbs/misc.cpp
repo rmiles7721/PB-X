@@ -54,7 +54,7 @@ void near dolog( int   level,
 
      fp.printf( "%02d-%s-%02d %02d:%02d:%02d %s\n",
                 date[ 0 ],
-                months_short[ date[ 1 ] ],
+                pbx_log_month( date[ 1 ] ),
                 date[ 2 ] % 100,                  // Y2K FIXED!
              // date[ 2 ],                        // Y2K BUG!
                 time[ 0 ],

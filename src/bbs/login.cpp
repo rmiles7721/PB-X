@@ -8,6 +8,7 @@ void pbx_theme_picker();
 #include <dos.h>
 #include <tswin.hpp>
 #include "proboard.hpp"
+#include "pbx_scr.hpp"
 #include "pbx_dbglog.hpp"
 #include "pbx_prompt.hpp"
 #include "pbx_settings.hpp"
@@ -43,7 +44,7 @@ int login()
           if ( ! io.baud  && 
                cfg.allowquicklogin ) 
           {
-               tsw_showfooter( "Press [Enter] to login as sysop", BAR_COLOR );
+               tsw_showfooter( (char *) pbx_scr( SCR_LOGIN ).c_str(), BAR_COLOR );
           }
 
 

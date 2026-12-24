@@ -6,6 +6,8 @@
 #include <tswin.hpp>
 #include <string.h>
 #include "proboard.hpp"
+#include "pbx_scr.hpp"
+#include <string>
 
 
 
@@ -30,6 +32,21 @@
 //                            of the status bar, and fix the DOB Y2K glitch.
 //
 //**************************************************************************
+
+// PB-X: the status line's texts are prompts (SCR_..., pbx_scr.cpp)
+static std::string left( std::string t )
+{
+     tsw_mputs( 2, tsw_vsize, (char *) t.c_str() );
+     return t;
+}
+static void right( std::string t, int less = 0 )
+{
+     tsw_mputs( tsw_hsize - int( t.size() ) - less, tsw_vsize, (char *) t.c_str() );
+}
+static void middle( std::string t )
+{
+     tsw_centerline( tsw_vsize, (char *) t.c_str() );
+}
 
 void update_display()
 {
@@ -74,211 +91,68 @@ void update_display()
           switch ( display_mode )
           {
                case 1: 
-               
-                    sprintf( s,
-                             "%s <%u>",
-                             user.name,user.level );
-
-                    tsw_mputs( 2,
-                               tsw_vsize,
-                               s );
+               {
+                    std::string t = left( pbx_scr( SCR_USER, { user.name, std::to_string( user.level ) } ) );
 
                     if ( sysop_next )
-                    {
-                         tsw_changeatt( BAR_COLOR | 0x80,
-                                        1,
-                                        tsw_vsize,
-                                        strlen( s )  +  1,
-                                        tsw_vsize );
-                    }
+                         tsw_changeatt( BAR_COLOR | 0x80, 1, tsw_vsize, int( t.size() ) + 1, tsw_vsize );
 
-
-                    sprintf( s,
-                             " [%ld bps]  [Online: %d]  [Left: %d]",
-                             io.baud,
-                             timer.online(),
-                             timer.left() );
-
-                    tsw_mputs( tsw_hsize  -  strlen( s )  -  ( rip_mode 
-                                                                 ? 2 
-                                                                 : 0 ),
-                               tsw_vsize,
-                               s );
-
+                    right( pbx_scr( SCR_TIME, { std::to_string( io.baud ), std::to_string( timer.online() ), std::to_string( timer.left() ) } ), rip_mode ? 2 : 0 );
 
                     if ( rip_mode )
-                    {
-                         tsw_maputc( tsw_hsize - 1,
-                                     tsw_vsize,
-                                     BAR_COLOR | 0x80,
-                                     'R' );
-                    }
-
+                         tsw_maputc( tsw_hsize - 1, tsw_vsize, BAR_COLOR | 0x80, 'R' );
                     break;
-
+               }
 
                case 2: 
-               
-                    sprintf( s,
-                             "[Handle: %s]",
-                             user.alias );
-
-                    tsw_mputs( 2,
-                               tsw_vsize,
-                               s );
-
-                    sprintf( s, "[Flags: " );
-
-                    user.aFlags.flagstostr( & s[ 8 ] );
-
-                    strcat( s, "]" );
-
-                    tsw_mputs( tsw_hsize  -  strlen( s ),
-                               tsw_vsize,
-                               s );
-                    
+                    user.aFlags.flagstostr( s );
+                    left( pbx_scr( SCR_HANDLE, { user.alias } ) );
+                    right( pbx_scr( SCR_FLAGS, { s } ) );
                     break;
-
 
                case 3: 
-               
-                    sprintf( s,
-                             "[City: %s",
-                             user.city );
-
-
-                    if ( user.country[ 0 ] )
-                    {
-                         strcat( s, ", " );
-                         strcat( s, user.country );
-                    }
-
-
-                    strcat( s, "]" );
-
-                    tsw_mputs( 2,
-                               tsw_vsize,
-                               s );
-
-                    sprintf( s,
-                             "[Data: %s]  [Tel: %s]",
-                             user.dataPhone,
-                             user.voicePhone );
-
-                    tsw_mputs( tsw_hsize  -  strlen( s ),
-                               tsw_vsize,
-                               s );
-                    
+                    left( pbx_scr( SCR_CITY, { std::string( user.city ) + ( user.country[ 0 ] ? ", " : "" ) + user.country } ) );
+                    right( pbx_scr( SCR_PHONES, { user.dataPhone, user.voicePhone } ) );
                     break;
-
 
                case 4: 
-               
-                    sprintf( s,
-                             "[#Calls: %ld]     [#DL: %ld]     [K DL: %ld]     [#UL: %ld]     [K UL: %ld]",
-                             user.timesCalled,
-                             user.numDownloads,
-                             user.kbDownloaded,
-                             user.numUploads,
-                             user.kbUploaded );
-
-                    tsw_centerline( tsw_vsize, s );
-                    
+                    middle( pbx_scr( SCR_TOTALS, { std::to_string( user.timesCalled ), std::to_string( user.numDownloads ), std::to_string( user.kbDownloaded ),
+                                                   std::to_string( user.numUploads ), std::to_string( user.kbUploaded ) } ) );
                     break;
-
 
                case 5: 
-               
-                    sprintf( s,
-                             "[%s]",
-                             user.comment );
-
-                    tsw_centerline( tsw_vsize, s );
-                    
+                    middle( pbx_scr( SCR_COMMENT, { user.comment } ) );
                     break;
-
 
                case 6: 
-               
-                    sprintf( s,
-                             "[System calls: %ld]        [#Msgs: %ld]        [#Users: %d]",
-                             totalcalls,
-                             msgbase.totalMsgs(),
-                             num_users );
-
-                    tsw_centerline( tsw_vsize, s );
-                    
+                    middle( pbx_scr( SCR_SYSTEM, { std::to_string( totalcalls ), std::to_string( msgbase.totalMsgs() ), std::to_string( num_users ) } ) );
                     break;
-
 
                case 7: 
-               
-                    sprintf( s, 
-                             "[Chat: %s]",
-                             page_reason );
-
-                    tsw_centerline( tsw_vsize, s );
-                    
+                    middle( pbx_scr( SCR_CHAT, { page_reason } ) );
                     break;
-
 
                case 8: 
-               
-                    sprintf( s,
-                             "[Last Caller: %s]",
-                             lastcaller.name );
+               {
+                    char a[ 20 ], b[ 20 ];
+                    int  m  =  lastcaller.date[ 1 ];
 
-                    tsw_mputs( 2, 
-                               tsw_vsize,
-                               s );
-
-                    if ( lastcaller.date[ 0 ]  ==  0  &&
-                         lastcaller.date[ 1 ]  ==  0  &&
-                         lastcaller.date[ 2 ]  ==  0 )
-                    {
-                         sprintf( s,
-                                  "[%d-%s-%04d] [%02d:%02d-%02d:%02d]",
-                                  00,
-                                  "???",
-                                  0,
-                                  lastcaller.timeIn [ 0 ],
-                                  lastcaller.timeIn [ 1 ],
-                                  lastcaller.timeOut[ 0 ],
-                                  lastcaller.timeOut[ 1 ]);
-                    }
-                    else
-                    {
-                         sprintf( s,
-                                  "[%d-%s-%04d] [%02d:%02d-%02d:%02d]",
-                                  lastcaller.date[ 0 ],
-                                  months_short[ lastcaller.date[ 1 ] ],
-                                  lastcaller.date[ 2 ]  +  1900,
-                                  lastcaller.timeIn [ 0 ],
-                                  lastcaller.timeIn [ 1 ],
-                                  lastcaller.timeOut[ 0 ],
-                                  lastcaller.timeOut[ 1 ]);
-                    }
-
-                    tsw_mputs( tsw_hsize  -  strlen( s ),
-                               tsw_vsize,
-                               s );
-                    
+                    snprintf( s, sizeof s, "%d-%s-%04d", lastcaller.date[ 0 ], months_short[ m >= 1 && m <= 12 ? m : 0 ], m ? lastcaller.date[ 2 ] + 1900 : 0 );
+                    snprintf( a, sizeof a, "%02d:%02d", lastcaller.timeIn [ 0 ], lastcaller.timeIn [ 1 ] );
+                    snprintf( b, sizeof b, "%02d:%02d", lastcaller.timeOut[ 0 ], lastcaller.timeOut[ 1 ] );
+                    left ( pbx_scr( SCR_LASTCALLER, { lastcaller.name } ) );
+                    right( pbx_scr( SCR_LASTTIME, { s, a, b } ) );
                     break;
-
+               }
 
                case 9: 
-               
-                    sprintf( s,
-                             "[DOB: %02d-%s-%04d]   [Time used today: %ld]   [Kbytes DL today: %d]",
-                             user.birthDate[ 0 ],
-                             months_short[ user.birthDate[ 1 ] ],
-                             user.birthDate[ 2 ]  +  1900,
-                             long( user.timeUsed + timer.used() ),
-                             user.kbToday );
+               {
+                    int  m  =  user.birthDate[ 1 ];
 
-                    tsw_centerline( tsw_vsize, s );
-                    
+                    snprintf( s, sizeof s, "%02d-%s-%04d", user.birthDate[ 0 ], months_short[ m >= 1 && m <= 12 ? m : 0 ], user.birthDate[ 2 ] + 1900 );
+                    middle( pbx_scr( SCR_TODAY, { s, std::to_string( long( user.timeUsed + timer.used() ) ), std::to_string( user.kbToday ) } ) );
                     break;
+               }
           }
      }
      else 

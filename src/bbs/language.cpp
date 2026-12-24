@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "proboard.hpp"
+#include "pbx_scr.hpp"
 #include "pbx_codes.hpp"
 #include <string>
 #include <vector>
@@ -385,6 +386,7 @@ ReadLanguage( char *langname )
 
    S_PRESS_ENTER_TO_CONTINUE = _S_PRESS_ENTER_TO_CONTINUE;
    S_PRESS_ENTER_TO_CONTINUE << '\t';
+   pbx_date_names();
 
    return TRUE;
 }

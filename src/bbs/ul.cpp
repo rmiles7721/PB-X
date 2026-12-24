@@ -274,7 +274,7 @@ process_uploads(protocol& p , char *dir , LinkedList<String>& uploads , bool pvt
          ul_log.open(FileName(syspath,"UPLOAD.LOG"),fmode_text | fmode_append | fmode_write | fmode_copen);
 
          ul_log.printf("%02d-%s-%02d %02d:%02d:%02d Upload of %-13s by %s\n",date[0],
-                                                   months_short[date[1]],
+                                                   pbx_log_month(date[1]),
                                                    date[2],
                                                    time[0],time[1],time[2],
                                                    (char *)fn,user.name);

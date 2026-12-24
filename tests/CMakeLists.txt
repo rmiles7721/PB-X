@@ -153,3 +153,7 @@ if(UNIX)
   add_test(NAME weather COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/addon/run_weather_test.py $<TARGET_FILE:weather> ${CMAKE_SOURCE_DIR}/src/addons/weather ${PBX_TEST_DIR}/weather)
   set_tests_properties(weather PROPERTIES TIMEOUT 60)
 endif()
+
+add_executable(smoke_scr smoke_scr.cpp)
+target_link_libraries(smoke_scr PRIVATE pbbs)
+add_test(NAME smoke_scr COMMAND smoke_scr)

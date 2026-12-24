@@ -22,6 +22,11 @@
 
 /* ---- globals (from 2.22 proboard.cpp) ------------------------------- */
 
+const char *pbx_log_month(int m)
+{
+   static const char *const n[] = { "???","Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec" };
+   return n[m >= 1 && m <= 12 ? m : 0];
+}
 char *months_short[]      = { (char *)"???",(char *)"Jan",(char *)"Feb",(char *)"Mar",(char *)"Apr",(char *)"May",(char *)"Jun",
                               (char *)"Jul",(char *)"Aug",(char *)"Sep",(char *)"Oct",(char *)"Nov",(char *)"Dec" };
 char *days_short[]        = { (char *)"Mon",(char *)"Tue",(char *)"Wed",(char *)"Thu",(char *)"Fri",(char *)"Sat",(char *)"Sun" };

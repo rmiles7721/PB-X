@@ -334,9 +334,33 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 703, "FS_NO_TAGS", 7, 15, 0, 2, "", "|CR|07No files have tags yet.|CR" },
    { 704, "FS_ASK_TAG", 7, 15, 0, 2, "", "|CR|CR|14Search for|08: |07" },
    { 705, "FS_HINT", 7, 15, 0, 2, "", "|CR|08Words: all of them.  \"two words\"  -without  #tag  # = list the tags|CR" },
+   { 706, "DATE_MONTHS", 7, 15, 0, 2, "", "Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec" },
+   { 707, "DATE_MONTHS_LONG", 7, 15, 0, 2, "", "January,February,March,April,May,June,July,August,September,October,November,December" },
+   { 708, "DATE_DAYS", 7, 15, 0, 2, "", "Mon,Tue,Wed,Thu,Fri,Sat,Sun" },
+   { 709, "DATE_DAYS_2", 7, 15, 0, 2, "", "Mo,Tu,We,Th,Fr,Sa,Su" },
+   { 710, "DATE_DAYS_LONG", 7, 15, 0, 2, "", "Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday" },
+   { 711, "SCR_LOGIN", 7, 15, 0, 2, "", "Press [Enter] to login as sysop" },
+   { 712, "SCR_USER", 7, 15, 0, 2, "", "|&1 <|&2>" },
+   { 713, "SCR_TIME", 7, 15, 0, 2, "", " [|&1 bps]  [Online: |&2]  [Left: |&3]" },
+   { 714, "SCR_HANDLE", 7, 15, 0, 2, "", "[Handle: |&1]" },
+   { 715, "SCR_FLAGS", 7, 15, 0, 2, "", "[Flags: |&1]" },
+   { 716, "SCR_CITY", 7, 15, 0, 2, "", "[City: |&1]" },
+   { 717, "SCR_PHONES", 7, 15, 0, 2, "", "[Data: |&1]  [Tel: |&2]" },
+   { 718, "SCR_TOTALS", 7, 15, 0, 2, "", "[#Calls: |&1]     [#DL: |&2]     [K DL: |&3]     [#UL: |&4]     [K UL: |&5]" },
+   { 719, "SCR_COMMENT", 7, 15, 0, 2, "", "[|&1]" },
+   { 720, "SCR_SYSTEM", 7, 15, 0, 2, "", "[System calls: |&1]        [#Msgs: |&2]        [#Users: |&3]" },
+   { 721, "SCR_CHAT", 7, 15, 0, 2, "", "[Chat: |&1]" },
+   { 722, "SCR_LASTCALLER", 7, 15, 0, 2, "", "[Last Caller: |&1]" },
+   { 723, "SCR_LASTTIME", 7, 15, 0, 2, "", "[|&1] [|&2-|&3]" },
+   { 724, "SCR_TODAY", 7, 15, 0, 2, "", "[DOB: |&1]   [Time used today: |&2]   [Kbytes DL today: |&3]" },
+   { 725, "SCR_KEYS_1", 7, 15, 0, 2, "", " [ShF1] Macro Help         [AltM] Edit Current Menu    [AltS] Static" },
+   { 726, "SCR_KEYS_2", 7, 15, 0, 2, "", " [AltC] Chat               [AltE] Edit User            [AltH] Hang Up" },
+   { 727, "SCR_KEYS_3", 7, 15, 0, 2, "", " [AltI] Image              [AltJ] DOS Shell            [AltL] Lock Out" },
+   { 728, "SCR_KEYS_4", 7, 15, 0, 2, "", " [AltR] Reset Chat   [Ctrl-Lt/Rt] Level               [Up/Dn] Timer" },
+   { 729, "SCR_KEYS_5", 7, 15, 0, 2, "", " [Home] Reset Status     [F2-F10] Status          [PgUp/PgDn] Cycle status" },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 706;                  /* 0 .. 705: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 730;                  /* 0 .. 729: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

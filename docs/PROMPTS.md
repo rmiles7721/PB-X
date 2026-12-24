@@ -247,3 +247,27 @@ screen, month names, and what add-ons print (they have their own settings).
 | 703 | FS_NO_TAGS | the same, none |
 | 704 | FS_ASK_TAG | under the tags |
 | 705 | FS_HINT | above the keyword question |
+| 706 | DATE_MONTHS | month names, short (3 letters fit best), with commas |
+| 707 | DATE_MONTHS_LONG | month names in full |
+| 708 | DATE_DAYS | day names, 3 letters, Monday first |
+| 709 | DATE_DAYS_2 | day names, 2 letters |
+| 710 | DATE_DAYS_LONG | day names in full |
+| 711 | SCR_LOGIN | local screen, bottom line at the login |
+| 712 | SCR_USER | local status line 1, left: name, level |
+| 713 | SCR_TIME | local status line 1, right: speed, minutes on, minutes left |
+| 714 | SCR_HANDLE | local status line 2, left |
+| 715 | SCR_FLAGS | local status line 2, right |
+| 716 | SCR_CITY | local status line 3, left |
+| 717 | SCR_PHONES | local status line 3, right |
+| 718 | SCR_TOTALS | local status line 4 |
+| 719 | SCR_COMMENT | local status line 5: the comment |
+| 720 | SCR_SYSTEM | local status line 6 |
+| 721 | SCR_CHAT | local status line 7: why the caller wants to chat |
+| 722 | SCR_LASTCALLER | local status line 8, left |
+| 723 | SCR_LASTTIME | local status line 8, right: date, from, to |
+| 724 | SCR_TODAY | local status line 9 |
+| 725 | SCR_KEYS_1 | local key help (F1), line 1 |
+| 726 | SCR_KEYS_2 | local key help, line 2 |
+| 727 | SCR_KEYS_3 | local key help, line 3 |
+| 728 | SCR_KEYS_4 | local key help, line 4 |
+| 729 | SCR_KEYS_5 | local key help, line 5 |
