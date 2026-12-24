@@ -116,6 +116,11 @@ void loadMenus()
    }
 }
 
+/* every menu is read (285 on Shadowscope: 5 s on Windows), so only when a
+   script asks for xtrn_area, exec_xtrn or xtrn_sec, and once */
+bool g_loaded = false;
+void needMenus() { if(!g_loaded) { g_loaded = true; loadMenus(); } }
+
 bool canRun(const _MenuItem& it)
 {
    return check_access(it.access.minLevel, it.access.flags, it.access.flagsNot);
@@ -166,6 +171,7 @@ JSFN(x_exec)
 {
    UNUSED;
    if(!argc) return JS_FALSE;
+   needMenus();
    int i = findProg(ctx, argv[0]);
    if(i < 0 || !canRun(g_progs[size_t(i)].item)) return JS_FALSE;
    char data[sizeof(_MenuItem::data)];
@@ -180,6 +186,7 @@ JSFN(x_exec)
 JSFN(x_sec)
 {
    UNUSED;
+   needMenus();
    std::string out;
    std::vector<int> mine;
    for(size_t i = 0; i < g_progs.size(); i++)
@@ -203,9 +210,9 @@ JSFN(x_sec)
 }
 }
 
-void pbx_js_define_xtrn(JSContext *ctx, JSValue g, JSValue bbs)
+static JSValue build_xtrn_area(JSContext *ctx)
 {
-   loadMenus();
+   needMenus();
    JSValue xa = JS_NewObject(ctx);
    JSValue secList = JS_NewArray(ctx), secs = JS_NewObject(ctx), progs = JS_NewObject(ctx);
    for(size_t s = 0; s < g_secs.size(); s++)
@@ -236,7 +243,25 @@ void pbx_js_define_xtrn(JSContext *ctx, JSValue g, JSValue bbs)
    JS_SetPropertyStr(ctx, xa, "prog", progs);
    JS_SetPropertyStr(ctx, xa, "event", JS_NewObject(ctx));
    JS_SetPropertyStr(ctx, xa, "editor", JS_NewObject(ctx));
-   JS_SetPropertyStr(ctx, g, "xtrn_area", xa);
+   return xa;
+}
+
+/* the first look at xtrn_area builds it and puts it in place of this getter */
+static JSValue xtrn_getter(JSContext *ctx, JSValueConst, int, JSValueConst *)
+{
+   JSValue xa = build_xtrn_area(ctx);
+   JSValue g = JS_GetGlobalObject(ctx);
+   JS_DefinePropertyValueStr(ctx, g, "xtrn_area", JS_DupValue(ctx, xa), JS_PROP_C_W_E);
+   JS_FreeValue(ctx, g);
+   return xa;
+}
+
+void pbx_js_define_xtrn(JSContext *ctx, JSValue g, JSValue bbs)
+{
+   g_loaded = false;
+   JSAtom a = JS_NewAtom(ctx, "xtrn_area");
+   JS_DefinePropertyGetSet(ctx, g, a, JS_NewCFunction(ctx, xtrn_getter, "xtrn_area", 0), JS_UNDEFINED, JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE);
+   JS_FreeAtom(ctx, a);
    if(JS_IsObject(bbs))
    {
       fn(ctx, bbs, "exec_xtrn", x_exec, 1);

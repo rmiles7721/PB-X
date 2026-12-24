@@ -2064,11 +2064,43 @@ static unsigned emuMemio(x86emu_t *e, u32 addr, u32 *val, unsigned type)
    return g_vmMemio(e, addr, val, type);
 }
 
+/* Turbo Pascal's CRT Delay.  At start-up CRT counts how often its delay loop
+   runs in a timer tick; Delay(ms) then runs it that often, one call per
+   millisecond.  A door that counted on the fast 8086 core and then went on in
+   the slower 386 emulator (LORD) waited about 15 times too long at every Delay:
+   36 s at "LOADING THE REALM...".  So here a call of the loop simply takes one
+   millisecond, by the clock.
+     SUB AX,1 / SBB DX,0 / JC x / CMP BL,ES:[DI] / JE loop / x: RET
+   The counting itself starts at -28 (DX = FFFF) and runs as it is. */
+static void crtDelay(x86emu_t *e, uint32_t a)
+{
+   static const uint8_t loop[14] = { 0x2D,1,0, 0x83,0xDA,0, 0x72,5, 0x26,0x3A,0x1D, 0x74,0xF3, 0xC3 };
+   for(int i = 0; i < 14; i++) if(mem.b(a + i) != loop[i]) return;
+   auto& x = e->x86;
+   if((x.R_EDX & 0xFFFF) >= 0x8000) return;
+   if(mem.b((uint32_t(x.R_ES) << 4) + (x.R_EDI & 0xFFFF)) != (x.R_EBX & 0xFF)) return;
+   x.R_EAX |= 0xFFFF;
+   x.R_EDX |= 0xFFFF;
+   x.R_EIP += 13;                                           /* the RET */
+
+   using clk = std::chrono::steady_clock;
+   static clk::time_point due;
+   auto now = clk::now();
+   if(due < now - std::chrono::milliseconds(50)) due = now;  /* a new wait (50 ms: Sleep's overshoot is made up) */
+   due += std::chrono::milliseconds(1);
+   if(due - now >= std::chrono::milliseconds(10))
+   {
+      std::this_thread::sleep_until(due);
+      x86emu_stop(e);                                       /* let the timer tick and the caller's keys in */
+   }
+}
+
 /* x87 instructions: libx86emu skips them, which would give wrong
    results, so the door goes to DOSBox-X instead */
 static int emuCodeCheck(x86emu_t *e)
 {
    uint32_t a = e->x86.R_CS_BASE + e->x86.R_EIP;
+   if(mem.b(a) == 0x2D) { crtDelay(e, a); return 0; }
    for(int i = 0; i < 6; i++)
    {
       uint8_t op = mem.b(a + i);

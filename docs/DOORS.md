@@ -69,3 +69,11 @@ Downloads and uploads use `sexyz.exe` (32- and 64-bit Windows, Linux), set up in
 `*S` = the system folder, `*K` = the caller's socket, `*M` = the node's folder (where the file list is), `*+` = `-telnet`, or `-raw` for rlogin and SSH callers. Without `*+` a binary file sent to an rlogin caller would be damaged.
 
 After any program that had the caller's socket, PB-X sets the socket back to blocking (SEXYZ leaves it non-blocking, which PB-X took for a hang-up).
+
+## Turbo Pascal delays in the 386 emulator
+
+pbxdos starts a door on its fast 8086 core and moves it to the 386 emulator at the first 386 instruction. Turbo Pascal's `Delay` is a counting loop set up on the fast core, so after the move every delay took about 15 times too long (LORD: 36 s at "LOADING THE REALM..."). pbxdos now recognises that loop in the 386 emulator and lets each call take one millisecond by the clock.
+
+## xtrn_area
+
+JavaScript's `xtrn_area` (which reads every menu) is only built when a script uses it.

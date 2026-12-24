@@ -2,6 +2,7 @@
 #define Use_TagList
 
 #include <string.h>
+#include <string>
 #include <ctype.h>
 #include <dos.h>
 #include <stdlib.h>
@@ -25,13 +26,26 @@ static  long remember_pos  = -1;
 
 static int last_tag = 0;
 
+static std::string tag_line[MAX_TAGS];   // PB-X: each tagged file's line as shown, to show again after V
+static int cur_tag = -1;                 // the file displayline() is showing
+
 char tag_chars[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890*#$!@%+=&?|></\~^";
 
 static bool eol = FALSE;
 
+void pbx_view_tagged(TagFile& t);          // PB-X: pbx_fileview.cpp
+
 static int
 filelist_more()
 {
+   // PB-X: V = view a file.  A theme that puts its own key after Tag and Edit
+   //       in prompts 134 / 347 has the word in its text already; for the
+   //       others PB-X adds the key V and prompt 494.
+   String keys = eol ? K_END_OF_LIST_TAG : K_MORE_TAG;
+   const int viewkey = eol ? 3 : 5;
+   bool addview = keys.len() == viewkey;
+   if(addview) keys << 'V';
+
    int rep;
    int i;
 
@@ -52,10 +66,12 @@ filelist_more()
       else
          io << S_MORE_TAG;
 
+      if(addview) io << S_FV_VIEW_KEY;
+
       if(eol)
-         rep = wait_language_hotkeys(K_END_OF_LIST_TAG);
+         rep = wait_language_hotkeys(keys);
       else
-         rep = wait_language_hotkeys(K_MORE_TAG);
+         rep = wait_language_hotkeys(keys);
 
       io << '\r' << String(' ',79) << '\r';
 
@@ -124,6 +140,35 @@ filelist_more()
          //io << "\7\r                                                                \r";
 
          //if(rip_mode) io.show_remote = FALSE;
+      }
+
+      if(rep == viewkey)                     // PB-X: view a file
+      {
+         io.show_remote = TRUE;
+
+         io << '\r' << S_FV_WHICH;
+
+         char c = toupper(io.wait());
+         int j = 0;
+         while(tag_chars[j] && tag_chars[j] != c) j++;
+
+         io << '\r' << String(' ',79) << '\r';
+
+         if(c != '\r' && tag_chars[j] && j < num_local_tags)
+         {
+            pbx_view_tagged(local_tags[j]);
+
+            // the files that were on the screen, with their letters again
+            int first = num_local_tags > last_tag && last_tag > 0 ? last_tag : 0;   // the letters go round
+            int show  = user.screenLength - 4;
+            if(show < 5) show = 5;
+            int skip  = num_local_tags > show ? num_local_tags - show : 0;
+            for(int t = skip; t < num_local_tags; t++)
+               io << (char *)tag_line[(first + t) % num_local_tags].c_str();
+            linecounter(0);
+         }
+
+         continue;
       }
 
       if(rep == (eol ? 2:4))
@@ -1116,6 +1161,9 @@ bool near displayline( char     *line,
                strupr( local_tags[ last_tag ].name );
 
 
+          cur_tag = size ? last_tag : -1;                // PB-X
+
+
           if ( size )
           {
                str  <<  tag_chars[ last_tag ] 
@@ -1217,6 +1265,9 @@ bool near displayline( char     *line,
           str << wrapcolor;
           io  << str;
 
+          if ( cur_tag >= 0 )
+               tag_line[ cur_tag ] = (char *) str;       // PB-X
+
 
           if ( stopped ) 
           {
@@ -1231,6 +1282,8 @@ bool near displayline( char     *line,
      else
      {
           char fnb  =  first_nonblank( line );
+
+          cur_tag = -1;                                  // PB-X
 
 
           if ( fnb  && 
@@ -1325,6 +1378,12 @@ bool near displayline( char     *line,
 
           str << '\n';
           io  << str;
+
+          if ( cur_tag >= 0 )                            // PB-X
+          {
+               tag_line[ cur_tag ] += (char *) str;
+               cur_tag = -1;
+          }
 
 
           if ( linecounter()  || 

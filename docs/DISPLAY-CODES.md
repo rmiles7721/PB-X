@@ -200,3 +200,7 @@ same version (src/pb2/pbx_version.h).  ProBoard's own version number
 ## Where the "press Enter" pause goes
 
 Prompt 006 is printed at the cursor. To put it on a line of its own in the middle, as Mystic's rcspause does, start it with `|NL|[X33` in the theme's language file: `"|NL|[X33\07[ \04PRESS ENTER\07 ]"`.
+
+## File listings: V = view
+
+At the prompts 134 (more) and 347 (end of list), `V` shows a listed file: what is in an archive (ZIP, ARC, ARJ, LZH, ZOO, RAR), or a text / ANSI file a page at a time. Display codes and terminal strings in the file are not acted on. Prompts 492 (which file), 493 (can't be viewed), 494 (the text added after 134 / 347). A theme can put a view key of its own as the 6th hotkey of prompt 134 and the 4th of prompt 347 (`YNCTEV`, `CTEV`) with its own text; then 494 isn't added.

@@ -617,3 +617,9 @@
 #define K_TFA_OFF                                            pb_lang[ 490 ].hotkeys
 #define S_TFA_MUST_SETUP                                     pb_lang[ 491 ].s
 #define K_TFA_MUST_SETUP                                     pb_lang[ 491 ].hotkeys
+#define S_FV_WHICH                                           pb_lang[ 492 ].s
+#define K_FV_WHICH                                           pb_lang[ 492 ].hotkeys
+#define S_FV_CANT_VIEW                                       pb_lang[ 493 ].s
+#define K_FV_CANT_VIEW                                       pb_lang[ 493 ].hotkeys
+#define S_FV_VIEW_KEY                                        pb_lang[ 494 ].s
+#define K_FV_VIEW_KEY                                        pb_lang[ 494 ].hotkeys

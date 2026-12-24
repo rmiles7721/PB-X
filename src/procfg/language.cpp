@@ -13,7 +13,7 @@ static bool read_default_language();
 
 typedef _LanguageString LanguageString;
 
-const int MAX_LSTRINGS = 500;             // PB-X: room for its own prompts (pbx_newprompts.hpp)
+const int MAX_LSTRINGS = 1000;             // PB-X: room for its own prompts (pbx_newprompts.hpp)
 
 static LanguageFile far lang_file;
 

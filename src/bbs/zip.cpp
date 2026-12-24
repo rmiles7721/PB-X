@@ -1,4 +1,5 @@
 #include <string.h>
+#include <string>
 #include "proboard.hpp"
 
 // PB-X: archive headers are byte packed with 16-bit ints (DOS layout)
@@ -16,6 +17,8 @@ static bool find_area(char *fn,FileArea &fa);
 static void near print(char *,unsigned,unsigned,long,long);
 
 # define NUM_EXT 5
+
+static void show_archive(File& fh, FileName& fn, char *areaname);
 
 void
 list_archive(char *data)
@@ -53,12 +56,37 @@ if(!fh.open(fn))
 
 fn.stripPath();
 
+show_archive(fh, fn, fa.name);
+}
+
+// PB-X: the same list for a file picked in a file listing (V); false = not
+//       an archive this knows, nothing shown
+bool
+pbx_view_archive(const char *path, char *areaname)
+{
+   File fh;
+   if(!fh.open(path)) return false;
+   char id[8];
+   memset(id, 0, sizeof id);
+   fh.read(id, 7);
+   fh.seek(0);
+   if(!(!strncmp(id,"PK\x03\x04",4) || !strncmp(&id[2],"-lh",3) || !strncmp(id,"ZOO",3) ||
+        !strncmp(id,"\x60\xEA",2) || !strncmp(id,"Rar",3) || (id[0] == '\x1a' && id[1] >= 1 && id[1] <= 11))) return false;
+   FileName fn(path);
+   fn.stripPath();
+   show_archive(fh, fn, areaname);
+   return true;
+}
+
+static void
+show_archive(File& fh, FileName& fn, char *areaname)
+{
 LOG(2,"Archive list requested (%s)",(char *)fn);
 
 linecounter(0);
 io << form("\n\f\n\7"
           "ษออออออออออออออัอออออออออออออออออออออออออออออออออออออออออออออป\n"
-          "บ \3%-12s \7ณ\3 %-44.44s\7บ\n",(char *)fn,fa.name);
+          "บ \3%-12s \7ณ\3 %-44.44s\7บ\n",(char *)fn,areaname);
 
 io << form("ฬออออออออออออออฯอหอออออออออออออหอออออออหออออออออออหออออออออออน\n"
       "บ\6 %-15.15s\7บ\6 %-12.12s\7บ\6 %-6.6s\7บ\6 %-9.9s\7บ\6 %-9.9s\7บ\n"
@@ -108,15 +136,24 @@ char name[80];
 
 for(;;)
    {
-   f.read(&zip_record,sizeof(zip_record));
+   // PB-X: the name's length comes from the file: names over 79 characters
+   //       ran over the buffer and could crash the node
+   if(f.read(&zip_record,sizeof(zip_record)) != sizeof(zip_record)) break;
    if(zip_record.signature!=0x04034b50L) break;
-   f.read(name,zip_record.length);
-   name[zip_record.length]='\0';
+   {
+      std::string full(zip_record.length, '\0');
+      if(zip_record.length && f.read(&full[0],zip_record.length) != int(zip_record.length)) break;
+      size_t sl = full.find_last_of("/\\");
+      if(sl != std::string::npos && sl + 1 < full.size()) full = full.substr(sl + 1);
+      strncpy(name, full.c_str(), sizeof name - 1);
+      name[sizeof name - 1] = '\0';
+   }
 
    print(name,zip_record.date,zip_record.time,zip_record.comsize,zip_record.uncomsize);
    if(linecounter() || stopped) break;
 
-   f.seek(zip_record.comsize+zip_record.extra,seek_cur);
+   if(zip_record.comsize < 0) break;                       // PB-X: damaged
+   f.seek(long(zip_record.comsize)+zip_record.extra,seek_cur);
    }
 }
 
@@ -163,7 +200,7 @@ Date d; d.fileDate(date);
 Time t; t.fileTime(time);
 
 strip_path(name);
-io << form("บ\6 %-15s\7บ\5 %02d %3.3s %04d \7บ\2 %02d:%02d \7บ\3 %8ld \7บ\6 %8ld \7บ\n",name,d[0],months_short[d[1]],d[2]+1900,t[0],t[1],usize,csize);
+io << form("บ\6 %-15.15s\7บ\5 %02d %3.3s %04d \7บ\2 %02d:%02d \7บ\3 %8ld \7บ\6 %8ld \7บ\n",name,d[0],months_short[d[1]],d[2]+1900,t[0],t[1],usize,csize);
 }
 
 static void near
@@ -177,7 +214,7 @@ struct lzhfile
    uint32_t pacsiz,orgsiz;
    uint16_t time,date,attr;
    byte fnlen;
-   char Fname[80];
+   char Fname[256];                                        // PB-X: headsiz can be 255 (was 80: overflow)
    } lzh_record;
 
 for(;;)
@@ -185,7 +222,9 @@ for(;;)
   if(f.read(&lzh_record.headsiz,1)<1) break;
   if(f.read(&lzh_record.headchk,(int)lzh_record.headsiz+1)<((int)lzh_record.headsiz+1)) break;
   if(strncmp(lzh_record.headid,"-lh",3)) break;
+  if(lzh_record.fnlen > 240) break;                       // PB-X
   lzh_record.Fname[lzh_record.fnlen]='\0';
+  if(lzh_record.pacsiz > 0x7FFFFFFFUL) break;
 
   print(lzh_record.Fname,lzh_record.date,lzh_record.time,lzh_record.pacsiz,lzh_record.orgsiz);
   if(linecounter() || stopped) break;
@@ -223,8 +262,9 @@ f.seek(zoo_record.zoo_start);
 
 for(;;)
   {
-  f.read(&zoo_head,sizeof(zoo_head));
+  if(f.read(&zoo_head,sizeof(zoo_head)) != sizeof(zoo_head)) break;   // PB-X
   if(!zoo_head.next) break;
+  zoo_head.fname[12] = '\0';                             // PB-X
 
   print(zoo_head.fname,zoo_head.date,zoo_head.time,zoo_head.size_now,zoo_head.org_size);
   if(linecounter() || stopped) break;
@@ -263,13 +303,14 @@ for(int count = 1;;count++)
     //unsigned extheadersize;
     long pos = f.pos();
 
-    f.read(&arj_record,sizeof(arj_record));
+    if(f.read(&arj_record,sizeof(arj_record)) != sizeof(arj_record)) break;   // PB-X
 
     if(arj_record.id != 0xEA60 || !arj_record.hdrsize) break;
 
     f.seek(pos+arj_record.first_hdrsize+4);
 
-    f.read(name,80);
+    memset(name, 0, sizeof name);
+    f.read(name,79);                                       // PB-X: always ends
 
     if(count > 1)
       {
@@ -327,7 +368,7 @@ rar(File &f)
       if(bh.type == 0x74)
       {
          f.seek(pos);
-         f.read(&fh,sizeof(fh));
+         if(f.read(&fh,sizeof(fh)) != sizeof(fh) || !fh.blockSize) break;   // PB-X
 
          char *fname = new char[fh.nameSize+1];
 
@@ -340,6 +381,7 @@ rar(File &f)
       }
       else
       {
+         if(!bh.blockSize) break;                            // PB-X: damaged, or RAR 5: no endless loop
          f.seek(pos + bh.blockSize);
       }
    }

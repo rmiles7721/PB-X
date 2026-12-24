@@ -116,10 +116,13 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 489, "TFA_ASK_OFF",         7, 15, 15, 1, "YN",      "|CR|09Turn two-factor login off? " },
    { 490, "TFA_OFF",             7, 15,  0, 0, "",        "|CR|07Two-factor login is off.|CR|CR|PA" },
    { 491, "TFA_MUST_SETUP",      7, 15,  0, 0, "",        "|CR|14Your account needs two-factor login.  Set it up now.|CR" },
+   { 492, "FV_WHICH",            7, 15, 15, 1, "",        "|09View which file |08(|07its letter, |15Enter|08=|07none|08)|07: |15" },   /* V in a file listing */
+   { 493, "FV_CANT_VIEW",        7, 15,  0, 0, "",        "|CR|12|&1 can't be viewed.|CR|PA" },
+   { 494, "FV_VIEW_KEY",         7, 15,  0, 0, "",        " |08[|15V|08]|07iew " },   /* added after prompts 134 / 347 when they have no view key of their own */
    { 441, "MC_TAGLINE_ASK",     7, 15, 15, 1, "",       "|CR|09Tagline |08(|15Enter|08=|07use, |15R|08=|07random, |15S|08=|07search, |15N|08=|07none|08)|07: " },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 492;                  /* 0 .. 491: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 495;                  /* 0 .. 494: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)
