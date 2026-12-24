@@ -35,7 +35,6 @@
 #ifndef _WIN32
 #  include <unistd.h>
 #  include <strings.h>
-#  include <sys/wait.h>
 #endif
 #include <tswin.hpp>
 #include "proboard.hpp"
@@ -52,7 +51,6 @@
 #  include <direct.h>
 #  include <io.h>
 #  define strcasecmp _stricmp
-#  include <windows.h>
 #endif
 extern "C" {
 #include "quickjs.h"
@@ -889,38 +887,7 @@ static JSValue emptyQueue(JSContext *ctx)
    num(ctx, q, "data_waiting", 0); num(ctx, q, "read_level", 0); num(ctx, q, "write_level", 0);
    return q;
 }
-static bool runBeside(const std::vector<std::string>& v)
-{
-   std::string sys = hostPath(syspath), exe;
-   char b[1024];
-   while(sys.size() > 3 && (sys.back() == '\\' || sys.back() == '/')) sys.pop_back();
-#ifdef _WIN32
-   DWORD n = GetModuleFileNameA(NULL, b, sizeof b);
-   exe.assign(b, n);
-   exe = exe.substr(0, exe.find_last_of("/\\") + 1) + "pbxjs.exe";
-   std::string line = "\"" + exe + "\" \"-D" + sys + "\"";
-   for(std::string s : v) { if(!s.empty() && s.back() == '\\') s += '\\'; line += " \"" + s + "\""; }
-   STARTUPINFOA si; PROCESS_INFORMATION pi;
-   memset(&si, 0, sizeof si); si.cb = sizeof si;
-   if(!CreateProcessA(NULL, &line[0], NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi)) return false;
-   CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
-   return true;
-#else
-   ssize_t n = readlink("/proc/self/exe", b, sizeof b - 1);
-   if(n <= 0) return false;
-   exe.assign(b, size_t(n));
-   exe = exe.substr(0, exe.rfind('/') + 1) + "pbxjs";
-   if(access(exe.c_str(), X_OK)) return false;
-   std::string d = "-D" + sys;
-   std::vector<char *> a = { (char *)exe.c_str(), (char *)d.c_str() };
-   for(const std::string& s : v) a.push_back((char *)s.c_str());
-   a.push_back(nullptr);
-   pid_t p = fork();
-   if(p == 0) { if(fork() == 0) { for(int i = 3; i < 256; i++) close(i); execv(a[0], a.data()); } _exit(0); }
-   if(p > 0) { int st; waitpid(p, &st, 0); }
-   return p > 0;
-#endif
-}
+bool pbx_run_beside(const std::string& sysDir, const std::vector<std::string>& v);    /* extprog.cpp */
 
 /* load([scope,] file [, args...]) */
 JSFN(g_load)
@@ -937,7 +904,7 @@ JSFN(g_load)
       if(path.empty()) return JS_ThrowReferenceError(ctx, "load: can't find %s", name.c_str());
       std::vector<std::string> v = { path };
       for(int i = a + 1; i < argc; i++) v.push_back(jsStr(ctx, argv[i]));
-      if(!runBeside(v)) jsLog(1, "JS: can't start pbxjs for %s", path.c_str());
+      if(!pbx_run_beside(hostPath(syspath), v)) jsLog(1, "JS: can't start pbxjs for %s", path.c_str());
       return emptyQueue(ctx);
    }
    if(JS_IsBool(scope)) scope = JS_UNDEFINED;
