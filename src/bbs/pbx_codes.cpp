@@ -178,7 +178,7 @@ mysticValue(int a, int b, std::string& v)
       case 'D'*256+'L': v = num(long(user.numDownloads)); break;
       case 'D'*256+'N': { PbxSettings st; st.load(syspath); v = st.get("Email", "Domain"); } break;
       case 'D'*256+'T': v = "0"; break;                                     /* files today: not kept (KB today is |KT) */
-      case 'F'*256+'B': { FileArea fa; v = fa.read(user.fileArea) ? (char *)fa.name : "* None *"; } break;
+      case 'F'*256+'B': { FileArea fa; v = fa.read(user.fileArea) ? (char *)fa.name : (char *)S_AREA_NONE; } break;
       case 'F'*256+'G': case 'F'*256+'S': v = groupName("FGROUPS.PB", user.fileGroup); break;
       case 'F'*256+'K': v = num(long(user.kbUploaded)); break;
       case 'F'*256+'O': v = datestr(user.firstDate); break;
@@ -187,7 +187,7 @@ mysticValue(int a, int b, std::string& v)
       case 'I'*256+'L': v = onoff(user.uFlags & UFLAG_HIDDEN); break;
       case 'K'*256+'T': v = num(long(user.kbToday)); break;
       case 'L'*256+'O': v = datestr(user.lastDate); break;
-      case 'M'*256+'B': { MsgArea ma; v = ma.read(user.msgArea) ? (char *)ma.name : "* None *"; } break;
+      case 'M'*256+'B': { MsgArea ma; v = ma.read(user.msgArea) ? (char *)ma.name : (char *)S_AREA_NONE; } break;
       case 'M'*256+'D': v = curmenu; break;
       case 'M'*256+'E': v = "0"; break;
       case 'M'*256+'F': v = "0"; break;
@@ -529,19 +529,105 @@ picture(const std::string& arg)
 }
 
 /* ------------------------------------------------------ text boxes */
-static void
-box(int x1, int y1, int x2, int y2, const std::string& head)
+PbxBox::PbxBox(int style)
 {
+   std::string s = (char *)(style <= 1 ? S_BOX1 : style == 2 ? S_BOX2 : S_BOX3);
+   auto num = [&](const char *key, std::initializer_list<int *> to)
+   {
+      size_t p = s.find(std::string(key) + "=");
+      if(p == std::string::npos) return;
+      const char *c = s.c_str() + p + strlen(key) + 1;
+      for(int *t : to)
+      {
+         if(!isdigit((unsigned char)*c)) break;
+         *t = atoi(c) & 0xFF;
+         while(isdigit((unsigned char)*c)) c++;
+         if(*c == ',') c++;
+      }
+   };
+   num("Frame", { &frame });
+   num("Edge", { &edge[0], &edge[1], &edge[2], &edge[3] });
+   num("Shadow", { &shadow });
+   num("Header", { &header });
+   num("Text", { &text });
+   num("Low", { &low, &lowKey });
+   num("High", { &high, &highKey });
+}
+
+/* Mystic's eight frames, in its order: top left, top, top right, left, right,
+   bottom left, bottom, bottom right.  Edge 1 = top and left, 2 = right and
+   bottom, 3 = the bottom left corner, 4 = the top right one. */
+void
+PbxBox::draw(int x1, int y1, int x2, int y2, const std::string& head, const PbxBox *behind)
+{
+   static const char frames[8][9] = { "\xDA\xC4\xBF\xB3\xB3\xC0\xC4\xD9", "\xC9\xCD\xBB\xBA\xBA\xC8\xCD\xBC", "\xD6\xC4\xB7\xBA\xBA\xD3\xC4\xBD",
+      "\xD5\xCD\xB8\xB3\xB3\xD4\xCD\xBE", "\xDB\xDF\xDB\xDB\xDB\xDB\xDC\xDB", "\xDB\xDF\xDC\xDB\xDB\xDF\xDC\xDB", "        ", ".-.||`-'" };
    if(!ansi_mode || x2 <= x1 + 1 || y2 <= y1) return;
-   bool ibm = !(user.uFlags & UFLAG_NOIBM);
-   char tl = ibm ? '\xDA' : '+', tr = ibm ? '\xBF' : '+', bl = ibm ? '\xC0' : '+', br = ibm ? '\xD9' : '+';
-   char h = ibm ? '\xC4' : '-', vv = ibm ? '\xB3' : '|';
-   int w = x2 - x1 - 1;
-   std::string top(size_t(w), h);
-   if(!head.empty() && int(head.size()) + 2 < w) top.replace(size_t((w - int(head.size())) / 2), head.size(), head);
-   put(form("\x1b[%d;%dH", y1, x1)); put(std::string(1, tl) + top + tr);
-   for(int y = y1 + 1; y < y2; y++) { put(form("\x1b[%d;%dH", y, x1)); put(std::string(1, vv) + std::string(size_t(w), ' ') + vv); }
-   put(form("\x1b[%d;%dH", y2, x1)); put(std::string(1, bl) + std::string(size_t(w), h) + br);
+   const char *f = frames[(user.uFlags & UFLAG_NOIBM) || frame < 1 || frame > 8 ? ((user.uFlags & UFLAG_NOIBM) ? 7 : 0) : frame - 1];
+   size_t w = size_t(x2 - x1 - 1);
+   auto at = [&](int x, int y, int a) { put(form("\x1b[%d;%dH", y, x)); io.fullcolor(byte(a)); };
+   at(x1, y1, edge[0]); put(std::string(1, f[0]) + std::string(w, f[1]));
+   io.fullcolor(byte(edge[3])); put(std::string(1, f[2]));
+   for(int y = y1 + 1; y < y2; y++)
+   {
+      at(x1, y, edge[0]); put(std::string(1, f[3]));
+      io.fullcolor(byte(text)); put(std::string(w, ' '));
+      io.fullcolor(byte(edge[1])); put(std::string(1, f[4]));
+   }
+   at(x1, y2, edge[2]); put(std::string(1, f[5]));
+   io.fullcolor(byte(edge[1])); put(std::string(w, f[6]) + std::string(1, f[7]));
+   if(!head.empty() && head.size() <= w) { at(x1 + 1 + int(w - head.size()) / 2, y1, header); put(head); }
+   if(shadow && behind && !behind->saved.empty())
+   {
+      auto cell = [&](int x, int y)
+      {
+         if(x > behind->sx2 || y > behind->sy2) return;
+         unsigned char c = (unsigned char)(behind->saved[size_t(y - behind->sy1)][size_t(x - behind->sx1)] & 0xFF);
+         at(x, y, shadow); put(std::string(1, c < 32 ? ' ' : char(c)));
+      };
+      for(int y = y1 + 1; y <= y2 + 1; y++) { cell(x2 + 1, y); cell(x2 + 2, y); }
+      for(int x = x1 + 2; x <= x2; x++) cell(x, y2 + 1);
+   }
+   io.fullcolor(byte(text));
+}
+
+void
+PbxBox::open(int x1, int y1, int x2, int y2, const std::string& head)
+{
+   keep = SCREEN.attrib();
+   int cols = pbx_mc_cols(), rows = pbx_mc_rows();
+   sx1 = x1; sy1 = y1;
+   sx2 = std::min(cols, x2 + (shadow ? 2 : 0));
+   sy2 = std::min(rows, y2 + (shadow ? 1 : 0));
+   saved.clear();
+   for(int y = sy1; y <= sy2; y++)
+   {
+      std::vector<unsigned short> r;
+      const word *c = tsw_cells(y + SCREEN.minY - 1);
+      for(int x = sx1; x <= sx2; x++) r.push_back(c ? c[x + SCREEN.minX - 2] : word(0x0720));
+      saved.push_back(r);
+   }
+   draw(x1, y1, x2, y2, head, this);
+}
+
+void
+PbxBox::close()
+{
+   if(!ansi_mode) return;
+   int last = -1;
+   for(int y = sy1; y <= sy2 && !saved.empty(); y++)
+   {
+      put(form("\x1b[%d;%dH", y, sx1));
+      std::string run;
+      for(unsigned short w : saved[size_t(y - sy1)])
+      {
+         if((w >> 8) != last) { put(run); run.clear(); last = w >> 8; io.fullcolor(byte(last)); }
+         run += (w & 0xFF) < 32 ? ' ' : char(w & 0xFF);
+      }
+      put(run);
+   }
+   saved.clear();
+   io.fullcolor(keep);
 }
 
 /* |#B#style#y#header#text#  |#I#...  (also the old |#B<header>#<text>#)  |#X#style#header#x1#y1#x2#y2# */
@@ -562,7 +648,7 @@ boxCode(const char *s)
       q = e + 1;
    }
    if(k == 'X')
-      box(atoi(f[2].c_str()), atoi(f[3].c_str()), atoi(f[4].c_str()), atoi(f[5].c_str()), f[1]);
+      PbxBox(atoi(f[0].c_str())).draw(atoi(f[2].c_str()), atoi(f[3].c_str()), atoi(f[4].c_str()), atoi(f[5].c_str()), f[1]);
    else
    {
       std::string head = need == 4 ? f[2] : f[0], text = need == 4 ? f[3] : f[1];
@@ -570,51 +656,22 @@ boxCode(const char *s)
       int w = int(std::max(head.size(), text.size())) + 6;
       if(w > 78) w = 78;
       int x1 = (80 - w) / 2 + 1, y1 = y > 0 ? y : 10;
+      PbxBox bx(need == 4 ? atoi(f[0].c_str()) : 1);
       if(!ansi_mode) { io << "\r\n"; put(head); io << "\r\n"; put(text); io << "\r\n"; }
       else
       {
          put("\x1b[s");
-         box(x1, y1, x1 + w - 1, y1 + 4, head);
+         if(k == 'B') bx.open(x1, y1, x1 + w - 1, y1 + 4, head); else bx.draw(x1, y1, x1 + w - 1, y1 + 4, head);
          put(form("\x1b[%d;%dH", y1 + 2, x1 + 3));
          io << (char *)text.c_str();
       }
-      if(k == 'B') { io.wait(); }
+      if(k == 'B') { io.wait(); if(ansi_mode) bx.close(); }
       if(ansi_mode) put("\x1b[u");
    }
    return int(q - s);
 }
 
 /* ------------------------------------------- pop-ups: |#Y |#V |#H */
-/* the screen behind a pop-up, from PB-X's copy of the caller's screen */
-struct Saved { int x1, y1, x2, y2; std::vector<std::vector<word>> rows; };
-static Saved saveRegion(int x1, int y1, int x2, int y2)
-{
-   Saved sv { x1, y1, x2, y2, {} };
-   for(int y = y1; y <= y2; y++)
-   {
-      std::vector<word> r;
-      const word *c = tsw_cells(y + SCREEN.minY - 1);
-      for(int x = x1; x <= x2; x++) r.push_back(c ? c[x + SCREEN.minX - 2] : word(0x0720));
-      sv.rows.push_back(r);
-   }
-   return sv;
-}
-static void restoreRegion(const Saved& sv)
-{
-   if(!ansi_mode) return;
-   byte last = 0xFF;
-   for(int y = sv.y1; y <= sv.y2; y++)
-   {
-      put(form("\x1b[%d;%dH", y, sv.x1));
-      for(word w : sv.rows[size_t(y - sv.y1)])
-      {
-         byte a = byte(w >> 8), ch = byte(w & 0xFF);
-         if(a != last) { io.fullcolor(a); last = a; }
-         char c = ch < 32 ? ' ' : char(ch);
-         put(std::string(1, c));
-      }
-   }
-}
 static std::vector<std::string> hashFields(const char *q, int n, const char **end)
 {
    std::vector<std::string> f;
@@ -673,9 +730,8 @@ static int popupV(const char *s)
       if(!cmds[i].first || !cmds[i].second.empty()) { shown.push_back(int(i)); w = std::max(w, cmds[i].second.size() + 4); }
    int x1 = std::max(1, atoi(f[1].c_str())), y1 = std::max(1, atoi(f[2].c_str()));
    int x2 = x1 + int(w) + 1, y2 = y1 + int(shown.size()) + 1;
-   Saved sv = saveRegion(x1, y1, x2, y2);
-   byte keepAttr = SCREEN.attrib();
-   box(x1, y1, x2, y2, f[3]);
+   PbxBox bx(atoi(f[0].c_str()));
+   bx.open(x1, y1, x2, y2, f[3]);
    int sel = 0;
    while(sel < int(shown.size()) && !cmds[size_t(shown[size_t(sel)])].first) sel++;
    char chosen = 0;
@@ -685,12 +741,13 @@ static int popupV(const char *s)
       {
          auto& c = cmds[size_t(shown[r])];
          put(form("\x1b[%d;%dH", y1 + 1 + int(r), x1 + 1));
-         io.fullcolor(int(r) == sel ? 0x70 : keepAttr);
+         bool on = int(r) == sel;
          std::string t = c.first ? std::string(" ") + c.first + " " + c.second : "";
          t.resize(w, ' ');
-         put(t);
+         io.fullcolor(byte(on ? bx.high : bx.low));
+         if(c.first) { put(" "); io.fullcolor(byte(on ? bx.highKey : bx.lowKey)); put(std::string(1, c.first)); io.fullcolor(byte(on ? bx.high : bx.low)); put(t.substr(2)); }
+         else put(t);
       }
-      io.fullcolor(keepAttr);
       io.flush();
       int k = pbx_mc_key();
       if(k == MK_UP || k == MK_DOWN)
@@ -706,8 +763,7 @@ static int popupV(const char *s)
       for(auto& c : cmds) if(c.first && k < 256 && toupper(k) == toupper((unsigned char)c.first)) { chosen = c.first; hit = true; break; }
       if(hit) break;
    }
-   restoreRegion(sv);
-   io.fullcolor(keepAttr);
+   bx.close();
    pushKey(chosen);
    return int(end - s);
 }
@@ -723,19 +779,17 @@ static int popupY(const char *s)
    if(w < 24) w = 24;
    if(w > 78) w = 78;
    int x1 = (80 - w) / 2 + 1, y1 = std::max(1, atoi(f[1].c_str())), x2 = x1 + w - 1, y2 = y1 + 5;
-   Saved sv = saveRegion(x1, y1, x2, y2);
-   byte keepAttr = SCREEN.attrib();
-   box(x1, y1, x2, y2, f[2]);
+   PbxBox bx(atoi(f[0].c_str()));
+   bx.open(x1, y1, x2, y2, f[2]);
    put(form("\x1b[%d;%dH", y1 + 2, x1 + 3));
    io << (char *)f[3].c_str();
    int yes = pbx_ask_default == 0 ? 0 : 1;
    for(;;)
    {
       put(form("\x1b[%d;%dH", y1 + 4, x1 + w / 2 - 6));
-      io.fullcolor(yes ? 0x70 : keepAttr); put(" Yes ");
-      io.fullcolor(keepAttr); put("  ");
-      io.fullcolor(!yes ? 0x70 : keepAttr); put(" No ");
-      io.fullcolor(keepAttr);
+      io.fullcolor(byte(yes ? bx.high : bx.low)); put((char *)S_POPUP_YES);
+      io.fullcolor(byte(bx.text)); put("  ");
+      io.fullcolor(byte(!yes ? bx.high : bx.low)); put((char *)S_POPUP_NO);
       io.flush();
       int k = pbx_mc_key();
       if(k == MK_LEFT || k == MK_RIGHT || k == 9) { yes = !yes; continue; }
@@ -744,8 +798,7 @@ static int popupY(const char *s)
       if(k < 256 && toupper(k) == 'N') { yes = 0; break; }
       if(k == MK_ESC) { yes = 0; break; }
    }
-   restoreRegion(sv);
-   io.fullcolor(keepAttr);
+   bx.close();
    pbx_yn_answer = yes;
    return int(end - s);
 }

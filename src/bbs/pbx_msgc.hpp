@@ -18,7 +18,7 @@ bool pbx_mc_screen(const char *name);                /* a template; false = none
 int  pbx_mc_cols();
 int  pbx_mc_rows();
 std::string pbx_mc_ask(const char *prompt, int max, const char *def);
-int  pbx_mc_popup(const char *title, const std::string& items);   /* "K-text,K-text" -> the key, 0 = Esc */
+int  pbx_mc_popup(const char *title, const std::string& items, int style = 1, int x = 0, int y = 0);   /* "K-text,K-text" -> the key, 0 = Esc */
 
 bool pbx_mc_can_read(MsgArea& ma);
 bool pbx_mc_can_write(MsgArea& ma);

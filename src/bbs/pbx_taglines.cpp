@@ -166,7 +166,7 @@ pick_plain(const std::vector<std::string>& tl)
       if(k == 'n' || k == 'N' || k == MK_ESC) return "";
       if(k == 's' || k == 'S')
       {
-         std::string q = lower(pbx_mc_ask("\r\nSearch: ", 30, ""));
+         std::string q = lower(pbx_mc_ask(S_MC_TAGLINE_FIND, 30, ""));
          for(const std::string& t : tl) if(lower(t).find(q) != std::string::npos) { cur = t; break; }
       }
    }
@@ -379,7 +379,7 @@ pbx_tagline_mode_menu()
 {
    std::string cur = pbx_tagline_mode();
    pbx_mc_info({ cur });
-   int k = pbx_mc_popup("Tagline mode", "O-On: pick one each time,G-Global: one at random,P-Personal: one at random,F-Off: no taglines");
+   int k = pbx_mc_popup((char *)S_MC_TAGMODE_TITLE, (char *)S_MC_TAGMODE_MENU);
    const char *m = k == 'O' ? "On" : k == 'G' ? "Global" : k == 'P' ? "Personal" : k == 'F' ? "Off" : nullptr;
    if(m) pbx_set_tagline_mode(m);
 }

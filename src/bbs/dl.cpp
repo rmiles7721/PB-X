@@ -429,9 +429,9 @@ download(char *data)
          else
          {
             if(private_download)
-               area_name = "Personal Files";
+               area_name = S_AREA_PERSONAL;
             else
-               area_name = "Global";
+               area_name = S_AREA_GLOBAL;
          }
 
          io << S_DOWNLOAD_FILE_FOUND_ENTRY((char *)fn,form("%ld",(files.get().size+512L) / 1024L),(char *)area_name);

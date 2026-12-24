@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <tswin.hpp>
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 
 #define LINELEN 70
 
@@ -148,7 +149,7 @@ f << '\n';
 void
 msglines::ruler()
 {
-io << "\n\2 [##] \7[-----------------------------------------------------------------------]\n\n";
+io << S_ED_RULER;
 }
 
 void
@@ -163,7 +164,7 @@ ruler();
 
 while(i<60)
   {
-  io << form(" \3[\7%2d\3]:\6 ",i+1);
+  pbx_say((char *)S_ED_LINE, { std::to_string(i+1) });
   enterline(line[i],wrap);
   if(line[i][0]=='\n') { line[i]=""; break; }
   i++;
@@ -182,7 +183,7 @@ String wrap,tmpline;
 
 while(n<60)
   {
-  io << form(" \3[\7%2d\3]:\6 ",l);
+  pbx_say((char *)S_ED_LINE, { std::to_string(l) });
   wrap="";
   enterline(tmpline,wrap);
   if(tmpline[0]=='\n') break;
@@ -217,7 +218,7 @@ strip_linefeed(line[l-1]);
 
 ruler();
 
-io << form(" \3[\7%2d\3]:\6 ",l);
+pbx_say((char *)S_ED_LINE, { std::to_string(l) });
 
 enterline(line[l-1],wrap);
 
@@ -268,7 +269,7 @@ msglines::show(int l)
 {
 String s(line[l-1]);
 strip_linefeed(s);
-io << form("\3[\7%2d\3]:\6 %s\n",l,(char *)s);
+pbx_say((char *)S_ED_SHOW, { std::to_string(l), (char *)s });
 }
 
 void

@@ -2,6 +2,7 @@
 
 #include <string.h>
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 
 const int text_bufsize = 512;
 
@@ -18,41 +19,38 @@ void Message::exportMsg( char *fname )
      }
 
 
-     outf  <<  form( "Message #%-5ld [%s] ",
-                     msgNum(),
-                     msgArea->name );
+     String flags;
 
 
      if ( attr & MSGATTR_PRIVATE ) 
      {
-          outf << "[PRIVATE] ";
+          flags << "[PRIVATE] ";
      }
 
 
      if ( msgArea->msgKind == MSG_NET )
      {
-          if ( attr & MSGATTR_CRASH )  outf << "[CRASH] ";
-          if ( attr & MSGATTR_KILL  )  outf << "[KILL] ";
-          if ( attr & MSGATTR_FILE  )  outf << "[FILE] ";
-          if ( attr & MSGATTR_SENT  )  outf << "[SENT] ";
+          if ( attr & MSGATTR_CRASH )  flags << "[CRASH] ";
+          if ( attr & MSGATTR_KILL  )  flags << "[KILL] ";
+          if ( attr & MSGATTR_FILE  )  flags << "[FILE] ";
+          if ( attr & MSGATTR_SENT  )  flags << "[SENT] ";
      }
 
 
      if ( prev )   
      {
-          outf  <<  form( "[%ld <컴] ",
+          flags <<  form( "[%ld <컴] ",
                           msgArea->msgNum( prev ) );
      }
 
 
      if ( next )
      {
-          outf  <<  form( "[컴> %ld] ",
+          flags <<  form( "[컴> %ld] ",
                           msgArea->msgNum( next ) );
      }
 
 
-     outf << "\r\n";
 
 
      String org(  from );
@@ -93,42 +91,20 @@ void Message::exportMsg( char *fname )
      }
 
 
-     outf  <<  form( "From: %-46.46s   Posted: %2d %s %02d  %02d:%02d\r\n",
-               (char *) org,postDate[ 0 ],
-               months_short[ postDate[ 1 ] ],
-               postDate[ 2 ]  %  100,             // Y2K FIXED!
-            // postDate[ 2 ],                     // Y2K BUG!
-               postTime[ 0 ],
-               postTime[ 1 ] );
-
-     outf  <<  form( "To  : %-46.46s ",
-                     (char *) dest );
-
+     std::string rcv;
 
      if ( attr & MSGATTR_RECEIVED )
      {
-          outf  <<  form( "Received: %2d %s %02d  %02d:%02d",
-                          recvDate[ 0 ],
-                          months_short[ recvDate[ 1 ] ],
-                          recvDate[ 2 ]  %  100,       // Y2K FIXED!
-                       // recvDate[ 2 ],               // Y2K BUG!
-                          recvTime[ 0 ],
-                          recvTime[ 1 ],
-                          recvTime[ 2 ] );
+          rcv = pbx_fill( (char *) S_EXPORT_RECEIVED,
+                          { (char *) form( "%2d %s %02d  %02d:%02d", recvDate[ 0 ], months_short[ recvDate[ 1 ] ], recvDate[ 2 ] % 100,
+                                           recvTime[ 0 ], recvTime[ 1 ] ) } );
      }
 
-
-     outf << "\r\n";
-
-
-     if ( attr & MSGATTR_FILE ) 
-     {
-          outf  <<  form( "File: %s\r\n\r\n",  subj );
-     }
-     else 
-     {
-          outf  <<  form( "Subj: %s\r\n\r\n",  subj );
-     }
+     outf  <<  (char *) pbx_fill( (char *) S_EXPORT_HEADER,
+                                  { std::to_string( msgNum() ), msgArea->name, (char *) flags, (char *) org,
+                                    (char *) form( "%2d %s %02d  %02d:%02d", postDate[ 0 ], months_short[ postDate[ 1 ] ], postDate[ 2 ] % 100,
+                                                   postTime[ 0 ], postTime[ 1 ] ),
+                                    (char *) dest, rcv, subj } ).c_str();
 
 
      outf.close();

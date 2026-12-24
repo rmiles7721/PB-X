@@ -29,6 +29,7 @@
 #include <cstdlib>
 #include <cctype>
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 #include "pbx_platform.h"
 #include "pbx_settings.hpp"
 #include "pbx_codes.hpp"
@@ -356,8 +357,7 @@ void pbx_mailbox(const std::string& data)
       if(!tmpl)
       {
          pbx_mc_goto(1, 1);
-         io << (char *)form("\x1b[1;37m %s \x1b[0;36m(%d, %ld new)  \x1b[0;37m%s", sent ? S_MB_FOLDER_SENT : S_MB_FOLDER_INBOX,
-                            int(v.size()), fresh, emailAddress().c_str());
+         pbx_say((char *)S_MB_HEAD, { (char *)(sent ? S_MB_FOLDER_SENT : S_MB_FOLDER_INBOX), std::to_string(v.size()), std::to_string(fresh), emailAddress() });
       }
       if(y2 < y1) y2 = y1;
       int rows = y2 - y1 + 1, top = 0;

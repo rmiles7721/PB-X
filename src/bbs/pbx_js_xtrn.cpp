@@ -191,7 +191,7 @@ JSFN(x_sec)
    std::vector<int> mine;
    for(size_t i = 0; i < g_progs.size(); i++)
       if(canRun(g_progs[i].item)) mine.push_back(int(i));
-   if(mine.empty()) { rawOut("\r\nNo doors.\r\n"); return JS_FALSE; }
+   if(mine.empty()) { io << S_XTRN_NONE; return JS_FALSE; }
    rawOut("\r\n");
    for(size_t k = 0; k < mine.size(); k++)
    {
@@ -199,7 +199,7 @@ JSFN(x_sec)
       snprintf(line, sizeof line, "%3zu) %s\r\n", k + 1, g_progs[size_t(mine[k])].name.c_str());
       rawOut(line);
    }
-   rawOut("\r\nWhich (Enter to quit): ");
+   io << S_XTRN_ASK;
    char buf[8] = "";
    io.read(buf, 4, READMODE_DIGITS);
    int n = atoi(buf);

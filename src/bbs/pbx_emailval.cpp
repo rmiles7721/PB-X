@@ -10,6 +10,7 @@
  * Prompts 474-481 (Mystic 547-552 and two of PB-X's own).
  */
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 #include "pbx_platform.h"
 #include "pbx_msgc.hpp"
 #include "pbx_settings.hpp"
@@ -61,12 +62,11 @@ queue_code(const std::string& to, const std::string& code)
    if(!msg.setArea(area)) return false;
    snprintf(msg.from, sizeof msg.from, "%s", cfg.sysopname);
    snprintf(msg.to, sizeof msg.to, "%s", to.c_str());
-   snprintf(msg.subj, sizeof msg.subj, "%s", "Your e-mail validation code");
+   snprintf(msg.subj, sizeof msg.subj, "%s", (char *)S_EV_SUBJECT);
    msg.attr = MSGATTR_PRIVATE;
    FILE *f = fopen("MSGTMP", "wb");
    if(!f) return false;
-   fprintf(f, "Hello %s,\r\n\r\nYour e-mail validation code for %s is:\r\n\r\n    %s\r\n\r\n"
-              "Type it in on the BBS to validate this address.\r\n", user.name, cfg.bbsname, code.c_str());
+   fputs(pbx_fill((char *)S_EV_BODY, { user.name, cfg.bbsname, code }).c_str(), f);
    fclose(f);
    pbx_msg_add_kludges.push_back("TO-ADDR: " + to);
    msg.postDate.today();

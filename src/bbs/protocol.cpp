@@ -17,7 +17,10 @@ select_protocol(protocol& p , char protocol_key , bool seldef)
       {
          if(p.flags&PROT_ENABLED && !(io.baud>0 && (p.flags&PROT_LOCAL)))
          {
-            s << form("\6<\3%c\6>\7 %s\n",p.key,p.name);
+            { std::string r = (char *)S_PROTOCOL_ROW; size_t at;      // the menu is sent in one go: fields put in now
+              if((at = r.find("|&2")) != std::string::npos) r.replace(at, 3, p.name);
+              if((at = r.find("|&1")) != std::string::npos) r.replace(at, 3, 1, p.key);
+              s << (char *)r.c_str(); }
 
             hotkeys << p.key;
          }
@@ -27,7 +30,7 @@ select_protocol(protocol& p , char protocol_key , bool seldef)
          }
       }
 
-      s << "\n\6<\3-\6> " << (seldef ? S_NO_DEFAULT_PROTOCOL : S_PROTOCOL_MENU_GOBACK)
+      s << S_PROTOCOL_BACK << (seldef ? S_NO_DEFAULT_PROTOCOL : S_PROTOCOL_MENU_GOBACK)
         << "\n\n"
         << S_PROTOCOL_MENU_PROMPT;
 

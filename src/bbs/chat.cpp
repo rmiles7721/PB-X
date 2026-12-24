@@ -195,7 +195,7 @@ ring_bell(char *reason)
    Window w(11,10,70,16,0x1E,SHADOW|EXPLODE);
    w.open();
 
-   tsw_centerline(12,"Chat request. Press [C] to chat , or [A] to abort");
+   tsw_centerline(12,(char *)S_CHAT_REQUEST);
    tsw_centerline(14,reason,0x9f);
 
    char c = playsong("PAGE","CA\x1b",cfg.pagebell_length);  // Play nice song

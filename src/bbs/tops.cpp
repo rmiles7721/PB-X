@@ -1,6 +1,7 @@
 #include <ctype.h>
 #include <stdlib.h>
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 
 void
 tops(char *data)
@@ -58,20 +59,17 @@ tops(char *data)
 
      LOG(2,"Tops requested : %s",headers[type*2]);
 
-     io << "\n\f\7ÖÄÄÄÄÄÒÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÒÄÄÄÄÄÄÄÄÄ·\n";
-     io << form("º\3 Pos \7º\6 %-26s\7º\6 %7s \7º\n",headers[type*2],headers[type*2+1]);
-     io << "ÇÄÄÄÄÄ×ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ×ÄÄÄÄÄÄÄÄÄ¶\n";
+     pbx_say((char *)S_TOPS_HEAD, { (char *)headers[type*2], (char *)headers[type*2+1] });
      for(int i=0;i<num;i++)
      {
      if(stopped || !tp[i].n) break;
-     io << form("º \6%3d \7º\3 %-25.25s \7º\5",i+1,tp[i].name);
-     if(type==6) io << form("%3ldh %02ld' \7º\n",tp[i].n/60L,tp[i].n%60L);
-          else    io << form(" %6lu  \7º\n",tp[i].n);
+     std::string val = (char *)form(" %6lu ",(unsigned long)tp[i].n);
+     if(type==6) val = pbx_fill((char *)S_TOPS_TIME, { (char *)form("%3ld",tp[i].n/60L), (char *)form("%02ld",tp[i].n%60L) });
+     pbx_say((char *)S_TOPS_ROW, { std::to_string(i+1), tp[i].name, val });
      if(linecounter()) break;
      }
 
-     if(!stopped) io << "ÓÄÄÄÄÄÐÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÐÄÄÄÄÄÄÄÄÄ½\n"
-                    "\n" << S_PRESS_ENTER_TO_CONTINUE;
+     if(!stopped) io << S_TOPS_FOOT << '\n' << S_PRESS_ENTER_TO_CONTINUE;
 
      delete [] tp;
 

@@ -27,6 +27,7 @@
 #include <vector>
 
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 #include "session.hpp"
 
 #include "pbx_net.hpp"
@@ -199,13 +200,13 @@ link(const char *what, std::string data, bool rlogin)
       return;
    }
 
-   io << "\n\7Connecting to " << host.c_str() << "...\n\xFF";
+   pbx_say((char *)S_NET_CONNECTING, { host }); io << char(0xFF);
    LOG(1, "%s to %s:%d", what, host.c_str(), port);
 
    intptr_t s = pbx_tcp_connect(host.c_str(), port);
    if(s == -1)
    {
-      io << "Could not connect.\n\n" << S_PRESS_ENTER_TO_CONTINUE;
+      io << S_NET_FAILED << S_PRESS_ENTER_TO_CONTINUE;
       LOG(1, "%s: could not connect to %s:%d", what, host.c_str(), port);
       return;
    }
@@ -348,7 +349,7 @@ link(const char *what, std::string data, bool rlogin)
 done:
    pbx_tcp_close(s);
    LOG(1, "%s to %s ended after %ld minutes", what, host.c_str(), long(time(nullptr) - start) / 60);
-   io << "\x1b[0m\n\nConnection closed.\n\xFF";
+   io << S_NET_CLOSED << char(0xFF);
 }
 
 void telnet_out(char *data) { link("Telnet", data ? data : "", false); }

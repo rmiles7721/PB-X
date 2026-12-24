@@ -24,6 +24,7 @@
 #include <thread>
 #include <algorithm>
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 void pbx_msggroup_screen();        /* setarea.cpp */
 #include "session.hpp"
 #include "pbx_codes.hpp"
@@ -354,7 +355,7 @@ struct Center
          if(tmpl && pbx_screen_info[1].set) y1 = pbx_screen_info[1].y;
          if(tmpl && pbx_screen_info[2].set) y2 = pbx_screen_info[2].y;
          if(tmpl && pbx_screen_info[3].set) yq = pbx_screen_info[3].y;
-         if(!tmpl) { pbx_mc_cls(); pbx_mc_goto(1, 1); io << (char *)form("\x1b[1;37m %s\x1b[0m", (char *)ma.name); }
+         if(!tmpl) { pbx_mc_cls(); pbx_mc_goto(1, 1); pbx_say((char *)S_MC_INDEX_HEAD, { (char *)ma.name }); }
          if(y2 < y1) y2 = y1;
          int rows = y2 - y1 + 1;
          std::vector<Message> cache;
@@ -459,11 +460,8 @@ struct Center
          if(!tmpl)
          {
             pbx_mc_cls();
-            io << (char *)form("\x1b[0;36mFrom: \x1b[1;37m%-36.36s \x1b[0;36mMsg#: \x1b[1;37m%ld of %ld\r\n", m.from, nums[size_t(pos)], nums.empty() ? 0L : nums.back());
-            io << (char *)form("\x1b[0;36m  To: \x1b[1;37m%-36.36s \x1b[0;36mDate: \x1b[1;37m%s %s\r\n", m.to, dateStr(m.postDate).c_str(), timeStr(m.postTime).c_str());
-            io << (char *)form("\x1b[0;36mSubj: \x1b[1;37m%-60.60s\r\n", m.subj);
-            io << (char *)form("\x1b[0;36mStat: \x1b[1;37m%s\r\n\x1b[0;34m", status(m).c_str());
-            for(int i = 0; i < 79; i++) io << char(0xC4);
+            pbx_say((char *)S_MC_READ_HEAD, { m.from, std::to_string(nums[size_t(pos)]), std::to_string(nums.empty() ? 0L : long(nums.back())), m.to,
+                                              dateStr(m.postDate), timeStr(m.postTime), m.subj, status(m) });
             y1 = 6;
          }
          if(y2 < y1) y2 = y1;
@@ -679,7 +677,7 @@ struct Center
             io << "\r\n";
             MsgArea x;
             for(int i = 1; i <= MsgArea::highAreaNum(); i++)
-               if(x.read(i) && pbx_mc_can_write(x)) io << (char *)form("\x1b[1;37m%5d \x1b[0;37m%s\r\n", i, (char *)x.name);
+               if(x.read(i) && pbx_mc_can_write(x)) pbx_say((char *)S_MC_AREA_ROW, { std::to_string(i), (char *)x.name });
             continue;
          }
          int n = atoi(a.c_str());
@@ -712,7 +710,7 @@ bool pbx_mc_to_me(Message& m)   { return toMe(m); }
 bool pbx_mc_from_me(Message& m) { return fromMe(m); }
 
 /* ------------------------------------------------- pop-up box (|#V style) */
-int pbx_mc_popup(const char *title, const std::string& items)
+int pbx_mc_popup(const char *title, const std::string& items, int style, int px, int py)
 {
    std::vector<std::string> v;
    size_t a = 0;
@@ -728,39 +726,31 @@ int pbx_mc_popup(const char *title, const std::string& items)
    for(auto& s : v) w = std::max(w, s.size() > 2 ? s.size() - 2 : s.size());
    int width = int(w) + 4, height = int(v.size()) + 2;
    int x = std::max(1, (pbx_mc_cols() - width) / 2), y = std::max(1, (pbx_mc_rows() - height) / 2);
-   int sel = 0;
-   for(;;)
+   if(px > 0 && px + width <= pbx_mc_cols()) x = px;
+   if(py > 0 && py + height <= pbx_mc_rows()) y = py;
+   PbxBox bx(style);
+   bx.open(x, y, x + width - 1, y + height - 1, title);
+   int sel = 0, r = 0;
+   while(!r)
    {
-      pbx_mc_goto(x, y);
-      io << "\x1b[0;1;37;44m" << char(0xDA);
-      std::string t = title;
-      int pad = width - 2 - int(t.size());
-      for(int i = 0; i < pad / 2; i++) io << char(0xC4);
-      pbx_mc_raw(t);
-      for(int i = 0; i < pad - pad / 2; i++) io << char(0xC4);
-      io << char(0xBF);
       for(size_t i = 0; i < v.size(); i++)
       {
-         pbx_mc_goto(x, y + 1 + int(i));
-         io << char(0xB3);
-         io << (int(i) == sel ? "\x1b[0;30;47m" : "\x1b[0;37;44m");
-         std::string txt = v[i].size() > 2 ? v[i].substr(2) : v[i];
-         txt = " " + txt;
+         std::string txt = " " + (v[i].size() > 2 ? v[i].substr(2) : v[i]);
          txt.resize(size_t(width - 2), ' ');
+         pbx_mc_goto(x + 1, y + 1 + int(i));
+         io.fullcolor(byte(int(i) == sel ? bx.high : bx.low));
          pbx_mc_raw(txt);
-         io << "\x1b[0;1;37;44m" << char(0xB3);
       }
-      pbx_mc_goto(x, y + height - 1);
-      io << char(0xC0);
-      for(int i = 0; i < width - 2; i++) io << char(0xC4);
-      io << char(0xD9) << "\x1b[0m";
+      io.flush();
       int k = pbx_mc_key();
       if(k == MK_UP) { sel = sel ? sel - 1 : int(v.size()) - 1; continue; }
       if(k == MK_DOWN) { sel = (sel + 1) % int(v.size()); continue; }
-      if(k == MK_ESC) return 0;
-      if(k == 13) return toupper((unsigned char)v[size_t(sel)][0]);
-      for(auto& s : v) if(k < 256 && toupper(k) == toupper((unsigned char)s[0])) return toupper(k);
+      if(k == MK_ESC || k < 0) break;
+      if(k == 13) r = toupper((unsigned char)v[size_t(sel)][0]);
+      else for(auto& s : v) if(k < 256 && toupper(k) == toupper((unsigned char)s[0])) r = toupper(k);
    }
+   bx.close();
+   return r;
 }
 
 /* --------------------------------------------------- copy / move (F, M) */

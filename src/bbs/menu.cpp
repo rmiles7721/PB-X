@@ -49,12 +49,12 @@ static void ansi_editor(char *data)
    if(stricmp(user.name, cfg.sysopname) && stricmp(user.alias, cfg.sysopname))
    {
       LOG(1, "ANSI editor: not the sysop");
-      io << "\n\7Sysop only.\n";
+      io << S_SYSOP_ONLY;
       return;
    }
    if(!ansi_mode)
    {
-      io << "\n\7The ANSI editor needs ANSI.\n";
+      io << S_DRAW_NO_ANSI;
       return;
    }
    PbxSettings st;
@@ -81,7 +81,7 @@ static void ansi_editor(char *data)
    LOG(1, "ANSI editor %.120s", file.c_str());
    io.flush();
    if(pbx_run_program(cmd.c_str(), PBX_RUN_STDIO, NULL) < 0)
-      io << "\n\7The ANSI editor (pbxdraw) didn't start.\n";
+      io << S_DRAW_FAILED;
    io << "\x1b[0m\f";
 }
 

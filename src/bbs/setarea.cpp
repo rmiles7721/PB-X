@@ -3,6 +3,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 void pbx_msggroup_screen();
 
 void select_filegroup(char *);
@@ -132,9 +133,9 @@ set_msgarea(char *data)
 
          if(!listareas && show_lastread)
             if(ma.lastRead(user_recnr) < ma.highMsg())
-               newmail = "\7*";
+               newmail = S_NEWMAIL_MARK;
 
-         io << form("\3%4d. %s \6%-*.*s ",i,(char *)newmail,80/columns-10,80/columns-10,ma.name);
+         pbx_say((char *)S_MSGAREA_ITEM, { std::to_string(i), (char *)newmail, (char *)form("%-*.*s",80/columns-10,80/columns-10,ma.name) });
 
          if(stopped) break;
 
@@ -259,7 +260,7 @@ for(bool shown=FALSE;;shown=TRUE)
             continue;
       }
 
-      io << form("\3%4d. \6%-*.*s ",i,80/columns-8,80/columns-8,fa.name);
+      pbx_say((char *)S_FILEAREA_ITEM, { std::to_string(i), (char *)form("%-*.*s",80/columns-8,80/columns-8,fa.name) });
 
       if(stopped) break;
       if(!((++count)%columns))
@@ -311,7 +312,7 @@ select_filegroup(char *)
       if(!group.name[0])
          continue;
 
-      io << form(" \3%3d. \6%-29.29s ",i,group.name);
+      pbx_say((char *)S_GROUP_ITEM, { std::to_string(i), group.name });
 
       if(stopped) break;
 
@@ -371,7 +372,7 @@ select_msggroup(char *)
       if(!group.name[0])
          continue;
 
-      io << form(" \3%3d. \6%-29.29s ",i,group.name);
+      pbx_say((char *)S_GROUP_ITEM, { std::to_string(i), group.name });
 
       if(stopped) break;
 

@@ -6,6 +6,9 @@
  * theme gets them and the sysop changes them in pbxcfg's language editor or
  * LANG\<theme>\<theme>.TXT like any other prompt.
  *
+ * 495-537: BBS list, gallery, text files, invisible logon; 538 and up: the
+ * lists, headings and lines that were fixed in the program until 2026-12-23
+ * (docs/PROMPTS.md).
  * 400-469: the Message Center (menu function 82, docs/MSGCENTER.md).  The
  * texts are Mystic-style (pipe codes, |&n fields filled by PB-X); the
  * Mystic prompt number each one replaces is in the comment.
@@ -124,21 +127,21 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 497, "BL_FOOT",             7, 15,  0, 0, "",        "|08|$D79\xC4" "|CR|PA" },   /* 262 */
    { 498, "BL_EXT_HEAD",         7, 15,  0, 0, "",        "|CR|15Extended BBS listing:|CR" },   /* 264 */
    { 499, "BL_EXT_INFO",         7, 15,  0, 0, "",        "|CR|09BBS name       |08: |15|&1|CR|09BBS type       |08: |07|&2|CR|09Telnet address |08: |07|&3|CR|09Phone number   |08: |07|&9|CR|09Max baud rate  |08: |07|&7|CR|09Location       |08: |07|&5|CR|09Sysop name     |08: |07|&6|CR|09Software       |08: |07|&4|CR|09Added by       |08: |07|&8|CR|09Last verified  |08: |07|&0|CR" },   /* 265 */
-   { 500, "BL_EXT_ASK",          7, 15, 15, 1, "DVQ",     "|CR|08(|15Enter|08) |07Continue, |08(|15D|08)|07elete, |08(|15V|08)|07erify, |08(|15Q|08)|07uit? " },   /* 267 */
-   { 501, "BL_SEARCH",           7, 15, 15, 1, "",        "|CR|09Search for |08(|15Enter|08=|07all|08)|07: |15" },   /* 292 */
-   { 502, "BL_ASK_NAME",         7, 15, 15, 1, "",        "|09BBS name        |08: |15" },   /* 284 */
-   { 503, "BL_ASK_TYPE",         7, 15, 15, 1, "DTB",     "|09Reached by |08(|15D|08)|07ial-up, |08(|15T|08)|07elnet, |08(|15B|08)|07oth: |15" },   /* 361 */
-   { 504, "BL_ASK_PHONE",        7, 15, 15, 1, "",        "|09Phone number    |08: |15" },   /* 283 */
-   { 505, "BL_ASK_TELNET",       7, 15, 15, 1, "",        "|09Telnet address  |08: |15" },   /* 330 */
-   { 506, "BL_ASK_BAUD",         7, 15, 15, 1, "",        "|09Max baud rate   |08: |15" },   /* 287 */
-   { 507, "BL_ASK_SYSOP",        7, 15, 15, 1, "",        "|09Sysop name      |08: |15" },   /* 286 */
-   { 508, "BL_ASK_LOCATION",     7, 15, 15, 1, "",        "|09Location        |08: |15" },   /* 285 */
-   { 509, "BL_ASK_SOFTWARE",     7, 15, 15, 1, "",        "|09BBS software    |08: |15" },   /* 288 */
-   { 510, "BL_ASK_SAVE",         7, 15, 15, 1, "YN",      "|CR|09Save this entry to the BBS list? " },   /* 290 */
-   { 511, "BL_ASK_DELETE",       7, 15, 15, 1, "YN",      "|CR|09Delete this BBS from the list? " },   /* 294 */
-   { 512, "BL_ASK_VERIFY",       7, 15, 15, 1, "YN",      "|CR|09Is this BBS still online? " },   /* 266 */
+   { 500, "BL_EXT_ASK",          7, 15, 15, 1, "DVQ",     "|CR|08(|15Enter|08) |07Continue, |08(|15D|08)|07elete, |08(|15V|08)|07erify, |08(|15Q|08)|07uit?" },   /* 267 */
+   { 501, "BL_SEARCH",           7, 15, 15, 1, "",        "|CR|09Search for |08(|15Enter|08=|07all|08)|07:|15" },   /* 292 */
+   { 502, "BL_ASK_NAME",         7, 15, 15, 1, "",        "|09BBS name        |08:|15" },   /* 284 */
+   { 503, "BL_ASK_TYPE",         7, 15, 15, 1, "DTB",     "|09Reached by |08(|15D|08)|07ial-up, |08(|15T|08)|07elnet, |08(|15B|08)|07oth:|15" },   /* 361 */
+   { 504, "BL_ASK_PHONE",        7, 15, 15, 1, "",        "|09Phone number    |08:|15" },   /* 283 */
+   { 505, "BL_ASK_TELNET",       7, 15, 15, 1, "",        "|09Telnet address  |08:|15" },   /* 330 */
+   { 506, "BL_ASK_BAUD",         7, 15, 15, 1, "",        "|09Max baud rate   |08:|15" },   /* 287 */
+   { 507, "BL_ASK_SYSOP",        7, 15, 15, 1, "",        "|09Sysop name      |08:|15" },   /* 286 */
+   { 508, "BL_ASK_LOCATION",     7, 15, 15, 1, "",        "|09Location        |08:|15" },   /* 285 */
+   { 509, "BL_ASK_SOFTWARE",     7, 15, 15, 1, "",        "|09BBS software    |08:|15" },   /* 288 */
+   { 510, "BL_ASK_SAVE",         7, 15, 15, 1, "YN",      "|CR|09Save this entry to the BBS list?" },   /* 290 */
+   { 511, "BL_ASK_DELETE",       7, 15, 15, 1, "YN",      "|CR|09Delete this BBS from the list?" },   /* 294 */
+   { 512, "BL_ASK_VERIFY",       7, 15, 15, 1, "YN",      "|CR|09Is this BBS still online?" },   /* 266 */
    { 513, "BL_EMPTY",            7, 15,  0, 0, "",        "|CR|07No entries found in the BBS list.|CR|PA" },
-   { 514, "BL_ASK_DOWNLOAD",     7, 15, 15, 1, "YN",      "|CR|09Download the BBS list? " },   /* bbslist.mps */
+   { 514, "BL_ASK_DOWNLOAD",     7, 15, 15, 1, "YN",      "|CR|09Download the BBS list?" },   /* bbslist.mps */
    { 515, "BL_TYPES",            7, 15,  0, 2, "",        "Dialup,Telnet,Both" },   /* dial-up, telnet, both */
    { 516, "FB_NO_FOLDER",        7, 15,  0, 0, "",        "|CR|12That folder isn't available right now.|CR|PA" },   /* functions 88 / 90 */
    { 517, "FB_HEAD",             7, 15,  0, 0, "",        "|15|&1|CR|08|$D79\xC4" "|CR" },   /* without a theme screen: &1 folder */
@@ -150,22 +153,115 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 523, "FB_GALLERY_HELP",     7, 15,  0, 0, "",        "|15Gallery|CR|CR|07Arrows, PgUp, PgDn, Home, End   |08move|CR|07Enter                           |08open|CR|07Type letters                    |08search, Ctrl-A again, Ctrl-Y clear|CR|07Ctrl-D                          |08download|CR|07Esc                             |08back|CR" },
    { 524, "FB_TEXT_HELP",        7, 15,  0, 0, "",        "|15Text files|CR|CR|07Arrows, PgUp, PgDn, Home, End   |08move|CR|07Enter                           |08read|CR|07D                               |08download|CR|07Esc                             |08back|CR|07S, T                            |08sort by title, by author|CR|07U, E, C, K                      |08sysop: title and author, edit, new, delete|CR" },
    { 525, "FB_PLAIN_LINE",       7, 15,  0, 0, "",        "|15|$L04|&1|08) |07|&2 |08|&3|CR" },   /* callers without ANSI: &1 number &2 name &3 <DIR> */
-   { 526, "FB_PLAIN_ASK",        7, 15, 15, 1, "",        "|CR|09Number |08(|15Enter|08=|07back|08)|07: |15" },
-   { 527, "GF_ASK_TITLE",        7, 15, 15, 1, "",        "|CR|09Title  |08: |15" },   /* function 90, sysop U */
-   { 528, "GF_ASK_AUTHOR",       7, 15, 15, 1, "",        "|09Author |08: |15" },
+   { 526, "FB_PLAIN_ASK",        7, 15, 15, 1, "",        "|CR|09Number |08(|15Enter|08=|07back|08)|07:|15" },
+   { 527, "GF_ASK_TITLE",        7, 15, 15, 1, "",        "|CR|09Title  |08:|15" },   /* function 90, sysop U */
+   { 528, "GF_ASK_AUTHOR",       7, 15, 15, 1, "",        "|09Author |08:|15" },
    { 529, "BL_ALREADY",          7, 15,  0, 0, "",        "|CR|12|&1 is already in the BBS list.|CR|PA" },
    { 530, "BL_NOT_YOURS",        7, 15,  0, 0, "",        "|CR|12Only the caller who added this BBS can delete it.|CR" },
-   { 531, "GF_ASK_NAME",         7, 15, 15, 1, "",        "|CR|09Name of the new file |08(|15Enter|08=|07none|08)|07: |15" },   /* function 90, sysop C */
-   { 532, "GF_ASK_DELETE",       7, 15, 15, 1, "YN",      "|CR|09Delete the file |15|&1|09? " },                                    /* sysop K */
+   { 531, "GF_ASK_NAME",         7, 15, 15, 1, "",        "|CR|09Name of the new file |08(|15Enter|08=|07none|08)|07:|15" },   /* function 90, sysop C */
+   { 532, "GF_ASK_DELETE",       7, 15, 15, 1, "YN",      "|CR|09Delete the file |15|&1|09?" },                                    /* sysop K */
    { 533, "ITEM_NOT_AVAILABLE",  7, 15,  0, 0, "",        "|CR|12That isn't available to you right now.|CR|PA" },   /* function 91 */
-   { 534, "ASK_INVISIBLE",       7, 15, 15, 1, "YN",      "|CR|09Log on invisibly? " },                       /* PBX.INI [Login] InvisibleLevel */
+   { 534, "ASK_INVISIBLE",       7, 15, 15, 1, "YN",      "|CR|09Log on invisibly?" },                       /* PBX.INI [Login] InvisibleLevel */
    { 535, "INVISIBLE_STATUS",    7, 15,  0, 2, "",        "Invisible" },                                       /* who's online, sysop only */
    { 536, "INVISIBLE_CALLS",     7, 15,  0, 0, "",        "|CR|15Invisible calls today|CR" },                 /* last callers, sysop only */
    { 537, "INVISIBLE_LINE",      7, 15,  0, 0, "",        "|07|$R35|&1 |08node |07|&4  |15|&2|08-|15|&3|CR" },   /* &1 name &2 in &3 out &4 node */
+   { 538, "USERLIST_ROW",        7, 15,  0, 0, "",         "|14|$R30|&1 |11|$R18|&2  |10|&3, |&4 |11|$L05|&5 |15|&6|CR" },   /* &1 name &2 city &3 last date &4 time &5 calls &6 level name */
+   { 539, "ONLINE_ROW",          7, 15,  0, 0, "",         "|12|$L05|&1    |11|$R35|&2   |14|$R15|&3  |15" },   /* who's online: &1 node &2 name &3 city, then the status (USER_ONLINE_STATUS_...) */
+   { 540, "ONLINE_ROW_FREE",     7, 15,  0, 0, "",         "|12|$L05|&1    " },   /* &1 node, then USER_ONLINE_NO_USER_ONLINE */
+   { 541, "TOPS_HEAD",           7, 15,  0, 0, "",         "|CR|CL|15\xD6|$D05\xC4\xD2|$D27\xC4\xD2|$D09\xC4\xB7|CR\xBA|14 Pos |15\xBA|11 |$R26|&1|15\xBA|11 |$L07|&2 |15\xBA|CR\xC7|$D05\xC4\xD7|$D27\xC4\xD7|$D09\xC4\xB6|CR" },   /* top lists: &1 title &2 unit */
+   { 542, "TOPS_ROW",            7, 15,  0, 0, "",         "|15\xBA |11|$L03|&1 |15\xBA|14 |$R25|&2 |15\xBA|13|$L08|&3 |15\xBA|CR" },   /* &1 place &2 name &3 number */
+   { 543, "TOPS_FOOT",           7, 15,  0, 0, "",         "|15\xD3|$D05\xC4\xD0|$D27\xC4\xD0|$D09\xC4\xBD|CR" },
+   { 544, "TOPS_TIME",           7, 15,  0, 2, "",         "|&1h |&2'" },   /* top online: &1 hours &2 minutes */
+   { 545, "ARC_HEAD",            7, 15,  0, 0, "",         "|CR|CL|CR|15\xC9|$D22\xCD\xD1|$D37\xCD\xBB|CR\xBA|14 |$R20|&1 |15\xB3|14 |$R36|&2|15\xBA|CR\xCC|$D16\xCD\xCB|$D05\xCD\xCF|$D07\xCD\xCB|$D07\xCD\xCB|$D10\xCD\xCB|$D10\xCD\xB9|CR\xBA|11 |$R15|&3|15\xBA|11 |$R12|&4|15\xBA|11 |$R06|&5|15\xBA|11 |$R09|&6|15\xBA|11 |$R09|&7|15\xBA|CR\xCC|$D16\xCD\xCE|$D13\xCD\xCE|$D07\xCD\xCE|$D10\xCD\xCE|$D10\xCD\xB9|CR" },   /* archive viewer: &1 file &2 area &3-&7 the five headings (prompts ARCHIVE_HEADER_...) */
+   { 546, "ARC_ROW",             7, 15,  0, 0, "",         "|15\xBA|11 |$R15|&1|15\xBA|13 |$R11|&2 |15\xBA|10 |&3 |15\xBA|14 |$L08|&4 |15\xBA|11 |$L08|&5 |15\xBA|CR" },   /* &1 name &2 date &3 time &4 size &5 packed size */
+   { 547, "ARC_FOOT",            7, 15,  0, 0, "",         "|15\xC8|$D16\xCD\xCA|$D13\xCD\xCA|$D07\xCD\xCA|$D10\xCD\xCA|$D10\xCD\xBC|CR|CR" },
+   { 548, "MSGAREA_ITEM",        7, 15,  0, 0, "",         "|14|$L04|&1. |15|&2 |11|&3 " },   /* message area list: &1 number &2 new mail mark or space &3 name (already as wide as the column) */
+   { 549, "NEWMAIL_MARK",        7, 15,  0, 2, "",         "*" },
+   { 550, "FILEAREA_ITEM",       7, 15,  0, 0, "",         "|14|$L04|&1. |11|&2 " },   /* file area list: &1 number &2 name (as wide as the column) */
+   { 551, "GROUP_ITEM",          7, 15,  0, 0, "",         " |14|$L03|&1. |11|$R29|&2 " },   /* message and file group lists: &1 number &2 name */
+   { 552, "COMBINED_ITEM",       7, 15,  0, 0, "",         " |14|$L03|&1. |10|&2 |11|$R30|&3 " },   /* areas to combine / check for mail: &1 number &2 mark or space &3 name */
+   { 553, "COMBINED_MARK",       7, 15,  0, 2, "",         "\xFB" },
+   { 554, "MSGPROMPT_NEXTCHAIN", 7, 15,  0, 0, "",         "[|14+|11" },   /* end of the reader option line: + (a next message in the chain) ... */
+   { 555, "MSGPROMPT_BOTHCHAIN", 7, 15,  0, 0, "",         "/|14-|11] " },   /* ... and - as well */
+   { 556, "MSGPROMPT_ENDCHAIN",  7, 15,  0, 0, "",         "] " },   /* ... or no - */
+   { 557, "MSGPROMPT_PREVCHAIN", 7, 15,  0, 0, "",         "[|14-|11] " },   /* only - */
+   { 558, "MSGPROMPT_END",       7, 15,  0, 0, "",         "[|14?|11]: <|15|&1|11> |15" },   /* &1 the key Enter stands for */
+   { 559, "INPUT_COLOR",         7, 15,  0, 2, "",         "" },   /* the typing box: empty = the prompt colour of pbxcfg, else colour codes, e.g. |15|17 (white on blue) */
+   { 560, "SYSOP_ONLY",          7, 15,  0, 0, "",         "|CR|15Sysop only.|CR" },
+   { 561, "DRAW_NO_ANSI",        7, 15,  0, 0, "",         "|CR|15The ANSI editor needs ANSI.|CR" },
+   { 562, "DRAW_FAILED",         7, 15,  0, 0, "",         "|CR|15The ANSI editor didn't start.|CR" },
+   { 563, "NET_CONNECTING",      7, 15,  0, 0, "",         "|CR|15Connecting to |&1...|CR" },   /* &1 BBS, BBSLink, DoorParty */
+   { 564, "NET_FAILED",          7, 15,  0, 0, "",         "Could not connect.|CR|CR" },
+   { 565, "NET_REFUSED",         7, 15,  0, 0, "",         "|&1 refused the connection.|CR|CR" },
+   { 566, "NET_NOT_SET_UP",      7, 15,  0, 0, "",         "|CR|CR|15|&1 isn't set up on this BBS.|CR|CR" },
+   { 567, "NET_CLOSED",          7, 15,  0, 0, "",         "|CR|CR|07Connection closed.|CR" },
+   { 568, "JS_NOT_FOUND",        7, 15,  0, 0, "",         "|CR|15JavaScript module not found: |&1|CR" },
+   { 569, "ASK_SWITCH_THEME",    7, 15, 15, 1, "YN",       "|CR|CR|15Switch to this theme?" },
+   { 570, "NO_FILES_TAGGED",     7, 15,  0, 0, "",         "|CR|CR|11No files tagged!  " },
+   { 571, "SCRIPT_NOT_FOUND",    7, 15,  0, 0, "",         "|CR|CR|12Scriptfile not found! " },
+   { 572, "CHAT_REQUEST",        7, 15,  0, 2, "",         "Chat request. Press [C] to chat , or [A] to abort" },   /* on the sysop screen */
+   { 573, "AREA_NONE",           7, 15,  0, 2, "",         "* None *" },   /* no message / file area picked */
+   { 574, "AREA_PERSONAL",       7, 15,  0, 2, "",         "Personal Files" },
+   { 575, "AREA_GLOBAL",         7, 15,  0, 2, "",         "Global" },
+   { 576, "POPUP_YES",           7, 15,  0, 2, "",         " Yes " },   /* yes / no pop-ups */
+   { 577, "POPUP_NO",            7, 15,  0, 2, "",         " No " },
+   { 578, "POPUP_YESNO",         7, 15,  0, 2, "",         "Y-Yes,N-No" },   /* key-text, as in Mystic lists */
+   { 579, "POPUP_CONFIRM",       7, 15,  0, 2, "",         "Confirm" },
+   { 580, "MC_READ_HEAD",        7, 15,  0, 0, "",         "|03From: |15|$R36|&1 |03Msg#: |15|&2 of |&3|CR|03  To: |15|$R36|&4 |03Date: |15|&5 |&6|CR|03Subj: |15|&7|CR|03Stat: |15|&8|CR|01|$D79\xC4" },   /* reader without the theme screen ANSIMRD */
+   { 581, "MC_EDIT_HEAD",        7, 15,  0, 0, "",         "|03  To: |15|&1|CR|03Subj: |15|&2|CR|01|$D79\xC4" },   /* editor without the theme screen MSG_EDITOR */
+   { 582, "MC_DRAFTS_TITLE",     7, 15,  0, 2, "",         " Draft Messages " },
+   { 583, "MC_DRAFT_TITLE",      7, 15,  0, 2, "",         " Draft " },
+   { 584, "MC_DRAFT_MENU",       7, 15,  0, 2, "",         "R-Resume writing,D-Delete draft,Q-Quit" },
+   { 585, "MC_TAGLINE_FIND",     7, 15,  0, 0, "",         "|CR|07Search: " },
+   { 586, "MC_TAGMODE_TITLE",    7, 15,  0, 2, "",         "Tagline mode" },
+   { 587, "MC_TAGMODE_MENU",     7, 15,  0, 2, "",         "O-On: pick one each time,G-Global: one at random,P-Personal: one at random,F-Off: no taglines" },
+   { 588, "UE_SCREEN",           7, 15,  0, 0, "",         "|CL|CR|11User record |12|&1|15|&2|&3|CR|CR|11UserName : |14|&4|CR|CR|11City     : |14|&5|CR|11Password : |14|&6|CR|CR|11Level    : |14|$R05|&7  |11Loglevel : |14|&8|CR|CR|11# Calls  : |14|$R05|&9  |11Last Call: |14|&0|CR" },   /* the sysop user editor: &2 &3 = the next two */
+   { 589, "UE_DELETED",          7, 15,  0, 2, "",         "  [DELETED]" },
+   { 590, "UE_NOKILL",           7, 15,  0, 2, "",         "  [NOKILL]" },
+   { 591, "UE_ASK",              7, 15, 15, 1, "S+-FLVQDN", "|CR|CR|11<|14+/-|11> <|14F|11>irst <|14L|11>ast Le<|14v|11>el <|14Q|11>uit <|14S|11>earch <|14D|11>elete <|14N|11>oKill " },   /* keys in this order: search next previous first last level quit delete nokill */
+   { 592, "UE_ASK_LEVEL",        7, 15,  0, 0, "",         "|CR|CR|11New level: |14" },
+   { 593, "UE_ASK_SEARCH",       7, 15,  0, 0, "",         "|CR|CR|11Search for string: |14" },
+   { 594, "UE_SEARCHING",        7, 15,  0, 0, "",         "|15|CR|CR|15Searching..." },
+   { 595, "SEC_FROM",            7, 15,  0, 2, "",         "ProBoard Security Manager" },   /* failed-password messages */
+   { 596, "SEC_SUBJECT",         7, 15,  0, 2, "",         "Password violation" },
+   { 597, "SEC_TO_USER",         7, 15,  0, 2, "",         "Someone failed to login using your name on |&1, at |&2|CR" },
+   { 598, "SEC_TO_SYSOP",        7, 15,  0, 2, "",         "Someone failed to login as '|&3' on |&1, at |&2|CR" },
+   { 599, "FWD_HEADER",          7, 15,  0, 2, "",         "|$D70-|CR ** Original message to     : |&1|CR|CR ** Original post date/time : |&2  |&3|CR|CR ** Forwarded by |&4|CR|$D70-|CR|CR" },   /* forwarded messages: &1 to &2 date &3 time &4 user */
+   { 600, "QUOTE_HEADER",        7, 15,  0, 2, "",         "On <|&1, |&2>, |&3 wrote to |&4 :|CR|CR" },   /* replies in echo areas: &1 date &2 time &3 from &4 to */
+   { 601, "EXPORT_HEADER",       7, 15,  0, 2, "",         "Message #|$R05|&1 [|&2] |&3|CRFrom: |$R46|&4   Posted: |&5|CRTo  : |$R46|&6 |&7|CRSubj: |&8|CR|CR" },   /* exported messages: &3 flags &7 = EXPORT_RECEIVED */
+   { 602, "EXPORT_RECEIVED",     7, 15,  0, 2, "",         "Received: |&1" },
+   { 603, "EV_SUBJECT",          7, 15,  0, 2, "",         "Your e-mail validation code" },   /* the validation e-mail */
+   { 604, "EV_BODY",             7, 15,  0, 2, "",         "Hello |&1,|CR|CRYour e-mail validation code for |&2 is:|CR|CR    |&3|CR|CRType it in on the BBS to validate this address.|CR" },
+   { 605, "XTRN_NONE",           7, 15,  0, 0, "",         "|CR|07No doors.|CR" },   /* JavaScript door list */
+   { 606, "XTRN_ASK",            7, 15,  0, 0, "",         "|CR|07Which (Enter to quit): " },
+   { 607, "READ_QUOTE_COLOR",    7, 15,  0, 2, "",         "|11" },   /* classic reader: quoted lines */
+   { 608, "READ_TEXT_COLOR",     7, 15,  0, 2, "",         "|15" },   /* classic reader: other lines */
+   { 609, "PF_LINE",             7, 15,  0, 0, "",         "     |15* |14|$R12|&1 |15-|10 |&2|14 |15- " },   /* personal files found: &1 file &2 date (then PERSONAL_FILE_FROM) */
+   { 610, "MAILCHK_AREA",        7, 15,  0, 0, "",         "|11|$R33|&1: |14" },   /* mail check: &1 area */
+   { 611, "ED_RULER",            7, 15,  0, 0, "",         "|CR|10 [##] |15[|$D71-]|CR|CR" },   /* line editor */
+   { 612, "ED_LINE",             7, 15,  0, 0, "",         " |14[|15|$L02|&1|14]:|11 " },   /* line editor: &1 line number */
+   { 613, "ED_SHOW",             7, 15,  0, 0, "",         "|14[|15|$L02|&1|14]:|11 |&2|CR" },   /* line editor list: &1 line number &2 text */
+   { 614, "NODELIST_ROW",        7, 15,  0, 0, "",         "|10 |$R06|&1 |14|$L05|&2 |15|$R28|&3 |11|$R28|&4 |14|$L04|&5|CR" },   /* nodelist: &1 type &2 number &3 name &4 city &5 cost */
+   { 615, "PROTOCOL_ROW",        7, 15,  0, 0, "",         "|11<|14|&1|11>|15 |&2|CR" },   /* protocol menu: &1 key &2 name */
+   { 616, "PROTOCOL_BACK",       7, 15,  0, 0, "",         "|CR|11<|14-|11> " },   /* before NO_DEFAULT_PROTOCOL / PROTOCOL_MENU_GOBACK */
+   { 617, "RAWDIR_ROW",          7, 15,  0, 0, "",         "|15|$R12|&1 |14|$L07|&2  |11|&3  |10|&4|CR" },   /* directory list: &1 file &2 size &3 date &4 time */
+   { 618, "MSG_NUMBER",          7, 15,  0, 0, "",         "|14#|&1|CR" },   /* after a message is saved */
+   { 619, "LANGUAGE_ROW",        7, 15,  0, 0, "",         "|15 |$L03|&1. |11|&2|CR" },   /* language list: &1 number &2 name */
+   { 620, "TAGGED_ROW",          7, 15,  0, 0, "",         "    |14|$L02|&1|15 - |11|$R12|&2|15 |10 (|&3)|CR" },   /* tagged files: &1 number &2 file &3 area */
+   { 621, "DATEFORMAT_ROW",      7, 15,  0, 0, "",         "|14   |&1. |11|&2|CR" },   /* &1 number &2 format */
+   { 622, "USERSEARCH_ROW",      7, 15,  0, 0, "",         "|11 |$R32|&1 |13|$R22|&2 |10|$R22|&3|CR" },   /* users found: &1 name &2 city &3 country */
+   { 623, "AREA_PROGRESS",       7, 15,  0, 0, "",         "|15|$L03|&1 - |&2" },   /* area being searched: &1 number &2 name */
+   { 624, "MB_HEAD",             7, 15,  0, 0, "",         "|15 |&1 |03(|&2, |&3 new)  |07|&4" },   /* mailbox without a theme screen: &1 folder &2 messages &3 new &4 e-mail address */
+   { 625, "MC_INDEX_HEAD",       7, 15,  0, 0, "",         "|15 |&1" },   /* message index without a theme screen: &1 area */
+   { 626, "MC_AREA_ROW",         7, 15,  0, 0, "",         "|15|$L05|&1 |07|&2|CR" },   /* areas to copy / move to: &1 number &2 name */
+   { 627, "BOX1",                7, 15,  0, 2, "",         "Frame=1 Edge=31,31,31,31 Shadow=0 Header=31 Text=23 Low=23,31 High=112,112" },   /* pop-up boxes, style 1 (the number in |#V#1# |#Y#1# ...): docs/PROMPTS.md */
+   { 628, "BOX2",                7, 15,  0, 2, "",         "Frame=1 Edge=31,31,31,31 Shadow=0 Header=31 Text=23 Low=23,31 High=112,112" },   /* style 2 */
+   { 629, "BOX3",                7, 15,  0, 2, "",         "Frame=1 Edge=31,31,31,31 Shadow=0 Header=31 Text=23 Low=23,31 High=112,112" },   /* style 3 and up */
+   { 630, "QUOTE_LINE",          7, 15,  0, 0, "",         "|01|$D79\xC4" },   /* above the quote window without a theme screen */
    { 441, "MC_TAGLINE_ASK",     7, 15, 15, 1, "",       "|CR|09Tagline |08(|15Enter|08=|07use, |15R|08=|07random, |15S|08=|07search, |15N|08=|07none|08)|07: " },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 538;                  /* 0 .. 537: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 631;                  /* 0 .. 630: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

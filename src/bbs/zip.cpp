@@ -1,6 +1,7 @@
 #include <string.h>
 #include <string>
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 
 // PB-X: archive headers are byte packed with 16-bit ints (DOS layout)
 #pragma pack(1)
@@ -84,19 +85,8 @@ show_archive(File& fh, FileName& fn, char *areaname)
 LOG(2,"Archive list requested (%s)",(char *)fn);
 
 linecounter(0);
-io << form("\n\f\n\7"
-          "ษออออออออออออออัอออออออออออออออออออออออออออออออออออออออออออออป\n"
-          "บ \3%-12s \7ณ\3 %-44.44s\7บ\n",(char *)fn,areaname);
-
-io << form("ฬออออออออออออออฯอหอออออออออออออหอออออออหออออออออออหออออออออออน\n"
-      "บ\6 %-15.15s\7บ\6 %-12.12s\7บ\6 %-6.6s\7บ\6 %-9.9s\7บ\6 %-9.9s\7บ\n"
-      "ฬออออออออออออออออฮอออออออออออออฮอออออออฮออออออออออฮออออออออออน\n",
-          S_ARCHIVE_HEADER_FILENAME,
-          S_ARCHIVE_HEADER_DATE,
-          S_ARCHIVE_HEADER_TIME,
-          S_ARCHIVE_HEADER_ORIGSIZE,
-          S_ARCHIVE_HEADER_COMPSIZE
-          );
+pbx_say((char *)S_ARC_HEAD, { (char *)fn, areaname, (char *)S_ARCHIVE_HEADER_FILENAME, (char *)S_ARCHIVE_HEADER_DATE,
+        (char *)S_ARCHIVE_HEADER_TIME, (char *)S_ARCHIVE_HEADER_ORIGSIZE, (char *)S_ARCHIVE_HEADER_COMPSIZE });
 
 linecounter(5);
 
@@ -115,8 +105,7 @@ else if(!strncmp(ident_buf,"ZOO",3))        zoo(fh);
 else if(!strncmp(ident_buf,"\x60\xEA",2))   arj(fh);
 else if(!strncmp(ident_buf,"Rar",3))        rar(fh);
 
-if(!stopped) io << "ศออออออออออออออออสอออออออออออออสอออออออสออออออออออสออออออออออผ\n\n"
-                << S_PRESS_ENTER_TO_CONTINUE;
+if(!stopped) io << S_ARC_FOOT << S_PRESS_ENTER_TO_CONTINUE;
 
 io.disablestop();
 }
@@ -200,7 +189,8 @@ Date d; d.fileDate(date);
 Time t; t.fileTime(time);
 
 strip_path(name);
-io << form("บ\6 %-15.15s\7บ\5 %02d %3.3s %04d \7บ\2 %02d:%02d \7บ\3 %8ld \7บ\6 %8ld \7บ\n",name,d[0],months_short[d[1]],d[2]+1900,t[0],t[1],usize,csize);
+pbx_say((char *)S_ARC_ROW, { name, (char *)form("%02d %3.3s %04d",d[0],months_short[d[1]],d[2]+1900),
+        (char *)form("%02d:%02d",t[0],t[1]), std::to_string(usize), std::to_string(csize) });
 }
 
 static void near

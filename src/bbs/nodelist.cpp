@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 
 static void near
 getnode(char *temp,node_entry& n)
@@ -97,7 +98,7 @@ for(;;)
 
   io.enablestop();
   stopped=0;
-  io << form("\2 %-6s \3%5d \7%-28.28s \6%-28.28s \3%4d\n",types[n.type],num,n.name,n.city,idx.cost);
+  pbx_say((char *)S_NODELIST_ROW, { types[n.type], std::to_string(num), (char *)n.name, (char *)n.city, std::to_string(idx.cost) });
   io.disablestop();
   if(stopped || linecounter()) return -1;
   if(mode==LISTNODE_SINGLE) break;

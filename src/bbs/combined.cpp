@@ -3,6 +3,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 
 void
 combined_select(char *data)
@@ -45,15 +46,15 @@ combined_select(char *data)
          if(mailcheck)
          {
             if(user.mailCheckBoards.connected(i))
-               checked = 'û';
+               checked = S_COMBINED_MARK;
          }
          else
          {
             if(user.combinedBoards.connected(i))
-               checked = 'û';
+               checked = S_COMBINED_MARK;
          }
 
-         io << form(" \3%3d. \2%s \6%-30.30s ",i,(char *)checked,ma.name);
+         pbx_say((char *)S_COMBINED_ITEM, { std::to_string(i), (char *)checked, ma.name });
 
          if(stopped) break;
 

@@ -38,6 +38,7 @@
 #endif
 #include <tswin.hpp>
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 #include "session.hpp"
 #include "pbx_settings.hpp"
 #include "pbx_version.h"
@@ -2262,7 +2263,7 @@ pbx_js_run(const char *args)
    if(path.empty())
    {
       jsLog(1, "JS: can't find %s (ModsDir %s, ExecDir %s)", a[0].c_str(), g_modsDir.c_str(), g_execDir.c_str());
-      io << "\n\7JavaScript module not found: " << (char *)a[0].c_str() << '\n';
+      pbx_say((char *)S_JS_NOT_FOUND, { a[0] });
       return -1;
    }
 

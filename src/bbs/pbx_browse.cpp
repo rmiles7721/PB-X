@@ -483,7 +483,8 @@ view(const std::string& path, const Entry& e, const std::string& title, bool gal
    };
    auto full = [&]()
    {
-      tmpl = pbx_mc_screen(screen.c_str());
+      tmpl = (!gallery || haveIni) && pbx_mc_screen(screen.c_str());
+      if(!tmpl) pbx_mc_cls();
       if(!gallery && tmpl && pbx_screen_info[1].set && pbx_screen_info[2].set)
       {
          x1 = pbx_screen_info[1].x; y1 = pbx_screen_info[1].y; a1 = pbx_screen_info[1].attr;
@@ -743,7 +744,9 @@ void
 Browser::full()
 {
    x1 = 1; y1 = 4; x2 = cols - 1; y2 = rowsScr - 2; a1 = 7;
-   tmpl = pbx_mc_screen(screen.c_str());
+   /* GALLERY.INI says where things go on GALLERY.ANS: without it, a plain screen */
+   tmpl = (!gallery || !ini.data.empty()) && pbx_mc_screen(screen.c_str());
+   if(!tmpl) pbx_mc_cls();
    if(gallery)
    {
       if(!ini.data.empty())

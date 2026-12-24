@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <dos.h>
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 
 const int OFF     = 0;
 const int ON      = 1;
@@ -787,9 +788,9 @@ change_dateformat(char *data)
 
    io << S_SELECT_DATE_FORMAT_TITLE << "\n\n";
 
-   io << "\3   1. \6" << date_formats_long[0] << '\n';
-   io << "\3   2. \6" << date_formats_long[1] << '\n';
-   io << "\3   3. \6" << date_formats_long[2] << '\n';
+   pbx_say((char *)S_DATEFORMAT_ROW, { "1", (char *)date_formats_long[0] });
+   pbx_say((char *)S_DATEFORMAT_ROW, { "2", (char *)date_formats_long[1] });
+   pbx_say((char *)S_DATEFORMAT_ROW, { "3", (char *)date_formats_long[2] });
 
    io << '\n' << S_SELECT_DATE_FORMAT_PROMPT;
 

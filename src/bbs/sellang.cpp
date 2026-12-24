@@ -3,6 +3,7 @@
 #include "pbx_themes.hpp"
 #include <string.h>
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 
 const int MAX_LANGUAGES = 20;
 
@@ -19,7 +20,7 @@ select_language(char *data)
       name[n] = '\0';
       if(strstr(data, "/ASK") || strstr(data, "/ask"))
       {
-         io << "\n\n\7Switch to this theme? ";
+         io << S_ASK_SWITCH_THEME;
          if(io.ask(1) != TRUE) return;
       }
       if(!ReadLanguage(name))
@@ -65,7 +66,7 @@ select_language(char *data)
          if(!lf.avail)
             continue;
 
-         io << form("\7 %3d. \6%s\n",i+1,lf.name);
+         pbx_say((char *)S_LANGUAGE_ROW, { std::to_string(i+1), lf.name });
 
          languages[i++] = nm.c_str();
       }

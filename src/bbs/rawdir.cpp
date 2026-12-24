@@ -1,5 +1,6 @@
 #include <string.h>
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 
 
 
@@ -51,15 +52,9 @@ void raw_dir( char *data )
           Time t = f.time();
 
 
-          io  <<  form( "\7%-12s \3%7ld  \6%02d-%s-%04d  \2%02d:%02d:%02d\n",
-                        f.name(),
-                        f.size(),
-                        d[ 0 ],
-                        months_short[ d[ 1 ] ],
-                        d[ 2 ]  +  1900,          // Y2K OKAY!
-                        t[ 0 ],
-                        t[ 1 ],
-                        t[ 2 ] );
+          pbx_say( (char *) S_RAWDIR_ROW,
+                   { (char *) f.name(), std::to_string( f.size() ), (char *) form( "%02d-%s-%04d", d[ 0 ], months_short[ d[ 1 ] ], d[ 2 ] + 1900 ),
+                     (char *) form( "%02d:%02d:%02d", t[ 0 ], t[ 1 ], t[ 2 ] ) } );
 
           if ( linecounter()  || 
                stopped ) 

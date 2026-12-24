@@ -5,6 +5,7 @@
 #include <dos.h>
 #include <string.h>
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 
 
 
@@ -124,7 +125,7 @@ void mailcheck( char *data )
                                    }
 
 
-                                   io  <<  form( "\6%-33.33s: \3", ma.name );
+                                   pbx_say( (char *) S_MAILCHK_AREA, { ma.name } );
                               }
 
 
@@ -275,10 +276,8 @@ void mailcheck( char *data )
                     }
 
 
-                    io  <<  form( "     \7* \3%-12s \7-\2 %02d %3s %4d\3 \7- ",
-                                  (char *) fn,pvtfil.date[ 0 ],
-                                  months_short[ pvtfil.date[ 1 ] ],
-                                  pvtfil.date[ 2 ]  +  1900 );        // Y2K OKAY
+                    pbx_say( (char *) S_PF_LINE,
+                             { (char *) fn, (char *) form( "%02d %3s %4d", pvtfil.date[ 0 ], months_short[ pvtfil.date[ 1 ] ], pvtfil.date[ 2 ] + 1900 ) } );
 
                     io  <<  S_PERSONAL_FILE_FROM( pvtfil.from ) 
                         <<  '\n';

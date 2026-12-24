@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <tswin.hpp>
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 
 static char *valid="ABCDEFGHIJKLMNOPQRSTUVWXYZ_1234567890#$";
 
@@ -242,7 +243,8 @@ first_nonblank( char *line )
 static int
 display_areaname(int areanum, char *areaname , int prevsize)
 {
-   io << form("\7%3d - %*s\r\xFF",areanum,-prevsize,areaname);
+   pbx_say((char *)S_AREA_PROGRESS, { std::to_string(areanum), (char *)form("%*s",-prevsize,areaname) });
+   io << "\r\xFF";
 
    return strlen(areaname);
 }

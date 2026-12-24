@@ -5,6 +5,7 @@
 #include <ctype.h>
 #include <string.h>
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 
 void
 writemsg(char *data)
@@ -155,7 +156,7 @@ if(!msg.to[0])
      while(found)
        {
         if(!(tuser.uFlags & UFLAG_HIDDEN))
-         io << form("\6 %-32.32s \5%-22.22s \2%-22.22s\n",tuser.name,tuser.city,tuser.country);
+         pbx_say((char *)S_USERSEARCH_ROW, { tuser.name, tuser.city, tuser.country });
         if(stopped || linecounter()) break;
         found = tuser.searchNext();
        }
@@ -320,7 +321,7 @@ if(!access("MSGTMP",0))
   if(nr<1) io << S_SAVING_MESSAGE_ERROR << '\n';
        else
         {
-        io << form("\3#%d\n",nr);
+        pbx_say((char *)S_MSG_NUMBER, { std::to_string(nr) });
         user.msgsPosted++;
         LOG(1,"Msg #%ld entered (Area %d)",nr,msg.areaNum());
         if(ma.msgKind == MSG_NET) user.pending += cost;

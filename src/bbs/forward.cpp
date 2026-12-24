@@ -2,6 +2,7 @@
 
 #include <string.h>
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 
 void
 Message::forward()
@@ -106,23 +107,9 @@ Message::forward()
      }
 
 
-     tmpf << "----------------------------------------------------------------------\r\n";
-     
-     tmpf << form( " ** Original message to     : %s\r\n\r\n", 
-                   to );
-
-     tmpf << form( " ** Original post date/time : %d-%s-%02d  %02d:%02d\r\n\r\n",
-                   postDate[ 0 ],
-                   months_short[ postDate[ 1 ] ],
-                   postDate[ 2 ] % 100,      // Y2K FIX: JDR
-                // postDate[ 2 ],            // Y2K BUG!  FIXED
-                   postTime[ 0 ],
-                   postTime[ 1 ] );
-
-     tmpf << form( " ** Forwarded by %s using ProBoard v" VERSION "\r\n",
-                   user.name);
-
-     tmpf << "----------------------------------------------------------------------\r\n\r\n";
+     tmpf << (char *) pbx_fill( (char *) S_FWD_HEADER,
+                                { to, (char *) form( "%d-%s-%02d", postDate[ 0 ], months_short[ postDate[ 1 ] ], postDate[ 2 ] % 100 ),
+                                  (char *) form( "%02d:%02d", postTime[ 0 ], postTime[ 1 ] ), user.name } ).c_str();
 
 
      tmpf.close();

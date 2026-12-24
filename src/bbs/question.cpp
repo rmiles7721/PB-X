@@ -104,7 +104,7 @@ void questionnaire( char *data )
           {
                LOG( "File %s not found!",  (char *) qafile );
 
-               io  <<  "\n\n\1Scriptfile not found! " 
+               io  <<  S_SCRIPT_NOT_FOUND 
                    <<  S_PRESS_ENTER_TO_CONTINUE;
           }
 

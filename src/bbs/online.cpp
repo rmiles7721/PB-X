@@ -1,6 +1,7 @@
 #include <string.h>
 #include <dos.h>
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 #include "pbx_settings.hpp"
 bool pbx_rlogin_session();
 
@@ -154,7 +155,6 @@ show_users_online(char *data)
       CLEAR_OBJECT(uo);
       f.read(&uo,sizeof(uo));
       bool invis = !uo.name[0] && uo.readAny(i+1);          // PB-X: only for the sysop
-      io << form("\1%5d    ",i+1);
       if(uo.name[0] && handles)
       {
          User x;
@@ -166,8 +166,8 @@ show_users_online(char *data)
       }
 
       if(uo.name[0] && (strcmpl(uo.name,cfg.sysopname) || !cfg.discrete))
-            io << form("\6%-35s   \3%-15.15s  \7%s\n",uo.name,uo.city,invis ? S_INVISIBLE_STATUS : status[(uo.status<=0)?(-uo.status):1]);
-         else io << S_USER_ONLINE_NO_USER_ONLINE << '\n';
+            pbx_say((char *)S_ONLINE_ROW, { std::to_string(i+1), uo.name, uo.city }), io << (invis ? S_INVISIBLE_STATUS : status[(uo.status<=0)?(-uo.status):1]) << '\n';
+         else pbx_say((char *)S_ONLINE_ROW_FREE, { std::to_string(i+1) }), io << S_USER_ONLINE_NO_USER_ONLINE << '\n';
       }
 
    f.close();

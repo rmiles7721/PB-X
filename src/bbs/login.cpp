@@ -8,6 +8,7 @@ void pbx_theme_picker();
 #include <dos.h>
 #include <tswin.hpp>
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 #include "pbx_settings.hpp"
 #include "session.hpp"
 #include "pbx_codes.hpp"
@@ -534,32 +535,16 @@ int login()
                     {
                          LOG( "Posting message to user & sysop" );
 
-                         write_msgtmp( form( "Someone failed to login using your name on %d %s %d, at %02d:%02d\r\n",
-                                             login_date[ 0 ],
-                                             months_short[ login_date[ 1 ] ],
-                                             login_date[ 2 ] + 1900,  // Y2K OK
-                                             login_time[ 0 ],
-                                             login_time[ 1 ] ) );
+                         {
+                              std::string day = (char *) form( "%d %s %d", login_date[ 0 ], months_short[ login_date[ 1 ] ], login_date[ 2 ] + 1900 );
+                              std::string at  = (char *) form( "%02d:%02d", login_time[ 0 ], login_time[ 1 ] );
 
-                         post_message( "ProBoard Security Manager",
-                                       user.name,
-                                       "Password violation",
-                                       cfg.securityboard,
-                                       TRUE);
+                              write_msgtmp( (char *) pbx_fill( (char *) S_SEC_TO_USER, { day, at, user.name } ).c_str() );
+                              post_message( (char *) S_SEC_FROM, user.name, (char *) S_SEC_SUBJECT, cfg.securityboard, TRUE );
 
-                         write_msgtmp( form( "Someone failed to login as '%s' on %d %s %d, at %02d:%02d\r\n",
-                                             user.name,
-                                             login_date[ 0 ],
-                                             months_short[ login_date[ 1 ] ], 
-                                             login_date[ 2 ] + 1900,  // Y2K OK
-                                             login_time[ 0 ],
-                                             login_time[ 1 ] ) );
-
-                         post_message( "ProBoard Security Manager",
-                                       cfg.sysopname,
-                                       "Password violation",
-                                       cfg.securityboard,
-                                       TRUE );
+                              write_msgtmp( (char *) pbx_fill( (char *) S_SEC_TO_SYSOP, { day, at, user.name } ).c_str() );
+                              post_message( (char *) S_SEC_FROM, cfg.sysopname, (char *) S_SEC_SUBJECT, cfg.securityboard, TRUE );
+                         }
                     }
 
 

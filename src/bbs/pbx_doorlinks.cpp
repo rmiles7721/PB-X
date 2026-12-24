@@ -19,6 +19,7 @@
  *       <0>user<0>[BbsTag]user<0>term<0>.
  */
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 #include "session.hpp"
 #include "pbx_settings.hpp"
 #include "pbx_net.hpp"
@@ -83,7 +84,7 @@ pbx_bbslink(char *data)
    if(sys.empty() || auth.empty() || scheme.empty() || door.empty())
    {
       LOG(1, "BBSLink: PBX.INI [BBSLink] SysCode / AuthCode / SchemeCode or the door code is missing");
-      io << "\n\nBBSLink isn't set up on this BBS.\n\n" << S_PRESS_ENTER_TO_CONTINUE;
+      pbx_say((char *)S_NET_NOT_SET_UP, { "BBSLink" }); io << S_PRESS_ENTER_TO_CONTINUE;
       return;
    }
    static const char chars[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
@@ -91,10 +92,10 @@ pbx_bbslink(char *data)
    std::string key;
    for(int i = 0; i < 6; i++) key += chars[rd() % (sizeof chars - 1)];
 
-   io << "\n\7Connecting to BBSLink...\n\xFF";
+   pbx_say((char *)S_NET_CONNECTING, { "BBSLink" }); io << char(0xFF);
    std::string err;
    std::string token = http_get(host, "/token.php?key=" + key, "", err);
-   if(token.empty()) { LOG(1, "BBSLink: no token (%s)", err.c_str()); io << "Could not connect.\n\n" << S_PRESS_ENTER_TO_CONTINUE; return; }
+   if(token.empty()) { LOG(1, "BBSLink: no token (%s)", err.c_str()); io << S_NET_FAILED << S_PRESS_ENTER_TO_CONTINUE; return; }
    int rows = pbx_session_console ? pbx_session_console->termRows() : 24;
    std::string h;
    h += "X-User: " + std::to_string(user_recnr + 1) + "\r\n";
@@ -111,7 +112,7 @@ pbx_bbslink(char *data)
    if(ok != "complete")
    {
       LOG(1, "BBSLink: sign-in refused (%s)", ok.empty() ? err.c_str() : ok.substr(0, 80).c_str());
-      io << "BBSLink refused the connection.\n\n" << S_PRESS_ENTER_TO_CONTINUE;
+      pbx_say((char *)S_NET_REFUSED, { "BBSLink" }); io << S_PRESS_ENTER_TO_CONTINUE;
       return;
    }
    LOG(1, "BBSLink: door %s", door.c_str());
@@ -136,10 +137,10 @@ pbx_doorparty(char *data)
    if(user_.empty() || pass.empty() || tag.empty())
    {
       LOG(1, "DoorParty: PBX.INI [DoorParty] Username / Password / BbsTag is missing");
-      io << "\n\nDoorParty isn't set up on this BBS.\n\n" << S_PRESS_ENTER_TO_CONTINUE;
+      pbx_say((char *)S_NET_NOT_SET_UP, { "DoorParty" }); io << S_PRESS_ENTER_TO_CONTINUE;
       return;
    }
-   io << "\n\7Connecting to DoorParty...\n\xFF";
+   pbx_say((char *)S_NET_CONNECTING, { "DoorParty" }); io << char(0xFF);
    io.flush();
 
    std::string err;
@@ -147,7 +148,7 @@ pbx_doorparty(char *data)
    if(!t)
    {
       LOG(1, "DoorParty: %s", err.c_str());
-      io << "Could not connect.\n\n" << S_PRESS_ENTER_TO_CONTINUE;
+      io << S_NET_FAILED << S_PRESS_ENTER_TO_CONTINUE;
       return;
    }
    std::string name = user.name;
@@ -181,5 +182,5 @@ pbx_doorparty(char *data)
 done:
    pbx_ssh_tunnel_close(t);
    LOG(1, "DoorParty ended after %ld minutes", long(time(NULL) - start) / 60);
-   io << "\x1b[0m\n\nConnection closed.\n\xFF";
+   io << S_NET_CLOSED << char(0xFF);
 }

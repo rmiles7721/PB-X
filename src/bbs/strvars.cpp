@@ -185,7 +185,7 @@ varvalue(char *s,int len)
                  if(fa.read(user.fileArea))
                   sprintf(ts,"%*s",len,fa.name);
                  else
-                  sprintf(ts,"%*s",len,"* None *");
+                  sprintf(ts,"%*s",len,(char *)S_AREA_NONE);
 
                  tmp = ts;
                 } break;
@@ -194,7 +194,7 @@ varvalue(char *s,int len)
                  if(ma.read(user.msgArea))
                   sprintf(ts,"%*s",len,ma.name);
                  else
-                  sprintf(ts,"%*s",len,"* None *");
+                  sprintf(ts,"%*s",len,(char *)S_AREA_NONE);
 
                  tmp = ts;
                 } break;
@@ -287,7 +287,7 @@ varvalue(char *s,int len)
                  if(fa.read(user.fileArea))
                   sprintf(ts,"%*s",len,fa.filepath);
                  else
-                  sprintf(ts,"%*s",len,"* None *");
+                  sprintf(ts,"%*s",len,(char *)S_AREA_NONE);
 
                  tmp = ts;
                 } break;

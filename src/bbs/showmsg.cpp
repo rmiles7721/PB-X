@@ -281,8 +281,7 @@ for(long txt_off = 0; !msgdone ;txt_off += 255)
        for(int i=0;i<6 && i<index;i++) if(line[i]=='>') inquote=1;
        if(inquote)
          {
-          if(avatar) io << char(22) << char(1) << char(0xB);
-            else if(ansi_mode) io << "[36m";
+          io << S_READ_QUOTE_COLOR;
          }
        if(strncmp(line,"SEEN-BY",7))
          {
@@ -291,8 +290,7 @@ for(long txt_off = 0; !msgdone ;txt_off += 255)
          }
        if(inquote)
          {
-          if(avatar) io << char(22) << char(1) << char(0xF);
-            else if(ansi_mode) io << "[37m";
+          io << S_READ_TEXT_COLOR;
          }
 
        memset(line,0,100);

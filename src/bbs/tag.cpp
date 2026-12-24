@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 
 void
 edit_taglist(char *)
@@ -12,7 +13,7 @@ edit_taglist(char *)
 
    if(taglist.count() == 0)
    {
-      io << "\n\n\6No files tagged!  " << S_PRESS_ENTER_TO_CONTINUE;
+      io << S_NO_FILES_TAGGED << S_PRESS_ENTER_TO_CONTINUE;
 
       return;
    }
@@ -27,7 +28,7 @@ edit_taglist(char *)
 
          fa.read(taglist.get().area);
 
-         io << form("    \3%2d\7 - \6%-12s\7 \2 (%s)\n",i,taglist.get().name,fa.name);
+         pbx_say((char *)S_TAGGED_ROW, { std::to_string(i), (char *)taglist.get().name, fa.name });
       }
 
       io << '\n' << S_EDIT_TAGGED_PROMPT;

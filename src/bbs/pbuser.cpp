@@ -5,6 +5,7 @@
 #include <ctype.h>
 #include <string.h>
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 
 
 
@@ -78,19 +79,13 @@ void User::list( char *s,
           }
 
 
-          if ( io.send( form( "\3%-30.30s \6%-18.18s  \2%02d %s %02d, %02d:%02d \6%5ld \7%s\n",
-                              ( aliases 
-                                  ? tuser.alias
-                                  : tuser.name ),
-                              tuser.city,
-                              tuser.lastDate[ 0 ],
-                              months_short[ tuser.lastDate[ 1 ] ],
-                              tuser.lastDate[ 2 ]  %  100,    // Y2K FIXED!
-                           // tuser.lastDate[ 2 ],            // Y2K BUG!
-                              tuser.lastTime[ 0 ],
-                              tuser.lastTime[ 1 ],
-                              tuser.timesCalled,
-                              (char *) id ) ) ) 
+          pbx_say( (char *) S_USERLIST_ROW,
+                   { (char *) ( aliases ? tuser.alias : tuser.name ), (char *) tuser.city,
+                     (char *) form( "%02d %s %02d", tuser.lastDate[ 0 ], months_short[ tuser.lastDate[ 1 ] ], tuser.lastDate[ 2 ] % 100 ),
+                     (char *) form( "%02d:%02d", tuser.lastTime[ 0 ], tuser.lastTime[ 1 ] ),
+                     std::to_string( tuser.timesCalled ), (char *) id } );
+
+          if ( stopped )
           {
                break;
           }

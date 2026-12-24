@@ -704,6 +704,7 @@ for(;;)
          byte cur = SCREEN.attrib();
          if(n < 16)       pipe_color(byte((cur & 0x70) | n));
          else if(n < 24)  pipe_color(byte((cur & 0x0F) | ((n-16) << 4)));
+         else if(n < 32)  pipe_color(byte((cur & 0x0F) | ((n-24) << 4) | 0x80));   // Mystic |24-|31: bright (iCE) / blinking
          else             done = false;
       }
       else if(a=='D' && b=='I')
@@ -1003,14 +1004,14 @@ for(;;)
                    if(ma.read(user.msgArea))
                      str = ma.name;
                    else
-                     str = "* None *";
+                     str = S_AREA_NONE;
                    } break;
          case 'Z': {
                    FileArea fa;
                    if(fa.read(user.fileArea))
                      str = fa.name;
                    else
-                     str = "* None *";
+                     str = S_AREA_NONE;
                    } break;
          case '0': {
                     MsgArea ma;
@@ -1233,6 +1234,7 @@ fossilio::drawfield(int max)
    if(ansi_mode || avatar)
    {
       fullcolor((SCREEN.attrib()) & (0xF) | (cfg.promptColor<<4));
+      if(S_INPUT_COLOR[0]) (*this) << S_INPUT_COLOR;       // PB-X: the theme's own (prompt INPUT_COLOR)
 
       if(!avatar)
       {

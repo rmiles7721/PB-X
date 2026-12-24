@@ -1,0 +1,174 @@
+# PB-X's own language prompts (495 and up)
+
+Every line PB-X shows is a language prompt: change it for one theme in
+`LANG\<theme>\<theme>.TXT` or pbxcfg's language editor.  A theme that doesn't
+have a number uses the built-in text (`src/pb2/pbx_newprompts.hpp`).
+Prompts 0-399 are ProBoard's; 400-469 are in MSGCENTER.md.
+
+`|&1` `|&2` ... are the values.  Before one, `|$R##` pads it on the right,
+`|$L##` on the left, `|$C##` centres it; in PB-X's lists a longer value is cut
+to that width.  So columns, colours, order and widths of the lists are all in
+the prompt.
+
+## Pop-up boxes: BOX1 (627), BOX2 (628), BOX3 (629)
+The number is the style in `|#V#1#...`, `|#Y#1#...`, `|#B#1#...`, `|#X#1#...`
+and in MSG_EDITOR.INI.  The same settings as Mystic's theme.ini `[Box1]`; a
+colour is foreground + background * 16:
+
+    Frame=6 Edge=127,120,127,120 Shadow=8 Header=31 Text=113 Low=113,127 High=30,31
+
+| | Mystic | |
+|---|---|---|
+| Frame | Frame | 1 single, 2 double, 3 and 4 mixed, 5 and 6 blocks, 7 none, 8 `.-.` |
+| Edge | Attr1, Attr2, Attr3, Attr4 | top and left; right and bottom; bottom left corner; top right corner |
+| Shadow | Shadow / ShadowAttr | 0 = no shadow, else its colour |
+| Header, Text | HeaderAttr, TextAttr | |
+| Low | BarLow, BarLowKey | items |
+| High | BarHigh, BarHighKey | the item under the bar |
+
+## The typing box: INPUT_COLOR (559)
+Empty = the prompt colour in pbxcfg.  Else colour codes, for example
+`|04|16` (red on black) or `|15|19` (white on cyan).
+
+## Not prompts
+The local screen's status lines and sysop help (F-keys), the version
+screen, month names, and what add-ons print (they have their own settings).
+
+| No. | Name | Keys | |
+|---|---|---|---|
+| 495 | BL_HEAD |  | function 89 (Mystic 260) |
+| 496 | BL_LINE |  | 261: &1 name &2 type &3 phone or address &4 software |
+| 497 | BL_FOOT |  | 262 |
+| 498 | BL_EXT_HEAD |  | 264 |
+| 499 | BL_EXT_INFO |  | 265 |
+| 500 | BL_EXT_ASK | DVQ | 267 |
+| 501 | BL_SEARCH |  | 292 |
+| 502 | BL_ASK_NAME |  | 284 |
+| 503 | BL_ASK_TYPE | DTB | 361 |
+| 504 | BL_ASK_PHONE |  | 283 |
+| 505 | BL_ASK_TELNET |  | 330 |
+| 506 | BL_ASK_BAUD |  | 287 |
+| 507 | BL_ASK_SYSOP |  | 286 |
+| 508 | BL_ASK_LOCATION |  | 285 |
+| 509 | BL_ASK_SOFTWARE |  | 288 |
+| 510 | BL_ASK_SAVE | YN | 290 |
+| 511 | BL_ASK_DELETE | YN | 294 |
+| 512 | BL_ASK_VERIFY | YN | 266 |
+| 513 | BL_EMPTY |  |  |
+| 514 | BL_ASK_DOWNLOAD | YN | bbslist.mps |
+| 515 | BL_TYPES |  | dial-up, telnet, both |
+| 516 | FB_NO_FOLDER |  | functions 88 / 90 |
+| 517 | FB_HEAD |  | without a theme screen: &1 folder |
+| 518 | FB_GALLERY_FOOT |  | &1 number &2 of &3 search text |
+| 519 | FB_TEXT_FOOT |  |  |
+| 520 | FB_VIEW_HEAD |  | the viewer without a theme screen: &1 title |
+| 521 | FB_VIEW_FOOT |  | &1 percent |
+| 522 | FB_VIEW_HELP |  |  |
+| 523 | FB_GALLERY_HELP |  |  |
+| 524 | FB_TEXT_HELP |  |  |
+| 525 | FB_PLAIN_LINE |  | callers without ANSI: &1 number &2 name &3 <DIR> |
+| 526 | FB_PLAIN_ASK |  |  |
+| 527 | GF_ASK_TITLE |  | function 90, sysop U |
+| 528 | GF_ASK_AUTHOR |  |  |
+| 529 | BL_ALREADY |  |  |
+| 530 | BL_NOT_YOURS |  |  |
+| 531 | GF_ASK_NAME |  | function 90, sysop C |
+| 532 | GF_ASK_DELETE | YN | sysop K |
+| 533 | ITEM_NOT_AVAILABLE |  | function 91 |
+| 534 | ASK_INVISIBLE | YN | PBX.INI [Login] InvisibleLevel |
+| 535 | INVISIBLE_STATUS |  | who's online, sysop only |
+| 536 | INVISIBLE_CALLS |  | last callers, sysop only |
+| 537 | INVISIBLE_LINE |  | &1 name &2 in &3 out &4 node |
+| 538 | USERLIST_ROW |  | &1 name &2 city &3 last date &4 time &5 calls &6 level name |
+| 539 | ONLINE_ROW |  | who's online: &1 node &2 name &3 city, then the status (USER_ONLINE_STATUS_...) |
+| 540 | ONLINE_ROW_FREE |  | &1 node, then USER_ONLINE_NO_USER_ONLINE |
+| 541 | TOPS_HEAD |  | top lists: &1 title &2 unit |
+| 542 | TOPS_ROW |  | &1 place &2 name &3 number |
+| 543 | TOPS_FOOT |  |  |
+| 544 | TOPS_TIME |  | top online: &1 hours &2 minutes |
+| 545 | ARC_HEAD |  | archive viewer: &1 file &2 area &3-&7 the five headings (prompts ARCHIVE_HEADER_...) |
+| 546 | ARC_ROW |  | &1 name &2 date &3 time &4 size &5 packed size |
+| 547 | ARC_FOOT |  |  |
+| 548 | MSGAREA_ITEM |  | message area list: &1 number &2 new mail mark or space &3 name (already as wide as the column) |
+| 549 | NEWMAIL_MARK |  |  |
+| 550 | FILEAREA_ITEM |  | file area list: &1 number &2 name (as wide as the column) |
+| 551 | GROUP_ITEM |  | message and file group lists: &1 number &2 name |
+| 552 | COMBINED_ITEM |  | areas to combine / check for mail: &1 number &2 mark or space &3 name |
+| 553 | COMBINED_MARK |  |  |
+| 554 | MSGPROMPT_NEXTCHAIN |  | end of the reader option line: + (a next message in the chain) ... |
+| 555 | MSGPROMPT_BOTHCHAIN |  | ... and - as well |
+| 556 | MSGPROMPT_ENDCHAIN |  | ... or no - |
+| 557 | MSGPROMPT_PREVCHAIN |  | only - |
+| 558 | MSGPROMPT_END |  | &1 the key Enter stands for |
+| 559 | INPUT_COLOR |  | the typing box: empty = the prompt colour of pbxcfg, else colour codes, e.g. \|15\|17 (white on blue) |
+| 560 | SYSOP_ONLY |  |  |
+| 561 | DRAW_NO_ANSI |  |  |
+| 562 | DRAW_FAILED |  |  |
+| 563 | NET_CONNECTING |  | &1 BBS, BBSLink, DoorParty |
+| 564 | NET_FAILED |  |  |
+| 565 | NET_REFUSED |  |  |
+| 566 | NET_NOT_SET_UP |  |  |
+| 567 | NET_CLOSED |  |  |
+| 568 | JS_NOT_FOUND |  |  |
+| 569 | ASK_SWITCH_THEME | YN |  |
+| 570 | NO_FILES_TAGGED |  |  |
+| 571 | SCRIPT_NOT_FOUND |  |  |
+| 572 | CHAT_REQUEST |  | on the sysop screen |
+| 573 | AREA_NONE |  | no message / file area picked |
+| 574 | AREA_PERSONAL |  |  |
+| 575 | AREA_GLOBAL |  |  |
+| 576 | POPUP_YES |  | yes / no pop-ups |
+| 577 | POPUP_NO |  |  |
+| 578 | POPUP_YESNO |  | key-text, as in Mystic lists |
+| 579 | POPUP_CONFIRM |  |  |
+| 580 | MC_READ_HEAD |  | reader without the theme screen ANSIMRD |
+| 581 | MC_EDIT_HEAD |  | editor without the theme screen MSG_EDITOR |
+| 582 | MC_DRAFTS_TITLE |  |  |
+| 583 | MC_DRAFT_TITLE |  |  |
+| 584 | MC_DRAFT_MENU |  |  |
+| 585 | MC_TAGLINE_FIND |  |  |
+| 586 | MC_TAGMODE_TITLE |  |  |
+| 587 | MC_TAGMODE_MENU |  |  |
+| 588 | UE_SCREEN |  | the sysop user editor: &2 &3 = the next two |
+| 589 | UE_DELETED |  |  |
+| 590 | UE_NOKILL |  |  |
+| 591 | UE_ASK | S+-FLVQDN | keys in this order: search next previous first last level quit delete nokill |
+| 592 | UE_ASK_LEVEL |  |  |
+| 593 | UE_ASK_SEARCH |  |  |
+| 594 | UE_SEARCHING |  |  |
+| 595 | SEC_FROM |  | failed-password messages |
+| 596 | SEC_SUBJECT |  |  |
+| 597 | SEC_TO_USER |  |  |
+| 598 | SEC_TO_SYSOP |  |  |
+| 599 | FWD_HEADER |  | forwarded messages: &1 to &2 date &3 time &4 user |
+| 600 | QUOTE_HEADER |  | replies in echo areas: &1 date &2 time &3 from &4 to |
+| 601 | EXPORT_HEADER |  | exported messages: &3 flags &7 = EXPORT_RECEIVED |
+| 602 | EXPORT_RECEIVED |  |  |
+| 603 | EV_SUBJECT |  | the validation e-mail |
+| 604 | EV_BODY |  |  |
+| 605 | XTRN_NONE |  | JavaScript door list |
+| 606 | XTRN_ASK |  |  |
+| 607 | READ_QUOTE_COLOR |  | classic reader: quoted lines |
+| 608 | READ_TEXT_COLOR |  | classic reader: other lines |
+| 609 | PF_LINE |  | personal files found: &1 file &2 date (then PERSONAL_FILE_FROM) |
+| 610 | MAILCHK_AREA |  | mail check: &1 area |
+| 611 | ED_RULER |  | line editor |
+| 612 | ED_LINE |  | line editor: &1 line number |
+| 613 | ED_SHOW |  | line editor list: &1 line number &2 text |
+| 614 | NODELIST_ROW |  | nodelist: &1 type &2 number &3 name &4 city &5 cost |
+| 615 | PROTOCOL_ROW |  | protocol menu: &1 key &2 name |
+| 616 | PROTOCOL_BACK |  | before NO_DEFAULT_PROTOCOL / PROTOCOL_MENU_GOBACK |
+| 617 | RAWDIR_ROW |  | directory list: &1 file &2 size &3 date &4 time |
+| 618 | MSG_NUMBER |  | after a message is saved |
+| 619 | LANGUAGE_ROW |  | language list: &1 number &2 name |
+| 620 | TAGGED_ROW |  | tagged files: &1 number &2 file &3 area |
+| 621 | DATEFORMAT_ROW |  | &1 number &2 format |
+| 622 | USERSEARCH_ROW |  | users found: &1 name &2 city &3 country |
+| 623 | AREA_PROGRESS |  | area being searched: &1 number &2 name |
+| 624 | MB_HEAD |  | mailbox without a theme screen: &1 folder &2 messages &3 new &4 e-mail address |
+| 625 | MC_INDEX_HEAD |  | message index without a theme screen: &1 area |
+| 626 | MC_AREA_ROW |  | areas to copy / move to: &1 number &2 name |
+| 627 | BOX1 |  | pop-up boxes, style 1 (the number in \|#V#1# \|#Y#1# ...): docs/PROMPTS.md |
+| 628 | BOX2 |  | style 2 |
+| 629 | BOX3 |  | style 3 and up |
+| 630 | QUOTE_LINE |  | above the quote window without a theme screen |

@@ -3,6 +3,7 @@
 #include <io.h>
 #include <string.h>
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 
 void
 replymsg(Message& orgmsg)
@@ -126,13 +127,8 @@ if(fsed_mode && (ansi_mode || avatar))
 
   if((ma.msgKind==MSG_ECHO || ma.msgKind==MSG_PVTECHO)
       && strcmpl(orgmsg.to,user.name))
-    tmpf << form("On <%02d %s, %02d:%02d>, %s wrote to %s :\r\n\r\n",
-               orgmsg.postDate[0],
-               months_short[orgmsg.postDate[1]],
-               orgmsg.postTime[0],
-               orgmsg.postTime[1],
-               orgmsg.from,
-               orgmsg.to);
+    tmpf << (char *)pbx_fill((char *)S_QUOTE_HEADER, { (char *)form("%02d %s",orgmsg.postDate[0],months_short[orgmsg.postDate[1]]),
+                                                       (char *)form("%02d:%02d",orgmsg.postTime[0],orgmsg.postTime[1]), orgmsg.from, orgmsg.to }).c_str();
 
   int l = 255;
 
@@ -200,7 +196,7 @@ if(!access("MSGTMP",0))
   if(nr<1) io << S_SAVING_MESSAGE_ERROR;
        else
         {
-        io << form("\3#%d\n",nr);
+        pbx_say((char *)S_MSG_NUMBER, { std::to_string(nr) });
 
         if(!diff_area) msg.addReply(orgmsg);
 

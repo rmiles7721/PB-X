@@ -16,6 +16,7 @@ int pbx_js_run(const char *args);   /* pbx_js.cpp: run "script.js args"; the exi
 
 /* TERMinator TAP+ (OSC 800): one command, sent raw and flushed (ANSI callers) */
 #include <string>
+#include <vector>
 void pbx_tapplus(const std::string& cmd);
 enum { PBX_TAP_LOGIN, PBX_TAP_DOOR, PBX_TAP_MENU, PBX_TAP_LOGOFF };
 extern int pbx_term_cterm, pbx_term_tapplus;   /* login probe: -1 unknown, 0 no, 1 yes */
@@ -31,3 +32,16 @@ extern PbxScreenInfo pbx_screen_info[10];
 void pbx_clear_screen_info();
 extern int pbx_yn_answer;       /* |#Y: the next Yes/No question's answer (-1: none) */
 extern bool pbx_paused;         /* set when a |PA pause ran */
+
+/* a pop-up box in the theme's style (prompts BOX1-BOX3, Mystic's theme.ini [Box]) */
+struct PbxBox
+{
+   int frame = 1, edge[4] = { 31, 31, 31, 31 }, shadow = 0, header = 31, text = 23, low = 23, lowKey = 31, high = 112, highKey = 112;
+   explicit PbxBox(int style);
+   void open(int x1, int y1, int x2, int y2, const std::string& head);   /* keeps what is behind it */
+   void close();                                                         /* puts that back */
+   void draw(int x1, int y1, int x2, int y2, const std::string& head, const PbxBox *behind = nullptr);
+   int sx1 = 0, sy1 = 0, sx2 = 0, sy2 = 0;
+   unsigned char keep = 7;
+   std::vector<std::vector<unsigned short>> saved;
+};

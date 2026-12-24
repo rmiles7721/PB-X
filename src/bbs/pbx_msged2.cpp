@@ -37,6 +37,7 @@
 #include <dirent.h>
 
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 #include "pbx_codes.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_msgc_ini.hpp"
@@ -164,8 +165,8 @@ std::vector<std::string> hashFields(const std::string& s)
 bool yesNoBox(const std::string& def, const char *fallbackText)
 {
    std::vector<std::string> f = hashFields(def);
-   std::string title = f.size() > 3 ? f[3] : "Confirm", text = f.size() > 4 ? f[4] : fallbackText;
-   int c = pbx_mc_popup((" " + title + " ").c_str(), "Y-Yes,N-No");
+   std::string title = f.size() > 3 ? f[3] : std::string((char *)S_POPUP_CONFIRM), text = f.size() > 4 ? f[4] : fallbackText;
+   int c = pbx_mc_popup((" " + title + " ").c_str(), (char *)S_POPUP_YESNO, f.size() > 1 ? atoi(f[1].c_str()) : 1, 0, f.size() > 2 ? atoi(f[2].c_str()) : 0);
    (void)text;
    return c == 'Y';
 }
@@ -239,8 +240,7 @@ struct Editor
       if(!tmpl)
       {
          pbx_mc_cls();
-         io << (char *)form("\x1b[0;36m  To: \x1b[1;37m%s\r\n\x1b[0;36mSubj: \x1b[1;37m%s\r\n\x1b[0;34m", to.c_str(), subj.c_str());
-         for(int i = 0; i < 79; i++) io << char(0xC4);
+         pbx_say((char *)S_MC_EDIT_HEAD, { to, subj });
          x1 = 1; y1 = 4; x2 = 79; y2 = pbx_mc_rows() - 1;
          if(qTopText > y2) qTopText = y2 - 9;
       }
@@ -331,8 +331,7 @@ struct Editor
          if(!pbx_mc_screen("MSG_EDITOR_QUOTE"))
          {
             pbx_mc_goto(1, qy1 - 1);
-            io << "\x1b[0;34m";
-            for(int i = 0; i < 79; i++) io << char(0xC4);
+            io << S_QUOTE_LINE;
          }
          drawText(top);
       }
@@ -577,7 +576,7 @@ struct Editor
                if(toupper((unsigned char)it.c_str()[0]) == 'F' && g_draftArea <= 0) continue;   /* a text file, not a message: no drafts */
                if(it.size() > 2 && strchr("CSAQHBFTU", toupper((unsigned char)it[0]))) { if(!keep.empty()) keep += ','; keep += it; }
             }
-            int c = pbx_mc_popup(title.c_str(), keep);
+            int c = pbx_mc_popup(title.c_str(), keep, f.size() > 1 ? atoi(f[1].c_str()) : 1, f.size() > 4 ? atoi(f[2].c_str()) : 0, f.size() > 4 ? atoi(f[3].c_str()) : 0);
             if(c == 'S') return 1;
             if(c == 'F')                                     /* save as a draft */
             {
@@ -947,12 +946,12 @@ void pbx_drafts(bool scanOnly)
          if(!items.empty()) items += ",";
          items += std::string(1, keys[i]) + "-" + t;
       }
-      int k = pbx_mc_popup(" Draft Messages ", items);
+      int k = pbx_mc_popup((char *)S_MC_DRAFTS_TITLE, items);
       if(!k) return;
       const char *p = strchr(keys, k);
       if(!p) return;
       DraftInfo d = v[size_t(p - keys)];
-      int c = pbx_mc_popup(" Draft ", "R-Resume writing,D-Delete draft,Q-Quit");
+      int c = pbx_mc_popup((char *)S_MC_DRAFT_TITLE, (char *)S_MC_DRAFT_MENU);
       if(c == 'D') { unlink(d.file.c_str()); continue; }
       if(c != 'R') continue;
       unlink(d.file.c_str());                            /* a new draft is made if they save again */

@@ -3,6 +3,7 @@
 #include <ctype.h>
 #include <tswin.hpp>
 #include "proboard.hpp"
+#include "pbx_prompt.hpp"
 
 
 
@@ -21,49 +22,20 @@ void usereditor( char * )
      {
           rec.read(cur_user-1);
   
-          io  <<  form( "\f\n\6User record \1%d",
-                        cur_user );
+          pbx_say( (char *) S_UE_SCREEN,
+                   { std::to_string( cur_user ),
+                     rec.uFlags & UFLAG_DELETED ? (char *) S_UE_DELETED : "",
+                     rec.uFlags & UFLAG_NOKILL  ? (char *) S_UE_NOKILL  : "",
+                     rec.name, rec.city, rec.passWord,
+                     std::to_string( rec.level ), (char *) loglevels[ rec.logLevel ], std::to_string( rec.timesCalled ),
+                     (char *) form( "%02d-%s-%04d at %02d:%02d:%02d",
+                                    rec.lastDate[ 0 ], months_short[ rec.lastDate[ 1 ] ], rec.lastDate[ 2 ] + 1900,
+                                    rec.lastTime[ 0 ], rec.lastTime[ 1 ], rec.lastTime[ 2 ] ) } );
 
+          io  <<  S_UE_ASK;
 
-          if ( rec.uFlags & UFLAG_DELETED ) 
-          {
-               io << "\7  [DELETED]";
-          }
-
-
-          if ( rec.uFlags & UFLAG_NOKILL ) 
-          {
-               io << "\7  [NOKILL]";
-          }
-
-
-          io  <<  "\n\n";
-
-          io  <<  form( "\6UserName : \3%s\n\n"
-                        "\6City     : \3%s\n"
-                        "\6Password : \3%s\n\n",
-                        rec.name,
-                        rec.city,
-                        rec.passWord );
-
-          io  <<  form( "\6Level    : \3%-5u  "
-                        "\6Loglevel : \3%s\n\n"
-                        "\6# Calls  : \3%-5ld  "
-                        "\6Last Call: \3%02d-%s-%04d at %02d:%02d:%02d\n",
-                        rec.level,
-                        loglevels[ rec.logLevel ],
-                        rec.timesCalled,
-                        rec.lastDate[ 0 ],
-                        months_short[ rec.lastDate[ 1 ] ],
-                        rec.lastDate[ 2 ]  +  1900,
-                        rec.lastTime[ 0 ],
-                        rec.lastTime[ 1 ],
-                        rec.lastTime[ 2 ] );
-
-          io  <<  "\n\n\6<\3+/-\6> <\3F\6>irst <\3L\6>ast Le<\3v\6>el <\3Q\6>uit <\3S\6>earch <\3D\6>elete <\3N\6>oKill ";
-
-
-          char k  =  io.wait( "S+-FLVQDN\r" );
+          int  ki  =  wait_language_hotkeys( K_UE_ASK, TRUE );
+          char k   =  ki >= 0 && ki < 9 ? "S+-FLVQDN"[ ki ] : '\r';
 
 
           switch ( k )
@@ -127,7 +99,7 @@ void usereditor( char * )
 
                case 'V': 
                
-                    io << "\n\nNew level: \3";
+                    io << S_UE_ASK_LEVEL;
 
                     {
                          // PB-X: was io.read( int( rec.level ) ), which reads
@@ -148,7 +120,7 @@ void usereditor( char * )
                     int  i;
 
 
-                    io << "\n\nSearch for string: \3";
+                    io << S_UE_ASK_SEARCH;
 
                     io.read( s, 
                              36,
@@ -160,7 +132,7 @@ void usereditor( char * )
                     }
 
 
-                    io << "\7\n\nSearching...";
+                    io << S_UE_SEARCHING;
 
 
                     for ( i = 0;  i < num_users;  i++ )

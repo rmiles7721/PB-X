@@ -465,29 +465,17 @@ readmsg(char *data)
       if(!continuous) draw_button(button_num++,"Original",'O','O');
       }
 
-   if(msg.next)
-      {
-         optline << "[+";
-         if(msg.prev) optline << '/';
-         hotkeys << '+';
-      }
-      else
-      {
-         if(msg.prev) optline << '[';
-      }
+   if(msg.next) { optline << S_MSGPROMPT_NEXTCHAIN; hotkeys << '+'; }
+   if(msg.prev) { optline << (msg.next ? S_MSGPROMPT_BOTHCHAIN : S_MSGPROMPT_PREVCHAIN); hotkeys << '-'; }
+   else if(msg.next) optline << S_MSGPROMPT_ENDCHAIN;
 
-   if(msg.prev)
-      {
-         optline << "-] ";
-         hotkeys << '-';
-      }
-      else
-      {
-         if(msg.next) optline << "] ";
-      }
-
-   if(inchain) optline << "[?]: <\7" << K_MSGPROMPT_ORIG << "\6> \7";
-         else   optline << "[?]: <\7" << K_MSGPROMPT_NEXT << "\6> \7";
+   {
+      /* the key Enter stands for is put in now: the line is sent in one go */
+      std::string end = (char *)S_MSGPROMPT_END;
+      size_t at = end.find("|&1");
+      if(at != std::string::npos) end.replace(at, 3, (char *)(inchain ? K_MSGPROMPT_ORIG : K_MSGPROMPT_NEXT));
+      optline << (char *)end.c_str();
+   }
 
    /*
    if(rip_mode && !continuous)
