@@ -11,7 +11,7 @@ themes folder, as Mystic keeps its themes:
 <Themes>\NAME\QUEST\       questionnaires (if any)
 ```
 
-* **The themes folder** is `PBX.INI [Themes] Folder` (pbxcfg Shift-F7, PB-X
+* **The themes folder** is `PBX.INI [Themes] Folder` (pbxcfg Shift-F4, PB-X
   Settings, "Themes folder").  Empty = `LANG` in the system folder; a name
   without a drive is under the system folder.  It is the only place a path
   is set.

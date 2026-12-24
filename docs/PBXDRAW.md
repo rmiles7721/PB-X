@@ -10,7 +10,7 @@ licences are in `src/pbxdraw/COPYING.*`.
 
 | From | How |
 |---|---|
-| pbxcfg | Shift-F7 (PB-X Settings) -> **Run the ANSI editor**. The settings are on the same menu under **ANSI editor settings**. |
+| pbxcfg | Shift-F4 (PB-X Settings) -> **Run the ANSI editor**. The settings are on the same menu under **ANSI editor settings**. |
 | Online | Menu function **80 - ANSI editor (sysop)**. Data: a file name to open (optional). Only the sysop (the user named in the system's Sysop name, by name or alias) can use it, and the caller needs ANSI. |
 | A command line | `pbxdraw [-c cols] [-r rows] [-W width] [-L lines] [-u or -8] [-d artdir] [-t fontdir] [file]` |
 

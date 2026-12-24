@@ -64,6 +64,7 @@ KEY fkey(int n, bool shift, bool ctrl, bool alt)
 KEY keydown(WPARAM vk, LPARAM lp)
 {
    bool shift = GetKeyState(VK_SHIFT) < 0, ctrl = GetKeyState(VK_CONTROL) < 0, alt = GetKeyState(VK_MENU) < 0;
+   if(GetAsyncKeyState(VK_SHIFT) < 0) shift = true;      /* a remote-control program that sends Shift without a message to this window */
    if(vk >= VK_F1 && vk <= VK_F10) return fkey(int(vk - VK_F1 + 1), shift, ctrl, alt);
    switch(vk)
    {

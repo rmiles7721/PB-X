@@ -132,7 +132,7 @@ In a command, `%s` is the script and its parameters; the `*` codes are
 those of door command lines.  Mystic's whole-prompt forms work in
 language prompts: a prompt `@NAME` shows the display file NAME, `!NAME`
 runs the MPL script and `#NAME` the Python script.  (ProBoard's own
-`@pNAME@` / `@aNAME@` have a closing `@`.)  pbxcfg: Shift-F7, "Display
+`@pNAME@` / `@aNAME@` have a closing `@`.)  pbxcfg: Shift-F4, "Display
 codes and scripts".
 
 ## Sound, music and pictures
@@ -180,7 +180,7 @@ them.  PB-X adds the RemoteAccess ones ProBoard didn't have:
 | `^F]` | the user's comment |
 | `^F_` | minutes left this session |
 | `.` between ^F / ^K and the letter | one more character of width (RA's padding; ProBoard's @ # % work as before) |
-| `^X<command>|` | run a command, as menu function 7 - only with PBX.INI [Codes] TextShells = Yes (pbxcfg Shift-F7, Display codes and scripts; default No, as RA's "Text shells") |
+| `^X<command>|` | run a command, as menu function 7 - only with PBX.INI [Codes] TextShells = Yes (pbxcfg Shift-F4, Display codes and scripts; default No, as RA's "Text shells") |
 
 `^F#` and `^F%` (RA: file group, address line 2) are left out because
 ProBoard reads `#` and `%` after ^F as fill characters.

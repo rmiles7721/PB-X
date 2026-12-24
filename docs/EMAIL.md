@@ -24,7 +24,7 @@ Stop the server by creating `DATA\MAIL\PBXMAIL.STOP`, or with Ctrl+C. The log is
 
 ## Settings: PBX.INI [Email]
 
-pbxcfg: Shift-F8 Internet & FidoNet > Email server (three screens).
+pbxcfg: Shift-F5 Internet & FidoNet > Email server (three screens).
 
 **This section holds passwords. Keep PBX.INI private.**
 

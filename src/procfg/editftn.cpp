@@ -1430,7 +1430,7 @@ editSystem()
    }
 }
 
-/* Shift-F7: PB-X Settings - the general screen, and display codes / scripts */
+/* Shift-F4: PB-X Settings - the general screen, and display codes / scripts */
 /* QWK networking (pbxqwk): this board's packet name, hubs we call, boards that call us */
 static void
 editQwkLinks(bool hub)
@@ -2028,7 +2028,7 @@ editMqtt()
    }
 }
 
-/* Shift-F8: News, Email, FidoNet */
+/* Shift-F5: News, Email, FidoNet */
 void
 edit_internet_settings()
 {

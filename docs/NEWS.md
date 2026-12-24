@@ -20,7 +20,7 @@ node or the server: run it from an event or every so many minutes.
   BBS always go out to every network the area is on.
 * PB-X: the gate setting is the area flag **g**.
 
-## Settings: PBX.INI [News] and [News Server N] (pbxcfg Shift-F8 "News")
+## Settings: PBX.INI [News] and [News Server N] (pbxcfg Shift-F5 "News")
 
 General settings, for every server:
 
@@ -140,7 +140,7 @@ pbxnews -a 12           only area 12
 ```
 
 Scheduling (pbxd): either a ProBoard event of type **Command** in pbxcfg
-(Shift-F3 Events) - pbxd runs Command events at their time - or
+(Shift-F1 Events) - pbxd runs Command events at their time - or
 
 ```
 [Schedule]

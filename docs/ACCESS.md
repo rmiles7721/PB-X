@@ -17,7 +17,7 @@ List lines: one address per line, `;` starts a comment.  An address can be
 exact (`192.0.2.27`, `2001:db8::5`), a CIDR range (`10.0.0.0/8`,
 `2001:db8::/32`) or a wildcard (`192.168.1.*`, `014f:*`).
 
-PBX.INI `[Access]` (pbxcfg Shift-F7):
+PBX.INI `[Access]` (pbxcfg Shift-F4):
 
 | Key | |
 |-----|-|

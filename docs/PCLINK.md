@@ -23,9 +23,13 @@ On the computer with Claude:
 
 4. Copy `pclink.exe` and `PCLINK.INI` there, for example to `C:\PCLINK`.
 5. `pclink test` must say "Connected to ...".
-6. `pclink config` shows what to add to `claude_desktop_config.json` (Claude app:
-   Settings, Developer, Edit Config).  Quit the Claude app completely (tray icon)
-   and start it again.
+6. Quit the Claude app completely (right-click its tray icon, Quit), then run
+   `ADDTOCLAUDE.BAT` (needs Python).  It adds pclink to the Claude app's
+   `claude_desktop_config.json` and keeps the old file as `.bak-pclink`.
+7. Start the Claude app again.
+
+By hand: `pclink config` shows what to add to `claude_desktop_config.json`.  The
+file is in `%APPDATA%\Claude`, or in a folder under `%LOCALAPPDATA%\Claude-Data`.
 
 ## What it can do
 

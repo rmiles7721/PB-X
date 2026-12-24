@@ -9,7 +9,7 @@ screen width, both off until the sysop turns them on:
 | 40 columns | `Enabled40 = Yes`, `Port40` | 6400 |
 | 80 columns | `Enabled80 = Yes`, `Port80` | 6401 |
 
-pbxcfg: Shift-F7, "PETSCII (Commodore) ports".  pbxd has to be restarted.
+pbxcfg: Shift-F4, "PETSCII (Commodore) ports".  pbxd has to be restarted.
 Every caller on such a port is PETSCII at that width - there is no
 terminal test, as real C64 clients don't answer one.
 

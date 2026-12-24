@@ -20,7 +20,7 @@ The script name can be a full path. Otherwise PB-X looks for it in
 ModsDir, ExecDir, ExecDir\load and the running script's folder, with or
 without `.js` added. `load()` and `require()` search the same places.
 
-## Settings (PBX.INI `[JS]`, pbxcfg Shift-F7 -> JavaScript)
+## Settings (PBX.INI `[JS]`, pbxcfg Shift-F4 -> JavaScript)
 
 | Key | Default | What goes there |
 |---|---|---|

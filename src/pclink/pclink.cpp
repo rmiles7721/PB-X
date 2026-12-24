@@ -68,7 +68,7 @@
 #include "psa/crypto.h"
 #include "minijson.hpp"
 
-static const char *VERSION = "1.0";
+static const char *VERSION = "1.1";
 typedef std::string S;
 typedef std::vector<S> Msg;
 typedef long long ll;
@@ -154,13 +154,14 @@ static bool settings(bool create)
       if(l[0] == '[') { sec = lower(l.substr(1, l.find(']') - 1)); continue; }
       size_t q = l.find('='); if(q == S::npos) continue;
       S k = sec + "." + lower(trim(l.substr(0, q))), v = trim(l.substr(q + 1));
+      auto add = [](std::vector<S>& to, const std::vector<S>& more) { to.insert(to.end(), more.begin(), more.end()); };
       auto yes = [&] { return !v.empty() && strchr("YyTt1", v[0]); };
       if(k == "link.key") { for(size_t i = 0; i + 1 < v.size(); i += 2) g.key += char(strtol(v.substr(i, 2).c_str(), nullptr, 16)); }
       else if(k == "link.port") g.port = atoi(v.c_str());
       else if(k == "client.host") g.host = v;
-      else if(k == "server.allow") g.allow = split(v, ",; ");
-      else if(k == "server.folders") g.folders = split(v, ";");
-      else if(k == "server.never") g.never = split(v, ";");
+      else if(k == "server.allow") add(g.allow, split(v, ",; "));        /* several lines add up */
+      else if(k == "server.folders") add(g.folders, split(v, ";"));
+      else if(k == "server.never") add(g.never, split(v, ";"));
       else if(k == "server.change") g.change = yes();
       else if(k == "server.commands") g.commands = yes();
       else if(k == "server.log") g.log = v;

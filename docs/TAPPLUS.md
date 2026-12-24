@@ -48,7 +48,7 @@ AudioService.HandleAudioCommand, TerminalView.OnTapPlusCommand):
   `StopAllLogoff` (Yes / No, default Yes).
 * Only ANSI callers get TAP+ (not PETSCII / ASCII).  The files themselves
   have to be on a web server the terminal can reach (MediaUrl).
-* pbxcfg: Shift-F7, "TAP+ (TERMinator) settings" and "TAP+ files cached
+* pbxcfg: Shift-F4, "TAP+ (TERMinator) settings" and "TAP+ files cached
   at login".
 
 ## Which callers get TAP+ (PBX.INI [TAP+] Detect)

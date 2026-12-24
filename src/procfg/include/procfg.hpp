@@ -234,7 +234,7 @@ extern int g_commitAnswer;
 void edit_themes();         // PB-X: F9 (editftn.cpp)
 void edit_addons();         // PB-X: Shift-F6 (editftn.cpp)
 void edit_pbx_settings();   // PB-X: PBX.INI (editpbx.cpp)
-void edit_pbx_menu();       // PB-X: Shift-F7 menu (editftn.cpp)
+void edit_pbx_menu();       // PB-X: Shift-F4 menu (editftn.cpp)
 void edit_internet_settings(); // PB-X: News / Email / FidoNet screens (editftn.cpp)
 
 /*---------------------------] END OF THE CODE [---------------------------*/

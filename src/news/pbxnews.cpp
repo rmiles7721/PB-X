@@ -817,7 +817,7 @@ main(int argc, char **argv)
    g_log = fopen((g_newsDir + "PBXNEWS.LOG").c_str(), "a");
 
    if(nc.disabled) { say("PB-X NewsLink is disabled (PBX.INI [News] Disabled = Yes)"); return 0; }
-   if(nc.servers.empty()) { say("!No news server: add one in pbxcfg (Shift-F8, News)"); return 1; }
+   if(nc.servers.empty()) { say("!No news server: add one in pbxcfg (Shift-F5, News)"); return 1; }
 
    /* ProBoard's own setup: CONFIG.PRO, MESSAGES.PB, the message bases */
    static QuietConsole console;

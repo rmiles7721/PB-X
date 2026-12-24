@@ -4,7 +4,7 @@ Windows programs come from build/win32 and build/win64.  DOS line ends, sorted n
 import glob, os, sys, zipfile
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); out = sys.argv[1]; ext = sys.argv[2] if len(sys.argv) > 2 else ''
 P = R + '/src/addons/pkg/'; os.makedirs(out, exist_ok=True)
-TEXT = ('.diz', '.doc', '.ini', '.set', '.tpl', '.cfg', '.txt', '.lic', '.c', '.h', '.cpp', '.hpp')
+TEXT = ('.diz', '.bat', '.py', '.doc', '.ini', '.set', '.tpl', '.cfg', '.txt', '.lic', '.c', '.h', '.cpp', '.hpp')
 def rd(f):
     d = open(f, 'rb').read()
     if f.lower().endswith(TEXT): d = d.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
@@ -37,4 +37,4 @@ if ext:
 f = {x.upper(): rd(P + 'NEWFANN/' + x) for x in ('FILE_ID.DIZ', 'PBXADDON.INI', 'NEWFANN.INI', 'NEWFANN.DOC')}; f['NEWFANN.PY'] = rd(R + '/tools/scripts/newfann.py').replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
 f.update({'newfann/' + x: rd(P + 'NEWFANN/newfann/' + x) for x in os.listdir(P + 'NEWFANN/newfann')}); pack('SSNFAN20', f)
 f = base('PCLINK'); f['PCLINK.EXE'] = exe('pclink.exe')['WIN32/PCLINK.EXE']; f['PCLINK.TXT'] = rd(R + '/docs/PCLINK.md').replace(b'\r\n', b'\n').replace(b'\n', b'\r\n'); f['LICENSE.TXT'] = rd(R + '/LICENSE').replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
-f.update({'SRC/' + x.split('/')[-1]: rd(R + '/src/' + x) for x in ('pclink/pclink.cpp', 'addons/tgrelay/minijson.hpp')}); f['SRC/BUILD.TXT'] = b'The files as in github.com/rmiles7721/PB-X, where the build files are.\r\n'; pack('SSPCLK10', f)
+f.update({'SRC/' + x.split('/')[-1]: rd(R + '/src/' + x) for x in ('pclink/pclink.cpp', 'addons/tgrelay/minijson.hpp')}); f['SRC/BUILD.TXT'] = b'The files as in github.com/rmiles7721/PB-X, where the build files are.\r\n'; pack('SSPCLK11', f)
