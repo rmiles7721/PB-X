@@ -197,7 +197,7 @@ http_post(const std::string& url, const std::string& body, int timeoutSec,
       int dn = open("/dev/null", O_WRONLY); if(dn >= 0) dup2(dn, 2);
       close(in[0]); close(in[1]); close(out[0]); close(out[1]);
       /* the URL holds the bot token: give it to curl on stdin's config, not argv */
-      execlp("curl", "curl", "-s", "-m", tmo, "-K", "-", "-w", "\n%{http_code}", (char *)NULL);
+      execlp("curl", "curl", "-s", "-L", "--proto-redir", "=https", "-m", tmo, "-K", "-", "-w", "\n%{http_code}", (char *)NULL);
       _exit(127);
    }
    if(cancel)

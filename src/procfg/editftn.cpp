@@ -31,6 +31,7 @@
 #include "pbx_platform.h"
 
 #include "pbx_settings.hpp"
+#include "addonget.hpp"
 #include "pbx_newscfg.hpp"
 #define Use_DynamicArrayFile
 #include "area.hpp"
@@ -2062,6 +2063,103 @@ addonSettings(const std::string& name)
    }
 }
 
+
+/* PB-X: add-ons from GitHub (src/addonget).  [Addons] Repository = owner/name, one a line */
+static std::string
+askLine(const char *title, const char *label, int len)
+{
+   char v[81] = "";
+   Field f;
+   memset((void *)&f, 0, sizeof f);
+   f.type = FRM_STRING; f.value = v; f.len = len; f.width = 60; f.x = 4; f.y = 3;
+   FormWindow w(6, 9, 74, 14, 0x3F, SHADOW | BRACKETS, CHISEL_BORDER, 0x3B, NULL, 0x31);
+   w.define(&f, 1, 0x3E, 0x4E);
+   w.escKeeps = true;
+   w.open();
+   w.title(title, 0x3E);
+   w << "\n  " << label;
+   tsw_cursoron();
+   w.process();
+   tsw_cursoroff();
+   return trimS(v);
+}
+static bool
+askTwo(const char *title, const std::string& text, const char *yes, const char *no)
+{
+   std::vector<std::string> l;
+   std::string x;
+   for(char c : text + "\n") if(c == '\n') { l.push_back(x.substr(0, 68)); x.clear(); } else x += c;
+   if(l.size() > 15) l.resize(15);
+   int h = int(l.size()) + 3, y = (22 - h) / 2;
+   if(y < 1) y = 1;
+   Window w(4, y, 76, y + h - 1, 0x3F, SHADOW | BRACKETS, CHISEL_BORDER, 0x3B, NULL, 0x31);
+   w.open();
+   w.title(title, 0x3E);
+   w << "\n";
+   for(auto& t : l) { w << " "; w << t.c_str(); w << "\n"; }
+   std::string a = std::string("  ") + yes, b = std::string("  ") + no;
+   menu_item m[] = { { 0, 0, 0, (char *)b.c_str() }, { 0, 0, 0, (char *)a.c_str() }, { 0, 0, 0, NULL } };      /* "no" first: Enter alone installs nothing */
+   return pickMenu(m, "", 28, y + h, 54, y + h + 3) == 2;
+}
+static void
+addonsFromGitHub()
+{
+   for(;;)
+   {
+      Ini ini;
+      ini.load("PBX.INI");
+      std::vector<std::string> repos = ini.getAll("Addons", "Repository"), txt;
+      if(repos.empty()) repos.push_back("rmiles7721/PB-X");
+      for(auto& r : repos) txt.push_back("  " + r.substr(0, 40));
+      txt.push_back("  (another repository)");
+      std::vector<menu_item> m;
+      for(auto& t : txt) m.push_back({ 0, 0, 0, (char *)t.c_str() });
+      m.push_back({ 0, 0, 0, NULL });
+      int k = pickMenu(m.data(), "From which repository", 26, 5, 74, 6 + int(txt.size()));
+      if(k < 1) return;
+      std::string repo;
+      if(size_t(k) == txt.size())
+      {
+         repo = askLine("A repository on GitHub", "owner/name, or its address:", 80);
+         if(repo.empty()) continue;
+         if(!addon_repo_name(repo)) { showText("GitHub", "That isn't a repository. Example: rmiles7721/PB-X"); continue; }
+         if(std::find(repos.begin(), repos.end(), repo) == repos.end()) { repos.push_back(repo); ini.setAll("Addons", "Repository", repos); saved(ini, true); }
+      }
+      else { repo = repos[size_t(k - 1)]; if(!addon_repo_name(repo)) continue; }
+      tsw_showfooter("Asking GitHub ...", BAR_COLOR);
+      std::vector<AddonAsset> as;
+      std::string err;
+      if(!addon_list(ini.get("Addons", "ApiBase"), repo, as, err)) { showText(repo.c_str(), "Can't list its releases:\n" + err); continue; }
+      if(as.size() > 18) as.resize(18);
+      txt.clear(); m.clear();
+      for(auto& a : as) { char b[90]; snprintf(b, sizeof b, " %-40.40s %-12.12s %6ld Kb", a.name.c_str(), a.tag.c_str(), (a.size + 1023) / 1024); txt.push_back(b); }
+      for(auto& t : txt) m.push_back({ 0, 0, 0, (char *)t.c_str() });
+      m.push_back({ 0, 0, 0, NULL });
+      k = pickMenu(m.data(), repo.c_str(), 4, 3, 74, 4 + int(txt.size()));
+      if(k < 1) continue;
+      const AddonAsset& a = as[size_t(k - 1)];
+      char host[1024];
+      pbx_host_path(syspath, host, sizeof host);
+      std::string sys = host;
+      if(!sys.empty() && sys.back() != '/' && sys.back() != '\\') sys += '/';
+      AddonPack p;
+      tsw_showfooter("Downloading ...", BAR_COLOR);
+      if(!addon_fetch(a, p, sys, err)) { showText(a.name.c_str(), "Not installed:\n" + err); continue; }
+      std::string t;
+      for(size_t i = 0; i < p.diz.size() && i < 4; i++) t += p.diz[i] + "\n";
+      if(!t.empty()) t += "\n";
+      for(size_t i = 0; i < p.files.size() && i < 6; i++) t += p.files[i].to + (p.files[i].keep ? "  (yours stays; new one = .NEW)" : "") + "\n";
+      if(p.files.size() > 6) t += "... and " + std::to_string(p.files.size() - 6) + " more\n";
+      if(!p.left.empty()) t += std::to_string(p.left.size()) + " other file(s) in it are not installed\n";
+      t += "\nAn add-on is a program with full access to the BBS and this PC.\nInstall it only if you trust " + repo + ".";
+      if(!askTwo(a.name.c_str(), t, "Install", "Don't install")) continue;
+      if(!addon_install(p, sys, err)) { showText(a.name.c_str(), "Stopped: " + err); continue; }
+      pbx_logf(PBXL_NORMAL, "add-on installed from %s: %s %s", repo.c_str(), a.name.c_str(), a.tag.c_str());
+      showText(a.name.c_str(), p.addons.empty() ? "Installed." : "Installed. Switch it on in the list (Load it), look at its\nsettings, then restart pbxd (R in its window).");
+      return;
+   }
+}
+
 void
 edit_addons()
 {
@@ -2094,15 +2192,16 @@ edit_addons()
       std::sort(all.begin(), all.end());
       auto isOn = [&](const std::string& n) { return std::find(on.begin(), on.end(), n) != on.end(); };
       for(const std::string& n : on) if(std::find(all.begin(), all.end(), n) == all.end()) all.push_back(n);
-      if(all.empty()) { showText("Add-ons", "There are no DLLs in the ADDONS folder."); return; }
       if(all.size() > 18) all.resize(18);
       std::vector<std::string> txt;
       std::vector<menu_item> m;
       for(auto& n : all) { char b[60]; snprintf(b, sizeof b, " %-12.12s %-18s", n.c_str(), isOn(n) ? "loaded" : "off"); txt.push_back(b); }
       for(size_t i = 0; i < txt.size(); i++) m.push_back({ word('A' + i), 0, 0, (char *)txt[i].c_str() });
+      m.push_back({ 'Z', 0, 0, (char *)" Get add-ons from GitHub" });
       m.push_back({ 0, 0, 0, NULL });
-      int k = pickMenu(m.data(), "Add-ons (DLLs in ADDONS)", 40, 3, 76, 4 + int(txt.size()));
+      int k = pickMenu(m.data(), "Add-ons (DLLs in ADDONS)", 40, 3, 76, 5 + int(txt.size()));
       if(k < 1) return;
+      if(size_t(k) > txt.size()) { addonsFromGitHub(); continue; }
       std::string n = all[size_t(k - 1)];
       menu_item act[] = {
          { 'L', 0, 0, (char *)(isOn(n) ? "   Don't load it" : "   Load it") },

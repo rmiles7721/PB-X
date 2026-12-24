@@ -1,0 +1,7 @@
+# Add-ons from GitHub releases (pbxcfg, Add-ons)
+add_library(addonget STATIC addonget.cpp ${CMAKE_SOURCE_DIR}/src/addons/tgrelay/http.cpp)
+target_include_directories(addonget PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(addonget PUBLIC miniz_pbx mbedtls_pbx pbx_compat)
+if(WIN32)
+  target_link_libraries(addonget PUBLIC winhttp)
+endif()

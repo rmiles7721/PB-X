@@ -74,6 +74,29 @@ Windows 7 needs update KB3140245 for TLS 1.2, which Telegram requires.
 Test: `tests/addon/run_tgrelay_test.sh` (ctest `smoke_tgrelay`) runs it
 against `tests/addon/mock_telegram.py`, a pretend Bot API.
 
+## Installing add-ons from GitHub
+
+pbxcfg, Add-ons, "Get add-ons from GitHub" lists the zips in a repository's
+releases. Choose one, look at what is in it, and install it. More repositories:
+`[Addons] Repository = owner/name`, one a line, or "(another repository)".
+
+What a zip may hold, at any depth:
+
+| In the zip | Goes to |
+|---|---|
+| `NAME.DLL` (`NAME.so` on Linux), `NAME.SET` | `ADDONS` |
+| files in a folder `NAME` (the add-on's name) | `ADDONS\\NAME` |
+| `*.PEX` | `PEX` |
+
+Other files are not installed. A file of yours in `ADDONS\\NAME` stays; the new one
+is put next to it as `.NEW`. A replaced DLL is kept as `.OLD`. A program for the
+other kind of PB-X (32 or 64 bits), a file name that leaves the folder, and a
+download that doesn't match GitHub's SHA-256 are refused. `FILE_ID.DIZ` is shown
+before installing. An add-on is a program with full access: install only what you
+trust.
+
+Test: `tests/addon/run_addonget_test.py` (ctest `addonget`).
+
 ## WEATHER - the weather bar and screen (src/addons/weather)
 
 pbxd fetches the weather from [Open-Meteo](https://open-meteo.com) (no account,

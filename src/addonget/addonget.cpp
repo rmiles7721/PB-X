@@ -1,0 +1,250 @@
+/*
+ * addonget.cpp - PB-X: add-ons from GitHub releases, for pbxcfg
+ *
+ * A repository's releases hold zips.  From a zip only these are installed:
+ *   NAME.DLL (NAME.so on Linux), NAME.SET            -> ADDONS
+ *   files in a folder NAME, NAME = an add-on in it   -> ADDONS/NAME
+ *   *.PEX                                            -> PEX
+ * Settings that are there already stay; the new ones are put next to them as
+ * *.NEW.  A program for the other kind of PB-X (32/64-bit) is refused, and so
+ * is a download that doesn't match GitHub's SHA-256.
+ *
+ * Copyright (C) 2026 PB-X contributors.  GPL 3.
+ */
+#include "addonget.hpp"
+#include "../addons/tgrelay/http.hpp"
+#include "../addons/tgrelay/minijson.hpp"
+#include "pbx_platform.h"
+#include "mbedtls/sha256.h"
+#include "miniz.h"
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <sys/stat.h>
+typedef std::string S;
+static S up(S s) { for(char& c : s) c = char(toupper((unsigned char)c)); return s; }
+static bool ends(const S& s, const char *e) { size_t n = strlen(e); return s.size() >= n && s.compare(s.size() - n, n, e) == 0; }
+
+bool
+addon_repo_name(S& r)
+{
+   while(!r.empty() && strchr(" /", r.back())) r.pop_back();
+   size_t g = r.find("github.com/");
+   if(g != S::npos) r = r.substr(g + 11);
+   size_t s = r.find('/');
+   if(s == S::npos || s == 0) return false;
+   size_t s2 = r.find('/', s + 1);
+   if(s2 != S::npos) r.resize(s2);
+   if(ends(r, ".git")) r.resize(r.size() - 4);
+   for(char c : r) if(!isalnum((unsigned char)c) && !strchr("-_./", c)) return false;
+   return r.size() > s + 1 && r.find("..") == S::npos;
+}
+
+static bool
+get(const S& url, S& reply, S& err)
+{
+   S u = url;
+   for(int hop = 0; hop < 5; hop++)
+   {
+      int status = 0;
+      if(!http_post(u, "", 120, status, reply, err)) return false;
+      if(status == 200) return true;
+      if(status == 404) err = "not found (404)";
+      else if(status == 403 || status == 429) err = "GitHub wants us to wait (" + std::to_string(status) + ")";
+      else err = "the server answered " + std::to_string(status);
+      return false;
+   }
+   return false;
+}
+
+bool
+addon_list(const S& api, const S& repo, std::vector<AddonAsset>& v, S& err)
+{
+   S t;
+   v.clear();
+   if(!get((api.empty() ? "https://api.github.com" : api) + "/repos/" + repo + "/releases?per_page=10", t, err)) return false;
+   mj::Value j;
+   if(!mj::parse(t, j) || j.type != mj::Value::Array) { err = "unexpected answer"; return false; }
+   for(const mj::Value& r : j.a)
+   {
+      if(r["draft"].truthy()) continue;
+      for(const mj::Value& a : r["assets"].a)
+      {
+         AddonAsset x;
+         x.name = a["name"].s; x.tag = r["tag_name"].s; x.url = a["browser_download_url"].s; x.size = long(a["size"].num());
+         S d = a["digest"].s;
+         if(d.compare(0, 7, "sha256:") == 0) x.sha256 = d.substr(7);
+         if(!ends(up(x.name), ".ZIP") || x.size > 100000000L) continue;
+         if(x.url.compare(0, 8, "https://") != 0 && api.empty()) continue;
+         v.push_back(x);
+      }
+   }
+   if(v.empty()) { err = "its releases have no .zip files"; return false; }
+   return true;
+}
+
+/* 32 or 64 for a Windows or Linux program, 0 = not one for this system */
+static int
+bits(const S& d)
+{
+#ifdef _WIN32
+   if(d.size() < 0x40 || d.compare(0, 2, "MZ") != 0) return 0;
+   unsigned o = (unsigned char)d[0x3C] | (unsigned char)d[0x3D] << 8 | (unsigned char)d[0x3E] << 16;
+   if(o + 6 > d.size() || d.compare(o, 4, S("PE\0\0", 4)) != 0) return 0;
+   unsigned m = (unsigned char)d[o + 4] | (unsigned char)d[o + 5] << 8;
+   return m == 0x14C ? 32 : m == 0x8664 ? 64 : 0;
+#else
+   if(d.size() < 20 || d.compare(0, 4, "\x7f" "ELF") != 0) return 0;
+   return d[4] == 1 ? 32 : d[4] == 2 ? 64 : 0;
+#endif
+}
+#ifdef _WIN32
+static const char LIB[] = ".DLL";
+#else
+static const char LIB[] = ".SO";
+#endif
+
+static S content(mz_zip_archive& z, int i)
+{
+   size_t n = 0;
+   char *p = (char *)mz_zip_reader_extract_to_heap(&z, mz_uint(i), &n, 0);
+   S d = p ? S(p, n) : S();
+   mz_free(p);
+   return d;
+}
+static S native(S p)
+{
+#ifndef _WIN32
+   char b[4096]; snprintf(b, sizeof b, "%s", p.c_str());
+   pbx_resolve_case(b, sizeof b); p = b;
+#endif
+   return p;
+}
+static bool there(const S& p) { struct stat s; return stat(native(p).c_str(), &s) == 0; }
+
+bool
+addon_open(AddonPack& p, const S& sysDir, S& err)
+{
+   mz_zip_archive z;
+   memset(&z, 0, sizeof z);
+   p.files.clear(); p.left.clear(); p.addons.clear(); p.diz.clear();
+   if(!mz_zip_reader_init_mem(&z, p.data.data(), p.data.size(), 0)) { err = "not a zip file"; return false; }
+   struct End { mz_zip_archive& z; ~End() { mz_zip_reader_end(&z); } } end = { z };
+   int n = int(mz_zip_reader_get_num_files(&z));
+   if(n > 2000) { err = "too many files in it"; return false; }
+   std::vector<std::vector<S>> path((size_t)n);
+   unsigned long long total = 0;
+   for(int i = 0; i < n; i++)
+   {
+      mz_zip_archive_file_stat f;
+      if(!mz_zip_reader_file_stat(&z, mz_uint(i), &f)) { err = "damaged zip"; return false; }
+      if(f.m_is_directory) continue;
+      if((total += f.m_uncomp_size) > 300000000ULL) { err = "too large unpacked"; return false; }
+      S name = f.m_filename, part;
+      std::replace(name.begin(), name.end(), '\\', '/');
+      bool ok = true;
+      std::vector<S> v;
+      for(char c : name + "/")
+      {
+         if(c != '/') { part += c; ok = ok && (unsigned char)c >= 32 && !strchr(":*?\"<>|", c); continue; }
+         if(part.empty() || part == "." || part == ".." || part.back() == '.' || part.back() == ' ') ok = false;
+         v.push_back(part); part.clear();
+      }
+      if(!ok) { err = "a file name in it isn't allowed: " + name; return false; }
+      path[(size_t)i] = v;
+      S base = up(v.back());
+      if(ends(base, LIB))
+      {
+         int b = bits(content(z, i));
+         if(!b) { err = v.back() + " isn't a program for this system"; return false; }
+         if(b != int(sizeof(void *)) * 8) { err = v.back() + " is " + std::to_string(b) + "-bit; this PB-X is " + std::to_string(sizeof(void *) * 8) + "-bit"; return false; }
+         p.addons.push_back(base.substr(0, base.size() - strlen(LIB)));
+      }
+      if(base == "FILE_ID.DIZ" && p.diz.empty())
+      {
+         S d = content(z, i), l;
+         for(char c : d + "\n") if(c == '\n') { if(p.diz.size() < 8) p.diz.push_back(l.substr(0, 60)); l.clear(); } else if((unsigned char)c >= 32) l += c;
+      }
+   }
+   for(int i = 0; i < n; i++)
+   {
+      std::vector<S>& v = path[(size_t)i];
+      if(v.empty()) continue;
+      S base = up(v.back()), full;
+      for(auto& x : v) full += (full.empty() ? "" : "/") + x;
+      AddonFile f;
+      f.from = full; f.index = i;
+      if(ends(base, LIB))
+#ifdef _WIN32
+         f.to = "ADDONS/" + base;
+#else
+         f.to = "ADDONS/" + v.back();
+#endif
+      else if(ends(base, ".PEX")) f.to = "PEX/" + base;
+      else if(ends(base, ".SET") && std::find(p.addons.begin(), p.addons.end(), base.substr(0, base.size() - 4)) != p.addons.end()) f.to = "ADDONS/" + base;
+      else
+         for(size_t k = 0; k + 1 < v.size() && f.to.empty(); k++)
+            if(std::find(p.addons.begin(), p.addons.end(), up(v[k])) != p.addons.end())
+            {
+               f.to = "ADDONS/" + up(v[k]);
+               for(size_t m = k + 1; m < v.size(); m++) f.to += "/" + v[m];
+               f.keep = there(sysDir + f.to);
+            }
+      if(f.to.empty()) p.left.push_back(full); else p.files.push_back(f);
+   }
+   if(p.files.empty()) { err = "there is no add-on or PEX in it"; return false; }
+   return true;
+}
+
+bool
+addon_fetch(const AddonAsset& a, AddonPack& p, const S& sysDir, S& err)
+{
+   if(!get(a.url, p.data, err)) return false;
+   if(!a.sha256.empty())
+   {
+      unsigned char h[32];
+      char x[65];
+      mbedtls_sha256((const unsigned char *)p.data.data(), p.data.size(), h, 0);
+      for(int i = 0; i < 32; i++) snprintf(x + i * 2, 3, "%02x", h[i]);
+      if(up(a.sha256) != up(x)) { err = "the download is damaged (SHA-256)"; return false; }
+   }
+   return addon_open(p, sysDir, err);
+}
+
+bool
+addon_install(const AddonPack& p, const S& sysDir, S& err)
+{
+   mz_zip_archive z;
+   memset(&z, 0, sizeof z);
+   if(!mz_zip_reader_init_mem(&z, p.data.data(), p.data.size(), 0)) { err = "not a zip file"; return false; }
+   struct End { mz_zip_archive& z; ~End() { mz_zip_reader_end(&z); } } end = { z };
+   for(const AddonFile& f : p.files)
+   {
+      S d = content(z, f.index);
+      S rel = f.to;
+      S dir = sysDir;
+      for(size_t k = 0; (k = rel.find('/', k)) != S::npos; k++)
+      {
+         dir = native(sysDir + rel.substr(0, k));
+#ifdef _WIN32
+         mkdir(dir.c_str());
+#else
+         mkdir(dir.c_str(), 0755);
+#endif
+      }
+      S to = native(sysDir + rel);
+      if(f.keep) to += ".NEW";
+      else if(there(to))                                   /* one in use can be renamed, not overwritten */
+      {
+         S old = to + ".OLD";
+         remove(old.c_str());
+         for(int i = 1; there(old) && i < 50; i++) { old = to + ".OLD" + std::to_string(i); remove(old.c_str()); }
+         if(rename(to.c_str(), old.c_str()) != 0) { err = "can't replace " + to; return false; }
+      }
+      FILE *o = fopen(to.c_str(), "wb");
+      bool ok = o && fwrite(d.data(), 1, d.size(), o) == d.size();
+      if(o) ok = fclose(o) == 0 && ok;
+      if(!ok) { err = "can't write " + to; return false; }
+   }
+   return true;
+}

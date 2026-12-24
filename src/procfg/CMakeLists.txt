@@ -7,7 +7,7 @@ add_executable(procfg
   language.cpp sel_lang.cpp extsel.cpp flags.cpp promisc.cpp editvtpl.cpp
   template.cpp editgrp.cpp editlcol.cpp editnode.cpp area.cpp misc.cpp editpbx.cpp editftn.cpp)
 target_include_directories(procfg PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(procfg PRIVATE tswin_console tswin pb2 tslib)
+target_link_libraries(procfg PRIVATE tswin_console tswin pb2 tslib addonget)
 target_compile_options(procfg PRIVATE -w)
 # pbxcfg.exe, so it never replaces a DOS PROCFG.EXE in the same folder
 set_target_properties(procfg PROPERTIES OUTPUT_NAME pbxcfg)
