@@ -164,3 +164,8 @@ if(UNIX)
   add_test(NAME addonget COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/addon/run_addonget_test.py $<TARGET_FILE:addonget_cli> $<TARGET_FILE:weather> ${PBX_TEST_DIR}/addonget)
   set_tests_properties(addonget PROPERTIES TIMEOUT 60)
 endif()
+
+if(UNIX)
+  add_test(NAME pbxz COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/run_pbxz_test.py $<TARGET_FILE:pbxz> ${CMAKE_CURRENT_SOURCE_DIR}/data-gntests.z5 ${PBX_TEST_DIR}/pbxz)
+  set_tests_properties(pbxz PROPERTIES TIMEOUT 60)
+endif()

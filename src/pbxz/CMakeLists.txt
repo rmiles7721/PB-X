@@ -1,0 +1,5 @@
+# pbxz - Z-machine games (Infocom and later); the core is Frotz (GPL 2+)
+file(GLOB FROTZ_CORE ${CMAKE_SOURCE_DIR}/src/ext/frotz/*.c)
+add_executable(pbxz pbxz.c ${FROTZ_CORE})
+target_include_directories(pbxz PRIVATE ${CMAKE_SOURCE_DIR}/src/ext/frotz)
+target_compile_options(pbxz PRIVATE -w)
