@@ -8,6 +8,10 @@
  *
  *   pbxadduser <dir with USERS.BBS> <CONFIG.PRO> "<Name>" [level]
  *   pbxadduser --level <dir with USERS.BBS> "<Name>" <level>   (an existing user)
+ *   pbxadduser --mystic-mail <dir with USERS.BBS> <Mystic's users.dat> [flag]
+ *       email addresses, and whether they were checked, from Mystic 1.12 A49's
+ *       user file (only read) for users of the same handle or real name who have
+ *       none here yet; flag = [Login] VerifiedFlag (V)
  *
  * Part of PB-X (GPLv3).
  */
@@ -17,6 +21,7 @@
 #include <cstring>
 #include <cstdlib>
 #include <random>
+#include <string>
 
 static void setDir(const char *d)
 {
@@ -43,6 +48,39 @@ int main(int argc, char **argv)
       u.level = uint16_t(atoi(argv[4]));
       if(!u.write(false)) { fprintf(stderr, "couldn't write the user files\n"); return 1; }
       printf("%s: level %u -> %u (record %ld)\n", u.name, old, unsigned(u.level), (long)u.record);
+      return 0;
+   }
+   if(argc >= 4 && !strcmp(argv[1], "--mystic-mail"))
+   {
+      /* A49: handle 109, real name 140, email 275 (length byte first), date the address was checked 1408 */
+      setDir(argv[2]);
+      int flag = argc > 4 ? (argv[4][0] | 32) - 'a' + 1 : 'v' - 'a' + 1, done = 0;
+      FILE *f = fopen(argv[3], "rb");
+      if(!f) { fprintf(stderr, "can't read %s\n", argv[3]); return 1; }
+      unsigned char r[1536];
+      while(fread(r, 1, sizeof r, f) == sizeof r)
+      {
+         auto str = [&](int o, int max) { int n = r[o]; return n > max ? std::string() : std::string((char *)r + o + 1, size_t(n)); };
+         std::string handle = str(109, 30), real = str(140, 30), mail = str(275, 60);
+         size_t at = mail.find('@');
+         if(at == std::string::npos || at == 0 || mail.find('.', at) == std::string::npos) continue;
+         _User u;
+         char name[36];
+         snprintf(name, sizeof name, "%s", handle.c_str());
+         bool have = u.search(name);
+         if(!have) { snprintf(name, sizeof name, "%s", real.c_str()); have = *name && u.search(name); }
+         if(!have) continue;
+         if(u.email[0]) { printf("%-30s has an address already\n", u.name); continue; }
+         bool ok = r[1408] | r[1409] | r[1410] | r[1411];
+         u.setEmail(mail.c_str());
+         u.setPbxFlag(PBXU_VERIFIED, ok);
+         if(ok && flag >= 1 && flag <= 26) u.aFlags.setflag(flag);
+         if(!u.write(false)) { fprintf(stderr, "couldn't write the user files\n"); return 1; }
+         printf("%-30s address copied%s\n", u.name, ok ? ", verified" : "");
+         done++;
+      }
+      fclose(f);
+      printf("%d user(s) changed\n", done);
       return 0;
    }
    if(argc < 4)
