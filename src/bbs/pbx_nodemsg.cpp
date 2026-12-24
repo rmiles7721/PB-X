@@ -13,6 +13,7 @@
 #include "proboard.hpp"
 #include "pbx_platform.h"
 #include "pbx_msgc.hpp"
+#include "pbx_browse.hpp"
 #include <string>
 #include <vector>
 #include <cstdio>
@@ -153,6 +154,7 @@ pbx_node_message_check()
       if(p.size() < 3) continue;
       p.push_back(l.substr(a));
       pbx_mc_info({ p[1], p[2], p[3] });
+      if(p[0] == "M") { pbx_show_fields(S_MSP_RECEIVED); continue; }
       io << (p[0] == "S" ? S_NS_SYSTEM : S_NS_RECEIVED);
    }
 }

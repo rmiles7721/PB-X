@@ -64,6 +64,7 @@
 #include "pbxsecure.hpp"
 #include "pbxmqtt.hpp"
 #include "pbxmrc.hpp"
+#include "pbxmsp.hpp"
 #define PBXD_VERSION PBX_VERSION
 
 struct Node
@@ -151,14 +152,15 @@ struct OnlineRec
 static_assert(sizeof(OnlineRec) == 64, "ONLINE.PRO record");
 
 static bool
-readOnline(int node, OnlineRec& r)
+readOnline(int node, OnlineRec& r, bool invisible = true)
 {
    memset(&r, 0, sizeof r);
-   FILE *f = fopen((sysDir + "ONLINE.PRO").c_str(), "rb");
+   const std::string dir = pbx_data_dir() ? std::string(pbx_data_dir()) : sysDir;   /* 12-24: was always the system folder: no names with DATA\ */
+   FILE *f = fopen((dir + "ONLINE.PRO").c_str(), "rb");
    if(!f) return false;
    bool ok = fseek(f, long(node - 1) * long(sizeof r), SEEK_SET) == 0 && fread(&r, sizeof r, 1, f) == 1;
    fclose(f);
-   if(ok && !r.name[0] && (f = fopen((sysDir + "ONLINEX.PRO").c_str(), "rb")) != NULL)
+   if(ok && invisible && !r.name[0] && (f = fopen((dir + "ONLINEX.PRO").c_str(), "rb")) != NULL)
    {                                         /* invisible logon: the console always shows it */
       OnlineRec x;
       if(fseek(f, long(node - 1) * long(sizeof x), SEEK_SET) == 0 && fread(&x, sizeof x, 1, f) == 1 && x.name[0])
@@ -1532,6 +1534,7 @@ static void
 mqttTick()
 {
    std::vector<MqttNode> v;
+   std::vector<MspUser> on;
    MqttWeb web;
    for(const Service& s : services)
       if((s.name == "websocket" || s.name == "websocket-tls") && (s.sock >= 0 || s.sock6 >= 0)) web.on = true;
@@ -1547,6 +1550,7 @@ mqttTick()
       {
          OnlineRec r;
          if(readOnline(n.number, r) && r.name[0] && r.status != -2) { m.user = r.name; m.location = r.city; m.action = "Online"; }
+         if(readOnline(n.number, r, false) && r.name[0] && r.status != -2) { MspUser u; u.node = n.number; u.name = r.name; u.action = "Online"; u.since = n.since; on.push_back(u); }
          if(n.service == "websocket" || n.service == "websocket-tls") web.callers++;
       }
       v.push_back(m);
@@ -1554,6 +1558,8 @@ mqttTick()
    web.certDays = sec_tls_ready() ? sec_cert_days_left() : -1;
    mqtt_tick(v, web);
    for(const std::string& l : mqtt_take_log()) logLine("%s", l.c_str());
+   msp_users(on);
+   for(const std::string& l : msp_take_log()) logLine("%s", l.c_str());
    for(const std::string& l : mrc_take_log()) logLine("%s", l.c_str());
 }
 
@@ -1854,6 +1860,7 @@ main(int argc, char **argv)
    loadSchedule(settings);
    mqtt_configure(sysDir, pbx_data_dir() ? std::string(pbx_data_dir()) : sysDir);
    mrc_start(sysDir);
+   msp_start(sysDir, pbx_data_dir() ? std::string(pbx_data_dir()) : sysDir);
 
    time_t lastDraw = 0;
    for(;;)
@@ -1892,6 +1899,7 @@ main(int argc, char **argv)
                tsw_console_close();
                mqtt_shutdown();
                mrc_stop();
+               msp_stop();
                if(g_restart)
                {
                   /* PB-X: R - stop everything, let go of the ports, start

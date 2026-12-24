@@ -433,7 +433,8 @@ char *menufunctions[]=
           "89 - BBS list",                     // PB-X: pbx_bbslist
           "90 - Text files library",           // PB-X: pbx_browse
           "91 - Run a key of another menu",
-          "92 - Multi Relay Chat (MRC)"     // PB-X: menu.cpp (docs/DOORLIST.md)
+          "92 - Multi Relay Chat (MRC)",
+          "93 - Message to another BBS"     // PB-X: menu.cpp (docs/DOORLIST.md)
           };
 
 static void simulate();

@@ -474,7 +474,8 @@ void (*menufunctions[])(char *) =
      (void (*)(char *)) pbx_bbslist,      // function 89 -> PB-X: BBS list (Mystic BA / BS / BL)
      (void (*)(char *)) pbx_textfiles,    // function 90 -> PB-X: text files library (gfiles)
      (void (*)(char *)) pbx_run_key,      // function 91 -> PB-X: run a key of another menu (door lists)
-     (void (*)(char *)) pbx_mrc           // function 92 -> PB-X: Multi Relay Chat
+     (void (*)(char *)) pbx_mrc,          // function 92 -> PB-X: Multi Relay Chat
+     (void (*)(char *)) pbx_msp           // function 93 -> PB-X: message to someone on another BBS
     };
 
 // PB-X: the table size, for callers outside menus (PEX MenuFunction)

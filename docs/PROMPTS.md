@@ -206,3 +206,16 @@ screen, month names, and what add-ons print (they have their own settings).
 | 662 | MRC_NOTHEME | /theme |
 | 663 | MRC_SETTINGS | /set |
 | 664 | MRC_HELP | /? |
+| 665 | MSP_RECEIVED | instant message from another BBS: &1 name &2 board and address &3 text |
+| 666 | MSP_OFF | [MSP] off |
+| 667 | MSP_HEAD | function 93, above the list |
+| 668 | MSP_ROW | one board: &1 number &2 name &3 address |
+| 669 | MSP_ASK | under the list |
+| 670 | MSP_ASK_ANY | the same with AnyHost = Yes |
+| 671 | MSP_ASKING | while the list is fetched |
+| 672 | MSP_NOLIST | no answer on port 11 |
+| 673 | MSP_ASK_WHO | name there |
+| 674 | MSP_ASK_TEXT | text |
+| 675 | MSP_SENT | delivered |
+| 676 | MSP_REFUSED | &2 = the other board's reason |
+| 677 | MSP_FAILED | no connection |

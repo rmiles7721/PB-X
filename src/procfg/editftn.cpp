@@ -1582,6 +1582,12 @@ edit_pbx_menu()
       { "  about the board"          , "InfoText"    , K_STR, 80, "", NULL },
       { "Port on this computer"      , "LocalPort"   , K_STR, 5 , "5005", NULL },
    };
+   static const Item msp[] = {
+      { "Messages between boards on" , "Enabled"     , K_YES, 3, "No", NULL },
+      { "Callers may type any host"  , "AnyHost"     , K_YES, 3, "No", NULL },
+      { "Port"                       , "Port"        , K_STR, 5, "18", NULL },
+      { "Active users port"          , "ActiveUsersPort", K_STR, 5, "11", NULL },
+   };
    static const Item qwk[] = {
       { "This board's packet name"   , "BBSID"       , K_STR, 8, "", NULL },
       { "Tagline"                    , "Tagline"     , K_STR, 70, "", NULL },
@@ -1646,9 +1652,10 @@ edit_pbx_menu()
             { 'Q', 6, 6, "     QWK: this board" },
             { 'H', 6, 6, "     QWK: hubs we call" },
             { 'N', 6, 6, "     QWK: boards calling us" },
+            { 'I', 6, 6, "     Instant messages (MSP)" },
             { 0, 0, 0, NULL }
          };
-         int k = pickMenu(nets, "Networks", 40, 12, 76, 19);
+         int k = pickMenu(nets, "Networks", 40, 12, 76, 20);
          if(k < 1) break;
          Ini ini;
          ini.load("PBX.INI");
@@ -1656,6 +1663,12 @@ edit_pbx_menu()
                                           "Codes from bbslink.net.  Menu function 86, data = the door code (e.g. lord)"));
          if(k == 4) saved(ini, editItems(ini, "QWK", "QWK networking (PBX.INI [QWK])", qwk, sizeof qwk / sizeof *qwk,
                                    "Up to 8 letters, as registered with the hub.  pbxqwk does the work (Schedule)"));
+         if(k == 7)
+         {
+            bool ch = editItems(ini, "MSP", "Messages between boards (PBX.INI [MSP])", msp, sizeof msp / sizeof *msp, "Menu function 93.  Ports 18 and 11 must reach this computer");
+            ch = editList(ini, "MSP", "BBS", "Boards callers can write to", 40, "<name>;<host>   e.g.  Vertrauen;vert.synchro.net") || ch;
+            saved(ini, ch);
+         }
          if(k == 5) editQwkLinks(true);
          if(k == 6) editQwkLinks(false);
          if(k == 3) saved(ini, editItems(ini, "MRC", "Multi Relay Chat (PBX.INI [MRC])", mrc, sizeof mrc / sizeof *mrc,

@@ -293,9 +293,22 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 662, "MRC_NOTHEME", 7, 15, 0, 2, "", "|12There is no chat theme |15|&1|12 for your screen size." },
    { 663, "MRC_SETTINGS", 7, 15, 0, 2, "", "|11/set |07textcolor |15|&1|07  nickcolor |15|&2|07  clock |15|&3|07  shield |15|&4|07  theme |15|&5|07  pin |15|&6|07  room |15|&7" },
    { 664, "MRC_HELP", 7, 15, 0, 2, "", "|15/join|07 room  |15/who|07  |15/rooms|07  |15/bbses|07  |15/topic|07 text  |15/me|07 action|CR|15/t|07 name text = private  |15/r|07 text = answer it  |15/b|07 text = everywhere|CR|15/set|07 your settings  |15/theme|07 name  |15/twit|07 add/del name  |15/ctcp|07 name version|CR|15/cls  /motd  /version  /identify /register|07 password  |15/quit|07 [text]|CR|07PgUp PgDn = scroll, Up Down = earlier lines, Left Right = colour, Tab = name" },
+   { 665, "MSP_RECEIVED", 7, 15, 0, 2, "", "|CR|CR|14Message from |15|&1|14 at |15|&2|14:|CR|07|&3|CR|PA" },
+   { 666, "MSP_OFF", 7, 15, 0, 2, "", "|CR|12Messages to other boards aren't available.|CR|PA" },
+   { 667, "MSP_HEAD", 7, 15, 0, 2, "", "|CL|CR |15Send a message to another board|CR|CR" },
+   { 668, "MSP_ROW", 7, 15, 0, 2, "", " |15|$L02|&1  |11|$R30|&2 |07|&3|CR" },
+   { 669, "MSP_ASK", 7, 15, 0, 2, "", "|CR |14Number, Enter = back|08: |07" },
+   { 670, "MSP_ASK_ANY", 7, 15, 0, 2, "", "|CR |14Number, or user@host, Enter = back|08: |07" },
+   { 671, "MSP_ASKING", 7, 15, 0, 2, "", "|CR|03Who is on at |11|&1|03?|CR|CR|07" },
+   { 672, "MSP_NOLIST", 7, 15, 0, 2, "", "|12|&1 doesn't say who is on.|CR" },
+   { 673, "MSP_ASK_WHO", 7, 15, 0, 2, "", "|CR|14Message for, Enter = nobody|08: |07" },
+   { 674, "MSP_ASK_TEXT", 7, 15, 0, 2, "", "|CR|14Your message|08: |07" },
+   { 675, "MSP_SENT", 7, 15, 0, 2, "", "|CR|10|&1 at |&2 has your message.|CR|PA" },
+   { 676, "MSP_REFUSED", 7, 15, 0, 2, "", "|CR|12Not delivered to |&1: |07|&2|CR|PA" },
+   { 677, "MSP_FAILED", 7, 15, 0, 2, "", "|CR|12|&1 doesn't answer.|CR|PA" },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 665;                  /* 0 .. 664: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 678;                  /* 0 .. 677: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)
