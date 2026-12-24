@@ -21,3 +21,7 @@ add_executable(pbxadduser pbxadduser.cpp)
 target_link_libraries(pbxadduser PRIVATE pb2)
 add_executable(pbxtext pbxtext.cpp)
 target_link_libraries(pbxtext PRIVATE pb2)
+
+# pbxjs: background scripts of JavaScript doors (docs/JAVASCRIPT.md)
+add_executable(pbxjs pbxjs.cpp)
+target_link_libraries(pbxjs PRIVATE pbbs)

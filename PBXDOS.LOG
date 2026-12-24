@@ -1,0 +1,24 @@
+--- pbxdos C:\PM\GO.BAT
+batch C:\PM\GO.BAT
+loaded PMAZE.EXE at 0108 (EXE)
+resize 0108 to 1033 paras -> ok (max 0000)
+resize 0108 to 1040 paras -> ok (max 0000)
+resize 0108 to 1080 paras -> ok (max 0000)
+open C:\PB\NODE3\XTRN.DAT -> 5
+find C:\PB\NODE3\INTRSBBS.DAT -> nothing
+open C:\PB\DATA\SBBS\NODE.DAB -> 5
+open C:\PB\DATA\SBBS\USER\NAME.DAT -> 6
+attributes FIL15085.TST (/tmp/dosn/c/PM/FIL15085.TST): not found
+open FIL15085.TST -> 6
+open PMAZE.CFG -> 6
+open PMWELCOM.SCR -> 6
+resize 0108 to 10C0 paras -> ok (max 0000)
+resize 0108 to 1080 paras -> ok (max 0000)
+--- pbxdos C:\SCP\GO.BAT
+batch C:\SCP\GO.BAT
+loaded SCP.EXE at 0108 (EXE)
+resize 0108 to 17FA paras -> ok (max 0000)
+open C:\PB\NODE3\XTRN.DAT -> 5
+find C:\PB\NODE3\INTRSBBS.DAT -> nothing
+open C:\PB\DATA\SBBS\NODE.DAB -> 5
+open C:\PB\DATA\SBBS\USER\NAME.DAT -> 6

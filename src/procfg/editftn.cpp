@@ -1612,6 +1612,7 @@ edit_pbx_menu()
       { "JS modules/doors folder"    , "ModsDir"     , K_STR, 70, "", NULL },
       { "JS data folder"             , "DataDir"     , K_STR, 70, "", NULL },
       { "QWK ID doors see (PBX)"     , "QwkId"       , K_STR, 8 , "", NULL },
+      { "Door credits to begin with" , "DoorCredits" , K_STR, 9 , "10000000", NULL },
    };
    static const Item sshItems[] = {
       { "SSH server on"              , "Enabled"     , K_YES, 0 , "No", NULL },

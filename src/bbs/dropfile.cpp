@@ -32,6 +32,15 @@
 #include "proboard.hpp"
 #include "session.hpp"
 #include "dropfile.hpp"
+#include "pbx_platform.h"
+#include "pbx_settings.hpp"
+#include <algorithm>
+#include <sys/stat.h>
+#ifdef _WIN32
+#  include <direct.h>
+#endif
+std::string pbx_userx_get(const std::string& key, const std::string& def);
+void pbx_userx_set(const std::string& key, const std::string& value);
 
 namespace {
 
@@ -619,6 +628,138 @@ pbx_node_dir_native()
    return n;
 }
 
+/* ---- Synchronet: XTRN.DAT ------------------------------------------------
+   For doors made with its door kit (XSDK: Blackjack, Domain Poker, The Beast's
+   Domain).  Layout: xtrn_sec.cpp and xsdk.c of Synchronet.  Those doors also
+   read the list of nodes (NODE.DAB) and of user names (user\NAME.DAT): PB-X
+   keeps both in DATA\SBBS.  A door finds XTRN.DAT by SBBSNODE=.  What it
+   writes about the caller's credits (MODUSER.DAT) is added afterwards: PB-X
+   keeps door credits per caller, PBX.INI [JS] DoorCredits to begin with. */
+static std::string sbbs_dir()
+{
+   std::string d = pbx_data_dir() ? pbx_data_dir() : syspath;
+   if(!d.empty() && d.back() != '\\' && d.back() != '/') d += '\\';
+   return d + "SBBS\\";
+}
+
+static void sbbs_node(const Caller& c, bool on)
+{
+   char p[1024];
+   pbx_host_path((sbbs_dir() + "node.dab").c_str(), p, sizeof p);
+   FILE *f = fopen(p, "r+b");
+   if(!f) f = fopen(p, "w+b");
+   if(!f) return;
+   int nodes = cfg.numnodes > c.node ? cfg.numnodes : c.node;
+   fseek(f, 0, SEEK_END);
+   for(long n = ftell(f); n < nodes * 15L; n++) fputc(0, f);
+   unsigned char r[15] = { 0 };                 /* status, errors, action, user, connection, misc, aux, extaux */
+   if(on)
+   {
+      r[0] = 3;                                 /* in use */
+      r[2] = 8;                                 /* running an external program */
+      r[3] = (unsigned char)c.recno; r[4] = (unsigned char)(c.recno >> 8);
+      r[5] = r[6] = 0xFF;                       /* telnet */
+   }
+   fseek(f, (c.node - 1) * 15L, SEEK_SET);
+   fwrite(r, 1, sizeof r, f);
+   fclose(f);
+}
+
+static void sbbs_name(const Caller& c)
+{
+   char p[1024];
+   pbx_host_path((sbbs_dir() + "user\\name.dat").c_str(), p, sizeof p);
+   FILE *f = fopen(p, "r+b");
+   if(!f) f = fopen(p, "w+b");
+   if(!f) return;
+   std::string empty(25, char(3)), n = c.alias.substr(0, 25);
+   fseek(f, 0, SEEK_END);
+   for(long i = ftell(f) / 27; i < c.recno - 1; i++) { fseek(f, i * 27, SEEK_SET); fwrite((empty + "\r\n").data(), 1, 27, f); }
+   n.resize(25, char(3));
+   fseek(f, (c.recno - 1) * 27L, SEEK_SET);
+   fwrite((n + "\r\n").data(), 1, 27, f);
+   fclose(f);
+}
+
+static void xtrndat(const std::string& dir, const Caller& c)
+{
+   if(c.recno < 1 || c.node < 1) return;
+   for(const char *s : { "", "user", "msgs" })
+   {
+      char p[1024];
+      std::string d = sbbs_dir() + s;
+      while(d.size() > 3 && d.back() == '\\') d.pop_back();
+      pbx_host_path(d.c_str(), p, sizeof p);
+#ifdef _WIN32
+      _mkdir(p);
+#else
+      mkdir(p, 0775);
+#endif
+   }
+   sbbs_node(c, true);
+   sbbs_name(c);
+   PbxSettings st;
+   st.load(syspath);
+   std::string id = st.get("JS", "QwkId", "PBX");
+   std::string credits = pbx_userx_get("DoorCredits", "");
+   if(credits.empty()) credits = st.get("JS", "DoorCredits", "10000000");
+   std::string base = native(sbbs_dir()), node = native(dir);
+   {
+      char p[1024];
+      pbx_host_path((dir + "MODUSER.DAT").c_str(), p, sizeof p);
+      remove(p);
+#ifdef _WIN32
+      _putenv(("SBBSNODE=" + node).c_str());
+      _putenv(("SBBSNNUM=" + std::to_string(c.node)).c_str());
+#else
+      setenv("SBBSNODE", node.c_str(), 1);
+      setenv("SBBSNNUM", std::to_string(c.node).c_str(), 1);
+#endif
+   }
+   FILE *f = create(dir, "XTRN.DAT", false);
+   if(!f) return;
+   line(f, c.alias.substr(0, 25)); line(f, c.bbs); line(f, c.sysop); line(f, c.sysop);
+   line(f, base); line(f, base); line(f, std::max(int(cfg.numnodes), c.node)); line(f, c.node);
+   line(f, long(c.minutesLeft) * 60); line(f, c.ansi ? "Yes" : "No"); line(f, c.rows); line(f, credits);
+   int level = c.sysopUser ? 99 : std::min(int(c.level), 89);          /* 90 and up is a sysop there */
+   line(f, level); line(f, level); line(f, mdy(c.birth)); line(f, std::string(1, c.sex)); line(f, c.recno); line(f, c.voice);
+   line(f, 0); line(f, 4); line(f, "3f8"); line(f, 38400); line(f, "Yes"); line(f, "Yes");   /* COM port 0: the socket, or the program's own screen */
+   for(int i = 0; i < 6; i++) line(f, "");                             /* modem strings */
+   line(f, 0); line(f, 0);                                             /* modem status address; other programs */
+   for(int i = 0; i < 4; i++) line(f, "");                             /* flags, exemptions, restrictions */
+   line(f, 0); line(f, ""); line(f, c.city); line(f, "");              /* expiry, address, place, postal code */
+   line(f, ""); line(f, ""); line(f, 0); line(f, c.name.substr(0, 25)); line(f, 38400);
+   line(f, base); line(f, base); line(f, node); line(f, id); line(f, 0);
+   line(f, long(c.socket));
+   fclose(f);
+}
+
+static void xtrndat_done(const std::string& dir)
+{
+   Caller c;
+   c.node = node_number; c.recno = user_recnr + 1;
+   if(c.recno < 1 || c.node < 1) return;
+   sbbs_node(c, false);
+   char p[1024], b[40] = "";
+   pbx_host_path((dir + "MODUSER.DAT").c_str(), p, sizeof p);
+   if(FILE *f = fopen(p, "r"))
+   {
+      long change = fgets(b, sizeof b, f) ? atol(b) : 0;
+      fclose(f);
+      remove(p);
+      if(change)
+      {
+         PbxSettings st;
+         st.load(syspath);
+         std::string had = pbx_userx_get("DoorCredits", "");
+         if(had.empty()) had = st.get("JS", "DoorCredits", "10000000");
+         long now = std::max(0L, atol(had.c_str()) + change);
+         pbx_userx_set("DoorCredits", std::to_string(now));
+         LOG(2, "Door credits: %ld, now %ld", change, now);
+      }
+   }
+}
+
 void
 pbx_write_dropfiles(const std::string& dir, int mode)
 {
@@ -633,15 +774,17 @@ pbx_write_dropfiles(const std::string& dir, int mode)
    doorfilesr(dir, c);
    tribbs(dir, c);
    gtuser(dir, c);
+   xtrndat(dir, c);
    doordrop(dir, c, mode);
 }
 
 void
 pbx_remove_dropfiles(const std::string& dir)
 {
+   xtrndat_done(dir);
    static const char *names[] = { "DOOR.SYS", "DOOR32.SYS", "DORINFO1.DEF", "CHAIN.TXT",
                                   "CALLINFO.BBS", "PCBOARD.SYS", "USERS.SYS", "SFDOORS.DAT",
-                                  "DOORFILE.SR", "TRIBBS.SYS", "GTUSER.BBS", "DOORDROP.INI" };
+                                  "DOORFILE.SR", "TRIBBS.SYS", "GTUSER.BBS", "DOORDROP.INI", "XTRN.DAT" };
    for(const char *n : names)
    {
       char native[1024];

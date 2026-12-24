@@ -77,3 +77,25 @@ pbxdos starts a door on its fast 8086 core and moves it to the 386 emulator at t
 ## xtrn_area
 
 JavaScript's `xtrn_area` (which reads every menu) is only built when a script uses it.
+
+## Synchronet's door kit: XTRN.DAT (2026-12-24)
+
+Doors made with Synchronet's XSDK (Synchronet Blackjack, Domain Poker, The
+Beast's Domain, Supernet Centepede, Phraze Maze) read `XTRN.DAT`. PB-X writes
+it in the node's folder with the other drop files, and:
+
+* sets `SBBSNODE` to that folder: this is how the door finds it;
+* keeps `NODE.DAB` and `USER\NAME.DAT` in `DATA\SBBS`: the doors see who else
+  is playing there;
+* gives every caller door credits, 10,000,000 bytes to begin with (PBX.INI [JS]
+  `DoorCredits`, pbxcfg), and keeps what the door says was won or lost
+  (`MODUSER.DAT`). They are used for nothing else.
+
+A Windows door gets the caller's socket, so its item has `*J`. It must start in
+its own folder:
+
+    *J cmd /c "cd /d C:\BBS\doors\sbbs\xtrn\sbj && sbj.exe"
+
+The DOS ones write to the screen: `pbxdos -S` with a batch file that sets
+`SBBSNODE=C:\PB\NODE<n>\` first, because a DOS program doesn't get Windows'
+environment from pbxdos.

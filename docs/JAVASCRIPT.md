@@ -74,6 +74,26 @@ gttrivia, for example, needs `sbbsdefs.js` and the files that one requires
 - **Socket**: bind/listen/accept, connectTLS (Mbed TLS), sendBin/recvBin, peek, readline, sendfile, local/remote address properties.
 - **File**: rewind, clear_error, raw_read/raw_write, iniReadAll, iniRemoveSections, iniSetAllObjects.
 
+## Background scripts: pbxjs (2026-12-24)
+
+Some Synchronet doors have a `service.js` that runs all the time: it lets the
+computer players move and keeps the high scores (Dicewarz II, Maze Race,
+Synchronetris, Gooble Gooble). `pbxjs` runs such a script without a caller:
+
+    pbxjs [-D<system folder>] [-r] script.js [arguments]
+
+`-r` starts it again when it ends, for example because its database isn't up
+yet. pbxd starts them, PBX.INI:
+
+    [Services]
+    Run = python C:\BBS\doors\sbbs\jsondb\SSJSONDB.PY
+    Run = C:\PB\pbxjs.exe -r C:\BBS\doors\sbbs\xtrn\dicewarz2\service.js C:\BBS\doors\sbbs\xtrn\dicewarz2\
+
+The argument is the door's folder with a `\` at the end. `load(true, file, ...)`
+in any script starts another pbxjs for that file, where Synchronet uses a
+thread. The queue it returns, and `parent_queue`, are always empty: talk
+through files or the JSON database.
+
 ## Not there (by choice, 2026-12-23 scope)
 
 - uifc, conio, CryptContext/crypto objects, SQLite, COM ports, Archive and MQTT objects.
