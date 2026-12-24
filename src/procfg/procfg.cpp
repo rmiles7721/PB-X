@@ -736,6 +736,70 @@ pbx_cfg_text_sync()
    if(f) { for(auto& e : errs) fprintf(f, "%s\n", e.c_str()); fclose(f); }
 }
 
+/* PB-X 12-24: CONFIG.PRO, PROTOCOL, LIMITS, AKA and EVENTS.PRO as they are on
+   disk.  commit_settings() runs when a screen is left: something changed ->
+   Save writes it at once, Cancel puts the old values back.  Before, all of it
+   was written only when pbxcfg ended, and lost if it crashed. */
+int  g_commitAnswer = -1;                 /* a screen that already asked: 0 = save, 1 = cancel */
+static std::string g_disk[5];
+
+static std::string
+now_bytes(int i)
+{
+   switch(i)
+   {
+      case 0: return std::string((char *)&cfg, sizeof cfg);
+      case 1: return std::string((char *)p, sizeof(*p) * num_proto);
+      case 2: return std::string((char *)limit, sizeof(*limit) * num_limits);
+      case 3: return std::string((char *)akas, sizeof(aka) * num_aka);
+   }
+   return std::string((char *)events, sizeof(event) * num_events);
+}
+
+static void
+commit_begin()
+{
+   for(int i = 0; i < 5; i++) g_disk[i] = now_bytes(i);
+}
+
+void
+commit_settings()
+{
+   static const char *names[] = { "CONFIG", "PROTOCOL", "LIMITS", "AKA", "EVENTS" };
+   bool changed = false;
+   for(int i = 0; i < 5; i++) if(now_bytes(i) != g_disk[i]) changed = true;
+   int a = g_commitAnswer;
+   g_commitAnswer = -1;
+   if(!changed) return;
+   while(a < 0) a = ask_save();
+   if(a == 0)
+   {
+      for(int i = 0; i < 5; i++)
+      {
+         std::string d = now_bytes(i);
+         if(d == g_disk[i]) continue;
+         FileName fn(syspath, names[i], ".PRO"), bak(syspath, names[i], ".BAK");
+         unlink(bak);
+         rename(fn, bak);
+         File f;
+         bool ok = f.open(fn, fmode_create) && f.write((void *)d.data(), unsigned(d.size())) == int(d.size());
+         f.close();
+         if(!ok) { tsw_msgbox(0x4F, "\x4E ERROR ", "\x4F" "Can't write this file:", (char *)form("\x4F%s.PRO", names[i]), "\x4EPress any key to continue", NULL); continue; }
+         g_disk[i] = d;
+         pbx_logf(PBXL_NORMAL, "settings saved: %s.PRO", names[i]);
+      }
+      PbxSettings st;                      /* one number of nodes: pbxd's is PBX.INI [Nodes] Count */
+      st.load(syspath);
+      if(cfg.numnodes >= 1 && st.numNodes != cfg.numnodes) { st.numNodes = cfg.numnodes; st.save(); }
+      return;
+   }
+   memcpy(&cfg, g_disk[0].data(), sizeof cfg);
+   num_proto = int(g_disk[1].size() / sizeof(*p));      memcpy(p, g_disk[1].data(), g_disk[1].size());
+   num_limits = int(g_disk[2].size() / sizeof(*limit)); memcpy(limit, g_disk[2].data(), g_disk[2].size());
+   num_aka = int(g_disk[3].size() / sizeof(aka));       memcpy(akas, g_disk[3].data(), g_disk[3].size());
+   num_events = int(g_disk[4].size() / sizeof(event));  memcpy(events, g_disk[4].data(), g_disk[4].size());
+}
+
 int
 main(int argc,char *argv[])
 {
@@ -800,48 +864,16 @@ main(int argc,char *argv[])
 #endif
    atexit(tsw_console_close);
 
+   /* the names a command line can open a screen with ("pbxcfg UE") */
    char *modes[] =
    {
-      "OP"    ,           //  [F1] Options
-      "PR"    ,           //  [F2] Protocol Configuration
-      "MA"    ,           //  [F3] Message areas
-      "MG"    ,
-      "FA"    ,           //  [F4] File areas
-      "FG"    ,
-      "LI"    ,           //  [F5] Time/Download Limits
-      "UE"    ,           //  [F6] User Editor
-      "ME"    ,           //  [F7] Menu Editor
-      "AK"    ,           //  [F8] Matrix Addresses
-      "MO"    ,           //  [F9] Modem Parameters
-      "MAC"   ,           // [F10] Sysop Macros
-      "EV"    ,           // [F1] Events
-      "PF"    ,           // [F2] Personal Files
-      "LE"    ,           // [F3] Language Editor
-      "VTE"   ,           // [F4] Validate Template Editor
-      NULL
+      "OP", "PR", "MA", "MG", "FA", "FG", "LI", "UE", "ME", "TH", "SM", "EV", "PF", "VTE", "PB", "IN", "AD", NULL
    };
 
    KEY  keys  [] =
    {
-      KEY_F1  ,           //  [F1] Options
-      KEY_F2  ,           //  [F2] Protocol Configuration
-      KEY_F3  ,           //  [F3] Message areas
-      KEY_F4  ,           //  [F4] File areas
-      KEY_F5  ,           //  [F5] Time/Download Limits
-      KEY_F6  ,           //  [F6] User Editor
-      KEY_F7  ,           //  [F7] Menu Editor
-      KEY_F8  ,           //  [F8] Matrix Addresses
-      KEY_F9  ,           //  [F9] Modem Parameters
-      KEY_F10 ,           // [F10] Sysop Macros
-      KEY_SF1 ,           // [F1] Events
-      KEY_SF2 ,           // [F2] Personal Files
-      KEY_SF3 ,           // [F3] Language Editor
-      KEY_SF4 ,           // [F4] Validate Template Editor
-      KEY_SF5 ,           // [F4] Validate Template Editor
-      KEY_SF6 ,           // [F4] Validate Template Editor
-      KEY_SF7 ,           // PB-X Settings
-      KEY_SF8 ,           // PB-X News (Usenet)
-      KEY_SF9             // [F4] Validate Template Editor
+      KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9, KEY_F9, KEY_F10,
+      KEY_SF1, KEY_SF2, KEY_SF3, KEY_SF4, KEY_SF5, KEY_SF6
    };
 
    menu_item mainmenu[]=
@@ -854,17 +886,15 @@ main(int argc,char *argv[])
       { KEY_F6    ,  3, 4, "  F6 - File Area Groups"           },
       { KEY_F7    ,  3, 4, "  F7 - Time/Download Limits"       },
       { KEY_F8    ,  3, 4, "  F8 - User Editor"                },
-      { KEY_F9    ,  3, 4, "  F9 - Menu Editor"                },
-      { KEY_F10   ,  2, 4, " F10 - Matrix Addresses"           },
-      { KEY_SF1   ,  2, 4, " F1 - Modem Parameters"           },
-      { KEY_SF2   ,  2, 4, " F2 - Sysop Macros"               },
-      { KEY_SF3   ,  2, 4, " F3 - Events"                     },
-      { KEY_SF4   ,  2, 4, " F4 - Personal Files"             },
-      { KEY_SF5   ,  2, 4, " F5 - Language Editor"            },
-      { KEY_SF6   ,  2, 4, " F6 - Validate Template Editor"   },
-      { KEY_SF7   ,  2, 4, " F7 - PB-X Settings"              },
-      { KEY_SF8   ,  2, 4, " F8 - Internet & FidoNet"              },
-      { KEY_SF9   ,  2, 4, " F9 - About pbxcfg"               },
+      { KEY_F9    ,  3, 4, "  F9 - Theme Options"              },
+      { KEY_F10   ,  2, 4, " F10 - Sysop Macros"               },
+      { KEY_SF1   ,  2, 4, " F1 - Events"                     },
+      { KEY_SF2   ,  2, 4, " F2 - Personal Files"             },
+      { KEY_SF3   ,  2, 4, " F3 - Validate Template Editor"   },
+      { KEY_SF4   ,  2, 4, " F4 - PB-X Settings"              },
+      { KEY_SF5   ,  2, 4, " F5 - Internet & FidoNet"         },
+      { KEY_SF6   ,  2, 4, " F6 - Add-ons (DLLs)"             },
+      { KEY_SF7   ,  2, 4, " F7 - About pbxcfg"               },
       { 0         ,  0, 0, NULL                                  }
    };
 
@@ -943,7 +973,7 @@ main(int argc,char *argv[])
    menu.open( 23,
               3,                  // PB-X: was 5 (two more items)
               58,
-              23,
+              21,
               0x70,
               SHADOW | EXPLODE | NOSAVE,
               CHISEL_BORDER,
@@ -1076,6 +1106,8 @@ main(int argc,char *argv[])
       events_pro_crc=crc(events,sizeof(event)*num_events);
    }
 
+   commit_begin();
+
    if(argc > 1)
    {
       for(int i = 0; modes[i] ; i++)
@@ -1087,8 +1119,6 @@ main(int argc,char *argv[])
          }
       }
    }
-
-   again:
 
    for(;;)
    {
@@ -1109,98 +1139,22 @@ main(int argc,char *argv[])
          case 6:  edit_fgroups   (                          ); break;
          case 7:  edit_limits    (                          ); break;
          case 8:  editUser       ( syspath, argc-2,&argv[2] ); break;
-         case 9:  menu_editor    ( argc-2,&argv[2]          ); break;
-         case 10: edit_akas      (                          ); break;
-         case 11: edit_pb        (                          ); break;
-         case 12: edit_macros    (                          ); break;
-         case 13: edit_events    (                          ); break;
-         case 14: editPvtFile    (                          ); break;
-         case 15: select_language( TRUE                     ); break;
-         case 16: editTemplate   ( syspath                  ); break;
-         case 17: edit_pbx_menu(                            ); break;   // PB-X
-         case 18: edit_internet_settings(                   ); break;   // PB-X: News, Email, FidoNet
-         case 19: showAbout      (                          ); break;
+         case 9:  if(argc > 2 && !strnicmp(argv[1], "ME", 2)) menu_editor(argc-2,&argv[2]);
+                  else edit_themes(); break;                             // PB-X: menus, prompts, picker
+         case 10: edit_macros    (                          ); break;
+         case 11: edit_events    (                          ); break;
+         case 12: editPvtFile    (                          ); break;
+         case 13: editTemplate   ( syspath                  ); break;
+         case 14: edit_pbx_menu  (                          ); break;   // PB-X
+         case 15: edit_internet_settings(                   ); break;   // PB-X: News, Email, FidoNet
+         case 16: edit_addons    (                          ); break;   // PB-X
+         case 17: showAbout      (                          ); break;
       }
+
+      commit_settings();                 // PB-X 12-24: saved when a screen is left, not at the very end
 
       if(argc > 2)
          break;
-   }
-
-   if(   events_pro_crc   != crc(events  ,sizeof(event)*num_events)
-      || aka_pro_crc      != crc(akas    ,sizeof(aka)*num_aka)
-      || limits_pro_crc   != crc(limit   ,sizeof(*limit)*num_limits)
-      || protocol_pro_crc != crc(p       ,sizeof(*p)*num_proto)
-      || proboard_cfg_crc != crc(&cfg    ,sizeof(cfg))
-     )
-   {
-      int choice = ask_save();
-      if(choice<0)
-         goto again;
-
-      if ( choice == 0 )
-      {
-         //---------------  
-         // Cancel changes
-         //---------------  
-
-         FileName fn2;
-
-         if(!num_proto || protocol_pro_crc != crc(p,sizeof(*p)*num_proto))
-         {
-            fn2(syspath,"PROTOCOL.BAK");
-            unlink(fn2);
-            fn(syspath,"PROTOCOL.PRO");
-            rename(fn,fn2);
-            f.open(fn,fmode_create);
-            f.write(p,sizeof(protocol)*num_proto);
-            f.close();
-         }
-
-         if(proboard_cfg_crc != crc(&cfg,sizeof(cfg)))
-         {
-            fn2(syspath,"CONFIG.BAK");
-            unlink(fn2);
-            fn(syspath,"CONFIG.PRO");
-            rename(fn,fn2);
-            f.open(fn,fmode_create);
-            f.write(&cfg,sizeof(cfg));
-            f.close();
-         }
-
-         if(!num_limits || limits_pro_crc   != crc(limit,sizeof(*limit)*num_limits))
-         {
-            fn2(syspath,"LIMITS.BAK");
-            unlink(fn2);
-            fn(syspath,"LIMITS.PRO");
-            rename(fn,fn2);
-            f.open(fn,fmode_create);
-            f.write(limit,sizeof(*limit)*num_limits);
-            f.close();
-         }
-
-         if(!num_aka || aka_pro_crc      != crc(akas,sizeof(aka)*num_aka))
-         {
-            fn2(syspath,"AKA.BAK");
-            unlink(fn2);
-            fn(syspath,"AKA.PRO");
-            rename(fn,fn2);
-            f.open(fn,fmode_create);
-            f.write(akas,sizeof(aka)*num_aka);
-            f.close();
-         }
-
-         if(!num_events || events_pro_crc   != crc(events,sizeof(event)*num_events))
-         {
-            fn2(syspath,"EVENTS.BAK");
-            unlink(fn2);
-            fn(syspath,"EVENTS.PRO");
-            rename(fn,fn2);
-            f.open(fn,fmode_create);
-            f.write(events,sizeof(event)*num_events);
-            f.close();
-         }
-      }
-
    }
 
    tsw_cursoron();

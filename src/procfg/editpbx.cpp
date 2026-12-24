@@ -71,9 +71,7 @@ edit_pbx_settings()
       { FRM_YESNO  , &rlogin , 0,0 , 0 , 3  , 3  , 24,5  },
       { FRM_INT    , &rport  , 0,0 , 0 , 5  , 5  , 24,6  },
       { FRM_INT    , &first  , 0,0 , 0 , 3  , 3  , 24,8  },
-      { FRM_INT    , &count  , 0,0 , 0 , 3  , 3  , 24,9  },
       { FRM_YESNO  , &ask    , 0,0 , 0 , 3  , 3  , 26,11 },
-      { FRM_STRING , themes  , 0,0 , 0 , 79 , 40 , 26,12 },
       { FRM_STRING , header  , 0,0 , 0 , 8  , 8  , 26,13 },
       { FRM_STRING , prompt  , 0,0 , 0 , 79 , 40 , 26,14 },
       { FRM_STRING , tfolder , 0,0 , 0 , 60 , 40 , 26,15 },
@@ -88,7 +86,7 @@ edit_pbx_settings()
    };
 
    FormWindow w( 5, 1, 72, 24, 0x3F, SHADOW | BRACKETS | CENTERED_X, CHISEL_BORDER, 0x3B, NULL, 0x31 );
-   w.define( frm, 20, 0x3E, 0x4E );
+   w.define( frm, 18, 0x3E, 0x4E );
    w.escKeeps = true;
    w.open();
    w.attrib( 0x3F );
@@ -101,10 +99,10 @@ edit_pbx_settings()
         "            Port   :\n"
         "\n"
         "   First node      :\n"
-        "   Number of nodes :\n"
+        "   (how many nodes: Options, Site Info)\n"
         "\n"
         "   Pick theme at login:\n"
-        "   Themes (in order)  :\n"
+        "   (their order: Theme Options)\n"
         "   Header screen      :\n"
         "   Prompt             :\n"
         "   Themes folder      :\n"

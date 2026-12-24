@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <dirent.h>
 #include <tswin.hpp>
 #ifdef _WIN32
 #include <windows.h>
@@ -25,6 +26,7 @@
 #else
 #include <unistd.h>
 #endif
+#include "listedit.hpp"
 #include "procfg.hpp"
 #include "pbx_platform.h"
 
@@ -269,20 +271,9 @@ editItems(Ini& ini, const std::string& sec, const char *title, const Item *it, i
 bool
 editList(Ini& ini, const std::string& sec, const char *key, const char *title, int n, const char *footer)
 {
-   std::vector<std::string> cur = ini.getAll(sec, key);
-   std::vector<Item> it(n);
-   std::vector<std::string> labels(n), keys(n);
-   Ini tmp;
-   for(int i = 0; i < n; i++)
-   {
-      labels[i] = std::string(key) + " " + std::to_string(i + 1);
-      keys[i] = "K" + std::to_string(i);
-      tmp.set("x", keys[i], i < (int)cur.size() ? cur[i] : "");
-   }
-   for(int i = 0; i < n; i++) it[i] = { labels[i].c_str(), keys[i].c_str(), K_STR, 70, "", NULL };
-   if(!editItems(tmp, "x", title, it.data(), n, footer)) return false;
-   std::vector<std::string> nv;
-   for(int i = 0; i < n; i++) { std::string s = tmp.get("x", keys[i]); if(!s.empty()) nv.push_back(s); }
+   std::vector<std::string> nv = ini.getAll(sec, key);
+   (void)n;
+   if(!edit_list(nv, title, footer)) return false;
    ini.setAll(sec, key, nv);
    return true;
 }
@@ -1484,6 +1475,25 @@ editQwkLinks(bool hub)
    }
 }
 
+static void
+edit_theme_picker()
+{
+   static const char *pickers[] = { "PEX", "Built-in", NULL };
+   static const Item picker[] = {
+      { "Theme list shown by"        , "Picker"      , K_CHOICE, 0, "PEX", pickers },
+      { "Preview screen (each theme)", "Preview"     , K_STR, 8 , "THEMEPRV", NULL },
+      { "List colour (attribute)"    , "BarColor"    , K_STR, 3 , "7", NULL },
+      { "Highlight colour"           , "BarHighColor", K_STR, 3 , "31", NULL },
+      { "List row"                   , "ListRow"     , K_STR, 3 , "5", NULL },
+      { "List column"                , "ListColumn"  , K_STR, 3 , "3", NULL },
+      { "List width"                 , "ListWidth"   , K_STR, 3 , "34", NULL },
+   };
+   Ini ini;
+   ini.load("PBX.INI");
+   saved(ini, editItems(ini, "Themes", "Theme picker before login (PBX.INI [Themes])", picker, sizeof picker / sizeof *picker,
+                        "Built-in: lightbar list + each theme's preview.  Header/themes/Ask: General settings"));
+}
+
 void
 edit_pbx_menu()
 {
@@ -1537,16 +1547,6 @@ edit_pbx_menu()
       { "Certificate folder"         , "Folder"      , K_STR, 70, "", NULL },
       { "ACME script (ssacme.py)"    , "AcmeScript"  , K_STR, 70, "", NULL },
       { "Python command"             , "Python"      , K_STR, 40, "", NULL },
-   };
-   static const char *pickers[] = { "PEX", "Built-in", NULL };
-   static const Item picker[] = {
-      { "Theme list shown by"        , "Picker"      , K_CHOICE, 0, "PEX", pickers },
-      { "Preview screen (each theme)", "Preview"     , K_STR, 8 , "THEMEPRV", NULL },
-      { "List colour (attribute)"    , "BarColor"    , K_STR, 3 , "7", NULL },
-      { "Highlight colour"           , "BarHighColor", K_STR, 3 , "31", NULL },
-      { "List row"                   , "ListRow"     , K_STR, 3 , "5", NULL },
-      { "List column"                , "ListColumn"  , K_STR, 3 , "3", NULL },
-      { "List width"                 , "ListWidth"   , K_STR, 3 , "34", NULL },
    };
    static const char *tagModes[] = { "On", "Off", "Global", "Personal", NULL };
    static const Item tags[] = {
@@ -1629,19 +1629,11 @@ edit_pbx_menu()
          { 'F', 6, 6, "     Two-factor login" },
          { 'B', 6, 6, "     Networks: BBSLink, DoorParty ..." },
          { 'O', 6, 6, "     Logging, passwords, programs" },
-         { 'V', 6, 6, "     Programs run every N minutes" },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, "PB-X Settings", 40, 1, 76, 24);
+      int c = pickMenu(items, "PB-X Settings", 40, 2, 76, 24);
       if(c < 1) break;
       if(c == 1) edit_pbx_settings();
-      if(c == 20)
-      {
-         Ini ini;
-         ini.load("PBX.INI");
-         saved(ini, editList(ini, "Schedule", "Every", "Programs pbxd runs every N minutes (PBX.INI [Schedule] Every)", 12,
-                             "<minutes> <command>, e.g.  60 pbxbink poll    (times of day: Events, Shift-F1)"));
-      }
       if(c == 19) editSystem();
       if(c == 18) for(;;)
       {
@@ -1697,13 +1689,7 @@ edit_pbx_menu()
          saved(ini, editItems(ini, "Taglines", "Taglines (PBX.INI [Taglines])", tags, sizeof tags / sizeof *tags,
                               "DATA\\TAGLINES.DAT (one per line).  Callers change theirs with 82 tagmode"));
       }
-      if(c == 14)
-      {
-         Ini ini;
-         ini.load("PBX.INI");
-         saved(ini, editItems(ini, "Themes", "Theme picker before login (PBX.INI [Themes])", picker, sizeof picker / sizeof *picker,
-                              "Built-in: lightbar list + each theme's preview.  Header/themes/Ask: General settings"));
-      }
+      if(c == 14) edit_theme_picker();
       if(c == 2)
       {
          Ini ini;
@@ -1860,13 +1846,273 @@ edit_internet_settings()
          { 'E', 6, 6, "     Email server" },
          { 'F', 6, 6, "     FidoNet (tosser, mailer)" },
          { 'M', 6, 6, "     MQTT (Home Assistant)" },
+         { 'A', 6, 6, "     AKAs (FidoNet addresses)" },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, "Internet & FidoNet", 40, 14, 76, 19);
+      int c = pickMenu(items, "Internet & FidoNet", 40, 13, 76, 19);
       if(c < 1) break;
       if(c == 1) editNews();
       if(c == 2) editEmail();
       if(c == 3) editFtn();
       if(c == 4) editMqtt();
+      if(c == 5) { edit_akas(); commit_settings(); }
+   }
+}
+
+/* Shift-F1: everything pbxd runs by itself */
+void edit_events_at();                        /* events.cpp: EVENTS.PRO */
+void
+edit_events()
+{
+   for(;;)
+   {
+      menu_item items[] = {
+         { 'T', 6, 6, "     Times of the day" },
+         { 'E', 6, 6, "     Every so many minutes" },
+         { 'A', 6, 6, "     After mail arrives (FidoNet)" },
+         { 'S', 6, 6, "     Sending posted mail (FidoNet)" },
+         { 'K', 6, 6, "     Programs kept running" },
+         { 0, 0, 0, NULL }
+      };
+      int c = pickMenu(items, "Events (run by pbxd)", 40, 12, 77, 18);
+      if(c < 1) return;
+      if(c == 1) { edit_events_at(); commit_settings(); continue; }
+      Ini ini;
+      if(c == 2 || c == 5)
+      {
+         ini.load("PBX.INI");
+         saved(ini, c == 2 ? editList(ini, "Schedule", "Every", "Every so many minutes (PBX.INI [Schedule])", 0,
+                                      "<minutes> <command>     e.g.  60 pbxbink poll")
+                           : editList(ini, "Services", "Run", "Programs kept running (PBX.INI [Services])", 0,
+                                      "A command pbxd starts with itself, starts again when it ends, and stops"));
+         continue;
+      }
+      static const char *sm[] = { "Immediately", "After logoff", "By event", NULL };
+      static const Item after[] = { { "After mail arrives, run", "AfterReceive", K_STR, 70, "pbxtoss toss", NULL } };
+      static const Item send[] = {
+         { "Send posted mail"        , "SendMail"    , K_CHOICE, 0, "Immediately", sm },
+         { "By event: every (min)"   , "SendEvery"   , K_STR, 5, "0", NULL },
+         { "Command"                 , "SendCommand" , K_STR, 79, "pbxtoss scan & pbxbink poll", NULL },
+      };
+      ini.load("FTN.INI");
+      saved(ini, c == 3 ? editItems(ini, "Mailer", "After mail arrives (FTN.INI [Mailer])", after, 1, "Empty = nothing")
+                        : editItems(ini, "Mailer", "Sending posted mail (FTN.INI [Mailer])", send, 3, "The same settings as in Internet & FidoNet, FidoNet"));
+   }
+}
+
+/* F9: what a theme is made of */
+void
+edit_themes()
+{
+   for(;;)
+   {
+      menu_item items[] = {
+         { 'M', 6, 6, "     Menu editor" },
+         { 'L', 6, 6, "     Language editor (prompts)" },
+         { 'O', 6, 6, "     Themes: order in the picker" },
+         { 'P', 6, 6, "     Theme picker before login" },
+         { 0, 0, 0, NULL }
+      };
+      int c = pickMenu(items, "Theme Options", 24, 9, 60, 14);
+      if(c < 1) return;
+      if(c == 1) menu_editor(0, NULL);
+      if(c == 2) select_language(TRUE);
+      if(c == 3)
+      {
+         Ini ini;
+         ini.load("PBX.INI");
+         saved(ini, editList(ini, "Themes", "Theme", "Themes, first to last (PBX.INI [Themes] Theme)", 0, "The theme's name (its folder in LANG), 8 characters at most"));
+      }
+      if(c == 4) edit_theme_picker();
+   }
+}
+
+/* Shift-F6: add-ons.  The DLLs in ADDONS, on or off (PBX.INI [Addons] Load),
+   and their settings.  ADDONS\NAME.SET describes those for a form:
+      File    = DATA\NAME.INI            (or PBX.INI)
+      Section = NAME
+      Item    = Key;Label;text|yes|number|password|a,b,c;default
+   (more Section lines start more forms).  Without a .SET the lines of
+   DATA\NAME.INI, or else of PBX.INI [NAME], are edited as they are. */
+static void
+editRawIni(const std::string& file, const std::string& only)
+{
+   for(;;)
+   {
+      Ini ini;
+      if(!ini.load(file)) { showText("Settings", ("Can't read " + file).c_str()); return; }
+      std::vector<std::string> secs = only.empty() ? ini.sections("") : std::vector<std::string>{ only };
+      std::string sec;
+      if(secs.empty()) { showText("Settings", (file + " has no sections").c_str()); return; }
+      if(secs.size() == 1) sec = secs[0];
+      else
+      {
+         static std::vector<std::string> txt;
+         txt.clear();
+         if(secs.size() > 18) secs.resize(18);
+         for(auto& s : secs) txt.push_back("     " + s.substr(0, 30));
+         std::vector<menu_item> m;
+         for(size_t i = 0; i < txt.size(); i++) m.push_back({ word('A' + i), 0, 0, (char *)txt[i].c_str() });
+         m.push_back({ 0, 0, 0, NULL });
+         int k = pickMenu(m.data(), file.c_str(), 36, 2, 76, 3 + int(txt.size()));
+         if(k < 1) return;
+         sec = secs[size_t(k - 1)];
+      }
+      std::vector<std::string> v;
+      for(const Ini::L& l : ini.lines) if(!l.key.empty() && same(l.sec, sec)) v.push_back(l.key + " = " + l.val);
+      std::vector<std::string> old = v;
+      if(edit_list(v, (file + " [" + sec + "]").c_str(), "Key = value"))
+      {
+         /* the section's key lines again, in this order; its comments stay above them */
+         size_t at = std::string::npos;
+         for(size_t i = 0; i < ini.lines.size(); )
+            if(!ini.lines[i].key.empty() && same(ini.lines[i].sec, sec)) { if(at == std::string::npos) at = i; ini.lines.erase(ini.lines.begin() + long(i)); }
+            else i++;
+         if(at == std::string::npos) at = size_t(ini.sectionEnd(sec));
+         for(const std::string& s : v)
+         {
+            Ini::L l; l.sec = sec; l.raw = s;
+            size_t e = s.find('=');
+            if(e != std::string::npos) { l.key = trimS(s.substr(0, e)); l.val = trimS(s.substr(e + 1)); }
+            ini.lines.insert(ini.lines.begin() + long(at++), l);
+         }
+         saved(ini, true);
+      }
+      if(secs.size() == 1) return;
+   }
+}
+
+static void
+addonSettings(const std::string& name)
+{
+   Ini def;
+   if(!def.load("ADDONS\\" + name + ".SET"))
+   {
+      Ini own;
+      if(own.load("DATA\\" + name + ".INI")) editRawIni("DATA\\" + name + ".INI", "");
+      else
+      {
+         own.load("PBX.INI");
+         bool has = false;
+         for(auto& l : own.lines) if(!l.key.empty() && same(l.sec, name)) has = true;
+         if(has) editRawIni("PBX.INI", name);
+         else showText(name.c_str(), "This add-on has no settings pbxcfg knows of:\nno ADDONS\\NAME.SET, no DATA\\NAME.INI and\nno [NAME] section in PBX.INI.  See its manual.");
+      }
+      return;
+   }
+   struct Form { std::string section, title; std::vector<std::vector<std::string>> items; };
+   std::vector<Form> forms;
+   std::string file = "PBX.INI";
+   for(const Ini::L& l : def.lines)
+   {
+      if(same(l.key, "File")) file = l.val;
+      else if(same(l.key, "Section")) { size_t c = l.val.find(';'); Form f; f.section = trimS(l.val.substr(0, c)); f.title = c == std::string::npos ? f.section : trimS(l.val.substr(c + 1)); forms.push_back(f); }
+      else if(same(l.key, "Item") && !forms.empty())
+      {
+         std::string v = trimS(l.raw.substr(l.raw.find('=') + 1));      /* not cut at " ;" */
+         std::vector<std::string> p;
+         size_t a = 0;
+         for(;;) { size_t e = v.find(';', a); p.push_back(trimS(v.substr(a, e == std::string::npos ? e : e - a))); if(e == std::string::npos) break; a = e + 1; }
+         p.resize(4);
+         if(!p[0].empty() && forms.back().items.size() < 20) forms.back().items.push_back(p);
+      }
+   }
+   while(!forms.empty())
+   {
+      int k = 1;
+      if(forms.size() > 1)
+      {
+         std::vector<std::string> txt;
+         std::vector<menu_item> m;
+         for(auto& f : forms) txt.push_back("     " + f.title.substr(0, 32));
+         for(size_t i = 0; i < txt.size(); i++) m.push_back({ word('A' + i), 0, 0, (char *)txt[i].c_str() });
+         m.push_back({ 0, 0, 0, NULL });
+         k = pickMenu(m.data(), name.c_str(), 36, 5, 76, 6 + int(txt.size()));
+         if(k < 1) return;
+      }
+      Form& f = forms[size_t(k - 1)];
+      std::vector<Item> it;
+      std::vector<std::vector<std::string>> chS(f.items.size());
+      std::vector<std::vector<const char *>> chP(f.items.size());
+      for(size_t i = 0; i < f.items.size(); i++)
+      {
+         std::vector<std::string>& p = f.items[i];
+         Item x = { p[1].c_str(), p[0].c_str(), K_STR, 79, p[3].c_str(), NULL };
+         if(same(p[2], "yes")) x.kind = K_YES;
+         else if(same(p[2], "password")) x.kind = K_PASS;
+         else if(same(p[2], "number")) x.len = 7;
+         else if(p[2].find(',') != std::string::npos)
+         {
+            size_t a = 0;
+            for(;;) { size_t e = p[2].find(',', a); chS[i].push_back(p[2].substr(a, e == std::string::npos ? e : e - a)); if(e == std::string::npos) break; a = e + 1; }
+            for(auto& c : chS[i]) chP[i].push_back(c.c_str());
+            chP[i].push_back(NULL);
+            x.kind = K_CHOICE; x.choices = chP[i].data();
+         }
+         it.push_back(x);
+      }
+      Ini ini;
+      ini.load(file);
+      if(!it.empty()) saved(ini, editItems(ini, f.section, (f.title + " (" + file + " [" + f.section + "])").c_str(), it.data(), int(it.size()), "The add-on reads this when it starts: restart pbxd after a change"));
+      if(forms.size() == 1) return;
+   }
+}
+
+void
+edit_addons()
+{
+   for(;;)
+   {
+      Ini ini;
+      ini.load("PBX.INI");
+      std::vector<std::string> on, all;
+      for(const std::string& l : ini.getAll("Addons", "Load"))
+      {
+         std::string w;
+         for(char c : l + " ") if(c == ' ' || c == ',' || c == '\t') { if(!w.empty()) on.push_back(w); w.clear(); } else w += char(toupper((unsigned char)c));
+      }
+      char host[1024];
+      pbx_host_path((std::string(syspath) + "ADDONS").c_str(), host, sizeof host);
+#ifndef _WIN32
+      pbx_resolve_case(host, sizeof host);
+#endif
+      if(DIR *d = opendir(host))
+      {
+         while(struct dirent *e = readdir(d))
+         {
+            std::string n = e->d_name;
+            for(char& c : n) c = char(toupper((unsigned char)c));
+            size_t dot = n.rfind('.');
+            if(dot != std::string::npos && (n.substr(dot) == ".DLL" || n.substr(dot) == ".SO")) all.push_back(n.substr(0, dot));
+         }
+         closedir(d);
+      }
+      std::sort(all.begin(), all.end());
+      auto isOn = [&](const std::string& n) { return std::find(on.begin(), on.end(), n) != on.end(); };
+      for(const std::string& n : on) if(std::find(all.begin(), all.end(), n) == all.end()) all.push_back(n);
+      if(all.empty()) { showText("Add-ons", "There are no DLLs in the ADDONS folder."); return; }
+      if(all.size() > 18) all.resize(18);
+      std::vector<std::string> txt;
+      std::vector<menu_item> m;
+      for(auto& n : all) { char b[60]; snprintf(b, sizeof b, " %-12.12s %-18s", n.c_str(), isOn(n) ? "loaded" : "off"); txt.push_back(b); }
+      for(size_t i = 0; i < txt.size(); i++) m.push_back({ word('A' + i), 0, 0, (char *)txt[i].c_str() });
+      m.push_back({ 0, 0, 0, NULL });
+      int k = pickMenu(m.data(), "Add-ons (DLLs in ADDONS)", 40, 3, 76, 4 + int(txt.size()));
+      if(k < 1) return;
+      std::string n = all[size_t(k - 1)];
+      menu_item act[] = {
+         { 'L', 0, 0, (char *)(isOn(n) ? "   Don't load it" : "   Load it") },
+         { 'S', 0, 0, (char *)"   Its settings" },
+         { 0, 0, 0, NULL }
+      };
+      int a = pickMenu(act, n.c_str(), 50, 10, 74, 13);
+      if(a == 1)
+      {
+         if(isOn(n)) on.erase(std::remove(on.begin(), on.end(), n), on.end()); else on.push_back(n);
+         ini.setAll("Addons", "Load", on);
+         saved(ini, true);
+         showText("Add-ons", "pbxd loads and unloads add-ons when it starts:\nrestart pbxd (R in its window).  Nodes: from the next call.");
+      }
+      if(a == 2) addonSettings(n);
    }
 }

@@ -32,7 +32,7 @@ edit_akas()
             NULL,
             0x51 );
 
-   sw.title( "Matrix Addresses", 0x5E );
+   sw.title( "AKAs", 0x5E );
 
    for(;;)
    {

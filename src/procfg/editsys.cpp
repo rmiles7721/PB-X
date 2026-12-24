@@ -27,7 +27,10 @@
 #include <string.h>
 #include <tswin.hpp>
 
+#include <string>
+#include <vector>
 #include "thprocfg.hpp"
+#include "pbx_settings.hpp"
 
 bool
 ask_create(String path)
@@ -77,6 +80,45 @@ ask_create(String path)
    }
 }
 
+
+/* PB-X: settings that live in PBX.INI on ProBoard's own screens.  Written
+   when the screen closes and one of them changed (after Save / Cancel). */
+struct Extra
+{
+   PbxSettings st;
+   struct E { const char *sec, *key; byte *yes; int16_t *num; int def; };
+   std::vector<E> list;
+   Extra() { st.load(syspath); }
+   void yes(const char *sec, const char *key, byte& v, bool def)
+   {
+      std::string s = st.get(sec, key);
+      v = s.empty() ? def : strchr("YyTt1", s[0]) != NULL;
+      list.push_back({ sec, key, &v, NULL, def });
+   }
+   void num(const char *sec, const char *key, int16_t& v, int def)
+   {
+      std::string s = st.get(sec, key);
+      v = int16_t(s.empty() ? def : atoi(s.c_str()));
+      list.push_back({ sec, key, NULL, &v, def });
+   }
+   void save()
+   {
+      std::vector<std::pair<E, std::string>> ch;
+      for(E& e : list)
+      {
+         std::string old = st.get(e.sec, e.key), now = e.yes ? (*e.yes ? "Yes" : "No") : std::to_string(int(*e.num));
+         bool same = e.yes ? (old.empty() ? e.def : strchr("YyTt1", old[0]) != NULL) == (*e.yes != 0) : (old.empty() ? e.def : atoi(old.c_str())) == *e.num;
+         if(!same) ch.push_back({ e, now });
+      }
+      if(ch.empty()) return;
+      int a;
+      while((a = ask_save()) < 0) ;
+      g_commitAnswer = a;                  /* the same answer for CONFIG.PRO */
+      if(a != 0) return;
+      for(auto& c : ch) st.set(c.first.sec, c.first.key, c.second);
+      st.save();
+   }
+};
 
 /*--] Code [-------------------------------------] path editor [-----------*/
 
@@ -324,7 +366,8 @@ LCL void sysUserHelp(IntT i)
       "Ask new users for their country?",
       "Ask new users for their mailing address?",
       "Ask new users for their sex?",
-      "Ask new users for their preferred date format?"
+      "Ask new users for their preferred date format?",
+      "Ask new users for their email address?  (they can leave it empty)"
    };
 
    tsw_showfooter(txt[i], BAR_COLOR);
@@ -347,6 +390,10 @@ LCL void editUserParam()
       NULL
    };
 
+   static byte askEmail;
+   Extra ex;
+   ex.yes("NewUsers", "AskEmail", askEmail, false);
+
    LCL Field frm[]=
    {
       /* TYPE           dataPtr                 choices     hookFunc    flags       len      width    x     y     */
@@ -364,7 +411,8 @@ LCL void editUserParam()
       { FRM_YESNO       ,&cfg.askcountry        ,0          ,0          ,0          ,3       ,3       ,22   ,14   },
       { FRM_YESNO       ,&cfg.askaddress        ,0          ,0          ,0          ,3       ,3       ,22   ,15   },
       { FRM_YESNO       ,&cfg.asksex            ,0          ,0          ,0          ,3       ,3       ,22   ,16   },
-      { FRM_YESNO       ,&cfg.askdateformat     ,0          ,0          ,0          ,3       ,3       ,22   ,17   }
+      { FRM_YESNO       ,&cfg.askdateformat     ,0          ,0          ,0          ,3       ,3       ,22   ,17   },
+      { FRM_YESNO       ,&askEmail              ,0          ,0          ,0          ,3       ,3       ,47   ,7    }
    };
 
    FormWindow w( 4, 
@@ -388,7 +436,7 @@ LCL void editUserParam()
         "\n"
         "  New user loglevel:\n"
         "\n"
-        "         Allow ANSI:\n"
+        "         Allow ANSI:       Ask email address:\n"
         "       Allow AVATAR:\n"
         "    Ask voice phone:\n"
         "    Ask data  phone:\n"
@@ -401,7 +449,7 @@ LCL void editUserParam()
         "    Ask date format:";
 
    w.define( frm, 
-             14,
+             15,
              0x31,
              0x4E,
              NULL, 
@@ -410,6 +458,7 @@ LCL void editUserParam()
    tsw_cursoron();
    w.process();
    tsw_cursoroff();
+   ex.save();
 }
 
 /*--] Code [-------------------------------------] [-----------------------*/
@@ -440,7 +489,10 @@ LCL void sysSecHelp(IntT i)
       "Level needed to be allowed \"file-attach\"",
       "Flags needed to be allowed \"file-attach\"",
       "Are users required to enter a system password",
-      "Enter the system password to be entered (if enabled)"
+      "Enter the system password to be entered (if enabled)",
+      "Wrong passwords, over all calls, before the account locks.  0 = never.  Never the sysop's",
+      "Tell everybody on when somebody logs off?",
+      "Store passwords encrypted?  (they can't be read back, only set again)"
    };
 
    tsw_showfooter(txt[i], BAR_COLOR);
@@ -457,6 +509,8 @@ LCL void sysSecHelp(IntT i)
 
 LCL void editSecurity()
 {
+   static int16_t lockAfter;
+   static byte logoutAlert, encrypt;
    LCL Field frm[]=
    {
       /* TYPE           dataPtr                 choices     hookFunc    flags       len      width    x     y     */
@@ -474,9 +528,16 @@ LCL void editSecurity()
       { FRM_UNSIGNED    ,&cfg.attachlevel       ,0          ,0          ,0          ,5       ,6       ,26   ,16   },
       { FRM_FUNCTION    ,&cfg.attachflags       ,0          ,flag_select,0          ,26      ,26      ,26   ,17   },
       { FRM_YESNO       ,&cfg.usesystempwd      ,0          ,0          ,0          ,3       ,3       ,53   ,2    },
-      { FRM_STRING      ,cfg.systempwd          ,0          ,0          ,0          ,15      ,16      ,53   ,3    }
+      { FRM_STRING      ,cfg.systempwd          ,0          ,0          ,0          ,15      ,16      ,53   ,3    },
+      { FRM_INT         ,&lockAfter             ,0          ,0          ,0          ,3       ,4       ,55   ,8    },
+      { FRM_YESNO       ,&logoutAlert           ,0          ,0          ,0          ,3       ,3       ,55   ,9    },
+      { FRM_YESNO       ,&encrypt               ,0          ,0          ,0          ,3       ,3       ,55   ,10   }
    };
 
+   Extra ex;
+   ex.num("Login", "LockAfter", lockAfter, 5);
+   ex.yes("Login", "LogoutAlert", logoutAlert, true);
+   ex.yes("Login", "EncryptPasswords", encrypt, true);
    if(cfg.crashlevel     == 0) cfg.crashlevel     = WrdT(64000L);
    if(cfg.attachlevel    == 0) cfg.attachlevel    = WrdT(64000L);
    if(cfg.max_passinput  == 0) cfg.max_passinput  = 3;
@@ -505,9 +566,9 @@ LCL void editSecurity()
         "        Log local calls:\n"
         "    Hide sysop activity:\n"
         "\n"
-        "  Max. password retries:\n"
-        "  Min. password  length:\n"
-        "\n"
+        "  Password tries a call:           Lock account after:\n"
+        "  Min. password  length:         Tell about log-offs:\n"
+        "                                   Encrypt passwords:\n"
         "  Security message area:\n"
         "\n"
         "    Level for crashmail:\n"
@@ -517,7 +578,7 @@ LCL void editSecurity()
         "  Flags for file-attach:";
 
    w.define( frm, 
-             14, 
+             17, 
              0x31, 
              0x4E, 
              NULL,
@@ -526,6 +587,7 @@ LCL void editSecurity()
    tsw_cursoron();
    w.process();
    tsw_cursoroff();
+   ex.save();
 }
 
 /*--] Code [-------------------------------------] [-----------------------*/
@@ -740,10 +802,7 @@ LCL void sysGeneralHelp(IntT i)
       "Maximum number of seconds a user can be inactive",                              // inactivity_time
       "String to use for quoting ('@' is replaced by the user's initials)",                              // quotestring
       "Character to display when typing/showing a user's password",                              // pwdchar
-      "Hide password in the user editor?",                              // hidePassword
-      "# seconds after which the screen saver goes active",                              // blanktime
-      "Fuzzy search rate for the user editor (0-100 %)",                              // fuzzyRate
-      "If disabled, ProBoard will not use RIP, even if detected"
+      "Fuzzy search rate for the user editor (0-100 %)"
    };
 
    tsw_showfooter(txt[i], BAR_COLOR);
@@ -759,7 +818,6 @@ LCL void sysGeneralHelp(IntT i)
 
 LCL void editGeneral()
 {
-   char *enab_disab[] = { "Enabled" , "Disabled" , NULL };
 
    LCL ChrP dateFormats[] =
    {
@@ -795,10 +853,7 @@ LCL void editGeneral()
       { FRM_UNSIGNED    ,&cfg.inactivity_time   ,0          ,0          ,0          ,4       ,5       ,55   ,2    },
       { FRM_STRING      ,cfg.quotestring        ,0          ,0          ,0          ,5       ,6       ,55   ,4    },
       { FRM_CHAR        ,&cfg.pwdchar           ,0          ,0          ,0          ,1       ,1       ,55   ,6    },
-      { FRM_YESNO       ,&cfg.hidePassword      ,0          ,0          ,0          ,1       ,3       ,55   ,7    },
-      { FRM_UNSIGNED    ,&pbcfg.blankTime       ,0          ,0          ,0          ,4       ,5       ,55   ,9    },
-      { FRM_UNSIGNED    ,&cfg.fuzzyRate         ,0          ,0          ,0          ,3       ,4       ,55   ,11   },
-      { FRM_CHOICE      ,&cfg.disableRIP        ,enab_disab ,0          ,0          ,8       ,8       ,55   ,13   }
+      { FRM_UNSIGNED    ,&cfg.fuzzyRate         ,0          ,0          ,0          ,3       ,4       ,55   ,9    }
    };
 
    FormWindow w( 10, 
@@ -822,13 +877,13 @@ LCL void editGeneral()
         "           Date format:                 Quote string:\n"
         "      Use file sharing:\n"
         "          Swap to disk:             Password display:\n"
-        "             Fast mode:                Hide password:\n"
+        "             Fast mode:\n"
         " Kill/Sent for netmail:\n"
-        "      Confirm validate:              Screen blanking:      s\n"
+        "      Confirm validate:             FuzzySearch rate:   %\n"
         "\n"
-        "     Activity log size:             FuzzySearch rate:   %\n"
+        "     Activity log size:\n"
         "    Log local activity:\n"
-        "                                        RIP Graphics:\n"
+        "\n"
         "       I/O Buffer Size:\n\n"
         " Default language file:";
 
@@ -838,7 +893,7 @@ LCL void editGeneral()
    w.attrib(0x3E);
 
    w.define( frm, 
-             19, 
+             16, 
              0x31,
              0x4E,
              NULL, 
@@ -878,134 +933,62 @@ LCL void sysDisplayHelp(IntT i)
 {
    ChrP txt[]=
    {
-      "Use EGA 43 or VGA 50 line mode ?",
-      "Select the background color for input fields (prompts)"
+      "Callers may use ANSI graphics?  (also in New Users)",
+      "Callers may use AVATAR?  (also in New Users)",
+      "Use RIP graphics with terminals that have them?",
+      "Commodore callers, 40 columns: a port of their own",
+      "The port for 40 columns",
+      "Commodore callers, 80 columns: a port of their own",
+      "The port for 80 columns.  Restart pbxd after a change"
    };
 
    tsw_showfooter(txt[i], BAR_COLOR);
 }
 
-
-KEY
-edit_bgcol(int mode,Window& w,int x,int y,char attr,void *data)
-{
-   //byte& col = *(byte *)data;
-   byte col = *(byte *)data;
-   char *example  = " Example Prompt     ";
-
-   if(mode)
-   {
-      CursorState _cursor(FALSE);
-
-      int x2 = x+w.minX+26;
-      int y2 = y+w.minY+8;
-
-      if(x2 > 79)
-         x2 -= (x2-79);
-      if(y2 > 23)
-         y2 -= (y2-23);
-
-
-      Window sw( x2 - 27,
-                 y2 - 9,
-                 x2,
-                 y2,
-                 0x7,
-                 0,
-                 CHISEL_BORDER,
-                 0x07,
-                 NULL,
-                 0x08 );
-
-      sw.open();
-
-      for(;;)
-      {
-         for(byte c=0 ; c<8 ; c++)
-         {
-            sw.direct( 1,c+1,"  ");
-            sw.direct( 3,c+1, (c<<4)|0xF , example);
-            sw.direct(23,c+1,"  ");
-         }
-
-         sw.direct(1,col+1,0xF,"<<");
-         sw.direct(23,col+1,0xF,">>");
-
-         KEY k = KB.get();
-
-         switch(k)
-         {
-            case KEY_UP: if(col == 0)
-                            col = 8;
-                         col--;
-                         break;
-            case KEY_DN: if(++col > 7)
-                             col = 0;
-                         break;
-
-            case KEY_RET: *(byte *)data = col;
-            case KEY_ESC: return 0;
-         }
-      }
-   }
-
-   w.direct(x,y,attr,"Press [Enter] to change");
-
-   w.direct(x+25,y,(col << 4)|0xF,example);
-
-   return 0;
-}
-
-
 /*
  * Routine   : editDisplay()
- * Purpose   : edit display parameters
- * ------------------------------------------------------------------------
- * Parameters: None
- * Return    : None
- *
+ * Purpose   : what callers' terminals may use (PB-X 12-24: 43/50 lines and
+ *             the prompt background are gone; the last is a theme's prompt)
  */
 
 LCL void editDisplay()
 {
-   LCL Field frm[]=
+   static byte rip, p40, p80;
+   static int16_t n40, n80;
+   Extra ex;
+   ex.yes("PETSCII", "Enabled40", p40, false);
+   ex.num("PETSCII", "Port40", n40, 6400);
+   ex.yes("PETSCII", "Enabled80", p80, false);
+   ex.num("PETSCII", "Port80", n80, 6401);
+   rip = !cfg.disableRIP;
+
+   Field frm[]=
    {
-      /* TYPE           dataPtr                 choices     hookFunc    flags       len      width    x     y     */
-      /* -------------------------------------------------------------------------------------------------------  */
-      { FRM_YESNO       ,&cfg.egamode           ,0          ,0          ,0          ,4       ,5       ,23   ,2    },
-      { FRM_FUNCTION    ,&cfg.promptColor       ,0          ,edit_bgcol ,0          ,20      ,20      ,23   ,4    }
+      { FRM_YESNO, &cfg.allowansi  , 0, 0, 0, 3, 3, 26, 2 },
+      { FRM_YESNO, &cfg.allowavatar, 0, 0, 0, 3, 3, 26, 3 },
+      { FRM_YESNO, &rip            , 0, 0, 0, 3, 3, 26, 4 },
+      { FRM_YESNO, &p40            , 0, 0, 0, 3, 3, 26, 6 },
+      { FRM_INT  , &n40            , 0, 0, 0, 5, 6, 40, 6 },
+      { FRM_YESNO, &p80            , 0, 0, 0, 3, 3, 26, 7 },
+      { FRM_INT  , &n80            , 0, 0, 0, 5, 6, 40, 7 }
    };
 
-   FormWindow w( 4, 
-                 14, 
-                 76, 
-                 20, 
-                 0x3F,
-                 SHADOW | BRACKETS,
-                 CHISEL_BORDER,
-                 0x3B,
-                 NULL,
-                 0x31 );
-
+   FormWindow w( 16, 11, 66, 20, 0x3F, SHADOW | BRACKETS, CHISEL_BORDER, 0x3B, NULL, 0x31 );
    w.open();
-
    w.title( "Display Options", 0x3E );
-
    w << "\n"
-        " Use 43/50 Line Mode:\n"
+        "           ANSI allowed:\n"
+        "         AVATAR allowed:\n"
+        "           RIP graphics:\n"
         "\n"
-        "   Prompt Background:";
-
-   w.define( frm, 
-             2, 
-             0x31, 
-             0x4E, 
-             NULL, 
-             sysDisplayHelp );
-
+        "     PETSCII 40 columns:       Port:\n"
+        "     PETSCII 80 columns:       Port:";
+   w.define( frm, 7, 0x31, 0x4E, NULL, sysDisplayHelp );
    tsw_cursoron();
    w.process();
    tsw_cursoroff();
+   cfg.disableRIP = !rip;
+   ex.save();
 }
 
 /*--] Code [-------------------------------------] Site info editor [------*/
@@ -1025,10 +1008,10 @@ LCL void sysSiteHelp(IntT i)
    {
       "Name of your BBS",
       "Location of your BBS (City)",
-      "Primary phone number of your BBS",
+      "Phone number or address (URL) of your BBS",
       "Name of the sysop",
       "Default origin line to be used in echomail areas where no origin line is given",
-      "Number of nodes on your system"
+      "Nodes: 1 to 255.  pbxd answers this many callers; also for who's online and chat"
    };
 
    tsw_showfooter(txt[i], BAR_COLOR);
@@ -1075,7 +1058,7 @@ LCL void editSite()
    w << "\n"
         "          System Name:\n"
         "             Location:\n"
-        "         Phone Number:\n"
+        "  Phone number or URL:\n"
         "\n"
         "           Sysop Name:\n"
         "\n"
@@ -1093,6 +1076,11 @@ LCL void editSite()
    tsw_cursoron();
    w.process();
    tsw_cursoroff();
+
+   // PB-X: one number for CONFIG.PRO and PBX.INI [Nodes] Count
+   if(cfg.numnodes < 1)   cfg.numnodes = 1;
+   if(cfg.numnodes > 255) cfg.numnodes = 255;
+
 }
 
 /*--] Code [-------------------------------------] QWK editor [------------*/
@@ -1110,7 +1098,7 @@ LCL void sysQwkHelp(IntT i)
 {
    ChrP txt[]=
    {
-      "File name for QWK packets (BbsId)",
+      "Name of the packets callers download, up to 8 letters",
    };
 
    tsw_showfooter(txt[i], BAR_COLOR);
@@ -1136,8 +1124,8 @@ LCL void editQwk()
 
    FormWindow w( 5, 
                  8, 
-                 54, 
-                 12, 
+                 58, 
+                 16, 
                  0x3F,
                  SHADOW | BRACKETS,
                  CHISEL_BORDER,
@@ -1147,9 +1135,9 @@ LCL void editQwk()
 
    w.open();
 
-   w.title( "QWK Options", 0x3E );
+   w.title( "QWK mail for callers", 0x3E );
 
-   w << "\n QWK File Name :";
+   w << "\n QWK File Name :\n\n For callers who download their mail to read it\n offline.  Networks between boards: PB-X Settings,\n Networks, QWK.";
 
    w.define( frm, 
              1, 
@@ -1187,7 +1175,7 @@ void editSysParam()
       { 'F', 2 ,2, " File Transfer"   },
       { 'D', 2 ,2, " Display Options" },
       { 'I', 7 ,7, " Site Info"       },
-      { 'Q', 2 ,2, " QWK Options"     },
+      { 'Q', 2 ,2, " QWK for Callers" },
       { 'L', 7 ,7, " File List Format"},
       { 0  , 0 ,0, NULL               }
    };
@@ -1232,6 +1220,13 @@ void editSysParam()
          case 8: editSite     (); break;
          case 9: editQwk      (); break;
          case 10:EditListColors();break;
+      }
+      commit_settings();
+      if(choice == 8)                      // Site Info: pbxd's number of callers is the same number
+      {
+         PbxSettings st;
+         st.load(syspath);
+         if(st.numNodes != cfg.numnodes) { st.numNodes = cfg.numnodes; st.save(); }
       }
    }
 

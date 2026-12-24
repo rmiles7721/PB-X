@@ -170,12 +170,15 @@ event_select(int i,int x,int y)
 
 static char *types[]={ "Errorlevel","Command",NULL};
 
+static event ev_clip;                 // PB-X: Alt-C / Ctrl-P
+static bool  ev_has = false;
+
 void
-edit_events()
+edit_events_at()
 {
  //edit_accessevents();
 
-KEY hotkeys[]={ KEY_INS, KEY_DEL, 0 };
+KEY hotkeys[]={ KEY_INS, KEY_DEL, KEY_ALTC, KEY_CTLP, 0 };
 Field frm[]=
    {
     { FRM_YESNO   , 0, 0,0, 0, 3  , 3  ,15,1 },
@@ -205,11 +208,11 @@ sw.open( 12,
          NULL,
          0x51 );
 
-sw.title( "Events", 0x5E );
+sw.title( "Events at a time of day", 0x5E );
 
 for(;;)
   {
-  tsw_showfooter("\x1<Del>\x1 - Delete      \x1<Ins>\x1 - Add      \x1<Enter>\x1 - Edit", BAR_NORM, BAR_HIGH );
+  tsw_showfooter("\x1<Ins>\x1 Add  \x1<Del>\x1 Delete  \x1<Enter>\x1 Edit  \x1<AltC>\x1 Copy  \x1<CtrlP>\x1 Paste", BAR_NORM, BAR_HIGH );
   sw.redefine(num_events);
   int choice=sw.process();
   if(choice==SL_ESC) break;
@@ -225,6 +228,8 @@ for(;;)
         case KEY_DEL: for(int i=sw.current;i<num_events-1;i++) events[i]=events[i+1];
                       if(num_events) num_events--;
                       continue;
+        case KEY_ALTC: if(num_events) { ev_clip = events[sw.current]; ev_has = true; } continue;
+        case KEY_CTLP: if(ev_has && num_events < MAX_EVENT) events[num_events++] = ev_clip; continue;
         }
 
   FormWindow w( 9,

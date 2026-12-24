@@ -183,7 +183,6 @@ void  edit_limits       (                                               );
 void  edit_macros       (                                               );
 void  edit_menu         (  char *                                       );
 void  edit_areas        (  int fa                                       );
-void  edit_pb           (                                               );
 void  edit_protocol     (                                               );
 void  edit_stats        (                                               );
 KEY   edit_timeframe    (  int, Window&, int, int ,char, void*          );
@@ -230,6 +229,10 @@ void KeyItem( Window &w,
               ATTR    iDescColor,
               char   *pDesc );
 
+void commit_settings();     // PB-X: after every screen (procfg.cpp)
+extern int g_commitAnswer;
+void edit_themes();         // PB-X: F9 (editftn.cpp)
+void edit_addons();         // PB-X: Shift-F6 (editftn.cpp)
 void edit_pbx_settings();   // PB-X: PBX.INI (editpbx.cpp)
 void edit_pbx_menu();       // PB-X: Shift-F7 menu (editftn.cpp)
 void edit_internet_settings(); // PB-X: News / Email / FidoNet screens (editftn.cpp)

@@ -14,7 +14,7 @@ void limit_select(int i,int x,int y)
                        limit[i].id,
                        limit[i].level,
                        limit[i].timelimit,
-                       limit[i].daily_klimit,
+                       (unsigned) uint16_t( limit[i].daily_klimit ),   // PB-X: was shown as 4294...
                        limit[i].pre_download,
                        limit[i].free,
                        limit[i].factor,
@@ -49,11 +49,13 @@ void limit_clear( int x,
 
 void edit_limits()
 {
-     KEY hotkeys[]  =  { KEY_INS, KEY_DEL, 0 };
+     KEY hotkeys[]  =  { KEY_INS, KEY_DEL, KEY_ALTC, KEY_CTLP, 0 };
+     static limits lim_clip;               // PB-X: Alt-C / Ctrl-P
+     static bool   lim_has = false;
 
      Field frm[]  =  {
                        { FRM_UNSIGNED, 0, 0,0, 0, 5  , 6  ,23,1 },
-                       { FRM_INT     , 0, 0,0, 0, 3  , 6  ,23,2 },
+                       { FRM_INT     , 0, 0,0, 0, 4  , 6  ,23,2 },
                        { FRM_UNSIGNED, 0, 0,0, 0, 5  , 6  ,23,3 },
                        { FRM_INT     , 0, 0,0, 0, 3  , 6  ,23,4 },
                        { FRM_STRING  , 0, 0,0, 0, 5  , 6  ,23,6 },
@@ -108,7 +110,7 @@ void edit_limits()
           }
 
 
-          tsw_showfooter("\x1<Del>\x1 - Delete      \x1<Ins>\x1 - Add      \x1<Enter>\x1 - Edit", BAR_NORM, BAR_HIGH);
+          tsw_showfooter("\x1<Ins>\x1 Add  \x1<Del>\x1 Delete  \x1<Enter>\x1 Edit  \x1<AltC>\x1 Copy  \x1<CtrlP>\x1 Paste", BAR_NORM, BAR_HIGH);
           sw.redefine(num_limits);
           int choice=sw.process();
           
@@ -123,6 +125,17 @@ void edit_limits()
           {
                switch(sw.hotkey)
                {
+                    case KEY_ALTC:
+                         if(num_limits) { lim_clip = limit[sw.current]; lim_has = true; }
+                         continue;
+
+                    case KEY_CTLP:
+                         if(!lim_has || num_limits >= MAX_LIMITS) { tsw_beep(); continue; }
+                         limit[num_limits] = lim_clip;
+                         choice=num_limits++;           // the copy opens, to give it its level
+                         sw.current=choice;
+                         break;
+
                     case KEY_INS: 
                     {
                          memset(&limit[num_limits],0,sizeof(*limit));
@@ -199,6 +212,9 @@ void edit_limits()
           w.process();
           tsw_cursoroff();
 
+
+          if(limit[choice].timelimit > 1440) limit[choice].timelimit = 1440;      // PB-X: 24 hours
+          if(limit[choice].timelimit < 0)    limit[choice].timelimit = 0;
 
        // if(limit[choice].daily_klimit < 0)
        // {

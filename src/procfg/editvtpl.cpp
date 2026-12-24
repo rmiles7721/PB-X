@@ -538,7 +538,7 @@ void editTemplate(ChrP sysPath)
       {
          readRequired = FALSE;
          tpl->read(curRecNo);
-         crcVal = crc(tpl, sizeof(template_data));
+         crcVal = crc(static_cast<template_data *>(tpl), sizeof(template_data));
       }
 
       w.title( form( "Record %d/%d", curRecNo + 1, maxRec), 0x1E );
@@ -583,7 +583,7 @@ void editTemplate(ChrP sysPath)
       FlgT isChanged = FALSE;
       if(tpl->inUse())
       {
-         if(crcVal != crc(tpl, sizeof(template_data)))
+         if(crcVal != crc(static_cast<template_data *>(tpl), sizeof(template_data)))
          {
             ShrtT stat;
             isChanged = TRUE;

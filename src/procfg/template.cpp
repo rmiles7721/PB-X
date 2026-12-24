@@ -55,7 +55,7 @@ TemplateIO::TemplateIO(ChrP path, ChrP fn)
 
 FlgT TemplateIO::readRec()
 {
-   return(File::read(this, recLen()) == recLen());
+   return(File::read(static_cast<template_data *>(this), recLen()) == recLen());
 }
 
 /*
@@ -69,7 +69,7 @@ FlgT TemplateIO::readRec()
 
 FlgT TemplateIO::writeRec()
 {
-   return(File::write(this, recLen()) == recLen());
+   return(File::write(static_cast<template_data *>(this), recLen()) == recLen());
 }
 
 /*
@@ -97,7 +97,7 @@ ShrtT TemplateIO::recLen()
 
 void TemplateIO::clear()
 {
-   memset(this, 0, recLen());
+   memset(static_cast<template_data *>(this), 0, recLen());   // PB-X: "this" also holds File: clearing it crashed
 }
 
 /*
@@ -125,7 +125,7 @@ FlgT TemplateIO::inUse()
 
 void TemplateIO::copy(TemplateIOP orig)
 {
-   memcpy(this, orig, recLen());
+   memcpy(static_cast<template_data *>(this), static_cast<template_data *>(orig), recLen());
 }
 
 /*---------------------------] END OF THE CODE [---------------------------*/

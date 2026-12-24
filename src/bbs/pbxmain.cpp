@@ -31,7 +31,6 @@
 static int  port = PORT_VALUE;
 static bool cleanup_armed = FALSE;
 
-bool do_modem(modem_response *);
 extern "C" void cleanup();
 void nomemory();
 
@@ -180,7 +179,6 @@ node_main(int argc,char *argv[])
    int      i;
    FileName fn;
 
-   bool standalone = FALSE;
 
 
 /*#ifdef SOFTWARE_EXPIRE
@@ -246,10 +244,6 @@ node_main(int argc,char *argv[])
 
             case 'I':
                ignore_carrier = TRUE;
-               break;
-
-            case 'S':
-               standalone = TRUE;
                break;
 
             case 'A':
@@ -359,31 +353,8 @@ node_main(int argc,char *argv[])
 
    pbx_session_active = TRUE;             // PB-X: a PEX now uses this session
 
-   if(standalone)
-   {
-      modem_response response;
-      CLEAR_OBJECT(response);
-
-      response.baud = baud;
-      response.port = port;
-
-      if(do_modem(&response))
-      {
-         baud = response.baud;
-         port = response.port;
-      }
-      else
-      {
-         fatalerror("Modem initialization failed");
-      }
-
-      if(!baud) port = -1;
-   }
-   else
-   {
-      if(port<0 && baud)
-         port = 0;
-   }
+   if(port<0 && baud)                     // PB-X: "baud" = a caller over the network (dial-up and its modem code are gone, 12-24)
+      port = 0;
 
    SCREEN.clear();
    SCREEN.attrib(15);

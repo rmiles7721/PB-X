@@ -29,7 +29,10 @@
 #define Uses_PbUsersIdx
 #define Uses_PbUsersPb
 #define Uses_PbUsersBbs
+#include <string>
+#include <vector>
 #include "thprocfg.hpp"
+#include "pbx_settings.hpp"
 #include "template.hpp"
 
 /*--] External variables [-------------------------------------------------*/
@@ -700,7 +703,6 @@ void editUser(char *sysPath, int argc, char *argv[])
       "                5EALT-F: 5BShow flag descriptions",
       "                5EALT-L: 5BList user records",
       "                5EALT-N: 5BSearch next record",
-      "                5EALT-P: 5B(Un)Hide password",
 //    "                5EALT-Q: 5BShow questionnaire answers",
       "                5EALT-R: 5BRestore user record",
       "                5EALT-S: 5BSearch record by user name",
@@ -746,6 +748,8 @@ void editUser(char *sysPath, int argc, char *argv[])
    };
 
    User user;
+   static byte uLocked, uVerified;           // PB-X: in the record's PB-X part
+   static char uEmail[61];
 
    LCL Field frm[]=
    {
@@ -770,7 +774,7 @@ void editUser(char *sysPath, int argc, char *argv[])
       { FRM_STRING      , user.comment          ,0          ,0          ,0          ,79      ,65      ,11   ,18   },
       { FRM_STRING      , user.voicePhone       ,0          ,0          ,FRM_UPPER  ,15      ,16      ,60   ,1    },
       { FRM_STRING      , user.dataPhone        ,0          ,0          ,FRM_UPPER  ,15      ,16      ,60   ,2    },
-      { FRM_STRING      , user.faxPhone         ,0          ,0          ,FRM_UPPER  ,15      ,16      ,60   ,3    },
+      { FRM_YESNO       ,&uLocked               ,0          ,0          ,0          ,3       ,3       ,60   ,3    },
       { FRM_DATE        ,&user.birthDate        ,0          ,0          ,0          ,10      ,10      ,60   ,4    },
       { FRM_CHOICE      ,&user.sex              ,sexes      ,0          ,0          ,7       ,7       ,60   ,5    },
       { FRM_CHOICE      ,&user.dateFormat       ,dateFormats,0          ,0          ,10      ,10      ,60   ,6    },
@@ -794,7 +798,9 @@ void editUser(char *sysPath, int argc, char *argv[])
       { FRM_YESNO       ,0                      ,0          ,0          ,0          ,3       ,3       ,57   ,22   },
       { FRM_YESNO       ,0                      ,0          ,0          ,0          ,3       ,3       ,73   ,20   },
       { FRM_YESNO       ,0                      ,0          ,0          ,0          ,3       ,3       ,73   ,21   },
-      { FRM_YESNO       ,0                      ,0          ,0          ,0          ,3       ,3       ,73   ,22   }
+      { FRM_YESNO       ,0                      ,0          ,0          ,0          ,3       ,3       ,73   ,22   },
+      { FRM_STRING      , uEmail                ,0          ,0          ,0          ,60      ,60      ,14   ,17   },
+      { FRM_YESNO       ,&uVerified             ,0          ,0          ,0          ,3       ,3       ,60   ,13   }
    };
 
    FormWindow w( 1,  
@@ -812,7 +818,7 @@ void editUser(char *sysPath, int argc, char *argv[])
 
    w <<  "  User Name:                                   VoicePhone: \n"
          "      Alias:                                    DataPhone: \n"
-         "   Password:                                     FaxPhone: \n"
+         "   Password:                                       Locked: \n"
          "       City:                                   Birth Date: \n"
          "      State:                                          Sex: \n"
          "    Country:                                     Date Fmt: \n"
@@ -822,11 +828,11 @@ void editUser(char *sysPath, int argc, char *argv[])
          "  ForwardTo:                                    Log Level: \n"
          "      Level:                                     Terminal: \n"
          "      Flags:                                   NetmCredit: \n"
-         "  Exp. Date:                                    \n"
+         "  Exp. Date:                                     Verified: \n"
          " Exp. Level:                                   First Call: \n"
          "  ExFlagsOn:                                   Last  Call: \n"
          " ExFlagsOff:\n"
-         "\n"
+         "      Email:\n"
          " Comment:\n"
          "\n"
          " Deleted:       HotKeys:         NoKill:        InTops:       FreeChat:   \n"
@@ -845,7 +851,6 @@ void editUser(char *sysPath, int argc, char *argv[])
       KEY_ALTF ,                          // show flags description
       KEY_ALTL ,                          // list
       KEY_ALTN ,                          // search next
-      KEY_ALTP ,                          // hide password
       KEY_ALTR ,                          // restore record
       KEY_ALTS ,                          // search
       KEY_ALTV ,                          // validate
@@ -856,7 +861,7 @@ void editUser(char *sysPath, int argc, char *argv[])
    };
 
    w.define( frm, 
-             44, 
+             46, 
              0x71,
              0x1E,
              hotkeys, 
@@ -976,7 +981,23 @@ void editUser(char *sysPath, int argc, char *argv[])
 
       frm[27].value = &terminal;
 
+      uLocked   = (user.pbxFlags & PBXU_LOCKED) != 0;
+      uVerified = (user.pbxFlags & PBXU_VERIFIED) != 0;
+      strcpy(uEmail, user.email);
+
       IntT ret_code = w.process();
+
+      if((user.pbxFlags & PBXU_LOCKED) && !uLocked) user.setFailedLogins(0);      // unlocked: counted from 0 again
+      if(!!(user.pbxFlags & PBXU_LOCKED) != !!uLocked) user.setPbxFlag(PBXU_LOCKED, uLocked != 0);
+      if(!!(user.pbxFlags & PBXU_VERIFIED) != !!uVerified)
+      {
+         user.setPbxFlag(PBXU_VERIFIED, uVerified != 0);
+         PbxSettings st;
+         st.load(sysPath);
+         int f = toupper((unsigned char)(st.get("Login", "VerifiedFlag", "V") + " ")[0]) - 'A' + 1;
+         if(f >= 1 && f <= 26) { if(uVerified) user.aFlags.setflag(f); else user.aFlags.clearflag(f); }
+      }
+      if(strcmp(uEmail, user.email)) user.setEmail(uEmail);
 
       if(user.sex > 2)
          user.sex = 0;  // :-)
@@ -1110,13 +1131,6 @@ void editUser(char *sysPath, int argc, char *argv[])
                   tsw_cursoron();
                   continue;
                }
-
-               case KEY_ALTP  :
-               {
-                  cfg.hidePassword = (cfg.hidePassword ? FALSE : TRUE);
-                  continue;
-               }
-
 
                case KEY_ALTR  :
                {

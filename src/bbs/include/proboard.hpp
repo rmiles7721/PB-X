@@ -359,11 +359,6 @@ struct pvt_file
 
 #pragma pack(pop)
 
-struct modem_response
-  {
-   long baud;
-   int  port;
-  };
 
 #pragma pack(push, 1)
 

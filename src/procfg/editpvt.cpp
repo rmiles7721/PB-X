@@ -247,7 +247,8 @@ void editPvtFile()
                   continue;
                }
 
-               FileName fn(cfg.pvtuploadpath,pvtfiles[sw.current].fname);
+               FileName fn(pvtfiles[sw.current].fname);
+               if(!strchr(pvtfiles[sw.current].fname, '\\')) fn = FileName(cfg.pvtuploadpath,pvtfiles[sw.current].fname);   // PB-X: an email attachment has its own folder
                if(!access(fn,0))
                   if(askYesNo(form("Delete file %s ?",pvtfiles[sw.current].fname)) == TRUE)
                      unlink(fn);

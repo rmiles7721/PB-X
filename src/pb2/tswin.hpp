@@ -429,7 +429,7 @@ void   (*helpFunc)(int);
 int    cur_field;
 int  editField(int);
 public:
-bool escKeeps = false;   /* PB-X: Esc in a text field keeps what was typed (the caller asks Save/Cancel) */
+bool escKeeps = true;   /* PB-X: Esc in a text field keeps what was typed (the caller asks Save/Cancel) */
 void showField(int);
 FormWindow();
 FormWindow(int x1,int y1,int x2,int y2,ATTR attr,int type=2,const char *border=DOUBLE_BORDER,ATTR b_attr=0,const char *title=0,ATTR t_attr=0);

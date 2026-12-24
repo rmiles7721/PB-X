@@ -3,7 +3,7 @@
 # part of it).
 add_executable(procfg
   procfg.cpp editaka.cpp editlim.cpp editmac.cpp editmenu.cpp editarea.cpp
-  editpb.cpp editprot.cpp editsys.cpp edituser.cpp events.cpp editpvt.cpp
+  listedit.cpp editprot.cpp editsys.cpp edituser.cpp events.cpp editpvt.cpp
   language.cpp sel_lang.cpp extsel.cpp flags.cpp promisc.cpp editvtpl.cpp
   template.cpp editgrp.cpp editlcol.cpp editnode.cpp area.cpp misc.cpp editpbx.cpp editftn.cpp)
 target_include_directories(procfg PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)

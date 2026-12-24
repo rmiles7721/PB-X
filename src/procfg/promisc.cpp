@@ -80,7 +80,7 @@ enterPwd(IntT mode, Window& w, IntT x, IntT y, ChrT attr, AnyP data)
       {
          String str(user->passWord);
 
-         if(cfg.hidePassword == TRUE)
+         if(TRUE)                              // PB-X: never shown
             str = String(cfg.pwdchar, strlen(user->passWord));
 
          str.justify(String::left, 16);

@@ -11,6 +11,10 @@ if(strlen(str)>32) str[30]=0;
 tsw_maputs(x+1,y,0x30,str);
 }
 
+static protocol prot_clip;            // PB-X: Alt-C / Ctrl-P
+static bool prot_has = false;
+static KEY prot_hotkeys[] = { KEY_INS, KEY_DEL, KEY_ALTC, KEY_CTLP, 0 };
+
 void
 edit_protocol()
 {
@@ -54,13 +58,13 @@ sw.define( num_proto,
            prot_list_func,
            0,
            NULL,
-           select_hotkeys );
+           prot_hotkeys );
 
 for(;;)
   {
   int batch,both,enabled,bimodem,loconly;
 
-  tsw_showfooter( "\x1<Del>\x1 - Delete Protocol      \x1<Ins>\x1 - Add Protocol     \x1<Enter>\x1 - Edit", 
+  tsw_showfooter( "\x1<Ins>\x1 Add  \x1<Del>\x1 Delete  \x1<Enter>\x1 Edit  \x1<AltC>\x1 Copy  \x1<CtrlP>\x1 Paste", 
                   BAR_NORM,
                   BAR_HIGH );
 
@@ -72,6 +76,13 @@ for(;;)
      switch(sw.hotkey)
        {
        case KEY_INS: memset(&p[num_proto],0,sizeof(protocol));
+                     choice=num_proto++;
+                     sw.current=choice;
+                     break;
+       case KEY_ALTC: if(num_proto) { prot_clip = p[sw.current]; prot_has = true; }
+                     continue;
+       case KEY_CTLP: if(!prot_has || num_proto >= MAX_PROTOCOL) { tsw_beep(); continue; }
+                     p[num_proto] = prot_clip;
                      choice=num_proto++;
                      sw.current=choice;
                      break;

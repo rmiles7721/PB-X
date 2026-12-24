@@ -13,7 +13,7 @@ add_library(pbbs STATIC
   rawdir.cpp scanmsg.cpp sellang.cpp sysopkey.cpp tag.cpp tag_rw.cpp
   timelog.cpp timestat.cpp tops.cpp ul.cpp usage.cpp usered.cpp userset.cpp
   userwin.cpp version.cpp viewfile.cpp zip.cpp question.cpp execheck.cpp
-  modem.cpp protocol.cpp
+  protocol.cpp
   session.cpp fossil.cpp pbx_glue.cpp pbx_addon_node.cpp shell.cpp extprog.cpp dropfile.cpp pbxmain.cpp telout.cpp pbx_net.cpp pbx_lang.cpp pbx_debug.cpp)
 target_include_directories(pbbs PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(pbbs PUBLIC pb2 tswin tslib pbxaddon quickjs mbedtls_pbx PRIVATE smapi hunspell_pbx qrcodegen_pbx ssh)
