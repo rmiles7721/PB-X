@@ -222,7 +222,7 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 592, "UE_ASK_LEVEL",        7, 15,  0, 0, "",         "|CR|CR|11New level: |14" },
    { 593, "UE_ASK_SEARCH",       7, 15,  0, 0, "",         "|CR|CR|11Search for string: |14" },
    { 594, "UE_SEARCHING",        7, 15,  0, 0, "",         "|15|CR|CR|15Searching..." },
-   { 595, "SEC_FROM",            7, 15,  0, 2, "",         "ProBoard Security Manager" },   /* failed-password messages */
+   { 595, "SEC_FROM",            7, 15,  0, 2, "",         "PB-X Security Manager" },   /* failed-password messages */
    { 596, "SEC_SUBJECT",         7, 15,  0, 2, "",         "Password violation" },
    { 597, "SEC_TO_USER",         7, 15,  0, 2, "",         "Someone failed to login using your name on |&1, at |&2|CR" },
    { 598, "SEC_TO_SYSOP",        7, 15,  0, 2, "",         "Someone failed to login as '|&3' on |&1, at |&2|CR" },

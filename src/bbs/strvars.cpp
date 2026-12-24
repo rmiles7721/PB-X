@@ -296,7 +296,7 @@ varvalue_raw(char *s,int len)
        case 52: snprintf(ts,sizeof ts,"%*ld",len,totalcalls);
                 tmp = ts;
                 break;
-       case 53: snprintf(ts,sizeof ts,"%*s",len,VERSION);
+       case 53: snprintf(ts,sizeof ts,"%*s",len,PBX_VERSION);
                 tmp = ts;
                 break;
        case 54: snprintf(ts,sizeof ts,"%*s",len,user.voicePhone);

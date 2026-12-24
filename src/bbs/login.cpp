@@ -104,7 +104,7 @@ int login()
 
           if ( ! registered )
           {
-               char *s = "\rProBoard v" VERSION " [UNREGISTERED]\n";
+               char *s = "\rPB-X v" PBX_VERSION " [UNREGISTERED]\n";
 
 
             // LOG( "crc = %08lX",  crc32( s ) );
@@ -412,7 +412,7 @@ int login()
                          num_users >= MAX_UNREG_USERS )
                     {
                          io << "\n\n"
-                            << "This unregistered version of ProBoard cannot create any more new accounts\n"
+                            << "This unregistered version of PB-X cannot create any more new accounts\n"
                             << "\n\n";
 
                          continue;

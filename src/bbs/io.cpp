@@ -1031,7 +1031,7 @@ for(;;)
          case 'M': str = form("%ld",user.timeUsed);   break;
          case 'N': str = "0"; break;
          case 'O': str = form("%d",timer.left());   break;
-         case 'P': str = VERSION;        break;
+         case 'P': str = PBX_VERSION;        break;
          case 'Q': str = form("%d",time_limit);   break;
          case 'R': str = form("%ld",io.baud);   break;
          case 'S': str = days_short[dd.weekDay()];   break;

@@ -799,7 +799,7 @@ MBFN(mb_copy_msg) { return copyMove(ctx, this_val, argc, argv, false); }
 MBFN(mb_move_msg) { return copyMove(ctx, this_val, argc, argv, true); }
 
 /* not in ProBoard's message bases */
-MBFN(mb_no)   { MB; mb->error = "not supported by ProBoard message bases"; return JS_FALSE; }
+MBFN(mb_no)   { MB; mb->error = "not supported by PB-X message bases"; return JS_FALSE; }
 MBFN(mb_null) { MB; return JS_NULL; }
 MBFN(mb_purge) { MB; return JS_NewInt32(ctx, 0); }
 

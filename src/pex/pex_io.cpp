@@ -176,12 +176,12 @@ PexHost::ioFunction(const std::string& fn)
    {
       sessionEnded = true;
       try { io.flush(); } catch(...) {}
-      err = e.level ? "ProBoard ended the session (exit level " + std::to_string(e.level) + ")"
+      err = e.level ? "PB-X ended the session (exit level " + std::to_string(e.level) + ")"
                     : "the caller hung up or the session ended";
    }
    catch(const PbxFatal& e)
    {
-      err = std::string("ProBoard fatal error: ") + e.what();
+      err = std::string("PB-X fatal error: ") + e.what();
    }
    return true;
 }

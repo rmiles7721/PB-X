@@ -203,7 +203,7 @@ pbx_lang_to_text(const char *pbl, const char *txt, std::string& err)
    o += ";\r\n";
    o += "; Prompt lines:  number  name  colour  highlight  prompt-colour  flags  \"hotkeys\"  \"text\"\r\n";
    o += ";   colours are PC attributes (0-255).  \\x## = a character by its hex code\r\n";
-   o += ";   (control codes, a quote).  ProBoard's own \\0C colour codes and @..@ / ^..^\r\n";
+   o += ";   (control codes, a quote).  The older \\0C colour codes and @..@ / ^..^\r\n";
    o += ";   codes, and PB-X's |## pipe codes, are written as they are.\r\n";
    o += "\r\n[Language]\r\n";
    o += "Name        = " + quote(h.name) + "\r\n";

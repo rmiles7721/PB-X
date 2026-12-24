@@ -467,7 +467,7 @@ PexHost::messageFunction(const std::string& fn)
    }
    catch(const PbxFatal& e)
    {
-      err = std::string("ProBoard message code: ") + e.what();
+      err = std::string("PB-X message code: ") + e.what();
       return true;
    }
    catch(const PbxExit&)

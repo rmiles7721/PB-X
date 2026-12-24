@@ -102,7 +102,7 @@ load(Memory& mem, const std::string& path, uint16_t loadSeg)
    }
 
    if(p.sdkVersion < 200)
-      p.error = "compiled with an SDK older than 2.00 (ProBoard refuses these)";
+      p.error = "compiled with an SDK older than 2.00 (PB-X refuses these)";
 
    return p;
 }

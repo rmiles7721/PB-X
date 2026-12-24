@@ -26,6 +26,7 @@
 #include <string.h>
 
 #include "thprocfg.hpp"
+#include "pbx_credits.hpp"
 
 /*-------------------------------------------------------------------------*/
 
@@ -463,25 +464,61 @@ void showHelp( ChrP  hlp[],
  *
  */
 
+// PB-X: the credits (pbx_credits.hpp), centred, scrolling, from the top
 void showAbout()
 {
-   LCL ChrP aboutText[] =
+   int total = 0;
+   while ( pbx_credits[ total ] ) total++;
+
+   const int width = 58;
+   int       rows  = tsw_vsize - 6;
+   if ( rows > total ) rows = total;
+
+   int ux = ( tsw_hsize - ( width + 2 ) ) / 2 + 1;
+   int uy = ( tsw_vsize - ( rows  + 2 ) ) / 2 + 1;
+
+   tsw_cursoroff();
+
+   Window w( ux, uy, ux + width + 1, uy + rows + 1,
+             0x5F, SHADOW | BRACKETS, CHISEL_BORDER, 0x5D, NULL, 0x50 );
+   w.open();
+   w.title( "About PB-X", 0x5F );
+
+   tsw_showfooter( "Up/Down/PgUp/PgDn/Home/End: scroll   Esc: back", BAR_NORM );
+
+   int top = 0;
+   for ( ;; )
    {
-      "                                                                ",
-      "               5EProBoard v" VERSION " Configuration Utility",
-      "                                                                ",
-      "                Copyright (c) 2019  John Riley                  ",
-      "                      All Rights Reserved                        ",
-      "                                                                ",
-	  "         Developed by the ProBoard Development Ninja Team       ",
-	  "                                                                ",
-      "              5DPortions written by Alain Schellinck             ",
-      "                                                                ",
-      NULL
-   };
+      for ( int r = 0;  r < rows;  r++ )
+      {
+         const char *s    = top + r < total ? pbx_credits[ top + r ] : "";
+         char        kind = *s ? *s++ : ' ';
+         int         len  = strlen( s );
+         int         pad  = ( width - len ) / 2;
+         char        line[ 81 ];
 
+         memset( line, ' ', width );
+         line[ width ] = 0;
+         memcpy( line + pad, s, len );
+         w.direct( 1, r + 1, ATTR( kind == '!' ? 0x5E : kind == '*' ? 0x5B : 0x5F ), line );
+      }
 
-   showHelp( aboutText, "About ProBoard" );
+      int last = total - rows;
+      switch ( KB.get() )
+      {
+         case KEY_UP  : top--;        break;
+         case KEY_DN  : top++;        break;
+         case KEY_PGUP: top -= rows;  break;
+         case KEY_PGDN:
+         case ' '     : top += rows;  break;
+         case KEY_HOME: top = 0;      break;
+         case KEY_END : top = last;   break;
+         case KEY_ESC :
+         case KEY_ENT : return;
+      }
+      if ( top > last ) top = last;
+      if ( top < 0    ) top = 0;
+   }
 }
 
 /*---------------------------] END OF THE CODE [---------------------------*/

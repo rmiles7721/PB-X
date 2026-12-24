@@ -1,63 +1,53 @@
 #include <string.h>
 #include "proboard.hpp"
+#include "pbx_version.h"
+
+// Menu function 8.  The full credits: pbx_credits.hpp and docs/CREDITS.md
+
+static void
+version_line(char colour, const char *text)
+{
+     io << "\7 \xB3 " << colour << text;
+
+     for ( int i = strlen( text );  i < 71;  i++ ) io << ' ';
+
+     io << "\7\xB3\n";
+}
+
+
+static void
+version_rule(char left, char right)
+{
+     io << "\7 " << left;
+
+     for ( int i = 0;  i < 72;  i++ ) io << '\xC4';
+
+     io << right << '\n';
+}
+
 
 void
 version_info(char *)
 {
      LOG(2,"Version info requested");
 
-     io << "\f\n\7"
-     " ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿\n"
-     " ³ ProBoard version " VERSION;
+     io << "\f\n";
 
-     for(int i=0;i<54-strlen(VERSION);i++) io << ' ';
-	 io << "³\n";
-	 io << " ³ \1(c) 2019 John Riley\7                                                    ³\n";
-	 io << " ³ \1(c) Originally Developed by Philippe Leybaert\7                          ³\n"
-               " ³                                                                        ³\n";
-     io << "\7 ³ Copyright (c) 1990-2019  ProBoard Developmment Ninja Team              ³\n";
-     io << "\7 ³ All Rights Reserved                                                    ³\n";
-     //io << "\7 ³ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ³\n"
-          "\7 ³                                                                        ³\n";
+     version_rule( '\xDA', '\xBF' );
+     version_line( '\6', "PB-X version " PBX_VERSION );
+     version_line( '\7', "" );
+     version_line( '\7', "Kanged by Shadowscope Software" );
+     version_line( '\7', "GPLv3 Open Source" );
+     version_line( '\7', "" );
+     version_line( '\7', "Original Developer Philippe Leybaert" );
+     version_line( '\7', "Portions written by Alain Schellinck" );
+     version_line( '\7', "ProBoard 2.22 source by John Riley and the ProBoard Ninja Team" );
+     version_line( '\7', "PB-X developed by Claude" );
+     version_rule( '\xC3', '\xB4' );
+     // the JAM licence asks for this notice in the credits
+     version_line( '\7', "JAM(mbp) - Copyright 1993 Joaquim Homrighausen, Andrew Milner," );
+     version_line( '\7', "Mats Birch, Mats Wallin.  ALL RIGHTS RESERVED." );
+     version_rule( '\xC0', '\xD9' );
 
-
-     //----------------------------  
-     // JDR: REGISTRATION REFERENCE
-     //----------------------------  
-
-     if(registered)
-     {
-          char buf[ 80 ];
-
-
-          if ( max_node_count == 0 )
-          {
-               strcpy( buf, 
-                       form( "%s (Unlimited nodes)",
-                             software_serial_number() ) );
-          }
-          else
-          {
-               strcpy( buf,
-                       form( "%s (%d nodes maximum)",
-                             software_serial_number(),
-                             max_node_count ) );
-          }
-         
-     }
-     else
-     {
-          io << " ³ \6UNREGISTERED EVALUATION VERSION                                        ³\n"
-                "\7 ³                                                                        ³\n";
-     }
-
-
-     io << "\7 ³ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ³\n";
-
-     io <<   " ³ JAM(mbp) - Copyright 1993 Joaquim Homrighausen, Andrew Milner,         ³\n"
-          " ³                           Mats Birch, Mats Wallin.                     ³\n"
-          " ³                           ALL RIGHTS RESERVED.                         ³\n";
-     io << "\7 ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ\n\n  "
-     << S_PRESS_ENTER_TO_CONTINUE;
+     io << "\n  " << S_PRESS_ENTER_TO_CONTINUE;
 }
-

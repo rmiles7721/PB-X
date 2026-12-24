@@ -862,7 +862,7 @@ LCL void sysGeneralHelp(IntT i)
       "Europe = \"DD/MM/YY\"  American = \"MM/DD/YY\"  (For use in pbxcfg only)",           // europe
       "Use file sharing/locking?",                              // multiline
       "Swap to EMS/Disk when shelling to DOS? (Default)",                              // doswap
-      "Use extra buffers to speed up ProBoard?",                              // fastmode
+      "Use extra buffers to speed up PB-X?",                              // fastmode
       "Set the Kill/Sent flag for netmail?",                              // killsent
       "Ask confirmation when validating a user?",                              // valConfirm
       "Number of days to log in the binary log file. 0 = forever",   // binlogdays

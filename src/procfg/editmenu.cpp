@@ -401,7 +401,7 @@ char *menufunctions[]=
           "57 - Change Phone #",
           "58 - Change Data/Fax Phone #",
           "59 - Change Alias",
-          "60 - Run ProBoard PEX File",
+          "60 - Run PEX File",
           "61 - Display Bulletin Menu",
           "62 - Toggle AVATAR",
           "63 - Toggle AVT/0+",

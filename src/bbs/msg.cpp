@@ -374,7 +374,7 @@ void Message::addOrigin()
           }
 
 
-          char *unr_str  =  "...This copy of ProBoard has been unregistered for %d days!\n\n";
+          char *unr_str  =  "...This copy of PB-X has been unregistered for %d days!\n\n";
 
 
           if ( crc32( unr_str )  !=  0xB3328DC5L )

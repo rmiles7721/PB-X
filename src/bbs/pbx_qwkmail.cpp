@@ -12,6 +12,7 @@
  */
 #define Use_MsgBase
 #define _FILE_OFFSET_BITS 64
+#include "pbx_version.h"
 #include <string>
 #include <vector>
 #include <map>
@@ -149,7 +150,7 @@ qwk_download()
    add("MESSAGES.DAT", dat);
    for(auto& x : ndx) { char n[24]; snprintf(n, sizeof n, "%03d.NDX", x.first); add(n, x.second); }
    if(!personal.empty()) add("PERSONAL.NDX", personal);
-   add("DOOR.ID", "DOOR = PB-X\r\nVERSION = 2.22\r\nSYSTEM = PB-X\r\nMIXEDCASE = YES\r\n");
+   add("DOOR.ID", "DOOR = PB-X\r\nVERSION = " PBX_VERSION "\r\nSYSTEM = PB-X\r\nMIXEDCASE = YES\r\n");
    if(qwke) add("TOREADER.EXT", "ALIAS " + S(user.alias) + "\r\n" + ext);
    if(!ok) { LOG("QWK: can't make %s", zip.c_str()); return; }
 

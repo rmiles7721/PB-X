@@ -1,4 +1,5 @@
 #include "procfg.hpp"
+#include "pbx_version.h"
 
 void
 EditListColors()
@@ -53,30 +54,30 @@ EditListColors()
       sample_w.clear();
 
       sample_w << "" << cfg.listColorTag      << "A ";
-      sample_w << "" << cfg.listColorFileName << "PB_200.ZIP   ";
-      sample_w << "" << cfg.listColorDate     << "01/02/1994 ";
+      sample_w << "" << cfg.listColorFileName << "PBX_02.ZIP   ";
+      sample_w << "" << cfg.listColorDate     << "24/12/2026 ";
       sample_w << "" << cfg.listColorSize     << " 450k ";
       if(!cfg.hideFileCounter)
       sample_w << "" << cfg.listColorCounter  << "[14] ";
-      sample_w << "" << cfg.listColorDesc     << "ProBoard v2.00 BBS Software\n";
+      sample_w << "" << cfg.listColorDesc     << "PB-X v" PBX_VERSION " BBS Software\n";
       sample_w.moveCursor(37-5*cfg.hideFileCounter,0);
-      sample_w << "" << cfg.listColorDesc     << "\"The Choice of Professionals\"\n";
+      sample_w << "" << cfg.listColorDesc     << "GPLv3 Open Source\n";
       sample_w << "" << cfg.listColorSeperator << "-----------------------------------------------------------------------\n";
       sample_w << "" << cfg.listColorTag      << "B ";
       sample_w << "" << cfg.listColorFileName << "PB_ESP.ZIP   ";
-      sample_w << "" << cfg.listColorDate     << "18/04/1994 ";
+      sample_w << "" << cfg.listColorDate     << "24/12/2026 ";
       sample_w << "" << cfg.listColorSize     << "  10k ";
       if(!cfg.hideFileCounter)
       sample_w << "" << cfg.listColorCounter  << "[04] ";
-      sample_w << "" << cfg.listColorDesc     << "Spanish language file for ProBoard\n";
+      sample_w << "" << cfg.listColorDesc     << "Spanish language file for PB-X\n";
       sample_w.moveCursor(37-5*cfg.hideFileCounter,0);
-      sample_w << "" << cfg.listColorDesc     << "v2.00 or higher\n";
+      sample_w << "" << cfg.listColorDesc     << "v" PBX_VERSION " or higher\n";
       sample_w << "" << cfg.listColorTag      << "  ";
       sample_w << "" << cfg.listColorFileName << "PB_DUT.ZIP   ";
       sample_w << "" << cfg.listColorMissing  << "   <MISSING>     ";
       if(!cfg.hideFileCounter)
       sample_w << "" << cfg.listColorCounter  << "[00] ";
-      sample_w << "" << cfg.listColorDesc     << "Dutch language file for ProBoard";
+      sample_w << "" << cfg.listColorDesc     << "Dutch language file for PB-X";
 
       int choice = menu.process();
       byte *colorPtr;
