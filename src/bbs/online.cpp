@@ -1,3 +1,4 @@
+#include <string>
 #include <string.h>
 #include <dos.h>
 #include "proboard.hpp"
@@ -8,6 +9,10 @@ bool pbx_rlogin_session();
 /* PB-X: invisible logon.  ONLINE.PRO keeps an empty name for that node (who's
    online, node messages, the JavaScript node list, doors: they all read it);
    the real record is in ONLINEX.PRO, for the sysop and the console. */
+std::string pbx_userx_get(const std::string& key, const std::string& def);      /* pbx_taglines.cpp */
+std::string pbx_userx_get_of(long record, const std::string& key, const std::string& def);
+void pbx_userx_set(const std::string& key, const std::string& value);
+
 bool pbx_invisible = false;
 
 static void
@@ -64,6 +69,48 @@ pbx_ask_invisible()
    if(!io.ask(0)) return;
    pbx_invisible = true;
    LOG(1, "Invisible logon");
+}
+
+/* PEX files and add-ons that tell the others about a caller aren't run for an
+   invisible one */
+bool
+pbx_invisible_skips(const char *pex)
+{
+   PbxSettings st;
+   st.load(syspath);
+   std::string l = st.get("Login", "InvisibleSkip", "DOES MB-LOGIN"), w;
+   for(char c : l + " ")
+   {
+      if(c != ' ' && c != ',' && c != ';') { w += c; continue; }
+      if(!w.empty() && !stricmp(w.c_str(), pex)) return true;
+      w.clear();
+   }
+   return false;
+}
+
+/* DATA\USERX\<n>.INI ShownLastCall = day month year-1900 hour minute calls:
+   the last call before the invisible one(s) */
+void
+pbx_shown_last_call(User& u, long record, Date& d, Time& t, int& calls)
+{
+   d = u.lastDate; t = u.lastTime; calls = int(u.timesCalled);
+   if(pbx_sees_invisible() || record == user_recnr) return;
+   std::string s = pbx_userx_get_of(record, "ShownLastCall", "");
+   int v[6];
+   if(sscanf(s.c_str(), "%d %d %d %d %d %d", v, v + 1, v + 2, v + 3, v + 4, v + 5) != 6) return;
+   d[0] = byte(v[0]); d[1] = byte(v[1]); d[2] = byte(v[2]);
+   t[0] = byte(v[3]); t[1] = byte(v[4]);
+   calls = v[5];
+}
+
+void
+pbx_hide_last_call(bool invisible)
+{
+   std::string had = pbx_userx_get("ShownLastCall", "");
+   if(!invisible) { if(!had.empty()) pbx_userx_set("ShownLastCall", ""); return; }
+   if(!had.empty()) return;                      /* invisible before too */
+   pbx_userx_set("ShownLastCall", (char *)form("%d %d %d %d %d %d", user.lastDate[0], user.lastDate[1], user.lastDate[2],
+                                               user.lastTime[0], user.lastTime[1], int(user.timesCalled)));
 }
 
 void

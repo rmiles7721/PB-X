@@ -29,6 +29,7 @@
 #include "pbx_settings.hpp"
 #include "pbx_version.h"
 #include "pbx_codes.hpp"
+#include "pbx_callerset.hpp"
 #include "pbx_msgc.hpp"
 
 /* ------------------------------------------------- input-field codes */
@@ -165,8 +166,8 @@ mysticValue(int a, int b, std::string& v)
    switch(a * 256 + b)
    {
       case 'A'*256+'G': v = num(age()); break;
-      case 'A'*256+'S': v = "Off"; break;                                   /* no auto signatures */
-      case 'A'*256+'V': v = "Yes"; break;
+      case 'A'*256+'S': v = pbx_caller_set_text(PBX_SET_AUTOSIG); break;
+      case 'A'*256+'V': v = pbx_caller_set(PBX_SET_AVAILABLE) ? "Yes" : "No"; break;
       case 'B'*256+'D': v = io.baud ? "TELNET" : "LOCAL"; break;
       case 'B'*256+'I': v = datestr(user.birthDate); break;
       case 'B'*256+'L': v = cfg.location; break;
@@ -210,7 +211,8 @@ mysticValue(int a, int b, std::string& v)
       case 'P'*256+'C': v = user.timesCalled ? num(long(user.msgsPosted * 100 / user.timesCalled)) + "%" : "0%"; break;
       case 'P'*256+'W': v = "0"; break;                                     /* no forced password change in PB-X */
       case 'Q'*256+'A': v = "ZIP"; break;
-      case 'Q'*256+'E': case 'Q'*256+'L': v = "No"; break;
+      case 'Q'*256+'E': v = pbx_caller_set(PBX_SET_QWKE) ? "Yes" : "No"; break;
+      case 'Q'*256+'L': v = "No"; break;
       case 'Q'*256+'O': v = quote(); break;
       case 'R'*256+'D': case 'R'*256+'K': v = lm ? num(lm->factor) : "0"; break;
       case 'S'*256+'B': v = "0"; break;

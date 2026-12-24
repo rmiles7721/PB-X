@@ -29,7 +29,8 @@ public:
    void stopAll();
 
    void event(const char *name, const char *arg);    /* nodes */
-   /* -1: no loaded add-on of that name has run() */
+   /* -1: no add-on of that name has run().  One that isn't loaded is loaded
+      for this run and unloaded after it ([Addons] LoadOnUse, default Yes). */
    int  run(const char *name, const char *args);
 
    size_t count() const { return list.size(); }
@@ -39,6 +40,8 @@ private:
    PbxHost                     host {};
    std::string                 addonDir;
    std::vector<PbxLoadedAddon> list;
+   bool                        onUse = true;
+   bool loadOne(const std::string& name, PbxLoadedAddon& la, bool quiet);
    void say(const char *fmt, ...);
 };
 

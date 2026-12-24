@@ -1562,6 +1562,27 @@ edit_pbx_menu()
       { "Two-factor login"           , "TwoFactor"     , K_CHOICE, 0, "Off", tfaModes },
       { "Required from level"        , "TwoFactorLevel", K_STR, 5 , "0", NULL },
       { "Invisible logon from level" , "InvisibleLevel", K_STR, 5 , "0", NULL },     /* 0 = nobody is asked */
+      { "PEX not run when invisible" , "InvisibleSkip" , K_STR, 60, "DOES MB-LOGIN", NULL },
+   };
+   static const Item matrix[] = {
+      { "Matrix login on"            , "Enabled"     , K_YES, 3, "No", NULL },
+      { "Menu"                       , "Menu"        , K_STR, 8, "MATRIX", NULL },
+      { "Matrix password"            , "Password"    , K_STR, 40, "", NULL },         /* empty: none asked */
+      { "Told to level and up"       , "ShowLevel"   , K_STR, 5, "25", NULL },
+      { "... who has the flags"      , "ShowFlags"   , K_STR, 32, "", NULL },
+   };
+   static const char *onOff[] = { "On", "Off", NULL };
+   static const Item callers[] = {
+      { "Quote window"               , "QuoteWindow"   , K_CHOICE, 0, "On", onOff },
+      { "Lightbar message reader"    , "LightbarReader", K_CHOICE, 0, "On", onOff },
+      { "Start at the message list"  , "MessageList"   , K_CHOICE, 0, "On", onOff },
+      { "Start at the mail list"     , "MailList"      , K_CHOICE, 0, "On", onOff },
+      { "Lightbar file list"         , "LightbarFiles" , K_CHOICE, 0, "Off", onOff },
+      { "Full screen node chat"      , "FullScreenChat", K_CHOICE, 0, "Off", onOff },
+      { "Available for chat"         , "Available"     , K_CHOICE, 0, "On", onOff },
+      { "Auto-signature"             , "AutoSignature" , K_CHOICE, 0, "Off", onOff },
+      { "QWKE mail packets"          , "QWKE"          , K_CHOICE, 0, "Off", onOff },
+      { "Lines in a signature"       , "SignatureLines", K_STR, 2, "5", NULL },
    };
    static const Item bbslink[] = {
       { "System code (SysCode)"      , "SysCode"     , K_STR, 40, "", NULL },
@@ -1631,7 +1652,7 @@ edit_pbx_menu()
          { 'H', 6, 6, "     Theme picker before login" },
          { 'I', 6, 6, "     Taglines" },
          { 'K', 6, 6, "     Message editor (spell check)" },
-         { 'F', 6, 6, "     Two-factor login" },
+         { 'F', 6, 6, "     Login, matrix, callers' settings" },
          { 'B', 6, 6, "     Networks: BBSLink, DoorParty ..." },
          { 'O', 6, 6, "     Logging, passwords, programs" },
          { 0, 0, 0, NULL }
@@ -1673,10 +1694,23 @@ edit_pbx_menu()
          if(k == 2) saved(ini, editItems(ini, "DoorParty", "DoorParty (PBX.INI [DoorParty])", doorparty, sizeof doorparty / sizeof *doorparty,
                                    "Account from DoorParty.  Menu function 87, data = door code (empty = their menu)"));
       }
-      if(c == 17)
+      if(c == 17) for(;;)
       {
+         menu_item lg[] = {
+            { 'T', 6, 6, "     Two-factor, invisible logon" },
+            { 'M', 6, 6, "     Matrix login" },
+            { 'C', 6, 6, "     Callers' settings: the defaults" },
+            { 0, 0, 0, NULL }
+         };
+         int k = pickMenu(lg, "Login", 38, 14, 76, 18);
+         if(k < 1) break;
          Ini ini;
          ini.load("PBX.INI");
+         if(k == 2) saved(ini, editItems(ini, "Matrix", "Matrix login (PBX.INI [Matrix])", matrix, sizeof matrix / sizeof *matrix,
+                              "A menu before the name is asked.  Menu functions 95-97.  No password = none asked"));
+         if(k == 3) saved(ini, editItems(ini, "Callers", "Callers' settings (PBX.INI [Callers])", callers, sizeof callers / sizeof *callers,
+                              "For callers who never changed them.  They do that with menu function 94"));
+         if(k == 1)
          saved(ini, editItems(ini, "Login", "Login: two-factor, invisible (PBX.INI [Login])", tfa, sizeof tfa / sizeof *tfa,
                               "Two-factor: callers use menu function 85.  Invisible: 0 = off, else that level is asked"));
       }
@@ -2170,7 +2204,7 @@ addonsFromGitHub()
       if(!askTwo(a.name.c_str(), t, "Install", "Don't install")) continue;
       if(!addon_install(p, sys, err)) { showText(a.name.c_str(), "Stopped: " + err); continue; }
       pbx_logf(PBXL_NORMAL, "add-on installed from %s: %s %s", repo.c_str(), a.name.c_str(), a.tag.c_str());
-      std::string done = p.addons.empty() ? "Installed." : "Installed. Switch it on in the list (Load it), look at its\nsettings, then restart pbxd (R in its window).";
+      std::string done = p.addons.empty() ? "Installed." : "Installed. It is loaded when a menu item runs it. One that works\nin the background: Always loaded, then restart pbxd (R in its window).";
       if(!p.notes.empty()) done += "\n";
       for(auto& l : p.notes) done += "\n" + l;
       showText(a.name.c_str(), done);
@@ -2208,21 +2242,31 @@ edit_addons()
          closedir(d);
       }
       std::sort(all.begin(), all.end());
+      std::string useV = ini.get("Addons", "LoadOnUse");
+      bool onUse = useV.empty() || toupper((unsigned char)useV[0]) != 'N';
       auto isOn = [&](const std::string& n) { return std::find(on.begin(), on.end(), n) != on.end(); };
       for(const std::string& n : on) if(std::find(all.begin(), all.end(), n) == all.end()) all.push_back(n);
       if(all.size() > 18) all.resize(18);
       std::vector<std::string> txt;
       std::vector<menu_item> m;
-      for(auto& n : all) { char b[60]; snprintf(b, sizeof b, " %-12.12s %-18s", n.c_str(), isOn(n) ? "loaded" : "off"); txt.push_back(b); }
+      for(auto& n : all) { char b[60]; snprintf(b, sizeof b, " %-12.12s %-18s", n.c_str(), isOn(n) ? "always loaded" : onUse ? "when used" : "off"); txt.push_back(b); }
       for(size_t i = 0; i < txt.size(); i++) m.push_back({ word('A' + i), 0, 0, (char *)txt[i].c_str() });
+      std::string useText = std::string(" Load the others when used: ") + (onUse ? "Yes" : "No");
+      m.push_back({ 'Y', 0, 0, (char *)useText.c_str() });
       m.push_back({ 'Z', 0, 0, (char *)" Get add-ons from GitHub" });
       m.push_back({ 0, 0, 0, NULL });
-      int k = pickMenu(m.data(), "Add-ons (DLLs in ADDONS)", 40, 3, 76, 5 + int(txt.size()));
+      int k = pickMenu(m.data(), "Add-ons (DLLs in ADDONS)", 40, 3, 76, 6 + int(txt.size()));
       if(k < 1) return;
+      if(size_t(k) == txt.size() + 1)
+      {
+         ini.set("Addons", "LoadOnUse", onUse ? "No" : "Yes");
+         saved(ini, true);
+         continue;
+      }
       if(size_t(k) > txt.size()) { addonsFromGitHub(); continue; }
       std::string n = all[size_t(k - 1)];
       menu_item act[] = {
-         { 'L', 0, 0, (char *)(isOn(n) ? "   Don't load it" : "   Load it") },
+         { 'L', 0, 0, (char *)(isOn(n) ? "   Only when used" : "   Always loaded") },
          { 'S', 0, 0, (char *)"   Its settings" },
          { 0, 0, 0, NULL }
       };
@@ -2232,7 +2276,7 @@ edit_addons()
          if(isOn(n)) on.erase(std::remove(on.begin(), on.end(), n), on.end()); else on.push_back(n);
          ini.setAll("Addons", "Load", on);
          saved(ini, true);
-         showText("Add-ons", "pbxd loads and unloads add-ons when it starts:\nrestart pbxd (R in its window).  Nodes: from the next call.");
+         showText("Add-ons", "Always loaded: for add-ons that work in the background (TGRELAY,\nWEATHER).  The others are loaded when a menu item runs them.\n\npbxd loads add-ons when it starts: restart it (R in its window).\nNodes: from the next call.");
       }
       if(a == 2) addonSettings(n);
    }

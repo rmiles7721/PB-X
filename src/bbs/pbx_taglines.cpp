@@ -71,22 +71,32 @@ static std::string personal_file() { return data_path("TAGLINES_" + std::to_stri
 
 /* ------------------------------------------- the user's setting */
 static std::string
-userx_file()
+userx_file(long record = -1)
 {
+   if(record < 0) record = user_recnr;
    std::string d = data_path("USERX");
    pbx_mkdir(d.c_str());
 #ifdef _WIN32
-   return d + "\\" + std::to_string(user_recnr + 1) + ".INI";
+   return d + "\\" + std::to_string(record + 1) + ".INI";
 #else
-   return d + "/" + std::to_string(user_recnr + 1) + ".INI";
+   return d + "/" + std::to_string(record + 1) + ".INI";
 #endif
 }
+
+std::string pbx_userx_get_of(long record, const std::string& key, const std::string& def);
 
 /* PB-X per-user settings: DATA\USERX\<n>.INI, "Key = value" lines */
 std::string
 pbx_userx_get(const std::string& key, const std::string& def)
 {
-   if(FILE *f = fopen(userx_file().c_str(), "rt"))
+   return pbx_userx_get_of(user_recnr, key, def);
+}
+
+std::string
+pbx_userx_get_of(long record, const std::string& key, const std::string& def)
+{
+   if(record < 0) return def;
+   if(FILE *f = fopen(userx_file(record).c_str(), "rt"))
    {
       char b[512];
       while(fgets(b, sizeof b, f))
@@ -122,7 +132,7 @@ pbx_userx_set(const std::string& key, const std::string& value)
       }
       fclose(f);
    }
-   keep.push_back(key + " = " + value);
+   if(!value.empty()) keep.push_back(key + " = " + value);
    if(FILE *f = fopen(userx_file().c_str(), "wt")) { for(auto& l : keep) fprintf(f, "%s\n", l.c_str()); fclose(f); }
 }
 

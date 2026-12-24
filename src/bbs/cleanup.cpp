@@ -90,6 +90,8 @@ cleanup()
       user_online uo;
       uo.clear();
 
+      try { pbx_hide_last_call(pbx_invisible); } catch(...) {}   // PB-X: the user list shows the call before
+
       user.lastDate       = login_date;   // PB-X: 2.22 had this commented out, so LastDate
                                           //       never changed and the daily time used
                                           //       was reset at every call (login.cpp)

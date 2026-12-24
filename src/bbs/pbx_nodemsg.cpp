@@ -13,6 +13,7 @@
 #include "proboard.hpp"
 #include "pbx_platform.h"
 #include "pbx_msgc.hpp"
+#include "pbx_callerset.hpp"
 #include "pbx_browse.hpp"
 #include "pbx_prompt.hpp"
 #include "pbx_settings.hpp"
@@ -111,6 +112,7 @@ pbx_node_message(char *data)
       io << S_NS_NO_NODE;
       return;
    }
+   if(n != 0 && !pbx_user_available(nm.c_str())) { pbx_say((char *)S_USER_UNAVAILABLE, { nm }); return; }
    io << S_NS_ASK_TEXT;
    char t[200] = "";
    io.read(t, 70, 0);
@@ -118,7 +120,7 @@ pbx_node_message(char *data)
    if(n == 0)
    {
       for(int i = 1; i <= cfg.numnodes; i++)
-         if(i != node_number && node_online(i, nm)) put(i, 'P', t);
+         if(i != node_number && node_online(i, nm) && pbx_user_available(nm.c_str())) put(i, 'P', t);
    }
    else put(n, 'P', t);
    LOG(2, "Node message to %s", n ? std::to_string(n).c_str() : "everybody");

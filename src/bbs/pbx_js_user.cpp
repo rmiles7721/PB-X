@@ -179,9 +179,9 @@ static JSValue userGet(JSContext *ctx, JSValueConst this_val, int, JSValueConst 
       case P_IS_GUEST: return JS_FALSE;
       case P_IS_ACTIVE: return JS_TRUE;
 
-      case S_LASTON:  return N((double)dateTime(u.lastDate, &u.lastTime));
+      case S_LASTON:  { Date d; Time t; int c; pbx_shown_last_call(u, u.record, d, t, c); return N((double)dateTime(d, &t)); }
       case S_FIRSTON: return N((double)dateTime(u.firstDate));
-      case S_LOGONS:  return N(u.timesCalled);
+      case S_LOGONS:  { Date d; Time t; int c; pbx_shown_last_call(u, u.record, d, t, c); return N(c); }
       case S_LOGONS_TODAY: return N(1);
       case S_TIMEON:  return N(u.totalTimeUsed);
       case S_TIMEON_TODAY: return N(u.timeUsed + (live ? timer.online() : 0));

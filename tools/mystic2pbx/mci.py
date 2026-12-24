@@ -148,6 +148,10 @@ def convert(text, mode, cfg, warn, include=None):
             out.append(v); pad = None; continue
         if code == 'DI' and cfg.get('pbx') and mode != 'prompt' and re.match(r'\d\d', text[i:i+2]):
             out.append('|DI' + text[i:i+2]); i += 2; pad = None; continue   # PB-X shows files at that speed
+        if cfg.get('pbx') and mode != 'asc':       # PB-X knows the font and iCE colour codes itself
+            if code == 'SF' and re.match(r'\d\d', text[i:i+2]):
+                out.append('|SF' + text[i:i+2]); i += 2; pad = None; continue
+            if code in ('TF', 'LF', 'CD', 'LC', 'CY', 'CN'): out.append('|' + code); pad = None; continue
         if code in DROP_ARG2:
             i += 2 if re.match(r'\d\d', text[i:i+2]) else 0; continue
         if code == 'BN': out.append(_pad(cfg['bbs_name'], pad)); pad = None; continue
@@ -177,7 +181,10 @@ def convert(text, mode, cfg, warn, include=None):
         out.append(m.group(0))
     r = ''.join(out)
     # drop codes DOS ANSI / ProBoard can't show (SyncTERM font select, 24-bit colour, private modes); CHA -> column move
-    r = re.sub(r'\x1b\[[0-9;]*[\x20-\x2f]+[\x40-\x7e]|\x1b\[[0-9;]*t|\x1b\[\?[0-9;]*[hl]', '', r)
+    # (PB-X passes font selection, ESC [ slot ; font SP D, on to the caller: kept)
+    if cfg.get('pbx') and mode != 'asc':
+        r = re.sub(r'\x1b\[(?![0-9;]* D)[0-9;]*[\x20-\x2f]+[\x40-\x7e]|\x1b\[[0-9;]*t|\x1b\[\?(?!33[hl])[0-9;]*[hl]', '', r)
+    else: r = re.sub(r'\x1b\[[0-9;]*[\x20-\x2f]+[\x40-\x7e]|\x1b\[[0-9;]*t|\x1b\[\?[0-9;]*[hl]', '', r)
     r = re.sub(r'\x1b\[([0-9]*)G', lambda m: '\x1b[255D' + ('\x1b[%dC' % (int(m.group(1) or 1) - 1) if int(m.group(1) or 1) > 1 else ''), r)
     return r
 

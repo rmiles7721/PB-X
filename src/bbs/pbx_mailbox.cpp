@@ -34,6 +34,7 @@
 #include "pbx_settings.hpp"
 #include "pbx_codes.hpp"
 #include "pbx_msgc.hpp"
+#include "pbx_callerset.hpp"
 
 namespace
 {
@@ -342,11 +343,27 @@ void pbx_mailbox(const std::string& data)
    std::string keys = S_MB_KEYS;
    auto K = [&](int k, int i) { return k < 256 && i < int(keys.size()) && toupper(k) == toupper((unsigned char)keys[size_t(i)]); };
    int sel = 0;
+   bool first = true;
    for(;;)
    {
       std::vector<MailItem> v = collect(sent);
       long fresh = 0;
       for(auto& it : v) if(it.fresh) fresh++;
+      if(first && !sent && fresh && !pbx_caller_set(PBX_SET_MAILLIST))   /* straight to the new mail, the oldest first */
+      {
+         for(int i = int(v.size()) - 1; i >= 0; i--)
+         {
+            if(!v[size_t(i)].fresh) continue;
+            bool del = false;
+            int r = pbx_mc_read_one(v[size_t(i)].area, v[size_t(i)].num, del);
+            sel = i;
+            if(r == 3) { pbx_mc_cls(); return; }
+            if(r == 0 && !del) break;
+         }
+         first = false;
+         continue;
+      }
+      first = false;
       pbx_mc_info({ sent ? S_MB_FOLDER_SENT : S_MB_FOLDER_INBOX, std::to_string(v.size()), std::to_string(fresh),
                     emailAddress(), forwardOf() });
       bool tmpl = pbx_mc_screen("MAILBOX");

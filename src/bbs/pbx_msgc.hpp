@@ -43,6 +43,7 @@ int  pbx_mc_read_one(int area, long num, bool& deleted);   /* 0 list, 1 next, 2 
 bool pbx_mc_to_me(Message& m);
 bool pbx_mc_from_me(Message& m);
 void pbx_mailbox(const std::string& data);           /* pbx_mailbox.cpp: mode "mailbox" */
+bool pbx_mc_mandatory(MsgArea& ma);
 void pbx_mail_notify();                              /* "You've got mail" at the next menu (prompt 462) */
 
 void pbx_msgcenter(char *data);                      /* menu function 82 */

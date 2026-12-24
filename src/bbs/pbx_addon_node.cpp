@@ -21,6 +21,8 @@
 #include "pbx_platform.h"
 #include "pbx_settings.hpp"
 #include "pbx_addons.hpp"
+#include "pbx_msgc.hpp"
+#include <vector>
 
 #ifdef _WIN32
 #  include <direct.h>
@@ -109,6 +111,48 @@ h_user_level(void)
    return user_recnr >= 0 ? (int)user.level : 0;
 }
 
+/* ---- since 24 Dec 2026 (check host->size) */
+static int PBX_ADDON_CALL h_user_record(void) { return user_recnr; }
+
+static int PBX_ADDON_CALL
+h_user_theme(char *out, int size)
+{
+   if(!out || size <= 0) return 0;
+   strncpy(out, user_recnr >= 0 && user.language[0] ? (char *)user.language : (char *)cfg.defaultLanguage, size - 1);
+   out[size - 1] = 0;
+   return (int)strlen(out);
+}
+
+static int PBX_ADDON_CALL
+h_user_screen(int *columns, int *rows)
+{
+   if(columns) *columns = pbx_mc_cols();
+   if(rows) *rows = pbx_mc_rows();
+   return (ansi_mode ? 1 : 0) | (avatar ? 2 : 0) | (rip_mode ? 4 : 0);
+}
+
+extern void (*menufunctions[])(char *);
+extern int num_menufunctions;
+
+static int PBX_ADDON_CALL
+h_run_function(int function, const char *data)
+{
+   if(g_pending) return -2;
+   if(function < 1 || function >= num_menufunctions || !menufunctions[function]) return -1;
+   std::vector<char> d(data ? strlen(data) + 1 : 1, 0);
+   if(data) strcpy(d.data(), data);
+   try { (*menufunctions[function])(d.data()); return 0; }
+   catch(...) { g_pending = std::current_exception(); return -2; }
+}
+
+static int PBX_ADDON_CALL
+h_send_file(const char *path)
+{
+   if(!path || !*path) return -1;
+   std::string d = std::string("/F=") + path + " /T /I /N";
+   return h_run_function(32, d.c_str());
+}
+
 PbxAddons&
 pbx_node_addons()
 {
@@ -138,6 +182,11 @@ pbx_node_addons()
    h.get_line   = h_get_line;
    h.user_name  = h_user_name;
    h.user_level = h_user_level;
+   h.user_record  = h_user_record;
+   h.user_theme   = h_user_theme;
+   h.user_screen  = h_user_screen;
+   h.run_function = h_run_function;
+   h.send_file    = h_send_file;
    addons.loadAll(g_settings, h);
    return addons;
 }
@@ -148,10 +197,11 @@ int
 pbx_addon_run(const char *name, const char *args)
 {
    PbxAddons& a = pbx_node_addons();
-   if(!a.count()) return -1;
+   std::exception_ptr outer = g_pending;             /* an add-on may run a menu function that runs an add-on */
    g_pending = nullptr;
    int r = a.run(name, args);
-   if(g_pending) { auto e = g_pending; g_pending = nullptr; std::rethrow_exception(e); }
+   if(g_pending) { auto e = g_pending; g_pending = outer; std::rethrow_exception(e); }
+   g_pending = outer;
    return r;
 }
 

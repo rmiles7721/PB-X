@@ -259,7 +259,15 @@ void Message::operator=( HudsonMsgHdr& mh )
      if ( mh.netAttr & QNETATTR_RET          )   attr |= MSGATTR_RECEIPTREQ;
 
 
-     if ( attr & MSGATTR_LOCAL )
+     setArea( mh.area );
+
+
+     // PB-X: "not waiting for the tosser" means sent only in echomail and
+     //       netmail areas.  In a local area (the email area, which pbxmail
+     //       sends from) only the sent bit counts: mail written on the BBS
+     //       looked sent at once and never went out.
+     if ( attr & MSGATTR_LOCAL  &&
+          ! ( msgArea  &&  msgArea->msgKind == MSG_LOCAL ) )
      {
           if ( ! ( mh.msgAttr & QMSGATTR_UNMOVED_ECHO )  && 
                ! ( mh.msgAttr & QMSGATTR_UNMOVED_NET  ) )
@@ -267,9 +275,6 @@ void Message::operator=( HudsonMsgHdr& mh )
                attr |= MSGATTR_SENT;
           }
      }
-
-
-     setArea( mh.area );
 
 
      mh.postTime[ 0 ]  =  min( (byte) mh.postTime[ 0 ],  5 );

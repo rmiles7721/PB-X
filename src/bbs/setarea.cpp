@@ -334,12 +334,18 @@ select_filegroup(char *)
    io << '\n';
 
    if(groupnum < 1 || groupnum > 255)
+   {
       io << '\n' << S_UNKNOWN_GROUP << ' ' << S_PRESS_ENTER_TO_CONTINUE;
+      return;                       // PB-X: went on and took the wrong group
+   }
 
    f.seek(long(groupnum-1) * sizeof(group));
 
    if(f.read(&group,sizeof(group)) != sizeof(group) || !check_access(group.level,group.flags,group.flagsNot))
+   {
       io << '\n' << S_UNKNOWN_GROUP << ' ' << S_PRESS_ENTER_TO_CONTINUE;
+      return;                       // PB-X: went on and took the wrong group
+   }
 
    user.fileGroup = groupnum;
 

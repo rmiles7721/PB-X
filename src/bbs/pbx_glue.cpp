@@ -9,6 +9,8 @@
 #define Use_MsgBase
 #define Use_Handlers
 
+#include <thread>
+#include <chrono>
 #include "pbx_platform.h"
 #include <string>
 #include <string.h>
@@ -61,7 +63,7 @@ run_sdkfile(char *data)
    param[i].trim();
 
    /* PB-X: DOES.PEX tells the others what this node is doing */
-   if(pbx_invisible && !strcmpl(param[i], "DOES")) return 0;
+   if(pbx_invisible && pbx_invisible_skips(param[i])) return 0;
 
    if(strchr(param[i], '\\'))
    {
@@ -126,8 +128,9 @@ run_sdkfile(char *data)
 
 /* ---- stand-ins --------------------------------------------------------- */
 
-/* DESQview time slice: nothing to give up */
-void DV_timeslice() {}
+/* DESQview time slice, called in the loops that wait for a key: sleep a
+   moment (it did nothing, and every waiting node used a whole processor core) */
+void DV_timeslice() { std::this_thread::sleep_for(std::chrono::milliseconds(5)); }
 
 /* Registration (2.22 REGIS.CPP, keys): PB-X is free software, always
    registered */

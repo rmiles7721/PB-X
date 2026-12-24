@@ -29,6 +29,7 @@ void pbx_msggroup_screen();        /* setarea.cpp */
 #include "session.hpp"
 #include "pbx_codes.hpp"
 #include "pbx_msgc.hpp"
+#include "pbx_callerset.hpp"
 
 /* ------------------------------------------------------------- keys */
 namespace
@@ -410,6 +411,20 @@ struct Center
          }
       }
    }
+   /* the list, or straight to the first message (caller setting "msgindex") */
+   int start(int pos)
+   {
+      if(pbx_caller_set(PBX_SET_MSGLIST)) return index(pos);
+      for(;;)
+      {
+         atEnd = false;
+         int r = reader(pos);
+         if(r != R_LIST) return r;
+         if(atEnd) return R_NEXTAREA;                /* read to the end */
+         return index(std::max(0, std::min(lastPos, int(nums.size()) - 1)));      /* L */
+      }
+   }
+   bool atEnd = false;
    int lastPos = 0;
    bool lastDeleted = false;
 
@@ -430,6 +445,7 @@ struct Center
    int reader(int pos)
    {
       bool kludges = false;
+      const bool bar = pbx_caller_set(PBX_SET_READER);     /* off: the text goes by, page by page */
       for(;;)
       {
          if(pos < 0) pos = 0;
@@ -438,6 +454,7 @@ struct Center
             if(single) return R_NEXTMSG;
             if(!scanning) { pbx_mc_goto(1, pbx_mc_rows()); io << S_MC_END_OF_AREA; }
             lastPos = int(nums.size()) - 1;
+            atEnd = true;
             return scanning ? R_NEXTAREA : R_LIST;
          }
          lastPos = pos;
@@ -452,7 +469,7 @@ struct Center
                        m.next ? std::to_string(m.next) : "", status(m), timeStr(m.postTime) });
          std::string saved[15];
          for(int i = 0; i < 15; i++) saved[i] = pbx_prompt_info[i];
-         bool tmpl = pbx_mc_screen("ANSIMRD");
+         bool tmpl = bar && pbx_mc_screen("ANSIMRD");
          int y1 = 7, y2 = pbx_mc_rows() - 1;
          if(tmpl && pbx_screen_info[1].set) y1 = pbx_screen_info[1].y;
          if(tmpl && pbx_screen_info[2].set) y2 = pbx_screen_info[2].y;
@@ -471,7 +488,13 @@ struct Center
          for(;;)
          {
             io.fullcolor(byte(attr));
-            for(int r = 0; r < rows; r++)
+            if(!bar)
+            {
+               io << "\r\n";
+               for(int r = 0; r < rows && top + r < int(text.size()); r++) { pbx_mc_raw(text[size_t(top + r)]); io << "\r\n"; }
+               linecounter(0);
+            }
+            else for(int r = 0; r < rows; r++)
             {
                pbx_mc_goto(1, y1 + r);
                if(top + r < int(text.size()))
@@ -487,7 +510,7 @@ struct Center
             for(int i = 0; i < 15; i++) pbx_prompt_info[i] = saved[i];
             if(!tmpl || !pbx_screen_info[2].set)
             {
-               pbx_mc_goto(1, pbx_mc_rows());
+               if(bar) pbx_mc_goto(1, pbx_mc_rows());
                pbx_mc_info({ std::to_string(nums[size_t(pos)]), std::to_string(highest) });
                io << S_MC_READER_PROMPT;
                io.clreol();
@@ -804,7 +827,7 @@ static void doRead(int area)
 {
    Center c;
    if(!c.load(area) || !pbx_mc_can_read(c.ma)) { io << S_MC_AREA_NO_ACCESS; return; }
-   if(c.nums.empty()) { io << S_MC_EMPTY_AREA; io << S_PRESS_ENTER_TO_CONTINUE; io.wait('\r'); return; }
+   if(c.nums.empty()) { io << S_MC_EMPTY_AREA; io << S_PRESS_ENTER_TO_CONTINUE; return; }
    io << S_MC_READ_QUESTION;
    char k = io.wait(K_MC_READ_QUESTION[0] ? K_MC_READ_QUESTION : (char *)"FNBYSQ\r");
    const char *hk = K_MC_READ_QUESTION[0] ? K_MC_READ_QUESTION : "FNBYSQ";
@@ -825,7 +848,7 @@ static void doRead(int area)
       long lr = c.lastRead();
       start = int(c.nums.size());
       for(size_t i = 0; i < c.nums.size(); i++) if(c.nums[i] > lr) { start = int(i); break; }
-      if(start >= int(c.nums.size())) { io << S_MC_NO_NEW; io << S_PRESS_ENTER_TO_CONTINUE; io.wait('\r'); return; }
+      if(start >= int(c.nums.size())) { io << S_MC_NO_NEW; io << S_PRESS_ENTER_TO_CONTINUE; return; }
    }
    else
    {
@@ -847,11 +870,11 @@ static void doRead(int area)
          }
          if(ok) keep.push_back(n);
       }
-      if(keep.empty()) { io << S_MC_NOTHING_FOUND; io << S_PRESS_ENTER_TO_CONTINUE; io.wait('\r'); return; }
+      if(keep.empty()) { io << S_MC_NOTHING_FOUND; io << S_PRESS_ENTER_TO_CONTINUE; return; }
       c.nums = keep;
       c.filtered = true;
    }
-   c.index(start);
+   c.start(start);
    pbx_mc_cls();
 }
 
@@ -937,11 +960,40 @@ static void doScan(int scope, bool toMeOnly, const std::string& search)
       c.nums = keep;
       c.filtered = true;
       c.scanning = true;
-      int r = c.index(0);
+      int r = c.start(0);
       if(r == R_QUIT) { pbx_mc_cls(); return; }
    }
-   if(!any) { io << (search.empty() ? S_MC_NO_NEW : S_MC_NOTHING_FOUND); io << S_PRESS_ENTER_TO_CONTINUE; io.wait('\r'); }
+   if(!any) { io << (search.empty() ? S_MC_NO_NEW : S_MC_NOTHING_FOUND); io << S_PRESS_ENTER_TO_CONTINUE; }
    pbx_mc_cls();
+}
+
+/* 82 setread: every area's last-read pointer to a date, or to the end */
+static void doSetRead()
+{
+   std::string a = trim(pbx_mc_ask(S_SETREAD_ASK, 10, ""));
+   if(a.empty()) return;
+   bool all = toupper((unsigned char)a[0]) == 'A';
+   int m = 0, d = 0, y = 0;
+   if(!all && (sscanf(a.c_str(), "%d%*[/.-]%d%*[/.-]%d", &m, &d, &y) != 3 || m < 1 || m > 12 || d < 1 || d > 31 || y < 0)) { io << S_SETREAD_BAD; return; }
+   if(y < 100) y += y < 70 ? 2000 : 1900;
+   long upto = y * 10000L + m * 100L + d;
+   int count = 0;
+   for(int i = 1; i <= MsgArea::highAreaNum(); i++)
+   {
+      MsgArea ma;
+      if(!ma.read(i) || !ma.name[0] || !pbx_mc_can_read(ma)) continue;
+      long n = 0;
+      if(all) n = ma.highMsg();
+      else for(long x : pbx_mc_numbers(i))
+      {
+         Message msg;
+         if(msg.read(x, i) && msg.postDate.year() * 10000L + msg.postDate[1] * 100L + msg.postDate[0] <= upto) n = x;
+      }
+      ma.setLastRead(user_recnr, n);
+      count++;
+   }
+   LOG(2, "Last-read pointers set in %d areas", count);
+   pbx_say((char *)S_SETREAD_DONE, { std::to_string(count) });
 }
 
 /* groups: a numbered list (MC_GROUP_LINE), pick one */
@@ -980,7 +1032,7 @@ void pbx_msgcenter(char *data)
    {
       Center c;
       if(!c.load(area) || !pbx_mc_can_read(c.ma)) { io << S_MC_AREA_NO_ACCESS; return; }
-      if(c.nums.empty()) { io << S_MC_EMPTY_AREA; io << S_PRESS_ENTER_TO_CONTINUE; io.wait('\r'); return; }
+      if(c.nums.empty()) { io << S_MC_EMPTY_AREA; io << S_PRESS_ENTER_TO_CONTINUE; return; }
       long lr = c.lastRead();
       int start = int(c.nums.size()) - 1;
       for(size_t i = 0; i < c.nums.size(); i++) if(c.nums[i] > lr) { start = int(i); break; }
@@ -1032,6 +1084,7 @@ void pbx_msgcenter(char *data)
       else pbx_edit_text(f, 0);
    }
    else if(mode == "groups") doGroups();
+   else if(mode == "setread") doSetRead();                  /* Mystic: set all last-read pointers */
    else if(mode == "areas") pbx_mc_areas();
    else if(mode == "post") pbx_mc_post(area, nullptr);
    else LOG("Message center: unknown mode \"%s\"", mode.c_str());

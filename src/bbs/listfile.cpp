@@ -14,6 +14,7 @@
 #include "proboard.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_upload.hpp"
+#include "pbx_callerset.hpp"
 #include "pbx_prompt.hpp"
 
 static char *valid="ABCDEFGHIJKLMNOPQRSTUVWXYZ_1234567890#$";
@@ -272,6 +273,8 @@ list_files(char *data)
       areanum = atoi(data);
 
    if(!fa.read(areanum)) return;
+
+   if(pbx_caller_set(PBX_SET_FILELIST) && pbx_file_list(areanum)) return;   // PB-X: the lightbar list
 
    LOG(2,"Files listed (%s)",fa.name);
 

@@ -7,6 +7,14 @@
 
 const int MAX_LANGUAGES = 20;
 
+/* PB-X: a theme just picked goes into the user file at once (add-ons and
+   other programs read it from there; it was only written at logoff) */
+void
+pbx_save_theme()
+{
+   if(user_recnr >= 0) user.write(FALSE);
+}
+
 void
 select_language(char *data)
 {
@@ -31,6 +39,7 @@ select_language(char *data)
          return;
       }
       strcpy(user.language, name);
+      pbx_save_theme();
       readconfig();
       return;
    }
@@ -91,6 +100,7 @@ select_language(char *data)
             fatalerror("Error reading default language file");
 
       strcpy(user.language,languages[num-1]);
+      pbx_save_theme();
 
       readconfig();
    }

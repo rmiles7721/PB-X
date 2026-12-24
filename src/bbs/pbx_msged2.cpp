@@ -40,6 +40,8 @@
 #include "pbx_prompt.hpp"
 #include "pbx_codes.hpp"
 #include "pbx_msgc.hpp"
+#include "pbx_callerset.hpp"
+#include "pbx_prompt.hpp"
 #include "pbx_msgc_ini.hpp"
 #include "hunspell.hxx"
 
@@ -350,9 +352,41 @@ struct Editor
       io.fullcolor(byte(textAttr));
    }
 
+   /* the caller's setting "quote" is off: the lines with numbers, first and last are asked */
+   void quoteByNumber()
+   {
+      pbx_mc_cls();
+      linecounter(1);
+      for(size_t i = 0; i < quote.size(); i++)
+      {
+         pbx_say((char *)S_QUOTE_NUM_LINE, { std::to_string(i + 1), quote[i] });
+         if(linecounter()) break;
+      }
+      int a = atoi(pbx_mc_ask(S_QUOTE_NUM_FROM, 4, "").c_str());
+      if(a >= 1 && a <= int(quote.size()))
+      {
+         pbx_mc_info({ std::to_string(quote.size()) });
+         int b = atoi(pbx_mc_ask(S_QUOTE_NUM_TO, 4, "").c_str());
+         if(b < 1 || b > int(quote.size())) b = int(quote.size());
+         if(!quoteHeadDone && !quoteHead.empty())
+         {
+            lines.insert(lines.begin() + cy, quoteHead);
+            lines.insert(lines.begin() + cy + 1, "");
+            cy += 2;
+            quoteHeadDone = true;
+         }
+         for(int i = a; i <= b; i++) lines.insert(lines.begin() + cy++, quote[size_t(i - 1)]);
+         cx = 0;
+         if(cy >= int(lines.size())) lines.push_back("");
+         if(cy >= top + rows()) top = cy - rows() + 1;
+      }
+      drawScreen();
+   }
+
    void quoteMode()
    {
       if(quote.empty()) { io << (char *)str(6, "|#B#2#10#Status#No quote data available#").c_str(); pbx_mc_key(); drawScreen(); return; }
+      if(!pbx_caller_set(PBX_SET_QUOTE)) { quoteByNumber(); return; }
       quoting = true;
       if(cy >= top + rows()) top = cy - rows() + 1;
       drawQuote(true);
@@ -781,6 +815,7 @@ static long postWith(int area, Message *orig, const std::string& presetTo)
    bool resumed = !pbx_g_resume_text.empty();
    pbx_g_resume_text.clear();
    if(!pbx_mystic_editor(to, subj, q, orig ? orig->from : "", qd, resumed)) { if(pbx_editor_draft) return 0; io << S_MC_POST_ABORTED; LOG(1, "Msg aborted (Area %d)", target); pbx_mc_key(); return 0; }
+   pbx_add_signature("MSGTMP");                             /* PB-X: the caller's own signature (function 94 autosig) */
    pbx_add_tagline("MSGTMP");                               /* PB-X: Mystic's taglines (pbx_taglines.cpp) */
    /* PB-X: an Internet address longer than the 35 characters of the To field
       is kept whole in a TO-ADDR kludge (pbxmail sends to that) */

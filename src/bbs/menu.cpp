@@ -21,6 +21,8 @@ static int pbx_run_menu_key(const char *menu, const std::string& key);
 #include "pbx_lang.hpp"
 #include "pbx_settings.hpp"
 #include "extprog.hpp"
+#include "pbx_callerset.hpp"
+#include "pbx_matrix.hpp"
 
 
 /* PB-X: the answer to the last Yes/No question (function 79, like Mystic's
@@ -378,6 +380,14 @@ menu_path(const char *name)
    return String(pbx_menu_file(dir.c_str(), name).c_str());
 }
 
+// PB-X: is there a menu with this name (the matrix login)
+bool
+pbx_menu_exists(const char *name)
+{
+   File f;
+   return f.open(menu_path(name)) ? true : false;
+}
+
 static void nofunction(char *) {}
 
 void (*menufunctions[])(char *) =
@@ -475,7 +485,12 @@ void (*menufunctions[])(char *) =
      (void (*)(char *)) pbx_textfiles,    // function 90 -> PB-X: text files library (gfiles)
      (void (*)(char *)) pbx_run_key,      // function 91 -> PB-X: run a key of another menu (door lists)
      (void (*)(char *)) pbx_mrc,          // function 92 -> PB-X: Multi Relay Chat
-     (void (*)(char *)) pbx_msp           // function 93 -> PB-X: message to someone on another BBS
+     (void (*)(char *)) pbx_msp,          // function 93 -> PB-X: message to someone on another BBS
+     (void (*)(char *)) pbx_caller_setting, // function 94 -> PB-X: a caller's setting on / off (Mystic GE)
+     (void (*)(char *)) pbx_matrix_apply, // function 95 -> PB-X: matrix login: apply (Mystic XA)
+     (void (*)(char *)) pbx_matrix_check, // function 96 -> PB-X: matrix login: password check (Mystic XC)
+     (void (*)(char *)) pbx_matrix_enter, // function 97 -> PB-X: matrix login: log in (Mystic XL)
+     (void (*)(char *)) pbx_qwk_mail      // function 98 -> PB-X: QWK / QWKE mail packets
     };
 
 // PB-X: the table size, for callers outside menus (PEX MenuFunction)
@@ -889,7 +904,7 @@ menu_processor()
  menufile = new _MenuFile;
 
  if(rl_origin.empty())                       // PB-X: else the menu a door code opened
-    strcpy(curmenu,pbx_rlogin_start_menu());  // PB-X: [RLogin] Menu for rlogin callers
+    strcpy(curmenu,pbx_matrix_on ? pbx_matrix_menu().c_str() : pbx_rlogin_start_menu());  // PB-X: [RLogin] Menu for rlogin callers
 
  for(;;)
    {
@@ -904,6 +919,13 @@ menu_processor()
        LOG(1, "rlogin: door finished - call ended");
        exit_proboard();
     }
+    if(pbx_matrix_on && pbx_matrix_done)      // PB-X: matrix login: on to the name and password
+    {
+       if(items) { for(i=0;i<numallocated;i++) delete items[i]; delete [] items; }
+       delete menufile;
+       mstack.clear();
+       return;
+    }
     LOG(3,"Menu: %s",curmenu);
     {                                        // PB-X: TAP+ stopall on a menu change
        static char lastmenu[80] = "";
@@ -914,7 +936,7 @@ menu_processor()
     updatemenu  = FALSE;
 
     glob_numitems = 0;                       // PB-X: none if there is no GLOBAL.PBM
-    if(f.open(menu_path("GLOBAL")))
+    if(!pbx_matrix_on && f.open(menu_path("GLOBAL")))   // PB-X: no global keys before the login
     {
        glob_numitems = int((f.len() - sizeof(_MenuFile)) / sizeof(MenuItem));
        f.close();
@@ -925,7 +947,8 @@ menu_processor()
        if(!strcmpl(curmenu,"TOP")) fatalerror("NO TOP MENU");
        mstack.clear();
        LOG("ERROR: Menu %s not found!",curmenu);
-       strcpy(curmenu,"TOP");
+       strcpy(curmenu,pbx_matrix_on ? pbx_matrix_menu().c_str() : "TOP");
+       if(pbx_matrix_on && !pbx_menu_exists(curmenu)) pbx_matrix_done = true;
        continue;
      }
 
@@ -1019,8 +1042,8 @@ menu_processor()
         continue;
        }
 
-    pbx_mail_notify();                       // PB-X: "You've got mail" (pbx_mailbox.cpp)
-    pbx_node_message_check();                // PB-X: node messages (pbx_nodemsg.cpp)
+    if(!pbx_matrix_on) pbx_mail_notify();    // PB-X: "You've got mail" (pbx_mailbox.cpp)
+    if(!pbx_matrix_on) pbx_node_message_check();                // PB-X: node messages (pbx_nodemsg.cpp)
     io.disablestop();
     {
        /* PB-X: a menu with a picture (function 40) always starts on a clear

@@ -434,7 +434,12 @@ char *menufunctions[]=
           "90 - Text files library",           // PB-X: pbx_browse
           "91 - Run a key of another menu",
           "92 - Multi Relay Chat (MRC)",
-          "93 - Message to another BBS"     // PB-X: menu.cpp (docs/DOORLIST.md)
+          "93 - Message to another BBS",
+          "94 - Caller's setting on/off",      // PB-X: docs/CALLERSET.md
+          "95 - Matrix login: apply",          // PB-X: docs/MATRIX.md
+          "96 - Matrix login: get password",
+          "97 - Matrix login: log in",
+          "98 - QWK mail packets"           // PB-X: menu.cpp (docs/DOORLIST.md)
           };
 
 static void simulate();

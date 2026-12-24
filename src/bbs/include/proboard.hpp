@@ -472,7 +472,12 @@ extern int            pb_num_lang;
 
 extern BinLog        lastcaller;
 extern bool          pbx_invisible;      // PB-X: this caller logged on invisibly (docs/INVISIBLE.md)
+void pbx_save_theme();                    // the caller's theme into the user file now (sellang.cpp)
 void pbx_ask_invisible();
+bool pbx_invisible_skips(const char *pex);   // a PEX / add-on that tells others about the caller ([Login] InvisibleSkip)
+/* the last call others may see: an invisible caller's own is the one before */
+void pbx_shown_last_call(User& u, long record, Date& d, Time& t, int& calls);
+void pbx_hide_last_call(bool invisible);     // the call ends: remember / forget it
 bool pbx_sees_invisible();               // the sysop (level 255 or the sysop name)
 
 #ifdef Use_TagList

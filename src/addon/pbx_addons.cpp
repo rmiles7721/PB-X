@@ -101,6 +101,40 @@ findLib(const std::string& dir, const std::string& name)
 #endif
 }
 
+/* host is at a fixed address (this object): add-ons keep the pointer */
+bool
+PbxAddons::loadOne(const std::string& name, PbxLoadedAddon& la, bool quiet)
+{
+   std::string path = findLib(addonDir, name);
+   if(path.empty()) { if(!quiet) say("add-on %s: no file in %s", name.c_str(), addonDir.c_str()); return false; }
+   void *lib = openLib(path);
+   if(!lib) { say("add-on %s: can't load %s", name.c_str(), path.c_str()); return false; }
+   auto entry = (PbxAddonEntry)libSymbol(lib, "pbx_addon_entry");
+   const PbxAddon *a = entry ? entry() : nullptr;
+   if(!a || a->api < 1 || a->size < sizeof(unsigned) * 2)
+   {
+      say("add-on %s: not a PB-X add-on (no pbx_addon_entry)", name.c_str());
+      closeLib(lib);
+      return false;
+   }
+   if(a->api > PBX_ADDON_API)
+   {
+      say("add-on %s: needs a newer PB-X (add-on interface %u, this PB-X has %u)",
+          name.c_str(), a->api, (unsigned)PBX_ADDON_API);
+      closeLib(lib);
+      return false;
+   }
+   if(a->load && a->load(&host) != 0)
+   {
+      say("add-on %s: refused to load", name.c_str());
+      closeLib(lib);
+      return false;
+   }
+   la.name = name; la.path = path; la.lib = lib; la.addon = a;
+   if(!quiet) say("add-on %s %s loaded", a->name ? a->name : name.c_str(), a->version ? a->version : "");
+   return true;
+}
+
 void
 PbxAddons::loadAll(const PbxSettings& st, const PbxHost& h)
 {
@@ -109,6 +143,8 @@ PbxAddons::loadAll(const PbxSettings& st, const PbxHost& h)
    host.size = sizeof(PbxHost);
    addonDir = std::string(h.sys_dir ? h.sys_dir : "") + "ADDONS" SEP;
    host.addon_dir = addonDir.c_str();
+   std::string u = st.get("Addons", "LoadOnUse", "Yes");
+   onUse = u.empty() || toupper((unsigned char)u[0]) != 'N';
 
    for(std::string line : st.getAll("Addons", "Load"))
    {
@@ -126,37 +162,8 @@ PbxAddons::loadAll(const PbxSettings& st, const PbxHost& h)
          for(auto& a : list) if(a.name == name) dup = true;
          if(dup) continue;
 
-         std::string path = findLib(addonDir, name);
-         if(path.empty()) { say("add-on %s: no file in %s", name.c_str(), addonDir.c_str()); continue; }
-         void *lib = openLib(path);
-         if(!lib) { say("add-on %s: can't load %s", name.c_str(), path.c_str()); continue; }
-         auto entry = (PbxAddonEntry)libSymbol(lib, "pbx_addon_entry");
-         const PbxAddon *a = entry ? entry() : nullptr;
-         if(!a || a->api < 1 || a->size < sizeof(unsigned) * 2)
-         {
-            say("add-on %s: not a PB-X add-on (no pbx_addon_entry)", name.c_str());
-            closeLib(lib);
-            continue;
-         }
-         if(a->api > PBX_ADDON_API)
-         {
-            say("add-on %s: needs a newer PB-X (add-on interface %u, this PB-X has %u)",
-                name.c_str(), a->api, (unsigned)PBX_ADDON_API);
-            closeLib(lib);
-            continue;
-         }
          PbxLoadedAddon la;
-         la.name = name; la.path = path; la.lib = lib; la.addon = a;
-         list.push_back(la);
-         /* host stays at a fixed address (this object) from here on */
-         if(a->load && a->load(&host) != 0)
-         {
-            say("add-on %s: refused to load", name.c_str());
-            list.pop_back();
-            closeLib(lib);
-            continue;
-         }
-         say("add-on %s %s loaded", a->name ? a->name : name.c_str(), a->version ? a->version : "");
+         if(loadOne(name, la, false)) list.push_back(la);
       }
    }
 }
@@ -205,6 +212,16 @@ PbxAddons::run(const char *name, const char *args)
    for(char& c : n) c = (char)toupper((unsigned char)c);
    for(auto& a : list)
       if(a.addon->run && (a.name == n || (a.addon->name && !strcasecmp_compat(a.addon->name, n.c_str()))))
-         return a.addon->run(args ? args : "");
-   return -1;
+      {
+         int r = a.addon->run(args ? args : "");
+         return r == -1 ? 0 : r;                     /* -1 means "no such add-on" */
+      }
+   if(!onUse || n.empty() || n.size() > 32) return -1;
+   for(char c : n) if(!isalnum((unsigned char)c) && c != '_' && c != '-') return -1;
+   PbxLoadedAddon la;
+   if(!loadOne(n, la, true)) return -1;
+   int r = la.addon->run ? la.addon->run(args ? args : "") : -1;
+   if(la.addon->unload) la.addon->unload();
+   closeLib(la.lib);
+   return r == -1 && la.addon->run ? 0 : r;
 }

@@ -22,7 +22,41 @@ static bool rlogin_tried = false, rlogin_pw_ok = false;   // PB-X
 
 static bool newuser( char *username );
 
+#include "pbx_matrix.hpp"
+bool pbx_matrix_newuser( char *name )   { return newuser( name ); }   // PB-X: function 95
+
 static bool check_trashcan( char *username );
+
+/* PB-X: function 95: a name a new account may have */
+bool pbx_matrix_name_ok( char *name )
+{
+     if ( strchr( name, ';' ) )  *strchr( name, ';' ) = '\0';
+
+     for ( char *p = name;  *p;  p++ )  if ( *p == '\xFF' )  *p = ' ';
+
+     strip_trailing( name );
+     strip_leading(  name );
+
+     if ( ! name[ 0 ] )  return FALSE;
+
+     if ( check_trashcan( name ) )
+     {
+          LOG( "Trashcan name: \"%s\"", name );
+
+          io << "\n\n" << S_ILLEGAL_NAME << "\n\n";
+
+          return FALSE;
+     }
+
+     if ( ! cfg.allowoneword  &&  ! strchr( name, ' ' ) )
+     {
+          io << "\n\n" << S_WRONG_NAME_FORMAT << "\n\n";
+
+          return FALSE;
+     }
+
+     return TRUE;
+}
 
 
 
@@ -183,6 +217,9 @@ int login()
                }
                if ( user_recnr >= 0 )  break;
           }
+
+
+          pbx_matrix_login();                      // PB-X: PBX.INI [Matrix] - a menu first
 
 
           // PB-X: _LOGIN.PEX gets the *address* of username (a 16-bit far
@@ -412,6 +449,9 @@ int login()
 
 
      // PB-X: the theme picked before login is this user's theme from now on
+     //       (written to the user file after the password)
+     bool new_theme = pbx_picked_theme[ 0 ]  &&  stricmp( user.language, pbx_picked_theme );
+
      if ( pbx_picked_theme[ 0 ] )
           strcpy( user.language, pbx_picked_theme );
 
@@ -611,6 +651,10 @@ int login()
 
           showansascrip( "AFTERPW" );
      }
+
+
+     if ( new_theme )                        // PB-X: saved at once
+          pbx_save_theme();
 
 
      io << '\n';

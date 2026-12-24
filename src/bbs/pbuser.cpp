@@ -79,12 +79,17 @@ void User::list( char *s,
           }
 
 
+          Date ld;                 // PB-X: not an invisible call
+          Time lt;
+          int  calls;
+          pbx_shown_last_call( tuser, rec, ld, lt, calls );
+
           pbx_say( (char *) S_USERLIST_ROW,
                    { (char *) ( aliases ? tuser.alias : tuser.name ), (char *) tuser.city,
-                     (char *) ( tuser.lastDate[ 1 ] ? form( "%02d %s %02d", tuser.lastDate[ 0 ], months_short[ tuser.lastDate[ 1 ] ], tuser.lastDate[ 2 ] % 100 )
+                     (char *) ( ld[ 1 ] ? form( "%02d %s %02d", ld[ 0 ], months_short[ ld[ 1 ] ], ld[ 2 ] % 100 )
                                                       : form( "--  -  --" ) ),      // never called / unknown
-                     (char *) form( "%02d:%02d", tuser.lastTime[ 0 ], tuser.lastTime[ 1 ] ),
-                     std::to_string( tuser.timesCalled ), (char *) id } );
+                     (char *) form( "%02d:%02d", lt[ 0 ], lt[ 1 ] ),
+                     std::to_string( calls ), (char *) id } );
 
           if ( stopped )
           {

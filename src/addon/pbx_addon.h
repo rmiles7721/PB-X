@@ -17,6 +17,11 @@
  *     NAME.PEX as always; when there is no NAME.PEX, add-on NAME's run()
  *     gets "args".
  *
+ * An add-on that only has run() needs no Load line: PB-X loads it when a menu
+ * item runs it and unloads it right after (load(), run(), unload()), so keep
+ * nothing in memory between runs.  One with event() or start() must be on a
+ * Load line.  [Addons] LoadOnUse = No turns this off.
+ *
  * The interface is plain C so add-ons can be written in C, C++, Pascal,
  * Rust and so on, and keep working when PB-X is rebuilt.  The add-on
  * exports ONE function:
@@ -91,6 +96,26 @@ typedef struct PbxHost
    /* the user logged in on this node (0-ended, may be "" before login) */
    int  (PBX_ADDON_CALL *user_name)(char *out, int size);
    int  (PBX_ADDON_CALL *user_level)(void);
+
+   /* ---- since 24 Dec 2026: only when host->size >= sizeof(PbxHost), or up
+      to the one you use; also nodes only -------------------------------- */
+
+   /* the user's record in USERS.BBS / USERSPB.BBS (0 = the first), -1 before login */
+   int  (PBX_ADDON_CALL *user_record)(void);
+
+   /* the caller's theme (language file name, e.g. "OZ"); returns its length */
+   int  (PBX_ADDON_CALL *user_theme)(char *out, int size);
+
+   /* the caller's screen; returns 1 = ANSI, +2 = Avatar, +4 = RIP */
+   int  (PBX_ADDON_CALL *user_screen)(int *columns, int *rows);
+
+   /* run a menu function as a menu item does: 5 = show a screen, 32 =
+      download, 77 = telnet out, 78 = rlogin out ... (docs/MENUKEYS.md).
+      0 = done, -1 = no such function, -2 = the caller has gone */
+   int  (PBX_ADDON_CALL *run_function)(int function, const char *data);
+
+   /* send one file to the caller (they pick the protocol) */
+   int  (PBX_ADDON_CALL *send_file)(const char *path);
 } PbxHost;
 
 typedef struct PbxAddon

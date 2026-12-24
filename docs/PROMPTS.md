@@ -271,3 +271,40 @@ screen, month names, and what add-ons print (they have their own settings).
 | 727 | SCR_KEYS_3 | local key help, line 3 |
 | 728 | SCR_KEYS_4 | local key help, line 4 |
 | 729 | SCR_KEYS_5 | local key help, line 5 |
+| 730 | MATRIX_ASK_PASSWORD | matrix login: asked by function 97 |
+| 731 | MATRIX_WRONG | matrix login: wrong password |
+| 732 | MATRIX_SHOW_PASSWORD | matrix login, function 96: \|&1 = the matrix password |
+| 733 | MATRIX_NOT_YET | matrix login, function 96: level or flags too low |
+| 734 | MATRIX_NOT_FOUND | matrix login, function 96 |
+| 735 | MATRIX_NAME_TAKEN | matrix login, function 95 |
+| 736 | MATRIX_APPLIED | matrix login, function 95: \|&1 = the new user |
+| 737 | SETTING_NAMES | function 94: the settings' names, commas between them, same number and order |
+| 738 | SETTING_ONOFF | function 94: On and Off, a comma between them |
+| 739 | SETTING_CHANGED | function 94: \|&1 = the setting, \|&2 = On or Off |
+| 740 | SIG_NONE | function 94 autosig view |
+| 741 | SIG_VIEW | function 94 autosig view: \|&1 = On or Off |
+| 742 | SIG_SUBJECT | function 94 autosig edit: the subject the editor shows |
+| 743 | QUOTE_NUM_LINE | quoting without the window: \|&1 = line number, \|&2 = the line |
+| 744 | QUOTE_NUM_FROM | quoting without the window |
+| 745 | QUOTE_NUM_TO | quoting without the window: \|&1 = the last line |
+| 746 | SETREAD_ASK | function 82 setread |
+| 747 | SETREAD_BAD | function 82 setread |
+| 748 | SETREAD_DONE | function 82 setread: \|&1 = number of areas |
+| 749 | FL_HEAD | lightbar file list without the FILELIST screen, top line: \|&1 = area, \|&2 = files |
+| 750 | FL_LINE | lightbar file list: \|&1 tag mark \|&2 name \|&3 size \|&4 date \|&5 description |
+| 751 | FL_LINE_BAR | lightbar file list: the bar |
+| 752 | FL_FOOT | lightbar file list without the FILELIST screen, bottom line |
+| 753 | FL_KEYS | lightbar file list: keys for download, view, edit tags, quit, in this order |
+| 754 | FL_TAG_MARK | lightbar file list: the mark of a tagged file |
+| 755 | FL_EMPTY | lightbar file list |
+| 756 | CHAT_ME | full screen node chat: the bar over your own half, \|&1 = your name |
+| 757 | CHAT_OTHER | full screen node chat: the bar over the other half, \|&1 = the other's name |
+| 758 | USER_UNAVAILABLE | node message or chat to a caller who is not available |
+| 759 | QWK_SCAN | function 98 download: \|&1 = area, \|&2 = new messages in the packet |
+| 760 | QWK_NOTHING | function 98 download |
+| 761 | QWK_READY | function 98 download |
+| 762 | QWK_SET_READ | function 98 download: Yes / No |
+| 763 | QWK_NO_REP | function 98 upload: \|&1 = the board's packet name |
+| 764 | QWK_POSTED | function 98 upload |
+| 765 | MATRIX_ASK_NAME | matrix login, functions 95 and 96 |
+| 766 | MATRIX_ASK_USER_PASSWORD | matrix login, function 96 |
