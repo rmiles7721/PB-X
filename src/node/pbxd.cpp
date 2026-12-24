@@ -1580,6 +1580,11 @@ mqttTick()
    for(const std::string& l : mrc_take_log()) logLine("%s", l.c_str());
 }
 
+#ifndef _WIN32
+static volatile sig_atomic_t g_term = 0;
+static void onTerm(int) { g_term = 1; }
+#endif
+
 int
 main(int argc, char **argv)
 {
@@ -1652,6 +1657,7 @@ main(int argc, char **argv)
    pbxPath = dir + "pbx";
    cfgPath = dir + "pbxcfg";
    signal(SIGPIPE, SIG_IGN);
+   signal(SIGTERM, onTerm);                   /* docker stop, systemctl stop */
 #endif
 
    /* PB-X: passwords still readable in the user files are encrypted now
@@ -1893,6 +1899,27 @@ main(int argc, char **argv)
       struct timeval tv = { 0, sec_pending() ? 50000 : screen ? 250000 : 1000000 };
       int ready = select(int(maxfd + 1), &rs, NULL, NULL, &tv);
       reap();
+#ifndef _WIN32
+      if(g_term)
+      {
+         if(screen) tsw_console_close();
+         for(Node& n : nodes) if(n.busy && n.pid > 0) { logLine("node %d: %s cut off, the server stops", n.number, n.peer.c_str()); kill(n.pid, SIGHUP); }
+         for(int i = 0; i < 50; i++)                  /* 5 seconds to finish */
+         {
+            bool any = false;
+            reap();
+            for(Node& n : nodes) any = any || (n.busy && n.pid > 0);
+            if(!any) break;
+            usleep(100000);
+         }
+         for(Node& n : nodes) if(n.busy && n.pid > 0) kill(n.pid, SIGKILL);
+         mqtt_shutdown();
+         mrc_stop();
+         msp_stop();
+         logLine("PB-X server stopped (SIGTERM)");
+         return 0;
+      }
+#endif
       reapBinkp();
       startReady();
       watchServices();

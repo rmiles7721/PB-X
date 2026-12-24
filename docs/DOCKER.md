@@ -15,6 +15,10 @@ docker run -d --name pbx --restart unless-stopped \
   change them there or here so they match. Ports under 1024 can't be used
   *inside* the container (PB-X doesn't run as root).
 * The folder must be writable by user 1000: `chown -R 1000 /srv/PB`.
+* Rlogin callers reach PB-X from Docker's own address (`172.17.0.1` as a rule), so a
+  `TrustedHosts` of `127.0.0.1` isn't enough there. With `--network host` addresses
+  stay as they are.
+* The clock is UTC; add `-e TZ=America/New_York` for yours.
 * `pbxd` finds the board as `C:\PB`, so paths under `C:\PB` in the settings
   work. Other drives (`D:\FILES`) need their own mount and a change of path.
 

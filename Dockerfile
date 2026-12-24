@@ -1,5 +1,5 @@
 # PB-X for Linux.  See docs/DOCKER.md
-FROM debian:bookworm-slim AS build
+FROM debian:trixie-slim AS build
 RUN apt-get update && apt-get install -y --no-install-recommends g++ cmake ninja-build make
 COPY CMakeLists.txt /src/
 COPY cmake /src/cmake
@@ -9,8 +9,8 @@ RUN cmake -S /src -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPBX_BUILD_TEST
  && cp "$(find /build -name sexyz -type f | head -1)" /out/sexyz.exe \
  && cp $(find /build/src/addons -name '*.so') /out/ADDONS/ && cp -r /src/src/addons/weather/WEATHER /src/src/addons/weather/WEATHER.SET /out/ADDONS/
 
-FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl python3 tini && rm -rf /var/lib/apt/lists/* \
+FROM debian:trixie-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl python3 tini tzdata && rm -rf /var/lib/apt/lists/* \
  && useradd -u 1000 -m pbx && mkdir /pb && chown pbx /pb
 COPY --from=build /out /opt/pbx
 COPY tools/docker/start.sh /opt/pbx/start.sh
