@@ -145,7 +145,7 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 515, "BL_TYPES",            7, 15,  0, 2, "",        "Dialup,Telnet,Both" },   /* dial-up, telnet, both */
    { 516, "FB_NO_FOLDER",        7, 15,  0, 0, "",        "|CR|12That folder isn't available right now.|CR|PA" },   /* functions 88 / 90 */
    { 517, "FB_HEAD",             7, 15,  0, 0, "",        "|15|&1|CR|08|$D79\xC4" "|CR" },   /* without a theme screen: &1 folder */
-   { 518, "FB_GALLERY_FOOT",     7, 15,  0, 0, "",        "|08[|15Enter|08] |07View  |08[|15Esc|08] |07Back  |08[|15Ctrl-D|08] |07Download  |08Type to search|07: |15|$R20|&3" },   /* &1 number &2 of &3 search text */
+   { 518, "FB_GALLERY_FOOT",     7, 15,  0, 0, "",        "|08[|15Enter|08] |07View  |08[|15Esc|08] |07Back  |08[|15Ctrl-D|08] |07Download  |08Type to search|07: |15|$R16|&3" },   /* &1 number &2 of &3 search text */
    { 519, "FB_TEXT_FOOT",        7, 15,  0, 0, "",        "|08[|15Enter|08] |07Read  |08[|15D|08] |07Download  |08[|15?|08] |07Help  |08[|15Esc|08] |07Back   |08|&1/|&2     " },
    { 520, "FB_VIEW_HEAD",        7, 15,  0, 0, "",        "|15|&1|CR|08|$D79\xC4" },   /* the viewer without a theme screen: &1 title */
    { 521, "FB_VIEW_FOOT",        7, 15,  0, 0, "",        "|08[|15Arrows|08/|15PgUp|08/|15PgDn|08] |07Move  |08[|15Enter|08] |07Full screen  |08[|15D|08] |07Download  |08[|15Esc|08] |07Back  |15|$L03|&1%" },   /* &1 percent */

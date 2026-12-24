@@ -81,7 +81,8 @@ void User::list( char *s,
 
           pbx_say( (char *) S_USERLIST_ROW,
                    { (char *) ( aliases ? tuser.alias : tuser.name ), (char *) tuser.city,
-                     (char *) form( "%02d %s %02d", tuser.lastDate[ 0 ], months_short[ tuser.lastDate[ 1 ] ], tuser.lastDate[ 2 ] % 100 ),
+                     (char *) ( tuser.lastDate[ 1 ] ? form( "%02d %s %02d", tuser.lastDate[ 0 ], months_short[ tuser.lastDate[ 1 ] ], tuser.lastDate[ 2 ] % 100 )
+                                                      : form( "--  -  --" ) ),      // never called / unknown
                      (char *) form( "%02d:%02d", tuser.lastTime[ 0 ], tuser.lastTime[ 1 ] ),
                      std::to_string( tuser.timesCalled ), (char *) id } );
 
