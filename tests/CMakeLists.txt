@@ -31,6 +31,14 @@ add_test(NAME smoke_pb_lib COMMAND smoke_pb_lib ${PBX_TEST_DIR}/pb_lib)
 set_tests_properties(prepare_pb_lib PROPERTIES DEPENDS prepare)
 set_tests_properties(smoke_pb_lib PROPERTIES DEPENDS prepare_pb_lib)
 
+# the user files: moved to DATA, found under their old names
+add_executable(smoke_userfiles platform/smoke_userfiles.c)
+target_link_libraries(smoke_userfiles PRIVATE pbx_compat)
+add_test(NAME prepare_userfiles COMMAND ${CMAKE_COMMAND} -E make_directory ${PBX_TEST_DIR}/userfiles)
+add_test(NAME smoke_userfiles COMMAND smoke_userfiles ${PBX_TEST_DIR}/userfiles)
+set_tests_properties(prepare_userfiles PROPERTIES DEPENDS prepare)
+set_tests_properties(smoke_userfiles PROPERTIES DEPENDS prepare_userfiles)
+
 # 16-bit CPU core: run Watcom-built DOS programs, compare with native output
 foreach(n 0 1 2)
    add_test(NAME cpu86_${n}

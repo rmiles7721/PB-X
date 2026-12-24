@@ -326,7 +326,7 @@ LCL void editPaths()
          tsw_beep();
 
          if(cfg.msgpath[1] != ':')
-            tsw_msgbox(0x4F,"\x4E ERROR ","\x4FPlease enter a path for your user files and Hudson message base","\x4EPress any key to continue",NULL);
+            tsw_msgbox(0x4F,"\x4E ERROR ","\x4FPlease enter a path for your message base","\x4EPress any key to continue",NULL);
 
          w.setField(4);
          continue;

@@ -23,6 +23,7 @@
  */
 #define Use_MsgBase
 
+#include "pbx_platform.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <ctype.h>
@@ -386,7 +387,7 @@ write_doorsys()
  f << form("%ld\n",user.kbToday);
  f << form("%d\n",download_limit);
  f << user.birthDate.format("MM-DD-YY") << '\n';       // Y2K BUG!
- f << cfg.msgpath << '\n';
+ f << syspath << (pbx_data_dir() ? "DATA\\" : "") << '\n';     // PB-X: where the user file is (was the message folder)
  f << cfg.msgpath << '\n';
  f << cfg.sysopname << '\n';
  f << user.alias << '\n';

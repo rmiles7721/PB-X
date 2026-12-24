@@ -1662,7 +1662,7 @@ main(int argc, char **argv)
 
    /* PB-X: passwords still readable in the user files are encrypted now
       ([Login] EncryptPasswords, on unless switched off) */
-   if(pbx_encrypt_passwords && !sysDir.empty())
+   if(!sysDir.empty())
    {
 #ifndef _WIN32
       pbx_map_dir("C:\\PB", sysDir.c_str());
@@ -1670,10 +1670,16 @@ main(int argc, char **argv)
       static _Config c;
       File f;
       if(f.open((char *)(sysDir + "CONFIG.PRO").c_str(), fmode_read) && f.read(&c, sizeof c) == int(sizeof c) && c.msgpath[0])
-         std::thread([]{
+      {
+         /* the user files out of the message folder, into DATA (nobody is on yet) */
+         int mv = pbx_move_user_files(c.msgpath);
+         if(mv > 0) logLine("the user files are now in DATA (they were in %s)", c.msgpath);
+         if(mv < 0) logLine("!the user files can't be moved from %s to DATA: they stay there", c.msgpath);
+         if(pbx_encrypt_passwords) std::thread([]{
             long n = pbx_encrypt_all_passwords(c.msgpath);
             if(n) pbx_logf(PBXL_NORMAL, "%ld password(s) encrypted in the user files", n);
          }).detach();
+      }
    }
 
    for(int i = 0; i < count; i++) { Node n; n.number = first + i; nodes.push_back(n); }

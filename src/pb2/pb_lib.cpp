@@ -17,6 +17,7 @@
  * ProBoard doesn't use (RemoteAccess-only bits, spare bytes) is kept as
  * it was in the file.
  */
+#include "pbx_platform.h"
 #include "mbedtls/pkcs5.h"
 #include "mbedtls/entropy.h"
 #include "mbedtls/md.h"
@@ -657,6 +658,7 @@ pbx_encrypt_all_passwords(const char *usersDir)
 {
    std::string d = usersDir;
    if(!d.empty() && d.back() != '\\' && d.back() != '/') d += '\\';
+   pbx_set_old_user_dir(d.c_str());
    _User::setDir((char *)d.c_str());
    long n = _User::numUsers(), done = 0;
    for(long r = 0; r < n && pbx_encrypt_passwords; r++)

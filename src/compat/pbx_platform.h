@@ -136,6 +136,17 @@ char *pbx_host_path(const char *in, char *out, size_t size);
 int         pbx_set_data_dir(const char *sysPath);
 const char *pbx_data_dir(void);
 
+/* The user files (USERS.BBS, USERSIDX.BBS, USERSPB.BBS, USERSXI.BBS) belong
+   in DATA too.  ProBoard kept them in the message folder: after
+   pbx_set_old_user_dir(<message path>) these four names there, or in the
+   system folder, mean the ones in DATA, once those exist (or when there are
+   none anywhere: a new board).  PEX files and code that builds the old path
+   so keep working. */
+void        pbx_set_old_user_dir(const char *msgPath);
+/* moves them from the message folder to DATA (pbxd, at its start): 1 moved,
+   0 nothing to do, -1 not possible (nothing changed) */
+int         pbx_move_user_files(const char *msgPath);
+
 #ifdef __cplusplus
 }
 #endif

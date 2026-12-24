@@ -150,8 +150,93 @@ int pbx_set_data_dir(const char *sysPath)
 
 const char *pbx_data_dir(void) { return data_on ? data_dir : NULL; }
 
+static const char *const user_file[] = { "USERS.BBS", "USERSIDX.BBS", "USERSPB.BBS", "USERSXI.BBS", NULL };
+static char old_user_dir[1024];                 /* host path, with separator */
+
+void pbx_set_old_user_dir(const char *msgPath)
+{
+    char h[1000];
+    size_t l;
+    old_user_dir[0] = 0;
+    if (!data_on || !msgPath || !*msgPath)
+        return;
+    pbx_host_path(msgPath, h, sizeof h);
+    l = strlen(h);
+    if (!l)
+        return;
+    snprintf(old_user_dir, sizeof old_user_dir, "%s%s", h, (h[l - 1] == '/' || h[l - 1] == '\\') ? "" : (PBX_PATHSEP == '/' ? "/" : "\\"));
+}
+
+/* 1: out is a user file, and is now the one in DATA (when that is the one to use) */
+static int user_redirect(char *out, size_t size)
+{
+    char cand[4096], *base = out, *p;
+    size_t l;
+    int i;
+    for (p = out; *p; p++)
+        if (*p == '/' || *p == '\\')
+            base = p + 1;
+    for (i = 0; user_file[i] && strcasecmp(base, user_file[i]); i++)
+        ;
+    if (!user_file[i])
+        return 0;
+    l = (size_t)(base - out);
+    if (!((l == strlen(data_sys) && !strncasecmp(out, data_sys, l)) ||
+          (old_user_dir[0] && l == strlen(old_user_dir) && !strncasecmp(out, old_user_dir, l))))
+        return 1;
+    /* all four live where USERS.BBS is */
+    snprintf(cand, sizeof cand, "%s%s", data_dir, user_file[0]);
+    if (!path_exists(cand)) {
+        char old[4096];
+        snprintf(old, sizeof old, "%.*s%s", (int)l, out, user_file[0]);
+        if (path_exists(old))
+            return 1;
+        if (old_user_dir[0]) {
+            snprintf(old, sizeof old, "%s%s", old_user_dir, user_file[0]);
+            if (path_exists(old))
+                return 1;
+        }
+    }
+    snprintf(cand, sizeof cand, "%s%s", data_dir, user_file[i]);
+    snprintf(out, size, "%s", cand);
+    return 1;
+}
+
+int pbx_move_user_files(const char *msgPath)
+{
+    char from[4][4096], to[4][4096];
+    int have[4], i, done;
+    pbx_set_old_user_dir(msgPath);
+    if (!data_on || !old_user_dir[0] || !strcasecmp(old_user_dir, data_dir))
+        return 0;
+    for (i = 0; i < 4; i++) {
+        snprintf(from[i], sizeof from[i], "%s%s", old_user_dir, user_file[i]);
+        snprintf(to[i], sizeof to[i], "%s%s", data_dir, user_file[i]);
+        if (path_exists(to[i]))
+            return i ? -1 : 0;          /* moved before; half a set in DATA: leave it to the sysop */
+#if !defined(PBX_WINDOWS)
+        pbx_resolve_case(from[i], sizeof from[i]);
+#endif
+        have[i] = path_exists(from[i]);
+        if (!i && !have[0])
+            return 0;
+    }
+    /* USERS.BBS last: until it is in DATA everybody uses the old ones */
+    for (done = 3; done >= 0; done--)
+        if (have[done] && rename(from[done], to[done]) != 0)
+            break;
+    if (done < 0)
+        return 1;
+    for (i = done + 1; i < 4; i++)
+        if (have[i])
+            (void)!rename(to[i], from[i]);
+    return -1;
+}
+
 static void data_redirect(char *out, size_t size)
 {
+    if (data_on && user_redirect(out, size))
+        return;
     size_t l = strlen(data_sys);
     char cand[4096];
     if (!data_on || strncasecmp(out, data_sys, l) || !is_data_name(out + l))

@@ -1,3 +1,4 @@
+#include "pbx_platform.h"
 #include "pbx_dbglog.hpp"
 #include "pbx_settings.hpp"
 #ifdef _WIN32
@@ -1052,6 +1053,7 @@ main(int argc,char *argv[])
 
       proboard_cfg_crc=crc(&cfg,sizeof(cfg));
    }
+   pbx_set_old_user_dir(cfg.msgpath);   // PB-X: the user files are in DATA
 
    if(cfg.fuzzyRate < 10)
       cfg.fuzzyRate = 75;

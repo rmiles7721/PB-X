@@ -76,8 +76,10 @@ against `tests/addon/mock_telegram.py`, a pretend Bot API.
 
 ## Installing add-ons from GitHub
 
-pbxcfg, Add-ons, "Get add-ons from GitHub" lists the zips in a repository's
-releases. Choose one, look at what is in it, and install it. More repositories:
+pbxcfg, Add-ons (Shift-F6), "Get add-ons from GitHub" lists the zips in a
+repository: first the ones in its folder `addons`, then those of its releases.
+Choose one, look at what is in it, and install it. PB-X's own are in
+[`addons`](../addons/README.md). More repositories:
 `[Addons] Repository = owner/name`, one a line, or "(another repository)".
 
 What a zip may hold, at any depth:
@@ -85,15 +87,35 @@ What a zip may hold, at any depth:
 | In the zip | Goes to |
 |---|---|
 | `NAME.DLL` (`NAME.so` on Linux), `NAME.SET` | `ADDONS` |
-| files in a folder `NAME` (the add-on's name) | `ADDONS\\NAME` |
+| files in a folder `NAME` (the add-on's name) | `ADDONS\NAME` |
 | `*.PEX` | `PEX` |
+| files named in its `PBXADDON.INI` | where that says |
 
-Other files are not installed. A file of yours in `ADDONS\\NAME` stays; the new one
-is put next to it as `.NEW`. A replaced DLL is kept as `.OLD`. A program for the
-other kind of PB-X (32 or 64 bits), a file name that leaves the folder, and a
-download that doesn't match GitHub's SHA-256 are refused. `FILE_ID.DIZ` is shown
-before installing. An add-on is a program with full access: install only what you
-trust.
+`PBXADDON.INI`:
+
+```
+[Files]
+MAGIC8.INI = DATA            ; a file (its path in the zip) = a folder
+TODAY/*    = DATA/TDIH       ; all of a folder
+TDIH.INI   = PBX.INI         ; sections to add to PBX.INI, if it hasn't got them
+[Install]
+; shown afterwards, up to 6 lines
+Note = Menu item: function 60, data MAGIC8
+```
+
+Folders allowed: `ADDONS`, `PEX`, `DATA`, `TXTFILES`, `JS/MODS`, `ZGAMES`, and
+folders in them. Other files are not installed.
+
+A file of yours that is there already stays, and the new one is put next to it as
+`.NEW`; one that is the same is left alone. Replaced programs (DLL, PEX, `.js`,
+`.py`) are kept as `.OLD`, and so is PBX.INI. With `WIN32` and `WIN64` programs in
+one zip, the right one is taken. Refused: a zip without a program for this kind of
+PB-X, a file name that leaves the folder, and a download that doesn't match
+GitHub's checksum. `FILE_ID.DIZ` is shown before installing. An add-on is a program
+with full access: install only what you trust.
+
+To describe the zips in a folder `addons`, put an `INDEX.TXT` there: on each line a
+zip's name and its text. `tools/addonzips.py` makes PB-X's folder.
 
 Test: `tests/addon/run_addonget_test.py` (ctest `addonget`).
 

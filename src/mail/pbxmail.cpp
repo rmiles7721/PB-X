@@ -99,7 +99,8 @@ main(int argc, char **argv)
    strcpy(syspath, sysDos.c_str());
    readconfig();
    pbx_session_start(sysDos.c_str());
-   User::setDir(syspath);
+   pbx_set_old_user_dir(cfg.msgpath);
+   User::setDir(cfg.msgpath);                     /* (was syspath: no user was ever found on a board with a message folder) */
 
    if(command == "users")
    {

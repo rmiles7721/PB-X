@@ -30,6 +30,10 @@ static void setDir(const char *d)
    snprintf(dir, sizeof dir, "%s", d);
    size_t n = strlen(dir);
    if(n && dir[n - 1] != '\\' && dir[n - 1] != '/' && n + 1 < sizeof dir) { dir[n] = '\\'; dir[n + 1] = '\0'; }
+   /* the user files moved from the message folder to DATA: given the old folder, use the new one */
+   auto there = [](const std::string &p) { FILE *f = fopen(p.c_str(), "rb"); if(f) fclose(f); return f != NULL; };
+   std::string here = dir, up = here + "../DATA/";
+   if(!there(here + "USERS.BBS") && there(up + "USERS.BBS")) snprintf(dir, sizeof dir, "%s", up.c_str());
    _User::setDir(dir);
 }
 
@@ -94,12 +98,7 @@ int main(int argc, char **argv)
    if(!f || fread(&cfg, 1, sizeof cfg, f) != sizeof cfg) { fprintf(stderr, "can't read %s\n", argv[2]); return 1; }
    fclose(f);
 
-   /* ProBoard directories carry a trailing backslash (FileName just joins) */
-   static char dir[300];
-   snprintf(dir, sizeof dir, "%s", argv[1]);
-   size_t n = strlen(dir);
-   if(n && dir[n - 1] != '\\' && dir[n - 1] != '/' && n + 1 < sizeof dir) { dir[n] = '\\'; dir[n + 1] = '\0'; }
-   _User::setDir(dir);
+   setDir(argv[1]);
    _User u;
    char name[36];
    snprintf(name, sizeof name, "%s", argv[3]);

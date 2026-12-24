@@ -9,6 +9,7 @@
 #define Use_MsgBase
 #define Use_Handlers
 
+#include "pbx_platform.h"
 #include <string>
 #include <string.h>
 
@@ -180,5 +181,6 @@ readconfig()
    pbx_normalize_config();
    pbx_build_lang_chain(baseMenu, baseText);           // PB-X: language fallback
 
+   pbx_set_old_user_dir(cfg.msgpath);                  // PB-X: the user files are in DATA
    User::setDir(cfg.msgpath);
 }

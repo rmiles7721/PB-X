@@ -2129,15 +2129,30 @@ addonsFromGitHub()
       tsw_showfooter("Asking GitHub ...", BAR_COLOR);
       std::vector<AddonAsset> as;
       std::string err;
-      if(!addon_list(ini.get("Addons", "ApiBase"), repo, as, err)) { showText(repo.c_str(), "Can't list its releases:\n" + err); continue; }
-      if(as.size() > 18) as.resize(18);
-      txt.clear(); m.clear();
-      for(auto& a : as) { char b[90]; snprintf(b, sizeof b, " %-40.40s %-12.12s %6ld Kb", a.name.c_str(), a.tag.c_str(), (a.size + 1023) / 1024); txt.push_back(b); }
-      for(auto& t : txt) m.push_back({ 0, 0, 0, (char *)t.c_str() });
-      m.push_back({ 0, 0, 0, NULL });
-      k = pickMenu(m.data(), repo.c_str(), 4, 3, 74, 4 + int(txt.size()));
+      if(!addon_list(ini.get("Addons", "ApiBase"), repo, as, err)) { showText(repo.c_str(), "Can't list its add-ons:\n" + err); continue; }
+      size_t from = 0;
+      const size_t PAGE = 17;
+      for(;;)
+      {
+         size_t n = std::min(PAGE, as.size() - from);
+         txt.clear(); m.clear();
+         for(size_t i = from; i < from + n; i++)
+         {
+            const AddonAsset& a = as[i];
+            char b[90];
+            if(a.text.empty()) snprintf(b, sizeof b, " %-40.40s %-12.12s %6ld Kb", a.name.c_str(), a.tag.c_str(), (a.size + 1023) / 1024);
+            else snprintf(b, sizeof b, " %-12.12s %-46.46s%5ld Kb", a.name.c_str(), a.text.c_str(), (a.size + 1023) / 1024);
+            txt.push_back(b);
+         }
+         if(as.size() > PAGE) txt.push_back(from + n < as.size() ? " (more)" : " (back to the first)");
+         for(auto& t : txt) m.push_back({ 0, 0, 0, (char *)t.c_str() });
+         m.push_back({ 0, 0, 0, NULL });
+         k = pickMenu(m.data(), repo.c_str(), 4, 3, 74, 4 + int(txt.size()));
+         if(k < 1 || size_t(k) <= n) break;
+         from = from + n < as.size() ? from + n : 0;
+      }
       if(k < 1) continue;
-      const AddonAsset& a = as[size_t(k - 1)];
+      const AddonAsset& a = as[from + size_t(k - 1)];
       char host[1024];
       pbx_host_path(syspath, host, sizeof host);
       std::string sys = host;
@@ -2148,14 +2163,17 @@ addonsFromGitHub()
       std::string t;
       for(size_t i = 0; i < p.diz.size() && i < 4; i++) t += p.diz[i] + "\n";
       if(!t.empty()) t += "\n";
-      for(size_t i = 0; i < p.files.size() && i < 6; i++) t += p.files[i].to + (p.files[i].keep ? "  (yours stays; new one = .NEW)" : "") + "\n";
+      for(size_t i = 0; i < p.files.size() && i < 6; i++) t += p.files[i].to + (p.files[i].merge ? "  (its new sections)" : p.files[i].keep ? "  (yours stays; new one = .NEW)" : "") + "\n";
       if(p.files.size() > 6) t += "... and " + std::to_string(p.files.size() - 6) + " more\n";
       if(!p.left.empty()) t += std::to_string(p.left.size()) + " other file(s) in it are not installed\n";
       t += "\nAn add-on is a program with full access to the BBS and this PC.\nInstall it only if you trust " + repo + ".";
       if(!askTwo(a.name.c_str(), t, "Install", "Don't install")) continue;
       if(!addon_install(p, sys, err)) { showText(a.name.c_str(), "Stopped: " + err); continue; }
       pbx_logf(PBXL_NORMAL, "add-on installed from %s: %s %s", repo.c_str(), a.name.c_str(), a.tag.c_str());
-      showText(a.name.c_str(), p.addons.empty() ? "Installed." : "Installed. Switch it on in the list (Load it), look at its\nsettings, then restart pbxd (R in its window).");
+      std::string done = p.addons.empty() ? "Installed." : "Installed. Switch it on in the list (Load it), look at its\nsettings, then restart pbxd (R in its window).";
+      if(!p.notes.empty()) done += "\n";
+      for(auto& l : p.notes) done += "\n" + l;
+      showText(a.name.c_str(), done);
       return;
    }
 }

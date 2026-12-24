@@ -175,6 +175,7 @@ pbx_session_start(const char *sysPath, long baud)
    FN_PVTFILES_PB (syspath, "PVTFILES.PB" );
 
    pbx_normalize_config();
+   pbx_set_old_user_dir(cfg.msgpath);                  // PB-X: the user files are in DATA
    _User::setDir(cfg.msgpath);
    if(pbx_session_console)
    {
