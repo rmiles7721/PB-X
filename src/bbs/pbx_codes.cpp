@@ -1069,6 +1069,9 @@ pbx_mci(const char *s, bool file)
    if((a == 'A' && b == 'O') || (a == 'P' && b == 'O')) return 3;    /* ProBoard's own ^B/^C/^E do this */
    if(a == 'C' && b == 'L') { io.cls(); return 3; }
    if(a == 'C' && b == 'R') { io << '\n'; return 3; }
+   /* PB-X: |NL = a new line only when the cursor isn't at column 1 (Mystic's
+      rcspause does this before the pause prompt) */
+   if(a == 'N' && b == 'L') { if(SCREEN.getX() > 1) io << '\n'; return 3; }
    if(a == 'B' && b == 'E') { io << '\x07'; return 3; }
    if(a == 'P' && b == 'I') { io << '|'; return 3; }
    if(a == 'X' && b == 'X') return 3;

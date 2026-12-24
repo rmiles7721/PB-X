@@ -70,7 +70,7 @@ character C, `|PD` a space each side.  `|$D##C` / `|$X##C` repeat C.
 
 | | |
 |-|-|
-| `|CL` clear screen, `|CR` new line, `|BS` backspace | `|BE` beep, `|DE` half-second delay |
+| `|CL` clear screen, `|CR` new line, `|NL` new line only when the cursor isn't at column 1 (PB-X's own), `|BS` backspace | `|BE` beep, `|DE` half-second delay |
 | `|PA` "press Enter" pause, `|PN` / `|PE` wait for Enter | `|PB` empty the keyboard buffer |
 | `|PI` a `|`, `|CHx` the character x, `|HXnn` the byte nn (hex) | `|XX` nothing |
 | `|SA` / `|RA` save / restore the colour | `|SS` / `|RS` save / restore the cursor |
@@ -196,3 +196,7 @@ Messages written on PB-X get the tear line `--- PB-X v0.2` and the PID
 `PB-X 0.2 J` (H Hudson, S Squish, J JAM).  Every PB-X program shows the
 same version (src/pb2/pbx_version.h).  ProBoard's own version number
 (2.22b), which PEX files and the `VERSION` codes report, is unchanged.
+
+## Where the "press Enter" pause goes
+
+Prompt 006 is printed at the cursor. To put it on a line of its own in the middle, as Mystic's rcspause does, start it with `|NL|[X33` in the theme's language file: `"|NL|[X33\07[ \04PRESS ENTER\07 ]"`.
