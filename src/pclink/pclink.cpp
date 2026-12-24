@@ -655,6 +655,9 @@ static int serve()
 static bool ask(const Msg& q, Msg& r, S& why)
 {
    static std::unique_ptr<Link> k;                       /* kept open between questions */
+   static time_t used = 0;                               /* the other side hangs up after 90 quiet seconds */
+   if(k && time(nullptr) - used > 60) k.reset();
+   used = time(nullptr);
    for(int again = 0; again < 2; again++)
    {
       bool fresh = !k;
@@ -683,6 +686,7 @@ static bool ask(const Msg& q, Msg& r, S& why)
       }
       if(k->send(q) && k->get(r) && !r.empty())
       {
+         used = time(nullptr);
          if(r[0] == "ok") return true;
          why = r.size() > 1 ? r[1] : "error"; return false;
       }
