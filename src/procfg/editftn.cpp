@@ -404,6 +404,7 @@ editEmail()
 const char *packers[]  = { "ZIP", "None", NULL };
 const char *md5s[]     = { "Yes", "No", "Required", NULL };
 const char *noyes[]    = { "No", "Yes", NULL };
+const char *sendModes[] = { "Immediately", "AtLogoff", "ByEvent", NULL };
 const char *fboxes[]   = { "No", "Hold", "Crash", NULL };
 const char *ips[]      = { "Any", "4", "6", NULL };
 const char *flavours[] = { "Normal", "Crash", "Hold", "Direct", NULL };
@@ -567,6 +568,9 @@ editFtn()
       { "pbxd answers binkp calls"   , "AnswerCalls"   , K_CHOICE, 0, "No", noyes },
       { "Binkp port(s) (24554 24556)", "Port"          , K_STR, 40, "24554", NULL },
       { "After mail arrives, run"    , "AfterReceive"  , K_STR, 70, "pbxtoss toss", NULL },
+      { "Send posted mail"           , "SendMail"      , K_CHOICE, 0, "Immediately", sendModes },
+      { "  By event: every N minutes", "SendEvery"     , K_STR, 5 , "0", NULL },
+      { "  Sending runs"             , "SendCommand"   , K_STR, 70, "pbxtoss scan & pbxbink poll", NULL },
       { "Listen on (empty = all)"    , "Listen"        , K_STR, 60, "", NULL },
       { "Location"                   , "Location"      , K_STR, 60, "Somewhere", NULL },
       { "Node info"                  , "NodeInfo"      , K_STR, 60, "115200,TCP,BINKP", NULL },

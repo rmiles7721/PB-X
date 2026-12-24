@@ -1285,6 +1285,74 @@ afterMailEnded(const Scheduled& s, long)
    if(g_afterMail.again) { g_afterMail.again = false; schedStart(g_afterMail, "mail"); }
 }
 
+/* PB-X: sending posted FidoNet mail (FTN.INI [Mailer] SendMail):
+   Immediately - when a caller posts (pbx leaves DATA\FTNPOST.SEM)
+   AtLogoff    - when a caller who posted leaves (DATA\FTNLOGOFF.SEM)
+   ByEvent     - only by schedule: SendEvery minutes, and/or pbxcfg Events
+   The command is [Mailer] SendCommand (default: pbxtoss scan, then pbxbink poll). */
+static int       g_sendMode = 0;            /* 0 Immediately, 1 AtLogoff, 2 ByEvent */
+static int       g_sendEvery = 0;
+static time_t    g_sendLast = 0;
+static Scheduled g_send;
+
+static void
+loadSendMail(const FtnIni& fi)
+{
+   std::string m = fi.get("Mailer", "SendMail", "Immediately");
+   g_sendMode = (m.size() && (m[0] == 'A' || m[0] == 'a')) ? 1 : (m.size() && (m[0] == 'B' || m[0] == 'b')) ? 2 : 0;
+   g_sendEvery = atoi(fi.get("Mailer", "SendEvery", "0").c_str());
+   std::string d = pbxPath.substr(0, pbxPath.find_last_of("/\\") + 1);
+   bool has = false;
+   for(auto& e : fi.entries) if(e.section == "Mailer" && e.key == "SendCommand") has = true;
+#ifdef _WIN32
+   std::string def = "\"" + d + "pbxtoss.exe\" scan & \"" + d + "pbxbink.exe\" poll";
+#else
+   std::string def = "'" + d + "pbxtoss' scan; '" + d + "pbxbink' poll";
+#endif
+   g_send.cmd = has ? fi.get("Mailer", "SendCommand") : def;
+   /* after a poll that brought mail: toss it ([Mailer] AfterReceive), also
+      when pbxd doesn't answer binkp itself */
+   {
+      bool ha = false;
+      for(auto& e : fi.entries) if(e.section == "Mailer" && e.key == "AfterReceive") ha = true;
+#ifdef _WIN32
+      std::string tdef = "\"" + d + "pbxtoss.exe\" toss";
+#else
+      std::string tdef = "'" + d + "pbxtoss' toss";
+#endif
+      g_afterMail.cmd = ha ? fi.get("Mailer", "AfterReceive") : tdef;
+   }
+   g_sendLast = time(nullptr);
+   static const char *names[] = { "as soon as it is posted", "when the caller logs off", "by event only" };
+   logLine("FidoNet: posted mail is sent %s%s", names[g_sendMode],
+           g_sendMode == 2 && g_sendEvery > 0 ? (" (every " + std::to_string(g_sendEvery) + " minutes)").c_str() : "");
+}
+
+static void
+sendMailNow(const char *why)
+{
+   if(g_send.cmd.empty()) return;
+   if(schedRunning(g_send)) { g_send.again = true; return; }
+   schedStart(g_send, why);
+}
+
+static void
+checkSendMail()
+{
+   std::string dd = pbx_data_dir() ? pbx_data_dir() : sysDir;
+   std::string post = dd + "FTNPOST.SEM", off = dd + "FTNLOGOFF.SEM";
+   auto take = [](const std::string& f) { FILE *x = fopen(f.c_str(), "rb"); if(!x) return false; fclose(x); remove(f.c_str()); return true; };
+   bool posted = take(post), loggedOff = take(off);
+   if(g_sendMode == 0 && posted) sendMailNow("send");
+   if(g_sendMode == 1 && loggedOff) sendMailNow("send");
+   if(g_sendMode == 2 && g_sendEvery > 0 && time(nullptr) - g_sendLast >= (time_t)g_sendEvery * 60)
+   {
+      g_sendLast = time(nullptr);
+      sendMailNow("send");
+   }
+   if(!schedRunning(g_send) && g_send.again) { g_send.again = false; schedStart(g_send, "send"); }
+}
+
 /* the programs started here: see whether they ended (for the log) */
 static void
 checkPrograms()
@@ -1292,6 +1360,7 @@ checkPrograms()
    for(auto& s : g_sched) schedRunning(s);
    for(auto& e : g_eventRuns) schedRunning(e.second);
    schedRunning(g_afterMail);
+   checkSendMail();
 }
 
 static void
@@ -1635,6 +1704,7 @@ main(int argc, char **argv)
       FtnIni fi;
       if(fi.load(ftnIniPath()))
       {
+         loadSendMail(fi);
          std::string on = fi.get("Mailer", "AnswerCalls", "No");
          if(!on.empty() && strchr("YyTt1", on[0]))
          {

@@ -51,7 +51,7 @@ a real network.
 | Tosser/scanner reference | Husky **hpt** (github.com/huskyproject/hpt) | GPLv2 or later |
 | Mailer reference | **binkd** (github.com/pgul/binkd), the reference binkp implementation | GPLv2 or later (27 of 35 .c files carry "or later"; check each file before reusing code) |
 | Config reference | Husky fidoconf | LGPL-2 |
-| Other references | Synchronet SBBSecho / BinkIt, ENiGMAÂ½ ftn modules | GPLv2-or-later / BSD-2 |
+| Other references | Synchronet SBBSecho / BinkIt, ENiGMA½ ftn modules | GPLv2-or-later / BSD-2 |
 
 All of these can be used in GPLv3 PB-X.  Copied code keeps its copyright
 notices, and each file's header is checked before copying.
@@ -176,7 +176,17 @@ AnswerCalls = Yes                   ; pbxd answers binkp (pbxcfg: FidoNet > Mail
 Port        = 24554 24556           ; one port or several: links may call on any
 MaxServers  = 4                     ; calls at the same time
 AfterReceive = pbxtoss toss         ; run after mail comes in (empty = nothing)
+SendMail    = Immediately           ; posted netmail/echomail: Immediately, AtLogoff, ByEvent
+SendEvery   = 0                     ; ByEvent: every N minutes (0 = only pbxcfg Events)
+SendCommand = pbxtoss scan & pbxbink poll   ; what "sending" runs (default: these, full paths)
 ```
+
+**Sending:** when a caller posts netmail or echomail, the node leaves
+`DATA\FTNPOST.SEM` (and `FTNLOGOFF.SEM` when that caller leaves).  pbxd then
+runs `SendCommand` at once (`Immediately`), when the caller logs off or hangs
+up (`AtLogoff`), or only on schedule (`ByEvent`: every `SendEvery` minutes,
+and/or a Command event in pbxcfg Events).  The caller never waits for it.
+pbxcfg: FidoNet > Mailer.
 
 **Tossing:** after a binkp call that ended well, and after a scheduled or
 event program with `pbxbink` in it (a poll) ends well, pbxd runs

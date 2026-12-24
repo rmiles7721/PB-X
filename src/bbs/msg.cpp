@@ -192,6 +192,7 @@ void clearmarked( char * )
 
 
 
+void pbx_ftn_signal( const char *name );   // PB-X: below
 std::vector<std::string> pbx_msg_add_kludges;   // PB-X: see addOrigin
 
 void Message::addOrigin()
@@ -509,7 +510,33 @@ long Message::add()
      }
 
 
+     // PB-X: tell pbxd that FidoNet mail was posted (it sends it out as
+     //       FTN.INI [Mailer] SendMail says: Immediately / AtLogoff / ByEvent)
+     if ( msgArea->msgKind == MSG_NET || msgArea->msgKind == MSG_ECHO || msgArea->msgKind == MSG_PVTECHO )
+          pbx_ftn_signal( "FTNPOST.SEM" );
+
+
      return n;
+}
+
+
+/* PB-X: an empty signal file in the data folder, for pbxd */
+void
+pbx_ftn_signal( const char *name )
+{
+     char path[1100];
+     const char *dd = pbx_data_dir();
+
+     if ( dd ) snprintf( path, sizeof path, "%s%s", dd, name );
+     else
+     {
+          char host[1024];
+          pbx_host_path( FileName( syspath, name ), host, sizeof host );
+          snprintf( path, sizeof path, "%s", host );
+     }
+
+     FILE *f = fopen( path, "ab" );
+     if ( f ) fclose( f );
 }
 
 

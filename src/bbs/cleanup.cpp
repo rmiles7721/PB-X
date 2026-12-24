@@ -10,10 +10,13 @@
 #include "session.hpp"
 #include "pbx_msgc.hpp"
 
+void pbx_ftn_signal(const char *name);   // PB-X: msg.cpp
+
 void
 exit_proboard(int level)
 {
  pbx_editor_emergency_draft();     // PB-X: dropped while writing a message: keep a draft
+ if(net_entered || echo_entered) pbx_ftn_signal("FTNLOGOFF.SEM");   // PB-X: pbxd sends it (SendMail = AtLogoff)
  if(pbx_debug_on())
    pbx_debug("exit_proboard(%d): user \"%s\", net %d echo %d", level, user.name, int(net_entered), int(echo_entered));
  if(sysop_next)
