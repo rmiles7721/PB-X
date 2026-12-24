@@ -7,6 +7,8 @@
 {{#lists}}
 {{#pictures}}<figure><img src="{{picture}}" alt="{{title}}"></figure>
 {{/pictures}}
+{{! Without pictures (pbxpng) the lists are shown as tables. }}
+{{^pictures}}
 <div class="columns">
 <section>
   <h2>Online now</h2>
@@ -23,4 +25,5 @@
   {{^doors}}<p class="dim">No plays counted yet.</p>{{/doors}}
 </section>
 </div>
+{{/pictures}}
 {{/lists}}

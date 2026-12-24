@@ -28,7 +28,7 @@ main, .columns section { overflow-x: auto; }
 td, th { padding: 5px 10px 5px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
 th { color: var(--dim); font-weight: normal; font-size: 14px; }
 .n { white-space: nowrap; color: var(--dim); font-variant-numeric: tabular-nums; }
-.file { font-family: Consolas, monospace; overflow-wrap: anywhere; }
+.file { font-family: Consolas, monospace; white-space: nowrap; }
 .new { color: #000; background: var(--accent); border-radius: 3px; padding: 0 6px; font-size: 13px; }
 .mine a { font-weight: bold; }
 pre { font: 16px/1 "IBM VGA", Consolas, monospace; overflow-x: auto; margin: 0; }

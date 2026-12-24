@@ -43,22 +43,12 @@
 #include "bbsdata.hpp"
 #include "ansiscreen.hpp"
 #include "template.hpp"
+#include "webos.hpp"
 #ifdef _WIN32
-#  include <winsock2.h>
-#  include <ws2tcpip.h>
-#  include <windows.h>
 #  include <direct.h>
 #  define chdir _chdir
-#  define closeSock closesocket
-   typedef SOCKET sock_t;
 #else
 #  include <unistd.h>
-#  include <dirent.h>
-#  include <arpa/inet.h>
-#  include <netinet/in.h>
-#  include <sys/socket.h>
-#  define closeSock ::close
-   typedef int sock_t;
 #endif
 #undef min
 #undef max
@@ -934,20 +924,7 @@ static void addRows(Vars& v, const char *list, const std::vector<BbsRow>& rows, 
    }
 }
 
-static std::vector<S> pictures()
-{
-   std::vector<S> v;
-   S dir = bbs_host(g.root + "PICTURES");
-#ifdef _WIN32
-   WIN32_FIND_DATAA fd;
-   HANDLE h = FindFirstFileA((dir + "\\*.png").c_str(), &fd);
-   if(h != INVALID_HANDLE_VALUE) { do v.push_back(fd.cFileName); while(FindNextFileA(h, &fd)); FindClose(h); }
-#else
-   if(DIR *d = opendir(dir.c_str())) { while(dirent *e = readdir(d)) { S n = e->d_name; if(n.size() > 4 && lower(n.substr(n.size() - 4)) == ".png") v.push_back(n); } closedir(d); }
-#endif
-   std::sort(v.begin(), v.end());
-   return v;
-}
+static std::vector<S> pictures() { return webos_files(bbs_host(g.root + "PICTURES"), ".png"); }
 
 static void board(Vars& v, Session *se, int callers)
 {
@@ -1102,10 +1079,10 @@ static const char *reason(int c)
                case 403: return "Forbidden"; case 404: return "Not Found"; case 405: return "Method Not Allowed"; case 413: return "Payload Too Large"; case 429: return "Too Many Requests"; default: return "Error"; }
 }
 
-static void serve(sock_t s)
+static void serve(long long s)
 {
    NetConn c;
-   c.attach((long long)s, 60);
+   c.attach(s, 60);
    c.setMaxLine(20000);
    S l;
    if(!c.readLine(l)) return;
@@ -1237,30 +1214,15 @@ int main(int argc, char **argv)
    netconn_startup();
    signal(SIGINT, onSignal);
    signal(SIGTERM, onSignal);
-#ifndef _WIN32
-   signal(SIGPIPE, SIG_IGN);
-#endif
-   sock_t ls = socket(AF_INET, SOCK_STREAM, 0);
-   sockaddr_in sa; memset(&sa, 0, sizeof sa);
-   sa.sin_family = AF_INET; sa.sin_addr.s_addr = htonl(0x7F000001); sa.sin_port = htons((unsigned short)port);
-#ifndef _WIN32
-   int one = 1; setsockopt(ls, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
-#endif
-   if(bind(ls, (sockaddr *)&sa, sizeof sa) || listen(ls, 50)) { wlog("can't use the local port %d", port); return 3; }
+   long long ls = webos_listen(port);
+   if(ls < 0) { wlog("can't use the local port %d", port); return 3; }
    wlog("pbxweb started: %s", g.name.c_str());
    static std::atomic<int> busy(0);
    while(!g_stop)
    {
-      fd_set fs; FD_ZERO(&fs); FD_SET(ls, &fs);
-      timeval tv = { 1, 0 };
-      if(select(int(ls) + 1, &fs, NULL, NULL, &tv) <= 0) continue;
-      sock_t s = accept(ls, NULL, NULL);
-#ifdef _WIN32
-      if(s == INVALID_SOCKET) continue;
-#else
+      long long s = webos_accept(ls, 1000);
       if(s < 0) continue;
-#endif
-      if(busy >= 100) { closeSock(s); continue; }
+      if(busy >= 100) { webos_close(s); continue; }
       busy++;
       std::thread([s] { try { serve(s); } catch(...) {} busy--; }).detach();
    }
