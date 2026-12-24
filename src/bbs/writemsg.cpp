@@ -359,7 +359,7 @@ edit_message()
       else
       {
          editorcommand << "*N*Q *P *B *T *I";
-         shell(replace_stringvars(editorcommand));
+         shell(shell_vars(editorcommand));
       }
 
       if(pbx_debug_on())

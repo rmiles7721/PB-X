@@ -36,6 +36,7 @@ static void ask_yesno(char *data)
    while(*t == ' ' && t[1] == '/') t++;
    if(t[0] == '/' && (t[1] == 'N' || t[1] == 'n') && (t[2] == ' ' || !t[2])) { def = 0; t += 2; if(*t) t++; }
    else if(t[0] == '/' && (t[1] == 'Y' || t[1] == 'y') && (t[2] == ' ' || !t[2])) { t += 2; if(*t) t++; }
+   pbx_trust_text(t);
    io << t;
    pbx_menu_ok = io.ask(def) ? true : false;
 }
@@ -539,7 +540,9 @@ execute_function(MenuItem *item)
       }
    }
 
+   pbx_vars_for_shell = item->function == 7;      // PB-X: a command line: names can't add to it
    String data = replace_stringvars(item->data);
+   pbx_vars_for_shell = false;
    if(pbx_debug_on())
    {
       char k[8];
@@ -782,6 +785,8 @@ translate_menutext(char *s,byte color,byte highlight,bool prompt)
 
  if(*s == ';')  return "";
  if(*s == '\0') return "\n";
+
+ pbx_trust_text(s);                  // PB-X: the menu's own program codes
 
  str << colorstring(color);
 

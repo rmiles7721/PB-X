@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "proboard.hpp"
+#include "pbx_codes.hpp"
 #include <string>
 #include <vector>
 #include <strings.h>
@@ -377,6 +378,7 @@ ReadLanguage( char *langname )
       pb_lang[i].s   = new char[ pb_lang[i].len + 1 ];
 
       strcpy(pb_lang[i].s , str);
+      pbx_trust_text(pb_lang[i].s);                     // PB-X: its program codes may run
    }
 
    f.close();

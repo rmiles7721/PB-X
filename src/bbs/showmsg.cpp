@@ -3,6 +3,7 @@
 #include <ctype.h>
 #include <string.h>
 #include "proboard.hpp"
+#include "pbx_codes.hpp"
 
 #define SEND_HEADER_LINE()         \
     {                              \
@@ -285,7 +286,7 @@ for(long txt_off = 0; !msgdone ;txt_off += 255)
          }
        if(strncmp(line,"SEEN-BY",7))
          {
-          io << line << '\n';
+          pbx_caller_text = true; io << line; pbx_caller_text = false; io << '\n';
           if(linecounter()) return 'S';
          }
        if(inquote)
@@ -306,7 +307,7 @@ for(long txt_off = 0; !msgdone ;txt_off += 255)
        wordwrap(line,wrap,79);
        if(strncmp(line,"SEEN-BY",7))
          {
-          io << line << '\n';
+          pbx_caller_text = true; io << line; pbx_caller_text = false; io << '\n';
           if(linecounter()) return 'S';
          }
        memset(line,0,100);
@@ -319,7 +320,7 @@ for(long txt_off = 0; !msgdone ;txt_off += 255)
 if(index)
   if(strncmp(line,"SEEN-BY",7))
     {
-     io << line << '\n';
+     pbx_caller_text = true; io << line; pbx_caller_text = false; io << '\n';
      if(linecounter()) return 'S';
     }
 

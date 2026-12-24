@@ -641,6 +641,11 @@ void  write_msgtmp(char *s);
 void  edit_message();
 void  write_msginf( char *from , char *to , char *subj , long num , char *area , const char *pvt);   // PB-X: const pvt
 String replace_stringvars(char *s);
+/* PB-X: text a caller chose (name, city ...) that goes on a command line:
+   nothing in it may end the command, start another or be a '*' code */
+String pbx_shell_word(const char *s);
+extern bool pbx_vars_for_shell;     // replace_stringvars() is making a command line
+inline String shell_vars(char *s) { pbx_vars_for_shell = true; String r = replace_stringvars(s); pbx_vars_for_shell = false; return r; }
 void  show_intro();
 void  check_exe(char *);
 int   fuzzy_search(char *,char *,int);

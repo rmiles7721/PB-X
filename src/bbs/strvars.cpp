@@ -73,8 +73,37 @@ static
                       NULL };
 
 
+bool pbx_vars_for_shell = false;      // PB-X, see proboard.hpp
+
+String
+pbx_shell_word(const char *s)
+{
+#ifdef _WIN32
+   static const char bad[] = "&|<>^\"%*\r\n";
+#else
+   static const char bad[] = "&|<>^\"%*\r\n;$`'()\\!";
+#endif
+   String r;
+   for(; *s; s++) r << (strchr(bad, *s) || (byte)*s < ' ' ? '_' : *s);
+   return r;
+}
+
+static String varvalue_raw(char *s, int len);
 static String
-varvalue(char *s,int len)
+varvalue(char *s, int len)
+{
+   String r = varvalue_raw(s, len);
+   if(pbx_vars_for_shell)
+   {
+      static const char *callers[] = { "NAME", "CITY", "FIRSTNAME", "LASTNAME", "HANDLE", "PASSWORD",
+                                       "VOICEPHONE", "DATAPHONE", "COUNTRY", NULL };
+      for(int i = 0; callers[i]; i++) if(!strcmpl((char *)callers[i], s)) return pbx_shell_word(r);
+   }
+   return r;
+}
+
+static String
+varvalue_raw(char *s,int len)
 {
  String tmp;
 

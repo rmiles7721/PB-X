@@ -17,6 +17,7 @@
 #define Use_MsgBase
 
 #include <string>
+#include <set>
 #include <vector>
 #include <cstdlib>
 #include <cstring>
@@ -856,12 +857,76 @@ static int popupH(const char *s)
    return n;
 }
 
+/* ---------------------------------------- which text may run programs */
+/* Text goes to the caller from everywhere: prompts, menus and screens the
+   sysop wrote, but also names, subjects, messages and chat other people
+   typed.  A code that runs or opens something (|PX |JS |PY |MX |DX |TP |AU
+   |AM |IG, the |#V |#Y |#H pop-ups, |DF with a path, ProBoard's @pNAME@)
+   only works when that very code is in text the sysop wrote: language
+   prompts, menus, theme .INI files, PBX.INI ... register theirs here when
+   they are read.  Anywhere else it is shown as it is.  Colours, information
+   codes and |DFname| (a screen of the theme) work in all text.  Display
+   files (sendfile) are the sysop's own. */
+static std::set<std::string> g_trusted;
+bool pbx_caller_text = false;
+
+/* the length of a code that needs trust, at s; 0: something else */
+static size_t
+needsTrust(const char *s)
+{
+   if(s[0] == 24 || s[0] == 25)                       /* what the language loader makes of @pNAME@ @aNAME@ @file */
+   {
+      size_t l = (unsigned char)s[1];
+      return l && strlen(s + 2) >= l ? l + 2 : 1;
+   }
+   char end = s[0];
+   if((end != '|' && end != '%') || !s[1] || !s[2]) return 0;
+   char a = end == '%' ? char(toupper((unsigned char)s[1])) : s[1], b = end == '%' ? char(toupper((unsigned char)s[2])) : s[2];
+   if(end == '|' && a == '#' && (b == 'V' || b == 'Y' || b == 'H') && s[3] == '#')
+   {
+      size_t n = strcspn(s, "\r\n");
+      return n;
+   }
+   static const char *codes[] = { "PX", "JS", "PY", "MX", "DX", "TP", "AU", "AM", "IG", "DF" };
+   bool hit = false;
+   for(const char *k : codes) if(a == k[0] && b == k[1] && (end == '|' || !strcmp(k, "DF"))) hit = true;
+   if(!hit) return 0;
+   const char *e = strchr(s + 3, end);
+   if(!e || e == s + 3) return 0;
+   if(a == 'D' && b == 'F')                           /* a plain screen name: always */
+   {
+      std::string n(s + 3, size_t(e - (s + 3)));
+      if(n.find_first_of("\\/:") == std::string::npos && n.find("..") == std::string::npos) return 0;
+   }
+   return size_t(e - s) + 1;
+}
+
+void
+pbx_trust_text(const char *s)
+{
+   if(!s) return;
+   for(; *s; s++)
+      if(size_t n = needsTrust(s)) if(n > 1) g_trusted.insert(std::string(s, n));
+}
+
+bool
+pbx_code_allowed(const char *s)
+{
+   if(pbx_caller_text) return false;
+   size_t n = needsTrust(s);
+   if(!n) return true;
+   if(n > 1 && g_trusted.count(std::string(s, n))) return true;
+   if(pbx_debug_on()) pbx_debug("code not run (not in the sysop's own text): %.40s", s[0] < 32 ? s + 2 : s);
+   return false;
+}
+
 /* ------------------------------------------------------- the engine */
 int
 pbx_mci(const char *s, bool file)
 {
    char c = s[0];
    if(!c || !s[1]) return 0;
+   if(!file && !pbx_code_allowed(s)) return 0;
 
    /* Renegade ^0-^9 (display files) */
    if(c == '^')

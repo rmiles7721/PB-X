@@ -232,6 +232,7 @@ CFN(c_play_sound)
    std::string f = a(ctx, argc, argv, 0);
    if(f.empty()) return JS_FALSE;
    std::string code = "|AU" + f + "|";
+   pbx_trust_text(code.c_str());
    pbx_mci(code.c_str(), false);
    return JS_TRUE;
 }

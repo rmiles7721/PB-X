@@ -116,7 +116,7 @@ chat()
       if(cfg.extChat[0] == '@')
          run_sdkfile(replace_stringvars(&cfg.extChat[1]));
       else
-         shell(replace_stringvars(cfg.extChat));
+         shell(shell_vars(cfg.extChat));
    }
    else
    {

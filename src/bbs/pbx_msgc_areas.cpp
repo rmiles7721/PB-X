@@ -92,6 +92,7 @@ bool PbxIni::load(const char *name)
          v = s == std::string::npos ? "" : v.substr(s);
          if(v.size() >= 2 && v.front() == '"' && v.back() == '"') v = v.substr(1, v.size() - 2);
          data[sec + "." + k] = v;
+         pbx_trust_text(v.c_str());                   /* the sysop's own text */
       }
       return true;
    }

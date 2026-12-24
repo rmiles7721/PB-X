@@ -107,7 +107,7 @@ shell(char *data)
                    }                                              break;
          case 'D': do_door_sys = TRUE;                            break;
          case 'E': old_exitinfo = TRUE;                           break;
-         case 'F': commandline << user_firstname;                 break;
+         case 'F': commandline << pbx_shell_word(user_firstname);                 break;
          case 'G': commandline << ((ansi_mode)?1:0);              break;
          case 'H': hotfossil = TRUE;                              break;
          case 'I': commandline << cfg.inactivity_time;            break;
@@ -128,7 +128,7 @@ shell(char *data)
                     String s(user.name);
                     int i;   // PB-X: was declared in for()
                     for(i=0;i<s.len();i++) if(s[i]==' ') break;
-                    commandline << (char *)(&s[i+1]);
+                    commandline << pbx_shell_word(&s[i+1]);
                    }                                              break;
          case 'M': {                                           // PB-X: host path
                      char b[1024]; pbx_host_path(mypath, b, sizeof b);
@@ -168,7 +168,7 @@ shell(char *data)
          case '$': {                                           // PB-X: handle, '_' for ' ' (Mystic %U)
                      String h = user.alias[0] ? user.alias : user.name;
                      for(int i = 0; i < h.len(); i++) if(h[i] == ' ') h[i] = '_';
-                     commandline << h;
+                     commandline << pbx_shell_word(h);
                    }                                              break;
          case '&': if(pbx_session_console)                     // PB-X: caller's IP address (Mystic %4)
                      commandline << pbx_session_console->peerAddress().c_str();

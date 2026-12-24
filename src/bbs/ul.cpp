@@ -188,7 +188,7 @@ upload(char *data)
    }
    else
    {
-      shell(replace_stringvars(command));
+      shell(shell_vars(command));
    }
 
    popdir();
@@ -332,7 +332,7 @@ process_uploads(protocol& p , char *dir , LinkedList<String>& uploads , bool pvt
 
          cmd.replace("@<FILE>@",curfile);
 
-         shell(replace_stringvars(cmd));
+         shell(shell_vars(cmd));
 
          if(   (cfg.virScanType && !access(cfg.virScanSemaphore,0))
             || (!cfg.virScanType && returnvalue)
@@ -632,7 +632,7 @@ send_files( protocol& p , LinkedList<DownloadFile>& files , LinkedList<String>& 
    if(command[0]=='@')
       run_sdkfile(replace_stringvars(&command[1]));
    else
-      shell(replace_stringvars(command));
+      shell(shell_vars(command));
 
    return check_dszlog(p , downloads , uploads);
 }

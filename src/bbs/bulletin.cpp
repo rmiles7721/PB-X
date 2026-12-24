@@ -1,5 +1,6 @@
 #include <string.h>
 #include "proboard.hpp"
+#include "pbx_codes.hpp"
 
 void
 bulletin(char *data)
@@ -30,6 +31,7 @@ bulletin(char *data)
 
       showansasc(fname);
 
+      pbx_trust_text(prompt);
       io << "\n\7" << prompt;
 
       io.read(&fname[strlen(fname)],8-strlen(fname),READMODE_UPALL);

@@ -486,7 +486,7 @@ fossilio::send(char *str,char *hotkeys_in)
          if(a=='D' && b=='F')                   // |DFname| shows a display file
          {
             const char *end = strchr(str + 3, '|');
-            if(end && end - (str + 3) > 0 && end - (str + 3) < 80)
+            if(end && end - (str + 3) > 0 && end - (str + 3) < 80 && pbx_code_allowed(str))
             {
                char fn[81];
                memcpy(fn, str + 3, size_t(end - (str + 3)));
@@ -527,7 +527,8 @@ fossilio::send(char *str,char *hotkeys_in)
 
       if(c == 24 || c == 25)
       {
-         int l = int(*(str+1));
+         if(!pbx_code_allowed(str)) continue;      // PB-X: only from the sysop's own text
+         int l = int((byte)*(str+1));
          char *fname = new char[l+1];
          strncpy(fname,str+2,l);
          fname[l] = '\0';

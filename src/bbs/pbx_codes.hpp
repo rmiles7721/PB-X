@@ -7,6 +7,12 @@
    display file (Renegade ^0-^9 colours only there). */
 int pbx_mci(const char *s, bool file);
 
+/* codes that run or open something work only in text the sysop wrote:
+   whoever reads such text (prompts, menus, .INI files) registers it */
+void pbx_trust_text(const char *s);
+bool pbx_code_allowed(const char *s);
+extern bool pbx_caller_text;    /* message text going out: only colour and cursor codes */
+
 extern int pbx_ask_default;     /* |-Y / |-N for the next Yes/No question (-1: none) */
 extern int pbx_read_max;        /* |IS## for the next text input (0: none) */
 

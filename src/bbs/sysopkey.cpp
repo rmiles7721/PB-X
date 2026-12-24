@@ -20,7 +20,7 @@ sysopkey(KEY k)
 
  if(k>=KEY_AF1 && k<=KEY_AF10)
    {
-    String str = replace_stringvars(cfg.sysopkeys[(k/256)-0x68]);
+    String str = shell_vars(cfg.sysopkeys[(k/256)-0x68]);
 
     if(str[0]=='@')
       {
