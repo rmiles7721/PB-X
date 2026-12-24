@@ -37,7 +37,7 @@ target_link_libraries(smoke_userfiles PRIVATE pbx_compat)
 add_test(NAME prepare_userfiles0 COMMAND ${CMAKE_COMMAND} -E rm -rf ${PBX_TEST_DIR}/userfiles)
 add_test(NAME prepare_userfiles COMMAND ${CMAKE_COMMAND} -E make_directory ${PBX_TEST_DIR}/userfiles)
 add_test(NAME smoke_userfiles COMMAND smoke_userfiles ${PBX_TEST_DIR}/userfiles)
-set_tests_properties(prepare_userfiles PROPERTIES DEPENDS prepare)
+set_tests_properties(prepare_userfiles PROPERTIES DEPENDS "prepare;prepare_userfiles0")
 set_tests_properties(smoke_userfiles PROPERTIES DEPENDS prepare_userfiles)
 
 # 16-bit CPU core: run Watcom-built DOS programs, compare with native output
