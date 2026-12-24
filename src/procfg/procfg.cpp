@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 #include "pbx_textfiles.hpp"
+extern void (*tsw_key_log)(const char *where, unsigned key, unsigned shift);   // tswin.cpp
 
 // de VERSION define staat nu in PROCFG.HPP
 
@@ -934,7 +935,9 @@ main(int argc,char *argv[])
    pbx_set_data_dir(syspath);          // PB-X: <system>\DATA\ when it exists
    { PbxSettings st; st.load(syspath); }  // PB-X: sets whether passwords are encrypted
    pbx_dbg_init(syspath, "PBXCFG");
-   pbx_logf(PBXL_NORMAL, "pbxcfg start");
+   pbx_logf(PBXL_NORMAL, "pbxcfg start (%s %s)", __DATE__, __TIME__);
+   tsw_key_log = [](const char *where, unsigned key, unsigned shift) {
+      pbx_logf(PBXL_NORMAL, "function key %04X %s%s%s%s", key, where, shift & 1 ? " shift" : "", shift & 2 ? " ctrl" : "", shift & 4 ? " alt" : ""); };
    atexit([]{ pbx_logf(PBXL_NORMAL, "pbxcfg end"); });
 
    // PB-X: languages and menus have text copies (LANG\NAME\NAME.TXT,
@@ -1128,6 +1131,7 @@ main(int argc,char *argv[])
       //tsw_fillrect(1,tsw_vsize-1,tsw_hsize,tsw_vsize-1,'°',0x70);
 
       int choice=menu.process();
+      pbx_logf(PBXL_NORMAL, "main menu: item %d", choice);
       if(choice<1)
          break;
 

@@ -640,6 +640,9 @@ bool KeyBoard::hit()
    return pbx_local_key_ready ? pbx_local_key_ready() : FALSE;
 }
 
+/* debugging: told about every function key, as the window saw it and as a menu got it */
+void (*tsw_key_log)(const char *where, unsigned key, unsigned shift) = nullptr;
+
 KEY KeyBoard::get()
 {
    if(pushed) { last = pushed; pushed = 0; return last; }
@@ -649,6 +652,7 @@ KEY KeyBoard::get()
       for(;;)
       {
          last = pbx_local_key_get();
+         if(tsw_key_log && last >= 0x3B00 && last <= 0x7100) tsw_key_log("read", last, 0);
          if(last == KEY_F1 && help) { help(); if(tsw_refresh) tsw_refresh(); continue; }
          return last;
       }

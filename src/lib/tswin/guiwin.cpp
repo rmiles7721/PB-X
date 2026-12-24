@@ -19,6 +19,8 @@
 
 extern const unsigned short tsw_cp437_unicode[256];      /* console.cpp */
 
+extern void (*tsw_key_log)(const char *where, unsigned key, unsigned shift);   /* tswin.cpp */
+
 namespace {
 
 /* scale mode (pbxcfg): 80x25 scaled to the window.  grow mode (pbxd): the
@@ -65,7 +67,12 @@ KEY keydown(WPARAM vk, LPARAM lp)
 {
    bool shift = GetKeyState(VK_SHIFT) < 0, ctrl = GetKeyState(VK_CONTROL) < 0, alt = GetKeyState(VK_MENU) < 0;
    if(GetAsyncKeyState(VK_SHIFT) < 0) shift = true;      /* a remote-control program that sends Shift without a message to this window */
-   if(vk >= VK_F1 && vk <= VK_F10) return fkey(int(vk - VK_F1 + 1), shift, ctrl, alt);
+   if(vk >= VK_F1 && vk <= VK_F10)
+   {
+      KEY k = fkey(int(vk - VK_F1 + 1), shift, ctrl, alt);
+      if(tsw_key_log) tsw_key_log("window", k, unsigned(shift) | unsigned(ctrl) << 1 | unsigned(alt) << 2);
+      return k;
+   }
    switch(vk)
    {
       case VK_UP:     return KEY_UP;
