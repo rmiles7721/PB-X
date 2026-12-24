@@ -49,6 +49,10 @@ public:
    /* everything until the other side closes (an FTP data connection) */
    bool readAll(std::string& out);
    void setTimeout(int sec) { timeout = sec; }
+   /* something to read within ms? (buffered or on the socket) */
+   bool readable(int ms);
+   /* a longer line ends the connection: nobody can fill the memory with one */
+   void setMaxLine(size_t n) { maxLine = n; }
    bool timedOut() const { return err.compare(0, 9, "timed out") == 0; }
    void clearError() { err.clear(); }
 
@@ -65,6 +69,7 @@ private:
    char        dbgChallengeDir = 0;   /* the other side was just asked for a SASL answer (334 / +) */
    std::string buf;
    size_t      bufPos;
+   size_t      maxLine = 4 * 1024 * 1024;
    struct Tls;
    Tls        *tls;
 

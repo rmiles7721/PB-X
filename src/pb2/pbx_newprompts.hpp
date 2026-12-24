@@ -259,9 +259,43 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 629, "BOX3",                7, 15,  0, 2, "",         "Frame=1 Edge=31,31,31,31 Shadow=0 Header=31 Text=23 Low=23,31 High=112,112" },   /* style 3 and up */
    { 630, "QUOTE_LINE",          7, 15,  0, 0, "",         "|01|$D79\xC4" },   /* above the quote window without a theme screen */
    { 441, "MC_TAGLINE_ASK",     7, 15, 15, 1, "",       "|CR|09Tagline |08(|15Enter|08=|07use, |15R|08=|07random, |15S|08=|07search, |15N|08=|07none|08)|07: " },
+   { 631, "MRC_TOP", 7, 15, 0, 2, "", "|07|17 |15#|$R16|&1 |11|$R30|&2 |07|$R27|&3|16" },
+   { 632, "MRC_BOTTOM", 7, 15, 0, 2, "", "|07|17 |15|&1|07 here  Lag |15|$L03|&2|07  Named |15|$L02|&3|07  |15|&5|07 boards |15|&6|07 rooms  |15|$R04|&7|07 |$R09|&8 |11|$R06|&4 |07/? = help|16" },
+   { 633, "MRC_INPUT", 7, 15, 0, 2, "", "|11>|07 " },
+   { 634, "MRC_UP", 7, 15, 0, 2, "", "connected" },
+   { 635, "MRC_DOWN", 7, 15, 0, 2, "", "no hub" },
+   { 636, "MRC_SCROLLED", 7, 15, 0, 2, "", "|&1 lines back, PgDn" },
+   { 637, "MRC_STAMP", 7, 15, 0, 2, "", "|08|&1|16|07 " },
+   { 638, "MRC_STAMP_ME", 7, 15, 0, 2, "", "|15|20|&1|16|07 " },
+   { 639, "MRC_OFF", 12, 15, 0, 2, "", "|CR|12Inter-BBS chat isn't running right now.|CR|PA" },
+   { 640, "MRC_NEEDANSI", 12, 15, 0, 2, "", "|CR|12Inter-BBS chat needs ANSI graphics.|CR|PA" },
+   { 641, "MRC_WELCOME", 7, 15, 0, 2, "", "|11Welcome to Multi Relay Chat, |15|&1|11.  /? shows the commands, /q leaves." },
+   { 642, "MRC_CONNECTING", 7, 15, 0, 2, "", "|14The board is still connecting to the chat network ..." },
+   { 643, "MRC_HUBDOWN", 7, 15, 0, 2, "", "|12The connection to the chat network is down.  It comes back by itself." },
+   { 644, "MRC_LOST", 7, 15, 0, 2, "", "|12The chat server has stopped.  /q leaves." },
+   { 645, "MRC_ENTERS", 7, 15, 0, 2, "", "|07- |11|&1|03 has joined the chat" },
+   { 646, "MRC_LEAVES", 7, 15, 0, 2, "", "|07- |12|&1|04 has left the chat" },
+   { 647, "MRC_JOINSROOM", 7, 15, 0, 2, "", "|07- |11|&1|03 has entered the room" },
+   { 648, "MRC_LEAVESROOM", 7, 15, 0, 2, "", "|07- |12|&1|04 has left the room" },
+   { 649, "MRC_NOWIN", 7, 15, 0, 2, "", "|07- |11You are now in |15#|&1" },
+   { 650, "MRC_BADROOM", 7, 15, 0, 2, "", "|12A room name is 1 to 20 letters and digits, without spaces." },
+   { 651, "MRC_LONGTOPIC", 7, 15, 0, 2, "", "|12A topic is 55 characters at most." },
+   { 652, "MRC_USAGE_MSG", 7, 15, 0, 2, "", "|14/t name message   (/r message answers the last one)" },
+   { 653, "MRC_USAGE_CTCP", 7, 15, 0, 2, "", "|14/ctcp name|08/|14#room|08/|14* version|08/|14time|08/|14ping" },
+   { 654, "MRC_DIRECT_TO", 7, 15, 0, 2, "", "|15* |08(|14DirectMsg|08->|15|&1|08) |&2" },
+   { 655, "MRC_WHO", 7, 15, 0, 2, "", "|11In |15#|&1|11: |07|&2" },
+   { 656, "MRC_TWITS", 7, 15, 0, 2, "", "|11Not shown to you: |07|&1" },
+   { 657, "MRC_SHIELD", 7, 15, 0, 2, "", "|12You can't broadcast while your own shield is on." },
+   { 658, "MRC_CTCP", 7, 15, 0, 2, "", "|14|&1|07: |15|&2" },
+   { 659, "MRC_NEWNICK", 7, 15, 0, 2, "", "|10The network calls you |15|&1|10 now." },
+   { 660, "MRC_TERMINATED", 7, 15, 0, 2, "", "|12The network ended your chat: |15|&1" },
+   { 661, "MRC_COLOR", 7, 15, 0, 2, "", "|&1You write in this colour now." },
+   { 662, "MRC_NOTHEME", 7, 15, 0, 2, "", "|12There is no chat theme |15|&1|12 for your screen size." },
+   { 663, "MRC_SETTINGS", 7, 15, 0, 2, "", "|11/set |07textcolor |15|&1|07  nickcolor |15|&2|07  clock |15|&3|07  shield |15|&4|07  theme |15|&5|07  pin |15|&6|07  room |15|&7" },
+   { 664, "MRC_HELP", 7, 15, 0, 2, "", "|15/join|07 room  |15/who|07  |15/rooms|07  |15/bbses|07  |15/topic|07 text  |15/me|07 action|CR|15/t|07 name text = private  |15/r|07 text = answer it  |15/b|07 text = everywhere|CR|15/set|07 your settings  |15/theme|07 name  |15/twit|07 add/del name  |15/ctcp|07 name version|CR|15/cls  /motd  /version  /identify /register|07 password  |15/quit|07 [text]|CR|07PgUp PgDn = scroll, Up Down = earlier lines, Left Right = colour, Tab = name" },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 631;                  /* 0 .. 630: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 665;                  /* 0 .. 664: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

@@ -1516,6 +1516,23 @@ edit_pbx_menu()
       { "Server"                     , "Host"        , K_STR, 60, "games.bbslink.net", NULL },
       { "Port"                       , "Port"        , K_STR, 5 , "23", NULL },
    };
+   static const Item mrc[] = {
+      { "Multi Relay Chat on"        , "Enabled"     , K_YES, 3, "No", NULL },
+      { "This board's name on MRC"   , "BBSName"     , K_STR, 40, "", NULL },
+      { "Hub"                        , "Host"        , K_STR, 60, "mrc.bottomlessabyss.net", NULL },
+      { "Encrypted (TLS)"            , "TLS"         , K_YES, 3, "Yes", NULL },
+      { "Port (5001 TLS, 5000 not)"  , "Port"        , K_STR, 5 , "5001", NULL },
+      { "Certificate list to check"  , "CAFile"      , K_STR, 80, "", NULL },
+      { "Room to start in"           , "Room"        , K_STR, 20, "lobby", NULL },
+      { "Chat theme (none = prompts)", "Theme"       , K_STR, 16, "original", NULL },
+      { "Tell the hub callers' IP"   , "SendIP"      , K_YES, 3, "No", NULL },
+      { "Shown to others: web site"  , "InfoWeb"     , K_STR, 60, "", NULL },
+      { "  telnet address"           , "InfoTelnet"  , K_STR, 60, "", NULL },
+      { "  SSH address"              , "InfoSSH"     , K_STR, 60, "", NULL },
+      { "  sysop"                    , "InfoSysop"   , K_STR, 40, "", NULL },
+      { "  about the board"          , "InfoText"    , K_STR, 80, "", NULL },
+      { "Port on this computer"      , "LocalPort"   , K_STR, 5 , "5005", NULL },
+   };
    static const Item doorparty[] = {
       { "User name"                  , "Username"    , K_STR, 40, "", NULL },
       { "Password"                   , "Password"    , K_PASS, 40, "", NULL },
@@ -1572,14 +1589,17 @@ edit_pbx_menu()
          menu_item nets[] = {
             { 'B', 6, 6, "     BBSLink (doors)" },
             { 'D', 6, 6, "     DoorParty (doors)" },
+            { 'M', 6, 6, "     MRC (inter-BBS chat)" },
             { 0, 0, 0, NULL }
          };
-         int k = pickMenu(nets, "Networks", 40, 12, 76, 15);
+         int k = pickMenu(nets, "Networks", 40, 12, 76, 16);
          if(k < 1) break;
          Ini ini;
          ini.load("PBX.INI");
          if(k == 1) saved(ini, editItems(ini, "BBSLink", "BBSLink (PBX.INI [BBSLink])", bbslink, sizeof bbslink / sizeof *bbslink,
                                           "Codes from bbslink.net.  Menu function 86, data = the door code (e.g. lord)"));
+         if(k == 3) saved(ini, editItems(ini, "MRC", "Multi Relay Chat (PBX.INI [MRC])", mrc, sizeof mrc / sizeof *mrc,
+                                   "Menu function 92 (data = a room).  Restart pbxd after a change"));
          if(k == 2) saved(ini, editItems(ini, "DoorParty", "DoorParty (PBX.INI [DoorParty])", doorparty, sizeof doorparty / sizeof *doorparty,
                                    "Account from DoorParty.  Menu function 87, data = door code (empty = their menu)"));
       }

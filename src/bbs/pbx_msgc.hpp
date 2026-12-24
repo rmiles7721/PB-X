@@ -65,4 +65,5 @@ bool pbx_email_validated();
 void pbx_2fa_menu(char *data);                       /* pbx_2fa.cpp: function 85 */
 void pbx_2fa_login();                                /* after the password */
 void pbx_bbslink(char *data);                        /* pbx_doorlinks.cpp: function 86 */
+void pbx_mrc(char *data);                            /* pbx_mrc.cpp: function 92 */
 void pbx_doorparty(char *data);                      /* function 87 */

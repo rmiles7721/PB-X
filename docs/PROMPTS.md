@@ -172,3 +172,37 @@ screen, month names, and what add-ons print (they have their own settings).
 | 628 | BOX2 |  | style 2 |
 | 629 | BOX3 |  | style 3 and up |
 | 630 | QUOTE_LINE |  | above the quote window without a theme screen |
+| 631 | MRC_TOP | chat without a Mystic theme, first line: &1 room &2 topic &3 banner |
+| 632 | MRC_BOTTOM | second last line: &1 callers here &2 delay &3 times named &4 time &5 boards &6 rooms &7 activity &8 MRC_UP or MRC_DOWN |
+| 633 | MRC_INPUT | in front of what the caller types: &1 how many characters |
+| 634 | MRC_UP | hub connected (in MRC_BOTTOM) |
+| 635 | MRC_DOWN | hub not connected |
+| 636 | MRC_SCROLLED | in place of the banner while scrolled back |
+| 637 | MRC_STAMP | time in front of a line |
+| 638 | MRC_STAMP_ME | the same, when the caller is named |
+| 639 | MRC_OFF | MRC off or pbxd not running |
+| 640 | MRC_NEEDANSI | no ANSI |
+| 641 | MRC_WELCOME | first line: &1 name &2 room |
+| 642 | MRC_CONNECTING | hub not there yet |
+| 643 | MRC_HUBDOWN | hub lost |
+| 644 | MRC_LOST | pbxd gone |
+| 645 | MRC_ENTERS | sent to the others: &1 name |
+| 646 | MRC_LEAVES | sent to the others |
+| 647 | MRC_JOINSROOM | sent to the new room |
+| 648 | MRC_LEAVESROOM | sent to the old room |
+| 649 | MRC_NOWIN | after /join |
+| 650 | MRC_BADROOM | /join |
+| 651 | MRC_LONGTOPIC | /topic |
+| 652 | MRC_USAGE_MSG | /t without a name |
+| 653 | MRC_USAGE_CTCP | /ctcp |
+| 654 | MRC_DIRECT_TO | a direct message sent: &1 to &2 text |
+| 655 | MRC_WHO | /who |
+| 656 | MRC_TWITS | /twit add, del, clear |
+| 657 | MRC_SHIELD | /b with /set shield on |
+| 658 | MRC_CTCP | answer to /ctcp |
+| 659 | MRC_NEWNICK | name changed by the hub |
+| 660 | MRC_TERMINATED | hub ended it |
+| 661 | MRC_COLOR | left / right arrow |
+| 662 | MRC_NOTHEME | /theme |
+| 663 | MRC_SETTINGS | /set |
+| 664 | MRC_HELP | /? |

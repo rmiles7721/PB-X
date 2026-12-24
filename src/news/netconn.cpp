@@ -352,7 +352,21 @@ NetConn::readLine(std::string& line)
       if(r == -2) { err = "timed out waiting for the server"; return false; }
       if(r <= 0) { if(err.empty()) err = "connection closed by the server"; return false; }
       buf.append(tmp, r);
+      if(buf.size() - bufPos > maxLine && buf.find('\n', bufPos) == std::string::npos) { err = "line too long"; return false; }
    }
+}
+
+bool
+NetConn::readable(int ms)
+{
+   if(sock < 0) return false;
+   if(bufPos < buf.size() && buf.find('\n', bufPos) != std::string::npos) return true;
+   if(tls && mbedtls_ssl_get_bytes_avail(&tls->ssl) > 0) return true;
+   fd_set rs;
+   FD_ZERO(&rs);
+   FD_SET((unsigned)sock, &rs);
+   struct timeval tv = { ms / 1000, (ms % 1000) * 1000 };
+   return select(int(sock + 1), &rs, NULL, NULL, &tv) != 0;
 }
 
 bool

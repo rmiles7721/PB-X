@@ -63,6 +63,7 @@
 #include "ftncfg.hpp"
 #include "pbxsecure.hpp"
 #include "pbxmqtt.hpp"
+#include "pbxmrc.hpp"
 #define PBXD_VERSION PBX_VERSION
 
 struct Node
@@ -1553,6 +1554,7 @@ mqttTick()
    web.certDays = sec_tls_ready() ? sec_cert_days_left() : -1;
    mqtt_tick(v, web);
    for(const std::string& l : mqtt_take_log()) logLine("%s", l.c_str());
+   for(const std::string& l : mrc_take_log()) logLine("%s", l.c_str());
 }
 
 int
@@ -1851,6 +1853,7 @@ main(int argc, char **argv)
    startAddons(settings);
    loadSchedule(settings);
    mqtt_configure(sysDir, pbx_data_dir() ? std::string(pbx_data_dir()) : sysDir);
+   mrc_start(sysDir);
 
    time_t lastDraw = 0;
    for(;;)
@@ -1888,6 +1891,7 @@ main(int argc, char **argv)
             {
                tsw_console_close();
                mqtt_shutdown();
+               mrc_stop();
                if(g_restart)
                {
                   /* PB-X: R - stop everything, let go of the ports, start
