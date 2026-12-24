@@ -1271,7 +1271,7 @@ void show_intro()
      }*/
 
 
-     io << "\x1b[5n\x1b[!\r";
+     io << "\x1b[5n\x1b[c\x1b[!\r";          // PB-X: + ESC[c: which terminal (CTerm / SyncTERM type)
      io.flush();   // PB-X: send the probe now, or the answer comes after the wait
 
   // io  <<  form( "Checksum=%ld\n", checksum );
@@ -1313,6 +1313,27 @@ void show_intro()
                break;
           }
    }
+
+
+     // PB-X: SyncTERM's engine (SyncTERM, TERMinator, ...) answers ESC[c
+     //       with ESC[=67;84;101;114;109 ("CTerm").  Only those are asked
+     //       whether they take TAP+ (TERMinator answers "tapquery").
+     pbx_term_cterm = strstr( response, "\x1b[=67;84;101;114;109" ) ? 1 : 0;
+     pbx_term_tapplus = 0;
+     if ( pbx_term_cterm  &&  pbx_tap_detect_mode() == "Yes" )
+     {
+          pbx_tapplus( "tapquery" );
+          String r2;
+          for ( dword t2 = clockticks();  clockdiff( t2 ) < 18  &&  io.baud; )
+          {
+               char k = io.readkey();
+               if ( ! k ) continue;
+               r2 << k;
+               if ( strstr( r2, "800;tapreply" ) ) { pbx_term_tapplus = 1; break; }
+          }
+     }
+     LOG( 2, "Terminal: %s%s", pbx_term_cterm ? "SyncTERM type (CTerm)" : "other",
+          pbx_term_tapplus ? ", TAP+" : "" );
 
 
      if ( rip_detected ) 

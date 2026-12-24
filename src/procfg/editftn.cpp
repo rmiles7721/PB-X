@@ -404,6 +404,7 @@ editEmail()
 const char *packers[]  = { "ZIP", "None", NULL };
 const char *md5s[]     = { "Yes", "No", "Required", NULL };
 const char *noyes[]    = { "No", "Yes", NULL };
+const char *tapDetect[] = { "Yes", "Always", "No", NULL };   /* Yes = terminals that answer tapquery */
 const char *sendModes[] = { "Immediately", "AtLogoff", "ByEvent", NULL };
 const char *fboxes[]   = { "No", "Hold", "Crash", NULL };
 const char *ips[]      = { "Any", "4", "6", NULL };
@@ -1406,6 +1407,7 @@ edit_pbx_menu()
       { "80 column port"             , "Port80"      , K_STR, 5 , "6401", NULL },
    };
    static const Item tap[] = {
+      { "Send TAP+ to"               , "Detect"        , K_CHOICE, 0, "Yes", tapDetect },
       { "Media URL (cache files)"    , "MediaUrl"      , K_STR, 79, "", NULL },
       { "stopall after a door"       , "StopAllDoor"   , K_YES, 0 , "Yes", NULL },
       { "stopall on a menu change"   , "StopAllMenu"   , K_YES, 0 , "Yes", NULL },

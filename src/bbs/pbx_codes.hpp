@@ -18,6 +18,8 @@ int pbx_js_run(const char *args);   /* pbx_js.cpp: run "script.js args"; the exi
 #include <string>
 void pbx_tapplus(const std::string& cmd);
 enum { PBX_TAP_LOGIN, PBX_TAP_DOOR, PBX_TAP_MENU, PBX_TAP_LOGOFF };
+extern int pbx_term_cterm, pbx_term_tapplus;   /* login probe: -1 unknown, 0 no, 1 yes */
+std::string pbx_tap_detect_mode();
 void pbx_tapplus_event(int what);    /* login: [TAP+] Cache lines; others: stopall if set */
 
 /* PB-X: Mystic template codes (pbx_codes.cpp).  |&n shows pbx_prompt_info[n]

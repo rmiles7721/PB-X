@@ -1185,6 +1185,7 @@ fossilio::wait(char c)
    {
       int k = toupper(wait());
       if(k == toupper(c)) return;
+      if(c == '\r' && k == ' ') return;            // PB-X: Space ends a "press Enter" pause too (sysop 2026-12-23)
       // PB-X: Escape also ends a "press Enter" pause (sysop 2026-12-23); an
       //       arrow key's ESC [ A is swallowed whole, not read as menu keys
       if(c == '\r' && k == 27)

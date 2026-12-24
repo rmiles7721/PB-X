@@ -50,3 +50,13 @@ AudioService.HandleAudioCommand, TerminalView.OnTapPlusCommand):
   have to be on a web server the terminal can reach (MediaUrl).
 * pbxcfg: Shift-F7, "TAP+ (TERMinator) settings" and "TAP+ files cached
   at login".
+
+## Which callers get TAP+ (PBX.INI [TAP+] Detect)
+
+At login PB-X asks the terminal `ESC[c`.  Terminals built on SyncTERM's
+engine (SyncTERM, TERMinator) answer `ESC[=67;84;101;114;109;...c`; only
+those are then sent `tapquery`, and only a terminal that answers `tapreply`
+gets TAP+ (stopall, cache, play).  SyncTERM sound APCs (|AU with a file) go
+only to SyncTERM-type terminals.  `Detect = Always` sends TAP+ to every ANSI
+caller (the old way), `No` never.  pbxcfg: PB-X Settings > TAP+ settings.
+The node log says what was found ("Terminal: ...").

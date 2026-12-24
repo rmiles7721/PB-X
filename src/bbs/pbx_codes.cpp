@@ -367,10 +367,39 @@ tapExpand(std::string cmd)
    return "cache;" + url + ";" + alias;
 }
 
+/* PB-X: what the caller's terminal can take, found at login (login.cpp
+   show_intro): -1 not known, 0 no, 1 yes.  CTerm = SyncTERM's engine
+   (SyncTERM, TERMinator, ...): it answers ESC[c with ESC[=67;84;101;114;109
+   and takes SyncTERM APCs.  TAP+ = it answered "tapquery" (TERMinator).
+   Terminal-specific codes go only to terminals that can take them (sysop
+   2026-12-23: RGTERM showed CP437 as Latin-1 after a TAP+ stopall).
+   PBX.INI [TAP+] Detect = Yes (default: ask CTerm terminals), Always
+   (send TAP+ to every ANSI caller, as before), No (never send TAP+). */
+int pbx_term_cterm = -1;
+int pbx_term_tapplus = -1;
+
+std::string
+pbx_tap_detect_mode()
+{
+   std::string v = tapSetting("Detect", "Yes");
+   char c = char(toupper((unsigned char)(v.empty() ? 'Y' : v[0])));
+   return c == 'A' ? "Always" : c == 'N' ? "No" : "Yes";
+}
+
+static bool
+tapAllowed()
+{
+   std::string m = pbx_tap_detect_mode();
+   if(m == "Always") return true;
+   if(m == "No") return false;
+   return pbx_term_tapplus == 1;
+}
+
 void
 pbx_tapplus(const std::string& cmd)
 {
    if(!ansi_mode || pbx_petscii || !pbx_session_console || cmd.empty() || cmd.size() > 4000) return;
+   if(cmd != "tapquery" && !tapAllowed()) return;
    io.flush();
    pbx_session_console->flush();
    pbx_session_console->outRaw("\x1b]800;" + tapExpand(cmd) + "\x1b\\");
@@ -433,7 +462,7 @@ sound(const std::string& arg)
    for(char& c : up) c = char(toupper((unsigned char)c));
    if(up == "STOP")
    {
-      put("\x1b_SyncTERM:A;Flush;C=2" + ST);
+      if(pbx_term_cterm == 1) put("\x1b_SyncTERM:A;Flush;C=2" + ST);   /* PB-X: SyncTERM-type terminals only */
       pbx_tapplus("stopall");
       return;
    }
@@ -467,6 +496,7 @@ sound(const std::string& arg)
    std::string base = fn.substr(fn.find_last_of("\\/") + 1), cname = "snd_";
    for(char c : base) cname += isalnum((unsigned char)c) || strchr("._-", c) ? c : '_';
    io.flush();
+   if(pbx_term_cterm != 1) { LOG(3, "|AU%s|: not a SyncTERM-type terminal - no sound", arg.c_str()); return; }
    std::string apc = "\x1b_SyncTERM:C;S;" + cname + ";" + base64(data) + ST
                    + "\x1b_SyncTERM:A;Load;S=250;" + cname + ST
                    + "\x1b_SyncTERM:A;Queue;C=2;S=250" + ST;
