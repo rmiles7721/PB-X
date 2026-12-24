@@ -458,6 +458,20 @@ pbx_run_program(const char *cmd, int mode, const char *dir)
                 mode == PBX_RUN_SOCKET ? "socket" : mode == PBX_RUN_STDIO ? "stdio" : "local (nothing connected)",
                 (dir && *dir) ? dir : "(node's own)");
    int r = run_program_impl(cmd, mode, dir);
+   /* PB-X: a program that had the caller's socket (SEXYZ, many DOOR32 doors)
+      may leave it non-blocking; PB-X then took "would block" for a hang-up */
+   if(mode == PBX_RUN_SOCKET && pbx_session_console && pbx_session_console->socketHandle() != -1)
+   {
+      bsock s = (bsock)pbx_session_console->socketHandle();
+#ifdef _WIN32
+      u_long off = 0;
+      WSAEventSelect(s, NULL, 0);
+      ioctlsocket(s, FIONBIO, &off);
+#else
+      int fl = fcntl(s, F_GETFL, 0);
+      if(fl != -1 && (fl & O_NONBLOCK)) fcntl(s, F_SETFL, fl & ~O_NONBLOCK);
+#endif
+   }
    if(pbx_debug_on())
       pbx_debug("program end: \"%s\" exit code %d after %ld s%s", cmd, r, long(time(NULL) - t0),
                 (pbx_session_console && !pbx_session_console->carrier()) ? ", caller gone" : "");

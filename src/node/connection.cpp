@@ -6,6 +6,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <cerrno>
 
 #ifdef _WIN32
 #  include <winsock2.h>
@@ -19,6 +20,7 @@
 #  include <netinet/in.h>
 #  include <netinet/tcp.h>
 #  include <poll.h>
+#  include <sys/select.h>
 #  include <sys/socket.h>
 #  include <termios.h>
 #  include <unistd.h>
@@ -242,6 +244,28 @@ static const unsigned short cp437_hi[128] = {
 
 };
 
+/* A door or SEXYZ that had the caller's socket may leave it non-blocking (the
+   setting belongs to the socket, not to the program): "would block" is then
+   not a hang-up.  extprog.cpp also puts it back to blocking after each program. */
+static bool
+wouldBlock()
+{
+#ifdef _WIN32
+   return WSAGetLastError() == WSAEWOULDBLOCK;
+#else
+   return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR;
+#endif
+}
+
+/* wait until the caller takes more (30 s without a byte = gone) */
+static bool
+waitWritable(int s)
+{
+   fd_set ws; FD_ZERO(&ws); FD_SET(s, &ws);
+   struct timeval tv = { 30, 0 };
+   return select(s + 1, NULL, &ws, NULL, &tv) > 0;
+}
+
 bool
 TelnetConnection::rloginHandshake()
 {
@@ -321,6 +345,7 @@ TelnetConnection::send(const char *p, size_t n)
    while(n && !closed)
    {
       int k = ::send((int)sock, p, (int)n, 0);
+      if(k < 0 && wouldBlock() && waitWritable((int)sock)) continue;
       if(k <= 0) { closed = true; return; }
       p += k; n -= size_t(k);
    }
@@ -440,6 +465,7 @@ TelnetConnection::fill(int timeoutMs)
    if(r <= 0) return false;
    unsigned char buf[512];
    int n = ::recv((int)sock, (char *)buf, sizeof buf, 0);
+   if(n < 0 && wouldBlock()) return false;
    if(n <= 0) { closed = true; return false; }
    for(int i = 0; i < n; i++) feed(buf[i]);
    return true;

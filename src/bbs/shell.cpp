@@ -91,7 +91,7 @@ shell(char *data)
        }
 
      if(flag)
-       {                                       // PB-X uses J K U $ &
+       {                                       // PB-X uses J K U $ & +
        switch(toupper(*data))
          {
          case '*': commandline << '*';                            break;
@@ -119,6 +119,10 @@ shell(char *data)
                         commandline << (long)h;
                         door32 = TRUE;                         // keep it inheritable, not bridged
                      }                                         // local: nothing (stdio)
+                   }                                            break;
+         case '+': {                                           // PB-X: SEXYZ's connection type
+                     const char *how = pbx_session_console ? pbx_session_console->protocol() : "";
+                     commandline << (!strcmp(how, "rlogin") || !strcmp(how, "ssh") ? "-raw" : "-telnet");
                    }                                            break;
          case 'L': {
                     String s(user.name);

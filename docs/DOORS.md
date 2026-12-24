@@ -58,3 +58,14 @@ DOSBox-X.  Batch files: `>file` and `>>file` redirection, %DATE% and %TIME%.
 Tested: Acey Deucey (Sunrise Doors), Gotham Runner through FIX200, 386 test
 programs (32-bit arithmetic, MOVZX, IMUL, SHLD, BSF, SETcc, FS, PUSHAD, a
 hooked INT 1Ch timer, divide error).
+
+## File transfers (SEXYZ)
+
+Downloads and uploads use `sexyz.exe` (32- and 64-bit Windows, Linux), set up in pbxcfg's protocol editor (`DATA\PROTOCOL.PRO`; a ready one is in `tools/protocol`):
+
+    Download: *Ssexyz.exe *K *+ sz @*MDSZCTL.TXT
+    Upload:   *Ssexyz.exe *K *+ rz #
+
+`*S` = the system folder, `*K` = the caller's socket, `*M` = the node's folder (where the file list is), `*+` = `-telnet`, or `-raw` for rlogin and SSH callers. Without `*+` a binary file sent to an rlogin caller would be damaged.
+
+After any program that had the caller's socket, PB-X sets the socket back to blocking (SEXYZ leaves it non-blocking, which PB-X took for a hang-up).
