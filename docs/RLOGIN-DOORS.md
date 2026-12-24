@@ -7,7 +7,7 @@ decides what happens.  Nothing is set up in PB-X for it (sysop 2026-12-23):
 
 | Terminal field | |
 |---|---|
-| `xtrn=<MENU>_<KEY>` (e.g. `xtrn=doors_l`) | the item with that hotkey in that menu runs, with the caller's access; the call ends when it returns.  These are the same codes the JavaScript `xtrn_area` gives "run a program" items |
+| `xtrn=<MENU>_<KEY>` (e.g. `xtrn=doors_l`) | every item with that hotkey in that menu runs, one after another as when the key is pressed there, with the caller's access; then the call ends. If the key opens a menu of the door's own (LORD's), the caller goes on there and the call ends when they leave it.  These are the same codes the JavaScript `xtrn_area` gives "run a program" items |
 | `xtrn=<MENU>` (e.g. `xtrn=MAIN`) | the caller starts in that menu, with no welcome screens, mail check or login sequence |
 | no `xtrn=`, an unknown door or menu, or no access to the item | the call ends (logged in PROBOARD.LOG) |
 

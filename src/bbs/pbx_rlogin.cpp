@@ -42,11 +42,12 @@ static std::string doorCode()
 }
 
 /* xtrn=TARGET (sysop 2026-12-23: PB-X holds no code list):
-     <MENU>_<KEY>  the item with that hotkey in that menu (the codes the
+     <MENU>_<KEY>  every item with that hotkey in that menu (the codes the
                    JavaScript xtrn_area gives, e.g. doors_l), run with the
-                   caller's access; the call ends when it returns
+                   caller's access; the call ends when they are done
      <MENU>        start in that menu (no login sequence)
    no code, an unknown one or no access: the call ends (logged) */
+int pbx_run_menu_key(const char *menu, int key);            /* menu.cpp */
 static std::string g_startMenu;
 
 static bool readItem(const std::string& menu, int key, _MenuItem& out)
@@ -75,18 +76,13 @@ bool pbx_rlogin_run_door()
    }
    _MenuItem it;
    size_t us = code.rfind('_');
-   if(us != std::string::npos && us + 2 == code.size() && readItem(code.substr(0, us), (unsigned char)code[us + 1], it))
+   if(us != std::string::npos && us + 2 == code.size())
    {
-      if(!check_access(it.access.minLevel, it.access.flags, it.access.flagsNot))
-      {
-         LOG("rlogin: xtrn=%s - no access, call ended", code.c_str());
-         return true;
-      }
-      if(it.function >= num_menufunctions || !menufunctions[it.function]) { LOG("rlogin: xtrn=%s - function %d unknown", code.c_str(), int(it.function)); return true; }
-      it.data[sizeof it.data - 1] = 0;
-      LOG(1, "rlogin: xtrn=%s (function %d %s)", code.c_str(), int(it.function), it.data);
-      menufunctions[it.function](it.data);
-      return true;
+      LOG(1, "rlogin: xtrn=%s", code.c_str());
+      int r = pbx_run_menu_key(code.substr(0, us).c_str(), (unsigned char)code[us + 1]);
+      if(r == 1) LOG("rlogin: xtrn=%s - no access, call ended", code.c_str());
+      if(r == 1 || r == 2) return true;
+      if(r == 3) return false;             /* a menu of the door's own: go on there */
    }
    if(readItem(code, -1, it))
    {

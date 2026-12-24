@@ -1,4 +1,5 @@
 #include <string>
+#include <vector>
 #include <thread>
 #include <chrono>
 #include "pbx_platform.h"
@@ -342,6 +343,9 @@ gotomenu_clear(char *data)
 
 #define MAX_ITEMS 255
 
+std::string item_key(const MenuItem *it);    // PB-X: below
+bool is_timer(const MenuItem *it);
+
 struct menu_item
   {
    union {
@@ -547,12 +551,56 @@ execute_function(MenuItem *item)
 }
 
 
+/* PB-X: an rlogin caller with xtrn=<MENU>_<KEY> (pbx_rlogin.cpp): every item
+   with that key in that menu, one after another, as if the key was pressed
+   there (most door keys have a "DOES ..." status item before the door).
+   0 = no such key, 1 = no access, 2 = ran (the call ends now), 3 = the key
+   opened another menu (LORD's "play / instructions" menu): menu_processor
+   goes on there, and the call ends when the caller leaves it. */
+static std::string rl_origin;                /* that menu, while a door's own menu is open */
+
+int
+pbx_run_menu_key(const char *menu, int key)
+{
+   File f;
+   if(!f.open(menu_path(menu))) return 0;
+   _MenuFile mf;
+   if(f.read(&mf, sizeof mf) != sizeof mf) return 0;
+   std::vector<MenuItem> todo;
+   MenuItem it;
+   while(f.read(&it, sizeof it) == sizeof it)
+      if(it.function && !is_timer(&it) && item_key(&it).size() == 1 && toupper(it.hotKey) == toupper(key)) todo.push_back(it);
+   f.close();
+   if(todo.empty()) return 0;
+
+   strncpy(curmenu, menu, 8);
+   curmenu[8] = 0;
+   for(char *p = curmenu; *p; p++) *p = char(toupper((unsigned char)*p));
+   std::string origin = curmenu;
+   mstack.clear();
+   menuchanged = FALSE;
+   bool ran = false;
+   for(MenuItem& m : todo)
+   {
+      if(!m.checkAccess()) continue;
+      ran = true;
+      execute_function(&m);
+      if(menuchanged)
+      {
+         if(!strcmpl(curmenu, origin.c_str())) return 2;
+         rl_origin = origin;
+         return 3;
+      }
+   }
+   return ran ? 2 : 1;
+}
+
 /* PB-X: keys longer than one character (/SYSOP) and Mystic's TIMER item
    (pb_lib.hpp PBX_ITEM_KEY / PBX_ITEM_TIMER).  A menu's [Menu] Keys says
    how they are typed: Hotkeys (a key acts at once, unless it starts a
    longer key: then the rest is typed, as Mystic's mixed mode), Typed (key
    + Enter) or Fixed n (acts after n keys, or Enter). */
-static std::string
+std::string
 item_key(const MenuItem *it)
 {
    char k[9];
@@ -560,7 +608,7 @@ item_key(const MenuItem *it)
    return k;
 }
 
-static bool
+bool
 is_timer(const MenuItem *it)
 {
    return it->function && item_key(it) == "TIMER";
@@ -784,10 +832,16 @@ menu_processor()
 
  menufile = new _MenuFile;
 
- strcpy(curmenu,pbx_rlogin_start_menu());   // PB-X: [RLogin] Menu for rlogin callers
+ if(rl_origin.empty())                       // PB-X: else the menu a door code opened
+    strcpy(curmenu,pbx_rlogin_start_menu());  // PB-X: [RLogin] Menu for rlogin callers
 
  for(;;)
    {
+    if(!rl_origin.empty() && (!strcmpl(curmenu, rl_origin.c_str()) || !strcmpl(curmenu, "TOP") || !strcmpl(curmenu, "MAIN")))
+    {                                        // PB-X: left the door's menu: back to the caller's own BBS
+       LOG(1, "rlogin: door finished - call ended");
+       exit_proboard();
+    }
     LOG(3,"Menu: %s",curmenu);
     {                                        // PB-X: TAP+ stopall on a menu change
        static char lastmenu[80] = "";
