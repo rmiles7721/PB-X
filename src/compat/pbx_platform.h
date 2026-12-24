@@ -215,6 +215,13 @@ char *pbx_native_path(char *path);
    Returns 1 if the resulting path exists. */
 int pbx_resolve_case(char *path, size_t size);
 
+/* unlink() that takes DOS paths and ignores case, as DOS and Windows do.
+   (On Linux the plain one left refused uploads on the disk.) */
+int pbx_unlink(const char *path);
+#ifndef PBX_NO_UNLINK_MAP
+  #define unlink(path) pbx_unlink(path)
+#endif
+
 int  sopen(const char *path, int oflag, int shflag, ...);
 long filelength(int fd);
 int  chsize(int fd, long size);

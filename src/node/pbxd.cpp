@@ -33,6 +33,7 @@
 #include "pb_lib.hpp"
 #include <thread>
 #include "pbx_settings.hpp"
+#include "pbx_python.hpp"
 #include "pbx_access.hpp"
 #include <map>
 #ifndef _WIN32
@@ -1617,7 +1618,7 @@ main(int argc, char **argv)
 
    /* PB-X: PBX.INI (in DATA\ when there is one) - command line wins */
    PbxSettings settings;
-   if(!sysDir.empty()) { pbx_set_data_dir(sysDir.c_str()); settings.load(sysDir.c_str()); }
+   if(!sysDir.empty()) { pbx_set_data_dir(sysDir.c_str()); settings.load(sysDir.c_str()); pbx_use_python(sysDir.c_str()); }
    if(!sysDir.empty()) pbx_dbg_init(sysDir.c_str(), "PBXD");
    bool telnetOn = settings.telnetEnabled || port > 0;
    if(port  < 0) port  = settings.telnetPort;

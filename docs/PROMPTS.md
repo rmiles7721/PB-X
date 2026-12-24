@@ -236,3 +236,14 @@ screen, month names, and what add-ons print (they have their own settings).
 | 692 | LOCK_TO_SYSOP | message to the sysop: &1 name &2 tries |
 | 693 | LOGOUT_ALERT | to everybody on when somebody leaves ([Login] LogoutAlert): &1 name &2 node, as function 83 |
 | 694 | NEWUSER_ASK_EMAIL | new users, when pbxcfg asks for it |
+| 695 | UL_VIRUS | upload: ClamAV found something: &1 file &2 virus |
+| 696 | UL_NOSCAN | [Uploads] WithoutScanner = Reject |
+| 697 | UL_DIZ_HEAD | above the description found in the archive: &1 file |
+| 698 | UL_DIZ_LINE | one line of it |
+| 699 | UL_DIZ_ASK | Yes/No question (Yes is the default) |
+| 700 | UL_ASK_TAGS | after the description |
+| 701 | FS_TAGS_HEAD | file search with only # typed |
+| 702 | FS_TAG | one tag: &1 tag &2 number of files |
+| 703 | FS_NO_TAGS | the same, none |
+| 704 | FS_ASK_TAG | under the tags |
+| 705 | FS_HINT | above the keyword question |

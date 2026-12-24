@@ -323,9 +323,20 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 692, "LOCK_TO_SYSOP", 7, 15, 0, 2, "", "The account of |&1 was locked after |&2 wrong passwords.|CRUnlock it in pbxcfg, User Editor.|CR" },
    { 693, "LOGOUT_ALERT", 7, 15, 0, 2, "", "&1 just logged off node &2" },
    { 694, "NEWUSER_ASK_EMAIL", 7, 15, 0, 2, "", "|CR|CR|14Your email address, Enter = none|08: |07" },
+   { 695, "UL_VIRUS", 7, 15, 0, 2, "", "|CR|12|&1 has a virus in it (|&2) and was not accepted." },
+   { 696, "UL_NOSCAN", 7, 15, 0, 2, "", "|CR|12|&1 couldn't be checked for viruses and was not accepted.  Please try again later." },
+   { 697, "UL_DIZ_HEAD", 7, 15, 0, 2, "", "|CR|14|&1 describes itself:|CR" },
+   { 698, "UL_DIZ_LINE", 7, 15, 0, 2, "", "   |07|&1|CR" },
+   { 699, "UL_DIZ_ASK", 7, 15, 0, 2, "", "|CR|14Use this description?" },
+   { 700, "UL_ASK_TAGS", 7, 15, 0, 2, "", "|CR|14Tags for the search, e.g. utils ansi door, Enter = none|08: |07" },
+   { 701, "FS_TAGS_HEAD", 7, 15, 0, 2, "", "|CR|14Tags in use:|CR|CR" },
+   { 702, "FS_TAG", 7, 15, 0, 2, "", "|11|$R20|&1 |08|$L05|&2  " },
+   { 703, "FS_NO_TAGS", 7, 15, 0, 2, "", "|CR|07No files have tags yet.|CR" },
+   { 704, "FS_ASK_TAG", 7, 15, 0, 2, "", "|CR|CR|14Search for|08: |07" },
+   { 705, "FS_HINT", 7, 15, 0, 2, "", "|CR|08Words: all of them.  \"two words\"  -without  #tag  # = list the tags|CR" },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 695;                  /* 0 .. 694: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 706;                  /* 0 .. 705: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

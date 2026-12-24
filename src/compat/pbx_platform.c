@@ -1,6 +1,7 @@
 /*
  * pbx_platform.c - PB-X portability layer implementation
  */
+#define PBX_NO_UNLINK_MAP
 #include "pbx_platform.h"
 #if defined(PBX_WINDOWS)
   #include <windows.h>
@@ -605,6 +606,14 @@ char *_getdcwd(int drive, char *buf, int maxlen)
 {
     (void)drive;
     return getcwd(buf, (size_t)maxlen);
+}
+
+int pbx_unlink(const char *path)
+{
+    char native[4096];
+    pbx_host_path(path, native, sizeof native);
+    pbx_resolve_case(native, sizeof native);
+    return remove(native);
 }
 
 #endif /* POSIX */

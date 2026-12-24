@@ -131,3 +131,12 @@ if(UNIX)
            COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/qwk/run_qwk_test.sh
                    $<TARGET_FILE:pbxqwk> $<TARGET_FILE:smoke_news> ${PBX_TEST_DIR}/qwk)
 endif()
+
+if(UNIX)
+  add_executable(smoke_upload smoke_upload.cpp)
+  target_link_libraries(smoke_upload PRIVATE pbbs miniz_pbx)
+  add_test(NAME prepare_upload COMMAND ${CMAKE_COMMAND} -E make_directory ${PBX_TEST_DIR}/upload)
+  set_tests_properties(prepare_upload PROPERTIES DEPENDS prepare)
+  add_test(NAME smoke_upload COMMAND smoke_upload ${PBX_TEST_DIR}/upload)
+  set_tests_properties(smoke_upload PROPERTIES DEPENDS prepare_upload TIMEOUT 60)
+endif()

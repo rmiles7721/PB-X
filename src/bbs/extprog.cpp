@@ -453,6 +453,20 @@ int
 pbx_run_program(const char *cmd, int mode, const char *dir)
 {
    time_t t0 = time(NULL);
+   std::string script;                       /* PB-X: SCRIPT.PY parameters -> run by Python */
+   {
+      const char *e = strchr(cmd, ' ');
+      size_t n = e ? size_t(e - cmd) : strlen(cmd);
+      if(n > 3 && *cmd != '"' && cmd[n - 3] == '.' && (cmd[n - 2] | 32) == 'p' && (cmd[n - 1] | 32) == 'y')
+      {
+#ifdef _WIN32
+         script = std::string("python ") + cmd;
+#else
+         script = std::string("python3 ") + cmd;
+#endif
+         cmd = script.c_str();
+      }
+   }
    if(pbx_debug_on())
       pbx_debug("program start: \"%s\" mode %s, folder %s", cmd,
                 mode == PBX_RUN_SOCKET ? "socket" : mode == PBX_RUN_STDIO ? "stdio" : "local (nothing connected)",

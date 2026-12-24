@@ -7,7 +7,12 @@
 #include <dos.h>
 #include <io.h>
 #include <ctype.h>
+#include <string>
+#include <vector>
 #include "proboard.hpp"
+#include "pbx_msgc.hpp"
+#include "pbx_prompt.hpp"
+#include "pbx_upload.hpp"
 
 static void MoveFailedFile(FileName full_fn);
 
@@ -234,6 +239,9 @@ process_uploads(protocol& p , char *dir , LinkedList<String>& uploads , bool pvt
    if(!quiet_dl)
       io << "\n\n" << S_CHECKING_UPLOADS << "\n\xFF";
 
+   for( uploads.rewind() ; !uploads.eol() ; uploads++ )      // PB-X: no name that means something to a command line
+      uploads.get() = pbx_safe_upload( uploadpath , (char *)uploads.get() ).c_str();
+
    for( uploads.rewind() ; !uploads.eol() ; )
    {
       FileName fn( uploadpath , uploads.get() );
@@ -314,6 +322,31 @@ process_uploads(protocol& p , char *dir , LinkedList<String>& uploads , bool pvt
 
          uploads++;
       }
+   }
+
+   for(uploads.rewind() ; !uploads.eol(); )                   // PB-X: ClamAV (PBX.INI [Uploads])
+   {
+      FileName curfile(uploadpath,uploads.get());
+      std::string virus;
+      int v = pbx_virus_scan(curfile,virus);
+
+      if(!v) { uploads++; continue; }
+
+      DirScan scan(curfile);
+      total_files--;
+      total_bytes -= scan.size();
+
+      if(v > 0)
+         pbx_say((char *)S_UL_VIRUS, { (char *)uploads.get(), virus });
+      else
+         pbx_say((char *)S_UL_NOSCAN, { (char *)uploads.get() });
+
+      if(cfg.virScanFailedAction == VIRSCAN_ACTION_MOVE && cfg.virScanFailedArea > 0)
+         MoveFailedFile(curfile);
+      else
+         unlink(curfile);
+
+      uploads.remove();
    }
 
    if(cfg.virScanCommand[0])
@@ -456,6 +489,28 @@ process_uploads(protocol& p , char *dir , LinkedList<String>& uploads , bool pvt
          FileName fbbs;
          char descr[41];
 
+         // PB-X: the description that came with the file
+         {
+            std::vector<std::string> diz = pbx_file_description(FileName(uploadpath,uploads.get()));
+            if(!diz.empty())
+            {
+               pbx_say((char *)S_UL_DIZ_HEAD, { (char *)uploads.get() });
+               for(const std::string& l : diz) pbx_say((char *)S_UL_DIZ_LINE, { l });
+               pbx_say((char *)S_UL_DIZ_ASK, {});
+               if(io.ask(1))
+               {
+                  File tf(FileName(uploadpath,"FILES.BBS"),fmode_write | fmode_append | fmode_text | fmode_copen);
+                  tf << form("%-12s %s\n",(char *)uploads.get(),diz[0].c_str());
+                  for(size_t i = 1; i < diz.size(); i++) tf << '+' << diz[i].c_str() << '\n';
+                  if(cfg.addUploaderName)
+                     tf << '+' << "[Uploader: " << user.name << "]\n";
+                  std::string t = pbx_tags(pbx_mc_ask((char *)S_UL_ASK_TAGS, 60, ""));
+                  if(!t.empty()) tf << '+' << t.c_str() << '\n';
+                  continue;
+               }
+            }
+         }
+
          io << '\n' << S_ENTER_DESCRIPTION_LINE_1((char *)uploads.get());
 
          io.clearinput();
@@ -476,7 +531,10 @@ process_uploads(protocol& p , char *dir , LinkedList<String>& uploads , bool pvt
          }
 
          if(cfg.addUploaderName)
-            tf << '+' << "[Uploader: " << user.name << ']\n';
+            tf << '+' << "[Uploader: " << user.name << "]\n";    // PB-X: was ']\\n' in single quotes: a number
+
+         std::string t = pbx_tags(pbx_mc_ask((char *)S_UL_ASK_TAGS, 60, ""));
+         if(!t.empty()) tf << '+' << t.c_str() << '\n';
       }
    }
 

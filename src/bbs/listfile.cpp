@@ -7,7 +7,13 @@
 #include <dos.h>
 #include <stdlib.h>
 #include <tswin.hpp>
+#include <string>
+#include <vector>
+#include <map>
+#include <algorithm>
 #include "proboard.hpp"
+#include "pbx_msgc.hpp"
+#include "pbx_upload.hpp"
 #include "pbx_prompt.hpp"
 
 static char *valid="ABCDEFGHIJKLMNOPQRSTUVWXYZ_1234567890#$";
@@ -316,32 +322,64 @@ list_files(char *data)
    }
 }
 
+/* PB-X: every #tag in the areas searched, with how many files have it; FALSE = none */
+static bool
+show_tags(BitArray& arealist, int group)
+{
+   std::map<std::string,int> n;
+   FileArea fa;
+   char line[500];
+   for(int z=1 ; z<=FileArea::highAreaNum() ; z++)
+   {
+      if(!arealist[z] || !fa.read(z) || !check_access(fa.level,fa.flags,fa.flagsNot)) continue;
+      if(group && !fa.allGroups && fa.groups[0] != group && fa.groups[1] != group && fa.groups[2] != group && fa.groups[3] != group) continue;
+      File tf;
+      if(!tf.open(fa.listpath,fmode_read | fmode_text)) continue;
+      while(tf.readLine(line,499))
+         for(char *p = strchr(line,'#'); p; p = strchr(p + 1,'#'))
+         {
+            if(p == line || !strchr(" +!;|,",p[-1])) continue;      /* not in a file name */
+            std::string t = "#";
+            for(char *q = p + 1; isalnum((unsigned char)*q) || *q == '-' || *q == '_'; q++) t += char(tolower((unsigned char)*q));
+            if(t.size() > 2 && t.size() < 22 && t.find_first_not_of("#0123456789") != std::string::npos) n[t]++;
+         }
+   }
+   if(n.empty()) { pbx_say((char *)S_FS_NO_TAGS, {}); return FALSE; }
+   std::vector<std::pair<int,std::string>> v;
+   for(auto& x : n) v.push_back({ -x.second, x.first });
+   std::sort(v.begin(), v.end());
+   pbx_say((char *)S_FS_TAGS_HEAD, {});
+   int per = std::max(1, pbx_mc_cols() / 29), k = 0;
+   for(auto& x : v)
+   {
+      pbx_say((char *)S_FS_TAG, { x.second, std::to_string(-x.first) });
+      if(++k % per == 0) io << '\n';
+      if(k >= per * 18) break;
+   }
+   if(k % per) io << '\n';
+   return TRUE;
+}
+
 void
 keyword_search(char *data)
 {
    FileArea fa;
    char item[41];
 
-   io << "\f\n" << S_KEYWORD_SEARCH_TITLE_AND_PROMPT;
+   io << "\f\n";
+   pbx_say((char *)S_FS_HINT, {});
+   io << S_KEYWORD_SEARCH_TITLE_AND_PROMPT;
 
    io.read(item,40,READMODE_UPALL);
 
    if(!*item) return;
 
-   String buffer[10];
-
-   int pointer = 0,
-       found   = 0,
-       group   = 0;
+   int group = 0;
 
    String param[40];
    BitArray arealist(MAX_FILE_AREAS,1);
 
    int npara=parse_data(data,param);
-
-   LOG(2,"Keyword search (%s)",item);
-
-   io << "\n\f\n" << S_SEARCHING_FOR_KEYWORD(item) << "\n\n";
 
    create_arealist(param,npara,arealist);
 
@@ -353,6 +391,20 @@ keyword_search(char *data)
       if(!strnicmp(param[i],"/FG=",4))
          group           = atoi(&param[i][4]);
    }
+
+   if(!strcmp(item,"#"))                          // PB-X: the tags in use
+   {
+      if(!show_tags(arealist,group)) return;
+      std::string q = pbx_mc_ask((char *)S_FS_ASK_TAG, 40, "#");
+      if(q.empty() || q == "#") return;
+      strcpy(item, q.c_str());
+   }
+   PbxQuery query;                                // PB-X: words, "phrases", -without, #tags - in the whole description
+   query.parse(item);
+
+   LOG(2,"Keyword search (%s)",item);
+
+   io << "\n\f\n" << S_SEARCHING_FOR_KEYWORD(item) << "\n\n";
 
    linecounter(2);
    io.enablestop();
@@ -397,104 +449,36 @@ keyword_search(char *data)
          continue;
       }
 
-      while(tf.readLine(line,499) && !interrupted)
+      std::vector<std::string> rec;               // PB-X: a file's name line and all its description lines
+      auto show = [&]()
+      {
+         if(!rec.empty() && !interrupted)
+         {
+            std::string all;
+            for(const std::string& l : rec) all += (all.empty() ? "" : " ") + (all.empty() ? l : l.substr(l.find_first_not_of(" \t+!;|") == std::string::npos ? l.size() : l.find_first_not_of(" \t+!;|")));
+            if(query.match(all))
+            {
+               if(linefeed) { io << '\n'; if(linecounter()) interrupted = TRUE; }
+               linefeed = FALSE;
+               for(size_t i = 0; i < rec.size() && !interrupted; i++)
+               {
+                  char out[500];                         /* not in "line": the next file's name is still in it */
+                  strcpy(out, rec[i].c_str());
+                  if(!displayline(out,fa)) interrupted = TRUE;
+               }
+            }
+         }
+         rec.clear();
+      };
+      while(!interrupted && tf.readLine(line,499))
       {
          strip_linefeed(line);
-         if((strchr(valid,toupper(*line)) || *line == '"') && *line)   // PB-X
-         {
-            found=0;
-            pointer=0;
-            buffer[0]=line;
-            if(strstrl(line,item))
-            {
-               found = TRUE;
-
-               if(linefeed)
-               {
-                  io << '\n';
-
-                  if(linecounter())
-                  {
-                     interrupted = TRUE;
-                     break;
-                  }
-               }
-
-               linefeed = FALSE;
-
-               if(!displayline(line,fa))
-               {
-                  interrupted = TRUE;
-                  break;
-               }
-            }
-         }
-         else
-         {
-            char fnb = first_nonblank(line);
-
-            if(fnb && strchr("+!;|",fnb))
-            {
-               if(pointer<9)
-                  pointer++;
-               else
-                  pointer=1;
-
-               buffer[pointer]=line;
-
-               if(found)
-               {
-                  if(linefeed)
-                  {
-                     io << '\n';
-
-                     if(linecounter())
-                     {
-                        interrupted = TRUE;
-                        break;
-                     }
-                  }
-
-                  linefeed = FALSE;
-
-                  if(!displayline(line,fa))
-                  {
-                     interrupted = TRUE;
-                     break;
-                  }
-               }
-               else
-               {
-                  if(strstrl(line,item))
-                  {
-                     for(int i=0;i<=pointer && !interrupted;i++)
-                     {
-                        if(linefeed)
-                        {
-                           io << '\n';
-
-                           if(linecounter())
-                           {
-                              interrupted = TRUE;
-                              break;
-                           }
-                        }
-
-                        linefeed = FALSE;
-
-                        if(!displayline(buffer[i],fa))
-                        {
-                           interrupted = TRUE;
-                           break;
-                        }
-                     }
-
-                     found = TRUE;
-                  }
-               }
-            }
-         }
+         char fnb = first_nonblank(line);
+         if(*line && (strchr(valid,toupper(*line)) || *line == '"')) { show(); if(!interrupted) rec.push_back(line); }
+         else if(!rec.empty() && rec.size() < 60 && fnb && strchr("+!;|",fnb)) rec.push_back(line);
+         else show();
       }
+      show();
    }
 
    delete [] line;

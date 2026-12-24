@@ -31,6 +31,7 @@
 #include <vector>
 #include "thprocfg.hpp"
 #include "pbx_settings.hpp"
+#include "pbx_python.hpp"
 
 bool
 ask_create(String path)
@@ -86,7 +87,7 @@ ask_create(String path)
 struct Extra
 {
    PbxSettings st;
-   struct E { const char *sec, *key; byte *yes; int16_t *num; int def; };
+   struct E { const char *sec, *key; byte *yes; int16_t *num; int def; char *text = NULL; std::string tdef; char **ch = NULL; byte *pick = NULL; };
    std::vector<E> list;
    Extra() { st.load(syspath); }
    void yes(const char *sec, const char *key, byte& v, bool def)
@@ -101,11 +102,32 @@ struct Extra
       v = int16_t(s.empty() ? def : atoi(s.c_str()));
       list.push_back({ sec, key, NULL, &v, def });
    }
+   void text(const char *sec, const char *key, char *v, size_t size, const char *def)
+   {
+      snprintf(v, size, "%s", st.get(sec, key, def).c_str());
+      E e = { sec, key, NULL, NULL, 0 }; e.text = v; e.tdef = def;
+      list.push_back(e);
+   }
+   void choice(const char *sec, const char *key, char **choices, byte& v, const char *def)
+   {
+      std::string s = st.get(sec, key, def);
+      v = 0;
+      for(int i = 0; choices[i]; i++) if(!strcmpl(choices[i], s.c_str())) v = byte(i);
+      E e = { sec, key, NULL, NULL, 0 }; e.ch = choices; e.pick = &v; e.tdef = choices[v];
+      list.push_back(e);
+   }
    void save()
    {
       std::vector<std::pair<E, std::string>> ch;
       for(E& e : list)
       {
+         if(e.text || e.ch)
+         {
+            std::string now = e.text ? e.text : e.ch[*e.pick], old = e.text ? st.get(e.sec, e.key, e.tdef.c_str()) : e.tdef;
+            while(!now.empty() && now.back() == ' ') now.pop_back();
+            if(now != old) ch.push_back({ e, now });
+            continue;
+         }
          std::string old = st.get(e.sec, e.key), now = e.yes ? (*e.yes ? "Yes" : "No") : std::to_string(int(*e.num));
          bool same = e.yes ? (old.empty() ? e.def : strchr("YyTt1", old[0]) != NULL) == (*e.yes != 0) : (old.empty() ? e.def : atoi(old.c_str())) == *e.num;
          if(!same) ch.push_back({ e, now });
@@ -146,8 +168,21 @@ LCL void sysPathHelp(IntT field)
       "Drive+Directory from where .PEX files should be loaded",
       "Full path and filename of fullscreen-editor (eg. *SQUICKED.EXE)",
       "Set to \"Yes\" if you want to use the internal TheEdit/Lite as your editor",
-      "Full path and filename + parameters for external chat utility"
+      "Full path and filename + parameters for external chat utility",
+      ""
    };
+   if(field == 12)                        // PB-X: which one is used when this is empty
+   {
+      static std::string t;
+      if(t.empty())
+      {
+         std::string how, p = pbx_find_python(syspath, &how);
+         t = "PYTHON.EXE or its folder; empty = look for it" + (p.empty() ? std::string(" (none found)") : how == "set" ? std::string("") : " (found: " + p + ")");
+         if(t.size() > 78) t.resize(78);
+      }
+      tsw_showfooter(t.c_str(), BAR_COLOR);
+      return;
+   }
 
    tsw_showfooter(helpText[field], BAR_COLOR);
 }
@@ -163,6 +198,7 @@ LCL void sysPathHelp(IntT field)
 
 LCL void editPaths()
 {
+   static char python[81];
    LCL Field frm[]=
    {
       /* TYPE           dataPtr                 choices     hookFunc    flags       len      width    x     y     */
@@ -178,8 +214,11 @@ LCL void editPaths()
       { FRM_STRING      ,cfg.pexpath            ,0          ,0          ,FRM_UPPER  ,60     ,30       ,16   ,10   },
       { FRM_STRING      ,cfg.editorname         ,0          ,0          ,FRM_UPPER  ,60     ,30       ,16   ,12   },
       { FRM_YESNO       ,&cfg.internalfsed      ,0          ,0          ,0          ,3      ,3        ,34   ,13   },
-      { FRM_STRING      ,cfg.extChat            ,0          ,0          ,FRM_UPPER  ,60     ,30       ,16   ,15   }
+      { FRM_STRING      ,cfg.extChat            ,0          ,0          ,FRM_UPPER  ,60     ,30       ,16   ,15   },
+      { FRM_STRING      ,python                 ,0          ,0          ,0          ,80     ,30       ,16   ,16   }
    };
+   Extra ex;
+   ex.text("Paths", "Python", python, sizeof python, "");
 
    FormWindow w( 5, 
                  3, 
@@ -208,10 +247,11 @@ LCL void editPaths()
           "\n"
           "   Editor Cmd:\n"
           " Use internal fullscreen editor?\n\n"
-          "  Extern.Chat:";
+          "  Extern.Chat:\n"
+          "       Python:";
 
    w.define( frm, 
-             12, 
+             13, 
              0x31,
              0x4E,
              NULL, 
@@ -332,6 +372,7 @@ LCL void editPaths()
          continue;
       }
 
+      ex.save();
       break;
    }
 
@@ -693,7 +734,13 @@ LCL void sysTransferHelp(IntT i)
       "Name of semaphore file created by upload scanner",
       "Action to perform for failed files",
       "Area to move failed files to (if action is set to \"Move\")",
-      "Add the name of the user who uploaded a file to FILES.BBS/FILES.PVT?"
+      "Add the name of the user who uploaded a file to FILES.BBS/FILES.PVT?",
+      "Use the description inside the uploaded archive (FILE_ID.DIZ, README)?",
+      "The longest description taken from an archive",
+      "Virus scan of every upload (another scanner: the command above)",
+      "Where ClamAV's clamd listens - address:port",
+      "ClamAV not running: Keep the upload unscanned, or Reject it",
+      "RAR, 7Z...: command that prints it, e.g. 7z e -so %s file_id.diz"
    };
 
    tsw_showfooter(txt[i], BAR_COLOR);
@@ -712,6 +759,11 @@ LCL void editTransfer()
 {
    char *virScanTypes[]   = { "Errorlevel" , "Semaphore" , NULL };
    char *virScanActions[] = { "None" , "Move" , "Delete" , NULL };
+   static char *scanners[] = { "ClamAV" , "None" , NULL };
+   static char *noScanner[] = { "Keep" , "Reject" , NULL };
+   static byte scanner, without, descr;
+   static int16_t descrLines;
+   static char clam[61], unpack[81];
 
    LCL Field frm[]=
    {
@@ -727,13 +779,26 @@ LCL void editTransfer()
       { FRM_STRING      , cfg.virScanSemaphore  ,0          ,0          ,FRM_UPPER  ,13      ,14      ,26   ,12   },
       { FRM_CHOICE      ,&cfg.virScanFailedAction,virScanActions,0      ,0          ,6       ,6       ,26   ,13   },
       { FRM_INT         ,&cfg.virScanFailedArea ,0          ,0          ,0          ,5       ,6       ,26   ,14   },
-      { FRM_YESNO       ,&cfg.addUploaderName   ,0          ,0          ,0          ,3       ,3       ,36   ,16    }
+      { FRM_YESNO       ,&cfg.addUploaderName   ,0          ,0          ,0          ,3       ,3       ,36   ,16    },
+      { FRM_YESNO       ,&descr                 ,0          ,0          ,0          ,3       ,3       ,56   ,6     },
+      { FRM_INT         ,&descrLines            ,0          ,0          ,0          ,2       ,3       ,56   ,7     },
+      { FRM_CHOICE      ,&scanner               ,scanners   ,0          ,0          ,7       ,7       ,26   ,17    },
+      { FRM_STRING      ,clam                   ,0          ,0          ,0          ,60      ,30      ,26   ,18    },
+      { FRM_CHOICE      ,&without               ,noScanner  ,0          ,0          ,7       ,7       ,26   ,19    },
+      { FRM_STRING      ,unpack                 ,0          ,0          ,0          ,80      ,30      ,26   ,20    }
    };
+   Extra ex;
+   ex.yes("Uploads", "Description", descr, true);
+   ex.num("Uploads", "DescriptionLines", descrLines, 12);
+   ex.choice("Uploads", "VirusScan", scanners, scanner, "ClamAV");
+   ex.text("Uploads", "ClamAV", clam, sizeof clam, "127.0.0.1:3310");
+   ex.choice("Uploads", "WithoutScanner", noScanner, without, "Keep");
+   ex.text("Uploads", "Unpack", unpack, sizeof unpack, "");
 
    FormWindow w( 9, 
-                 3, 
+                 2, 
                  70, 
-                 20, 
+                 23, 
                  0x3F,
                  SHADOW | BRACKETS,
                  CHISEL_BORDER,
@@ -750,18 +815,22 @@ LCL void editTransfer()
         "\n"
         "         Download hours:\n"
         "\n"
-        "     Check dupe uploads:\n"
-        "      Kill dupe uploads:\n"
+        "     Check dupe uploads:           Read FILE_ID.DIZ:\n"
+        "      Kill dupe uploads:          Lines used of it:\n"
         " Ignore file extensions:\n\n"
         " Upload scanner command:\n"
         "      ÃÄÄÄÄÄÄÄÄÄÄ> type:\n"
         "      ÃÄÄÄÄÄ> semaphore:\n"
         "      ÃÄÄÄÄÄÄÄÄ> action:\n"
         "      ÀÄ> bad file area:\n\n"
-        " Add uploader's name to FILES.BBS:";
+        " Add uploader's name to FILES.BBS:\n"
+        "      Scan uploads with:\n"
+        "         ClamAV address:\n"
+        "   If it doesn't answer:\n"
+        " Unpack other archives:";
 
    w.define( frm, 
-             11, 
+             17, 
              0x31, 
              0x4E, 
              NULL, 
@@ -770,6 +839,7 @@ LCL void editTransfer()
    tsw_cursoron();
    w.process();
    tsw_cursoroff();
+   ex.save();
 }
 
 /*--] Code [-------------------------------------] General editor [--------*/

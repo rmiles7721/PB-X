@@ -39,6 +39,7 @@
 
 #include "connection.h"
 #include "pbx_settings.hpp"
+#include "pbx_python.hpp"
 #include "pbx_platform.h"
 #include "pex_host.h"
 
@@ -206,6 +207,7 @@ main(int argc, char **argv)
       {
          /* PB-X: character set from PBX.INI (Auto unless set) */
          pbx_set_data_dir(sysDir.c_str());
+         pbx_use_python(sysDir.c_str());
          PbxSettings st;
          st.load(sysDir.c_str());
          if(petCols) { t->setPetscii(petCols); pbx_petscii = true; }
