@@ -7,6 +7,7 @@
  */
 #pragma once
 #include <string>
+#include <vector>
 
 struct HttpCancel;                       /* one per thread that may be cancelled */
 
@@ -18,7 +19,8 @@ void        http_cancel(HttpCancel *);   /* from any thread: abort what it is do
    the HTTP status and reply body if the server answered; false and err
    if not (no network, TLS, timeout, cancelled). */
 bool http_post(const std::string& url, const std::string& body, int timeoutSec,
-               int& status, std::string& reply, std::string& err, HttpCancel *cancel = nullptr);
+               int& status, std::string& reply, std::string& err, HttpCancel *cancel = nullptr,
+               const std::vector<std::string> *headers = nullptr);   /* instead of the form type; then redirects aren't followed (keys) */
 
 /* form encoding of one value (UTF-8 in, %XX out) */
 std::string url_encode(const std::string& s);

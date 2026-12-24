@@ -494,7 +494,8 @@ void (*menufunctions[])(char *) =
      (void (*)(char *)) pbx_matrix_check, // function 96 -> PB-X: matrix login: password check (Mystic XC)
      (void (*)(char *)) pbx_matrix_enter, // function 97 -> PB-X: matrix login: log in (Mystic XL)
      (void (*)(char *)) pbx_qwk_mail,     // function 98 -> PB-X: QWK / QWKE mail packets
-     (void (*)(char *)) pbx_rss           // function 99 -> PB-X: news reader (RSS)
+     (void (*)(char *)) pbx_rss,          // function 99 -> PB-X: news reader (RSS)
+     (void (*)(char *)) pbx_ai            // function 100 -> PB-X: AI chat
     };
 
 // PB-X: the table size, for callers outside menus (PEX MenuFunction)

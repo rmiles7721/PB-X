@@ -320,3 +320,16 @@ screen, month names, and what add-ons print (they have their own settings).
 | 776 | RSS_ASK_NUMBER | the lists without a lightbar |
 | 777 | RSS_EMPTY | nothing fetched yet, or no such feed (|&1) |
 | 778 | NEEDS_80_COLUMNS | a door that needs 80 columns, chosen by a Commodore (PETSCII) caller with 40 (docs/PETSCII.md). |&1 = the 80 column PETSCII port |
+| 779 | AI_HEAD | function 100: over a chat: \|&1 = its name |
+| 780 | AI_HELP | function 100: under it, and after /help |
+| 781 | AI_YOU | function 100: before the caller's message: \|&1 = the caller |
+| 782 | AI_THEM | function 100: before an answer: \|&1 = the chat's name |
+| 783 | AI_WAIT | function 100: while waiting: \|&1 = a turning line, \|&2 = seconds |
+| 784 | AI_LEVEL | function 100: level too low: \|&1 = the chat, \|&2 = the level |
+| 785 | AI_OFF | function 100: not in PBX.INI, or off |
+| 786 | AI_FAILED | function 100: \|&1 = why |
+| 787 | AI_STOPPED | function 100: after Esc |
+| 788 | AI_NO_BRIDGE | function 100: Claude: the bridge gives no sign of life |
+| 789 | AI_EARLIER | function 100: Claude: an answer that came after Esc |
+| 790 | AI_NEW | function 100: after /new |
+| 791 | AI_LIMIT | function 100: MaxMessages reached |

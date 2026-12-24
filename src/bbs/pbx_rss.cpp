@@ -78,6 +78,20 @@ static S pc(const S& s)
    return o;
 }
 
+/* also for pbx_ai.cpp */
+S pbx_utf8_to_cp437(const S& s) { return pc(s); }
+S pbx_cp437_to_utf8(const S& s)
+{
+   S o;
+   for(unsigned char c : s)
+   {
+      unsigned u = c < 128 ? c : CP437_HI[c - 128];
+      if(u < 0x80) o += char(u);
+      else if(u < 0x800) { o += char(0xC0 | u >> 6); o += char(0x80 | (u & 63)); }
+      else { o += char(0xE0 | u >> 12); o += char(0x80 | (u >> 6 & 63)); o += char(0x80 | (u & 63)); }
+   }
+   return o;
+}
 static S low(S s) { for(char& c : s) c = char(tolower((unsigned char)c)); return s; }
 static S fit(S s, int w) { if(w < 0) w = 0; s.resize(size_t(w), ' '); return s; }
 /* PBX.INI [News Reader] ShortDate (lists) and LongDate; month and day names are the theme's */

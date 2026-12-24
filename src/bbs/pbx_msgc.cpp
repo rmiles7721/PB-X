@@ -831,8 +831,10 @@ static void doRead(int area)
    if(!c.load(area) || !pbx_mc_can_read(c.ma)) { io << S_MC_AREA_NO_ACCESS; return; }
    if(c.nums.empty()) { io << S_MC_EMPTY_AREA; io << S_PRESS_ENTER_TO_CONTINUE; return; }
    io << S_MC_READ_QUESTION;
-   char k = io.wait(K_MC_READ_QUESTION[0] ? K_MC_READ_QUESTION : (char *)"FNBYSQ\r");
    const char *hk = K_MC_READ_QUESTION[0] ? K_MC_READ_QUESTION : "FNBYSQ";
+   char keys[80];
+   snprintf(keys, sizeof keys, "%s\r", hk);      /* Enter = Forward, whatever the theme's keys are */
+   char k = io.wait(keys);
    int idx = int(strchr(hk, toupper(k)) ? strchr(hk, toupper(k)) - hk : 0);
    char what = k == '\r' ? 'F' : "FNBYSQ"[idx < 6 ? idx : 5];
    io << "\r\n";

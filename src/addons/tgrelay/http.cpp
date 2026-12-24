@@ -78,7 +78,7 @@ lastError(const char *what)
 
 bool
 http_post(const std::string& url, const std::string& body, int timeoutSec,
-          int& status, std::string& reply, std::string& err, HttpCancel *cancel)
+          int& status, std::string& reply, std::string& err, HttpCancel *cancel, const std::vector<std::string> *headers)
 {
    status = 0; reply.clear(); err.clear();
    std::wstring wurl = wide(url);
@@ -114,7 +114,15 @@ http_post(const std::string& url, const std::string& body, int timeoutSec,
    HINTERNET con = WinHttpConnect(ses, host, uc.nPort, 0);
    HINTERNET req = con ? WinHttpOpenRequest(con, body.empty() ? L"GET" : L"POST", path, NULL, WINHTTP_NO_REFERER,
                                             WINHTTP_DEFAULT_ACCEPT_TYPES, tls ? WINHTTP_FLAG_SECURE : 0) : NULL;
-   const wchar_t *hdr = L"Content-Type: application/x-www-form-urlencoded\r\n";
+   std::wstring hs = L"Content-Type: application/x-www-form-urlencoded\r\n";
+   if(headers)
+   {
+      hs.clear();
+      for(const std::string& h : *headers) hs += wide(h) + L"\r\n";
+      DWORD off = WINHTTP_DISABLE_REDIRECTS;
+      if(req) WinHttpSetOption(req, WINHTTP_OPTION_DISABLE_FEATURE, &off, sizeof off);
+   }
+   const wchar_t *hdr = hs.c_str();
    if(!con) err = lastError("WinHttpConnect");
    else if(!req) err = lastError("WinHttpOpenRequest");
    else if(!WinHttpSendRequest(req, hdr, (DWORD)-1L, (LPVOID)body.data(), (DWORD)body.size(), (DWORD)body.size(), 0))
@@ -182,7 +190,7 @@ http_cancel(HttpCancel *c)
 
 bool
 http_post(const std::string& url, const std::string& body, int timeoutSec,
-          int& status, std::string& reply, std::string& err, HttpCancel *cancel)
+          int& status, std::string& reply, std::string& err, HttpCancel *cancel, const std::vector<std::string> *headers)
 {
    status = 0; reply.clear(); err.clear();
    int in[2], out[2];
@@ -197,6 +205,7 @@ http_post(const std::string& url, const std::string& body, int timeoutSec,
       int dn = open("/dev/null", O_WRONLY); if(dn >= 0) dup2(dn, 2);
       close(in[0]); close(in[1]); close(out[0]); close(out[1]);
       /* the URL holds the bot token: give it to curl on stdin's config, not argv */
+      if(headers) execlp("curl", "curl", "-s", "-m", tmo, "-K", "-", "-w", "\n%{http_code}", (char *)NULL);
       execlp("curl", "curl", "-s", "-L", "--proto-redir", "=https", "-m", tmo, "-K", "-", "-w", "\n%{http_code}", (char *)NULL);
       _exit(127);
    }
@@ -214,8 +223,9 @@ http_post(const std::string& url, const std::string& body, int timeoutSec,
       return o + "\"";
    };
    std::string conf = "url = " + q(url) + "\n" +
-                      "header = \"Content-Type: application/x-www-form-urlencoded\"\n" +
+                      (headers ? std::string() : std::string("header = \"Content-Type: application/x-www-form-urlencoded\"\n")) +
                       (body.empty() ? std::string() : "data-binary = " + q(body) + "\n");      /* nothing to send: GET */
+   if(headers) for(const std::string& h : *headers) conf += "header = " + q(h) + "\n";
    const char *pp = conf.data(); size_t left = conf.size();
    while(left) { ssize_t w = write(in[1], pp, left); if(w <= 0) break; pp += w; left -= w; }
    close(in[1]);

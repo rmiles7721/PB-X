@@ -440,7 +440,8 @@ char *menufunctions[]=
           "96 - Matrix login: get password",
           "97 - Matrix login: log in",
           "98 - QWK mail packets",
-          "99 - News reader (RSS)"           // PB-X: menu.cpp (docs/DOORLIST.md)
+          "99 - News reader (RSS)",
+          "100 - AI chat"           // PB-X: menu.cpp (docs/DOORLIST.md)
           };
 
 static void simulate();

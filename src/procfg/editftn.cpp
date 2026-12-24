@@ -201,7 +201,7 @@ struct Item
 bool
 editItems(Ini& ini, const std::string& sec, const char *title, const Item *it, int n, const char *footer)
 {
-   struct Val { char s[81]; byte b; };
+   struct Val { char s[256]; byte b; };                  /* (an API key can have 160 characters) */
    std::vector<Val> v(n);
    std::vector<Field> frm(n);
    int lw = 0;
@@ -221,7 +221,7 @@ editItems(Ini& ini, const std::string& sec, const char *title, const Item *it, i
       f.value = str ? (void *)v[i].s : (void *)&v[i].b;
       if(it[i].kind == K_PASS) f.flags = FRM_MASK;
       f.data  = it[i].kind == K_CHOICE ? (void *)it[i].choices : NULL;
-      f.len   = str ? (it[i].len > 80 ? 80 : it[i].len) : 3;
+      f.len   = str ? (it[i].len > 255 ? 255 : it[i].len) : 3;
       f.width = str ? (f.len > 74 - lw - 6 ? 74 - lw - 6 : f.len) : 12;
       f.x     = lw + 6;
       f.y     = i + 2;
@@ -1517,6 +1517,52 @@ editPosts()
    }
 }
 
+/* [AI 1] ... [AI 9]: menu function 100, docs/AI.md */
+static void
+editAi()
+{
+   static const char *kinds[] = { "Program", "Model", "Claude", NULL };
+   static const char *who[]   = { "Gemini", "OpenAI", "Anthropic", NULL };
+   static const Item it[] = {
+      { "On"                          , "Enabled"     , K_YES, 3, "No", NULL },
+      { "Name (menu function 100)"    , "Name"        , K_STR, 30, "", NULL },
+      { "Lowest security level"       , "MinLevel"    , K_STR, 5, "", NULL },
+      { "Kind"                        , "Kind"        , K_CHOICE, 0, "Program", kinds },
+      { "Program: command"            , "Command"     , K_STR, 200, "", NULL },
+      { "Model: provider"             , "Provider"    , K_CHOICE, 0, "Gemini", who },
+      { "  model"                     , "Model"       , K_STR, 60, "", NULL },
+      { "  if that one fails"         , "Fallback"    , K_STR, 60, "", NULL },
+      { "  API key"                   , "ApiKey"      , K_PASS, 250, "", NULL },
+      { "  or: file with api_key ="   , "KeyFile"     , K_STR, 120, "", NULL },
+      { "  address (blank = theirs)"  , "BaseUrl"     , K_STR, 120, "", NULL },
+      { "  persona (text file)"       , "Persona"     , K_STR, 120, "", NULL },
+      { "  messages in one visit"     , "MaxMessages" , K_STR, 5, "50", NULL },
+      { "Claude: folder of the bridge", "Folder"      , K_STR, 120, "", NULL },
+      { "Seconds to wait"             , "Timeout"     , K_STR, 5, "", NULL },
+   };
+   for(;;)
+   {
+      Ini ini;
+      ini.load("PBX.INI");
+      const int N = 9;
+      char txt[N][60];
+      menu_item m[N + 1];
+      for(int i = 0; i < N; i++)
+      {
+         std::string sec = "AI " + std::to_string(i + 1), n = ini.get(sec, "Name"), on = ini.get(sec, "Enabled", "No"), kind = ini.get(sec, "Kind", "Program"), lv = ini.get(sec, "MinLevel");
+         if(lv.empty()) lv = same(kind, "Claude") ? "255" : "25";
+         snprintf(txt[i], sizeof txt[i], " %d  %-16.16s %-7.7s %5.5s  %-3s ", i + 1, n.empty() ? "-" : n.c_str(), n.empty() ? "" : kind.c_str(), n.empty() ? "" : lv.c_str(), n.empty() ? "" : strchr("YyTt1", on[0]) ? "On" : "Off");
+         m[i] = { word('1' + i), 2, 1, txt[i] };
+      }
+      m[N] = { 0, 0, 0, NULL };
+      int k = pickMenu(m, "AI chats", 34, 8, 76, 18);
+      if(k < 1) return;
+      std::string sec = "AI " + std::to_string(k);
+      saved(ini, editItems(ini, sec, ("AI chat " + std::to_string(k) + " (PBX.INI [" + sec + "])").c_str(), it, sizeof it / sizeof *it,
+                           "Level blank = 25, Claude 255.  Claude can change your computer!  docs/AI.md"));
+   }
+}
+
 /* [RSS Feed 1] ...: pbxrss, menu function 99, docs/RSS.md */
 static void
 editFeeds()
@@ -1790,12 +1836,14 @@ edit_pbx_menu()
          { 'B', 6, 6, "     Networks: BBSLink, DoorParty ..." },
          { 'O', 6, 6, "     Logging, passwords, programs" },
          { 'V', 6, 6, "     Web server (pages, terminal)" },
+         { 'X', 6, 6, "     AI chats (Elsie, Claude ...)" },
          { 0, 0, 0, NULL }
       };
       int c = pickMenu(items, "PB-X Settings", 40, 2, 76, 24);
       if(c < 1) break;
       if(c == 1) edit_pbx_settings();
       if(c == 19) editSystem();
+      if(c == 21) editAi();
       if(c == 20) for(;;)
       {
          menu_item web[] = {

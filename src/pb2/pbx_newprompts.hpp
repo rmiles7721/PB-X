@@ -407,9 +407,22 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 776, "RSS_ASK_NUMBER", 7, 15, 15, 1, "", "|CR|09Number |08(|15Enter|08=|07back|08)|07:|15 " },
    { 777, "RSS_EMPTY", 7, 15, 0, 0, "", "|CR|07No news here yet. |08|&1|CR|PA" },
    { 778, "NEEDS_80_COLUMNS", 7, 15, 0, 0, "", "|CR|12You need 80 columns or more for this.|CR|07Set your terminal to 80 columns and call|CRagain to play it.|CR" },
+   { 779, "AI_HEAD", 7, 15, 0, 0, "", "|CR|15|&1|CR|08|$D79Ä|CR" },
+   { 780, "AI_HELP", 7, 15, 0, 0, "", "|07Type a message and press Enter.|CR|15/new|07 starts over, |15/q|07 goes back, |15Esc|07 stops waiting.|CR|CR" },
+   { 781, "AI_YOU", 7, 15, 0, 0, "", "|14|&1|08> |15" },
+   { 782, "AI_THEM", 7, 15, 0, 0, "", "|13|&1|08:|CR|07" },
+   { 783, "AI_WAIT", 7, 15, 0, 0, "", "|08thinking |&1 |&2s" },
+   { 784, "AI_LEVEL", 7, 15, 0, 0, "", "|CR|12Sorry, |&1 is for callers with security level |&2 or higher.|CR" },
+   { 785, "AI_OFF", 7, 15, 0, 0, "", "|CR|07This chat is switched off.|CR" },
+   { 786, "AI_FAILED", 7, 15, 0, 0, "", "|12No answer: |07|&1|CR|CR" },
+   { 787, "AI_STOPPED", 7, 15, 0, 0, "", "|08(Stopped waiting.)|CR|CR" },
+   { 788, "AI_NO_BRIDGE", 7, 15, 0, 0, "", "|12The bridge to Claude is not running. |07Messages wait for it.|CR|CR" },
+   { 789, "AI_EARLIER", 7, 15, 0, 0, "", "|13An answer from earlier:|CR|07" },
+   { 790, "AI_NEW", 7, 15, 0, 0, "", "|07Started over.|CR|CR" },
+   { 791, "AI_LIMIT", 7, 15, 0, 0, "", "|07That was the last message for this visit.|CR" },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 779;                  /* 0 .. 778: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 792;                  /* 0 .. 791: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

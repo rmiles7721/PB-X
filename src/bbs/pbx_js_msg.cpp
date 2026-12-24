@@ -125,6 +125,7 @@ static int areaByCode(const std::string& code)
 
 static const AreaInfo *areaInfo(int num)
 {
+   if(g_areas.empty()) loadAreas();
    for(const AreaInfo& ai : g_areas) if(ai.num == num) return &ai;
    return nullptr;
 }
@@ -188,7 +189,7 @@ static JSValue subObject(JSContext *ctx, const AreaInfo& ai, int index, int grpI
    return o;
 }
 
-void pbx_js_define_areas(JSContext *ctx, JSValue g)
+static JSValue build_msg_area(JSContext *ctx)
 {
    loadAreas();
    JSValue ma = JS_NewObject(ctx);
@@ -227,7 +228,29 @@ void pbx_js_define_areas(JSContext *ctx, JSValue g)
    num(ctx, ma, "inet_netmail_settings", 0);
    num(ctx, ma, "fido_netmail_cost", 0);
    num(ctx, ma, "inet_netmail_cost", 0);
-   JS_SetPropertyStr(ctx, g, "msg_area", ma);
+   return ma;
+}
+
+/* built when a script looks at it the first time, in place of this getter: it opens
+   every area, and with 1,500 of them each door took ten seconds to start (12-24) */
+static JSValue msg_area_getter(JSContext *ctx, JSValueConst this_val, int, JSValueConst *)
+{
+   JSValue v = build_msg_area(ctx);
+   JSAtom a = JS_NewAtom(ctx, "msg_area");
+   JSValue g = JS_GetGlobalObject(ctx);
+   (void)this_val;
+   JS_DefinePropertyValue(ctx, g, a, JS_DupValue(ctx, v), JS_PROP_C_W_E);
+   JS_FreeValue(ctx, g);
+   JS_FreeAtom(ctx, a);
+   return v;
+}
+
+void pbx_js_define_areas(JSContext *ctx, JSValue g)
+{
+   g_areas.clear();
+   JSAtom a = JS_NewAtom(ctx, "msg_area");
+   JS_DefinePropertyGetSet(ctx, g, a, JS_NewCFunction(ctx, msg_area_getter, "msg_area", 0), JS_UNDEFINED, JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE);
+   JS_FreeAtom(ctx, a);
 }
 
 /* ------------------------------------------------------------------ */

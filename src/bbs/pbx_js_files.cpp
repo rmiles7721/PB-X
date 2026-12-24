@@ -107,6 +107,7 @@ static int dirByCode(const std::string& code)
 
 static const DirInfo *dirInfo(int num)
 {
+   if(g_dirs.empty()) loadDirs();
    for(const DirInfo& d : g_dirs) if(d.num == num) return &d;
    return nullptr;
 }
@@ -274,7 +275,7 @@ static JSValue dirObject(JSContext *ctx, const DirInfo& di, int index, int libIn
    return o;
 }
 
-void pbx_js_define_files(JSContext *ctx, JSValue g)
+static JSValue build_file_area(JSContext *ctx)
 {
    loadDirs();
    JSValue fa = JS_NewObject(ctx);
@@ -316,7 +317,29 @@ void pbx_js_define_files(JSContext *ctx, JSValue g)
    JS_SetPropertyStr(ctx, fa, "compressor_list", JS_NewArray(ctx));
    JS_SetPropertyStr(ctx, fa, "viewer_list", JS_NewArray(ctx));
    JS_SetPropertyStr(ctx, fa, "tester_list", JS_NewArray(ctx));
-   JS_SetPropertyStr(ctx, g, "file_area", fa);
+   return fa;
+}
+
+/* built when a script looks at it the first time, in place of this getter: it opens
+   every area, and with 1,500 of them each door took ten seconds to start (12-24) */
+static JSValue file_area_getter(JSContext *ctx, JSValueConst this_val, int, JSValueConst *)
+{
+   JSValue v = build_file_area(ctx);
+   JSAtom a = JS_NewAtom(ctx, "file_area");
+   JSValue g = JS_GetGlobalObject(ctx);
+   (void)this_val;
+   JS_DefinePropertyValue(ctx, g, a, JS_DupValue(ctx, v), JS_PROP_C_W_E);
+   JS_FreeValue(ctx, g);
+   JS_FreeAtom(ctx, a);
+   return v;
+}
+
+void pbx_js_define_files(JSContext *ctx, JSValue g)
+{
+   g_dirs.clear();
+   JSAtom a = JS_NewAtom(ctx, "file_area");
+   JS_DefinePropertyGetSet(ctx, g, a, JS_NewCFunction(ctx, file_area_getter, "file_area", 0), JS_UNDEFINED, JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE);
+   JS_FreeAtom(ctx, a);
 }
 
 /* ------------------------------------------------------------------ */
