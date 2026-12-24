@@ -29,12 +29,22 @@ def log(t):
     except OSError: pass
 
 
+def find_claude():
+    """Claude Code where its installer puts it, else in the PATH.  Never from this folder: Windows looks
+    in the current folder first, and a CLAUDE.BAT here was once taken for Claude Code."""
+    p = os.path.join(os.path.expanduser('~'), '.local', 'bin', 'claude.exe' if os.name == 'nt' else 'claude')
+    if os.path.isfile(p): return p
+    os.environ['NoDefaultCurrentDirectoryInExePath'] = '1'
+    w = shutil.which('claude')
+    return w if w and os.path.dirname(os.path.abspath(w)).lower() != HERE.lower() else p
+
+
 def cfg():
     cp = configparser.ConfigParser(interpolation=None)
     cp.read(here('PBXCLAUDE.INI'), encoding='utf-8-sig')
     g = lambda k, d='': (cp.get('bridge', k, fallback='') or d).strip()
     l = lambda k, d='': [x.strip() for x in g(k, d).split(';') if x.strip()]
-    return dict(claude=g('claude') or shutil.which('claude') or os.path.join(os.path.expanduser('~'), '.local', 'bin', 'claude.exe'),
+    return dict(claude=g('claude') or find_claude(),
                 work=g('work', HERE), model=g('model'), mode=g('permission_mode', 'default'), tools=g('tools', 'Read,Glob,Grep'),
                 folders=l('folders'), never=l('never'), timeout=int(g('timeout', '600')), turns=g('max_turns', '40'))
 
@@ -130,6 +140,7 @@ def main():
 if __name__ == '__main__':
     a = sys.argv[1:2]
     if a == ['hook']: sys.exit(hook())
-    if a == ['test']: print(ask(cfg(), 'Say in one short sentence that you can hear me.', None)[0]); sys.exit(0)
+    if a and a not in (['hook'], ['test']): sys.exit('pbxclaude.py            the bridge\npbxclaude.py test       one question')
+    if a == ['test']: c = cfg(); print('Asking %s ...' % c['claude'], flush=True); print(ask(c, 'Say in one short sentence that you can hear me.', None)[0]); sys.exit(0)
     try: main()
     except KeyboardInterrupt: pass
