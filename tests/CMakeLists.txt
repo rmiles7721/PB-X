@@ -187,3 +187,8 @@ add_test(NAME post COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/post/run_post_tes
 
 # pclink: Claude's desktop app works on another computer
 add_test(NAME pclink COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/pclink/run_pclink_test.py $<TARGET_FILE:pclink> ${PBX_TEST_DIR}/pclink)
+
+# PETSCII translation against models of an ANSI and a Commodore screen
+add_executable(smoke_petscii smoke_petscii.cpp ${CMAKE_SOURCE_DIR}/src/node/petscii.cpp)
+target_include_directories(smoke_petscii PRIVATE ${CMAKE_SOURCE_DIR}/src/node)
+add_test(NAME smoke_petscii COMMAND smoke_petscii)

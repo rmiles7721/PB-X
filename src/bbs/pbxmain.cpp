@@ -360,6 +360,7 @@ node_main(int argc,char *argv[])
    SCREEN.attrib(15);
 
    SCREEN.change(1,1,tsw_hsize,tsw_vsize-1);
+   pbx_fit_screen();                         // PB-X: a caller: the size of his screen
 
    update_user_window();
 

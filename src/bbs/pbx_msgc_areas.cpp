@@ -56,9 +56,13 @@ bool PbxIni::load(const char *name)
       std::string n = name, base = n, ext;
       size_t dot = n.rfind('.');
       if(dot != std::string::npos) { base = n.substr(0, dot); ext = n.substr(dot); }
-      if(cols < 80)   names.push_back(base + ".C40" + ext);
-      if(cols >= 132) names.push_back(base + ".C132" + ext);
-      names.push_back(n);
+      if(pbx_petscii && cols < 80) names.push_back(base + ".PET" + ext);   /* 40 x 25: the .C40 layouts are for 45 rows or more */
+      else
+      {
+         if(cols < 80)   names.push_back(base + ".C40" + ext);
+         if(cols >= 132) names.push_back(base + ".C132" + ext);
+         names.push_back(n);
+      }
    }
    for(const std::string& nm : names)
    for(const std::string& d : dirs)
@@ -263,10 +267,15 @@ void pbx_mc_area_index()
          int n = r.toyou ? 5 : r.fresh ? 3 : 1;
          if(tg) n++;
          if(bar) n += 6;
-         pbx_mc_info({ r.name, r.net, std::to_string(r.total), std::to_string(r.fresh), r.last,
+         const int room = pbx_mc_cols() - 14;                /* PB-X's own line, for the width there is */
+         std::string own = std::string(bar ? "|17|15" : r.fresh ? "|15" : "|07") + (tg ? "*" : " ")
+                         + "|$R" + (room < 10 ? "10" : std::to_string(std::min(room, 60))) + "|&1 |$L05|&3 |$L05|&4";
+         std::string nm = r.name;
+         if(room >= 10 && int(nm.size()) > std::min(room, 60) && str(n, "").empty()) nm.resize(size_t(std::min(room, 60)));
+         pbx_mc_info({ nm, r.net, std::to_string(r.total), std::to_string(r.fresh), r.last,
                        std::to_string(tagged.size()), user.combinedBoards.connected(r.area) ? scanOn : scanOff,
                        std::to_string(r.toyou) });
-         io << (char *)str(n, "|07|$R40|&1 |$L06|&3 |$L06|&4").c_str();
+         io << (char *)str(n, own.c_str()).c_str();
          io << "\x1b[0m";
          if(!tmpl) io.clreol();
       };

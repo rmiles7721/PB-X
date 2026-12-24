@@ -13,6 +13,7 @@
 #ifndef PBX_CONNECTION_H
 #define PBX_CONNECTION_H
 
+#include "petscii.hpp"
 #include <cstdint>
 #include <deque>
 #include <string>
@@ -110,7 +111,7 @@ private:
    int         cols = 80, rows = 25;
    bool        utf8 = false;
    bool        pet = false;
-   int         petEsc = 0;        /* PETSCII: 1 after ESC, 2 inside ESC [ ... */
+   PetsciiOut  petOut;            /* CP437 + ANSI -> PETSCII */
    bool        rlogin = false;      /* also set for raw (SSH) callers: no IAC handling */
    std::string proto;               /* "ssh", "telnet-tls", "websocket" (pbxd relays) */
    std::string rUser, rTerm, rClient;

@@ -42,6 +42,14 @@ wider, as the `.C40` and `.C132` display files.  Without it, or empty, they get
 `Prompt`; `";"` shows no prompt.  Up to 199 characters each.  pbxcfg: menu
 editor, Alt-P.
 
+## Doors on 40 columns
+
+`cols=40` at the end of an item line: this door works on 40 columns. `cols=80`:
+it needs 80. Without it, doors and calls to other systems (functions 7, 77, 78,
+81, 86, 87) need 80. PB-X asks this only for Commodore (PETSCII) callers with
+40 columns; others can switch their terminal to 80. pbxcfg: item editor,
+"Screen columns". Storage: item extra byte 12.
+
 ## TIMER
 
 ```

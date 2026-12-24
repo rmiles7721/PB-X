@@ -156,7 +156,7 @@ setup()
    for(size_t i = 0; i < secret.size(); i++) { if(i && i % 4 == 0) spaced += ' '; spaced += secret[i]; }
    pbx_mc_info({ spaced, issuer, user.name });
    io << S_TFA_SETUP;
-   if(ansi_mode) show_qr(uri);
+   if(ansi_mode && !pbx_petscii) show_qr(uri);
    if(!ask_code(secret, 3)) { io << S_TFA_NOT_ON; return; }
    pbx_userx_set("TwoFactorKey", secret);
    LOG(1, "Two-factor login turned on");

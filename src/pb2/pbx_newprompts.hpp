@@ -406,9 +406,10 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 775, "RSS_READ_FOOT", 7, 15, 0, 0, "", "|08[|15Space|08] |07Page  |08[|15N|08/|15P|08] |07Next/Previous  |08[|15Q|08] |07Back" },
    { 776, "RSS_ASK_NUMBER", 7, 15, 15, 1, "", "|CR|09Number |08(|15Enter|08=|07back|08)|07:|15 " },
    { 777, "RSS_EMPTY", 7, 15, 0, 0, "", "|CR|07No news here yet. |08|&1|CR|PA" },
+   { 778, "NEEDS_80_COLUMNS", 7, 15, 0, 0, "", "|CR|12You need 80 columns or more for this.|CR|07Set your terminal to 80 columns and call|CRagain to play it.|CR" },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 778;                  /* 0 .. 777: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 779;                  /* 0 .. 778: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

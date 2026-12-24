@@ -137,7 +137,7 @@ void tsw_fillrect(int x1, int y1, int x2, int y2, char c, ATTR attr)
          putCell(x, y, attr, c);
 }
 
-void tsw_scroll(char mode, char x1, char y1, char x2, char y2, char lines, ATTR attr)
+void tsw_scroll(char mode, int x1, int y1, int x2, int y2, int lines, ATTR attr)
 {
    initScreen();
    for(int n = 0; n < lines; n++)
@@ -473,7 +473,7 @@ void Window::placeCursor()   { tsw_gotoxy(minX + curX - 1, minY + curY - 1); }
 
 void Window::scroll(byte direction, word n)
 {
-   tsw_scroll(char(direction), char(minX), char(minY), char(maxX), char(maxY), char(n), attr);
+   tsw_scroll(char(direction), minX, minY, maxX, maxY, int(n), attr);
 }
 
 void Window::direct(int x, int y, ATTR a, const char *s) { tsw_maputs(minX + x - 1, minY + y - 1, a, s); }

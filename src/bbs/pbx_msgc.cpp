@@ -137,9 +137,12 @@ bool pbx_mc_screen(const char *name)
 {
    pbx_clear_screen_info();
    pbx_mc_cls();
+   if(pbx_petscii && pbx_mc_cols() < 80) return false;      /* 25 rows: the 40 column templates are taller */
+   pbx_petscii_template = pbx_petscii;
    word saved = user.uFlags;
    user.uFlags &= ~UFLAG_PAUSE;            /* a template is never paused */
    char r = showansasc((char *)name, NULL);
+   pbx_petscii_template = false;
    user.uFlags = saved;
    linecounter(0);
    return r != ANS_NOFILE;

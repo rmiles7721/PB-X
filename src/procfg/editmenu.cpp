@@ -732,6 +732,7 @@ edit_menu(char *menu)
       }
 
     char *sex_choices[] = { "Don't Care" , "Male Only" , "Female Only" , NULL };
+    char *col_types[] = { "By type" , "40" , "80" , NULL };              // PB-X: the narrowest screen (Commodore callers)
     char *timer_types[] = { "Interval" , "Once" , "Redraw" , NULL };   // PB-X: Mystic's TIMER types
 
     /* PB-X: the key as text (up to 8 characters; #n = a key by its code) */
@@ -768,7 +769,8 @@ edit_menu(char *menu)
                  { FRM_YESNO   , 0, 0,0,0,3,3,56,19},
                  { FRM_YESNO   , 0, 0,0,0,3,3,56,20},
                  { FRM_UNSIGNED, 0, 0, 0, 0, 5 , 6, 63,7},
-                 { FRM_CHOICE  , 0, timer_types,0,0,9,9,63,8 }
+                 { FRM_CHOICE  , 0, timer_types,0,0,9,9,63,8 },
+                 { FRM_CHOICE  , 0, col_types,0,0,9,9,52,12 }
                 };
 
     if(!mitem[choice]->text[0])
@@ -811,6 +813,8 @@ edit_menu(char *menu)
     frm[21].value = &rip_reset;
     frm[22].value = &timer_secs;
     frm[23].value = &timer_type;
+    byte item_cols = mitem[choice]->extra[PBX_ITEM_COLS] >= 80 ? 2 : mitem[choice]->extra[PBX_ITEM_COLS] ? 1 : 0;
+    frm[24].value = &item_cols;
 
     FormWindow w( 1,
                   1,
@@ -824,7 +828,7 @@ edit_menu(char *menu)
                   0x78 );
 
     w.define( frm,
-              24,
+              25,
               0x71,
               0x4E );
 
@@ -838,7 +842,7 @@ edit_menu(char *menu)
          "\n  Function:                                       Timer type:"
          "\n      Data:\n"
          "\n Min.Level:                                 Nodes:"
-         "\n Max.Level:"
+         "\n Max.Level:                        Screen columns:"
          "\n     Flags:"
          "\n  Min. Age:                     Password required:"
          "\n  Max. Age:                              Password:"
@@ -873,6 +877,7 @@ edit_menu(char *menu)
        else pbx_item_set_key(*mitem[choice], kb);
        pbx_item_set_timer(*mitem[choice], timer_secs);
        mitem[choice]->extra[PBX_ITEM_TIMERTYPE] = timer_type;
+       mitem[choice]->extra[PBX_ITEM_COLS] = item_cols == 2 ? 80 : item_cols == 1 ? 40 : 0;
     }
    }
 

@@ -210,7 +210,7 @@ void     tsw_maputc     (int x,int y,ATTR attr,char c);
 void     tsw_wait20ms   ();
 char     tsw_whaton     (int,int);
 void     tsw_changeatt  (ATTR attr,int x1,int y1,int x2,int y2);
-void     tsw_scroll     (char mode,char x1,char y1,char x2,char y2,char lines,ATTR attr);
+void     tsw_scroll     (char mode,int x1,int y1,int x2,int y2,int lines,ATTR attr);
 void     tsw_fillrect   (int x1,int y1,int x2,int y2,char c,ATTR attr);
 void     tsw_maputs     (int x,int y,ATTR attr,const char *s);
 void     tsw_mputs      (int x,int y,const char *s);

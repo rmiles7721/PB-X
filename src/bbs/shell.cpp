@@ -217,8 +217,9 @@ shell(char *data)
 
  display_mode = 1;
 
- word *screenbuf=new word[tsw_hsize*tsw_vsize];
- tsw_gettext(screenbuf,1,1,tsw_hsize,tsw_vsize);
+ const int scr_w = tsw_hsize, scr_h = tsw_vsize;         // PB-X: they follow the caller's window
+ word *screenbuf=new word[scr_w*scr_h];
+ tsw_gettext(screenbuf,1,1,scr_w,scr_h);
 
  // PB-X: no FOSSIL to release; send what is waiting before the door runs
  (void)hotfossil;
@@ -280,7 +281,7 @@ shell(char *data)
 
  uo.setstatus(UO_BROWSING);
 
- tsw_puttext(screenbuf,1,1,tsw_hsize,tsw_vsize);
+ tsw_puttext(screenbuf,1,1,scr_w,scr_h);
 
  timer.clearinactivity();
 

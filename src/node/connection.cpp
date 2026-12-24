@@ -351,36 +351,6 @@ TelnetConnection::send(const char *p, size_t n)
    }
 }
 
-/* PB-X: CP437 / ASCII -> PETSCII (lower-case character set).  ANSI
-   sequences are dropped; line and box drawing becomes spaces (as ANetBBS
-   does), accented letters their plain letter. */
-static int
-petsciiOf(unsigned char u)
-{
-   static const char acc[] = "CueaaaaceeeiiiAAEaAooouuyOUcLY faiounNao?  ++!<>"; /* 128-175 */
-   if(u == 156) return 0x5C;                  /* pound sign */
-   if(u >= 'a' && u <= 'z') return u - 'a' + 0x41;
-   if(u >= 'A' && u <= 'Z') return u - 'A' + 0xC1;
-   if(u >= 128 && u < 128 + sizeof acc - 1) return petsciiOf((unsigned char)acc[u - 128]);
-   if(u >= 128) return ' ';
-   switch(u)
-   {
-      case '\n': return -1;                 /* CR alone is PETSCII's new line */
-      case '\f': return 0x93;               /* clear screen */
-      case '\b': return 0x9D;               /* cursor left */
-      case '\t': return ' ';
-      case '`': return '\'';
-      case '{': return '(';
-      case '}': return ')';
-      case '|': return 0xDD;
-      case '~': return '-';
-      case '_': return 0xA4;
-      case '\\': return '/';
-   }
-   if(u < 32 && u != '\r' && u != 7) return -1;
-   return u;
-}
-
 void
 TelnetConnection::setPetscii(int columns)
 {
@@ -388,13 +358,15 @@ TelnetConnection::setPetscii(int columns)
    cols = columns;
    rows = 25;
    utf8 = false;
+   petOut.init(cols, rows);
    const char lower[] = "\x0E\x93";             /* lower-case set, clear screen */
    send(lower, sizeof lower - 1);
 }
 
 void
-TelnetConnection::outRaw(const std::string& s)
+TelnetConnection::outRaw(const std::string& s0)
 {
+   const std::string s = pet ? petOut.raw(s0) : s0;
    for(char c : s) { obuf += c; if((unsigned char)c == IAC && !rlogin) obuf += char(IAC); }
    if(obuf.size() > 4096) flush();
 }
@@ -404,22 +376,9 @@ TelnetConnection::out(const std::string& s)
 {
    if(pet)
    {
-      for(char ch : s)
-      {
-         unsigned char u = (unsigned char)ch;
-         if(petEsc == 1) { petEsc = u == '[' ? 2 : 0; continue; }
-         if(petEsc == 2)
-         {
-            if(u >= 0x40 && u <= 0x7E) { petEsc = 0; continue; }
-            if(u >= 0x20 && u <= 0x3F) continue;        /* parameters / intermediates */
-            petEsc = 0;                                  /* not ANSI after all (e.g. RIP's ESC[!) */
-         }
-         if(u == 27) { petEsc = 1; continue; }
-         int p = petsciiOf(u);
-         if(p < 0) continue;
-         obuf += char(p);
-         if(p == IAC && !rlogin) obuf += char(IAC);
-      }
+      for(char c : petOut.text(s)) { obuf += c; if((unsigned char)c == IAC && !rlogin) obuf += char(IAC); }
+      for(char c : petOut.answers) keys.push_back((unsigned char)c);      /* a door asked where the cursor is */
+      petOut.answers.clear();
       if(obuf.size() > 4096) flush();
       return;
    }
@@ -518,7 +477,7 @@ TelnetConnection::feed(unsigned char c)
          if(c == SE)
          {
             tstate = T_DATA;
-            if(sb.size() >= 5 && (unsigned char)sb[0] == OPT_NAWS)
+            if(sb.size() >= 5 && (unsigned char)sb[0] == OPT_NAWS && !pet)
             {
                cols = ((unsigned char)sb[1] << 8) | (unsigned char)sb[2];
                rows = ((unsigned char)sb[3] << 8) | (unsigned char)sb[4];
@@ -542,6 +501,13 @@ TelnetConnection::key(int c)
       else if(c >= 0xC1 && c <= 0xDA) c = c - 0xC1 + 'A';
       else if(c >= 0x61 && c <= 0x7A) c = c - 0x61 + 'A';
       else if(c == 0x14) c = 8;                /* DEL */
+      else if(c == 0x5F) c = 27;               /* the left-arrow key is Esc: a C64 has none */
+      else if(c == 0xA4) c = '_';
+      else if(c == 0xA0) c = ' ';              /* shift-space, shift-Return */
+      else if(c == 0x8D) c = 13;
+      else if(c == 0x13) { keys.push_back(27); keys.push_back('['); c = 'H'; }
+      else if(c == 0x5C) c = 156;              /* pound */
+      else if(c >= 0x80 && c != 0x91 && c != 0x9D) return;
       else if(c == 0x91 || c == 0x11 || c == 0x1D || c == 0x9D)
       {
          keys.push_back(27); keys.push_back('[');

@@ -64,7 +64,8 @@ Values PB-X doesn't keep show what is in brackets.
 
 `|$C##` centre, `|$L##` pad on the left, `|$R##` pad on the right, `|$T##`
 cut to ## characters, `|$c##C` `|$l##C` `|$r##C` the same with the
-character C, `|PD` a space each side.  `|$D##C` / `|$X##C` repeat C.
+character C, `|PD` a space each side.  `|$D##C` / `|$X##C` repeat C
+(never past the end of the line on screens narrower than 80 columns).
 
 ## Actions
 

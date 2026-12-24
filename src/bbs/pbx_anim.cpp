@@ -112,7 +112,7 @@ static void draw(const std::string& s)
 void pbx_anim_start(const std::string& name)
 {
    g_state = OFF;
-   if(!ansi_mode || !io.baud) return;
+   if(!ansi_mode || pbx_petscii || !io.baud) return;
    if(load(name)) { g_state = ARMED; g_quiet = Clock::now(); }
 }
 

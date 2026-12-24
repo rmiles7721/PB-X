@@ -421,6 +421,7 @@ pbx_menu_to_text(const char *pbm, const char *txt, std::string& err)
    o += ";     ok=yes / ok=no: only after a Yes / a No to the last function 79 question\r\n";
    o += ";     timer=<seconds> timertype=interval|once|redraw: a TIMER item (runs when the\r\n";
    o += ";       caller has typed nothing for that long at this menu)\r\n";
+   o += ";     cols=40 / cols=80: the door works on 40 columns / needs 80 (Commodore callers)\r\n";
    o += ";   [Menu] Keys = Hotkeys (one key acts at once; a key that starts a longer one\r\n";
    o += ";     waits for the rest), Typed (the caller types the key and Enter), Fixed <n>\r\n";
    o += ";     (the key is n characters; acts after n keys or Enter)\r\n";
@@ -468,13 +469,14 @@ pbx_menu_to_text(const char *pbm, const char *txt, std::string& err)
          if(okc == 1 || okc == 2) ex[0] = 0;
          unsigned tsecs = pbx_item_timer(it);
          uint8_t ttype = it.extra[PBX_ITEM_TIMERTYPE];
-         memset(&ex[PBX_ITEM_KEY], 0, PBX_ITEM_TIMERTYPE + 1 - PBX_ITEM_KEY);       /* written as the key / timer= */
+         memset(&ex[PBX_ITEM_KEY], 0, PBX_ITEM_COLS + 1 - PBX_ITEM_KEY);       /* written as the key / timer= */
          if(!allzero(ex, sizeof ex)) o += " extra=" + hexbytes(ex, sizeof ex);
          if(okc == 1) o += " ok=yes";
          else if(okc == 2) o += " ok=no";
          if(tsecs) o += " timer=" + std::to_string(tsecs);
          if(ttype == PBX_TIMER_ONCE) o += " timertype=once";
          else if(ttype == PBX_TIMER_REDRAW) o += " timertype=redraw";
+         if(it.extra[PBX_ITEM_COLS]) o += " cols=" + std::to_string(unsigned(it.extra[PBX_ITEM_COLS]));
       }
       o += "\r\n";
    }
@@ -541,7 +543,7 @@ pbx_text_to_menu(const char *txt, const char *pbm, std::string& err)
          else if(w.size() == 1) it.hotKey = uint8_t(w[0]);
          else if(w.size() <= 8) longKey = w;                        /* PB-X: /SYSOP, TIMER */
          else { err = where + "the key is up to 8 characters, or #n"; return false; }
-         int timerSecs = -1, timerType = -1;
+         int timerSecs = -1, timerType = -1, itemCols = -1;
          if(!getword(p, w) || !isdigit((unsigned char)w[0])) { err = where + "expected the function number after the key"; return false; }
          it.function = uint16_t(atoi(w.c_str()));
          if(!getword(p, w) || !isdigit((unsigned char)w[0])) { err = where + "expected the colour after the function"; return false; }
@@ -572,6 +574,8 @@ pbx_text_to_menu(const char *txt, const char *pbm, std::string& err)
             else if(ieq(k, "ok"))        { if(ieq(v, "yes")) it.extra[0] = 1; else if(ieq(v, "no")) it.extra[0] = 2;
                                            else { err = where + "ok must be yes or no"; return false; } }
             else if(ieq(k, "timer"))     timerSecs = atoi(v.c_str());
+            else if(ieq(k, "cols"))      { itemCols = atoi(v.c_str());
+                                           if(itemCols != 0 && itemCols != 40 && itemCols != 80) { err = where + "cols must be 40 or 80"; return false; } }
             else if(ieq(k, "timertype")) { if(ieq(v, "interval")) timerType = PBX_TIMER_INTERVAL;
                                            else if(ieq(v, "once")) timerType = PBX_TIMER_ONCE;
                                            else if(ieq(v, "redraw")) timerType = PBX_TIMER_REDRAW;
@@ -581,6 +585,7 @@ pbx_text_to_menu(const char *txt, const char *pbm, std::string& err)
          if(hasPw) it.attr |= MENU_PASSWORD;       /* 12-24: a password written in the .MNU without its attr bit was never asked */
          if(!longKey.empty()) pbx_item_set_key(it, longKey.c_str());
          if(timerSecs >= 0) pbx_item_set_timer(it, unsigned(timerSecs > 65535 ? 65535 : timerSecs));
+         if(itemCols >= 0) it.extra[PBX_ITEM_COLS] = uint8_t(itemCols);
          if(timerType >= 0) it.extra[PBX_ITEM_TIMERTYPE] = uint8_t(timerType);
          items.append((const char *)&it, sizeof it);
       }

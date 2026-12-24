@@ -857,6 +857,7 @@ struct _MenuItem
 const int PBX_ITEM_KEY      = 1;     /* 8 bytes */
 const int PBX_ITEM_TIMER    = 9;     /* 2 bytes, little endian */
 const int PBX_ITEM_TIMERTYPE= 11;
+const int PBX_ITEM_COLS     = 12;    /* the narrowest screen it works on: 0 = by its function (doors 80), 40 or 80 (PETSCII callers) */
 enum { PBX_TIMER_INTERVAL = 0, PBX_TIMER_ONCE = 1, PBX_TIMER_REDRAW = 2 };
 enum { PBX_MKEYS_HOT = 0, PBX_MKEYS_TYPED = 1, PBX_MKEYS_FIXED = 2 };
 

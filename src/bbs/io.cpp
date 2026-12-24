@@ -54,6 +54,7 @@ static uint32_t baud_start = 0;
 #include "fossil.hpp"
 #include "pbx_codes.hpp"
 #include "pbx_settings.hpp"
+#include "pbx_msgc.hpp"
 
 static String align_string(char *s , int width , int alignment);
 
@@ -303,9 +304,29 @@ fossilio::readkey()
    return 0;
 }
 
+/* PB-X: the screen PB-X keeps in memory (where the cursor is, what pop-ups
+   cover) gets the size of the caller's: it was 80 x 24 for everyone, so on a
+   40 x 50 screen everything below row 24 was wrong.  Not when it is shown on
+   a console */
+void
+pbx_fit_screen()
+{
+   static int cols = 0, rows = 0;
+   if(tsw_refresh || !pbx_session_console || pbx_session_console->socketHandle() == -1) return;
+   int c = pbx_session_console->termCols(), r = pbx_session_console->termRows();
+   if(c == cols && r == rows) return;
+   cols = c; rows = r;
+   if(c < 20 || c > 250) c = 80;
+   if(r < 10 || r > 98)  r = r > 98 ? 98 : 25;
+   tsw_hsize = c;
+   tsw_vsize = r + 1;                        // the last row was the sysop's status line
+   SCREEN.change(1, 1, c, r);
+}
+
 void
 fossilio::flush()
 {
+   pbx_fit_screen();
    SCREEN.placeCursor();
 
    if(bufferPtr)
@@ -483,7 +504,9 @@ fossilio::send(char *str,char *hotkeys_in)
          }
          if(a=='$' && b=='X' && isdigit((unsigned char)str[3]) && isdigit((unsigned char)str[4]) && (byte)str[5] >= ' ')
          {                                      // PB-X: |$X##C in prompts too: C up to column ##
-            int n = (str[3]-'0')*10 + (str[4]-'0') - (SCREEN.getX() - 1);
+            int n = (str[3]-'0')*10 + (str[4]-'0');
+            if(pbx_mc_cols() < 80) n = min(n, pbx_mc_cols() - 1);
+            n -= SCREEN.getX() - 1;
             for(int i = 0; i < n; i++) (*this) << str[5];
             str += 5;
             continue;
@@ -744,6 +767,7 @@ for(;;)
          if(d1>='0' && d1<='9' && d2>='0' && d2<='9' && ch >= ' ')
          {
             int n = (d1-'0')*10 + (d2-'0');
+            if(pbx_mc_cols() < 80) n = min(n, pbx_mc_cols() - 1);      // a rule for 80 columns: one line
             if(b=='X') n -= SCREEN.getX() - 1;
             for(int i = 0; i < n; i++) (*this) << char(ch);
          }

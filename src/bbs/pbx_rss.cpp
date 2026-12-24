@@ -295,7 +295,7 @@ static void items(const PbxRssFeed& f)
          [&] { pbx_say((char *)S_RSS_ITEMS_HEAD, { pc(f.name), std::to_string(n), when(got, g_long) }); },
          [&](int i, bool bar) {
             const PbxRssItem& x = v[size_t(i)];
-            pbx_say((char *)(bar ? S_RSS_ITEM_BAR : S_RSS_ITEM), { x.date > seen ? "*" : " ", fit(when(x.date, g_short), shortWidth()), fit(pc(x.title), pbx_mc_cols() - shortWidth() - (lightbar() ? 7 : 10)) }); });
+            pbx_say((char *)(bar ? S_RSS_ITEM_BAR : S_RSS_ITEM), { x.date > seen ? "*" : " ", fit(when(x.date, g_short), shortWidth()), fit(pc(x.title), pbx_mc_cols() - shortWidth() - (lightbar() ? 7 : 11)) }); });
       if(k < 0) return;
       for(int d; (d = readItem(f, v[size_t(sel)], sel, n)) != 0; ) sel += d;
    }
@@ -338,7 +338,7 @@ static void reader(char *data)
          [&] { pbx_say((char *)S_RSS_FEEDS_HEAD, { std::to_string(f.size()) }); },
          [&](int i, bool bar) {
             char n[12]; snprintf(n, sizeof n, "%4d", s[size_t(i)].count);
-            pbx_say((char *)(bar ? S_RSS_FEED_BAR : S_RSS_FEED), { s[size_t(i)].fresh ? "*" : " ", fit(pc(f[size_t(i)].name), pbx_mc_cols() - shortWidth() - (lightbar() ? 12 : 15)), n, fit(when(s[size_t(i)].last, g_short), shortWidth()) }); });
+            pbx_say((char *)(bar ? S_RSS_FEED_BAR : S_RSS_FEED), { s[size_t(i)].fresh ? "*" : " ", fit(pc(f[size_t(i)].name), pbx_mc_cols() - shortWidth() - (lightbar() ? 12 : 16)), n, fit(when(s[size_t(i)].last, g_short), shortWidth()) }); });
       if(k < 0) return;
       items(f[size_t(k)]);
    }

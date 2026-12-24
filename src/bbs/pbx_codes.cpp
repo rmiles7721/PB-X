@@ -459,7 +459,7 @@ static void
 sound(const std::string& arg)
 {
    const std::string ST = "\x1b\\";
-   if(!ansi_mode) return;
+   if(!ansi_mode || pbx_petscii) return;
    std::string a = arg;
    for(char& c : a) if(c == ';') c = ' ';
    std::string up = arg;
@@ -513,7 +513,7 @@ sound(const std::string& arg)
 static void
 picture(const std::string& arg)
 {
-   if(!ansi_mode) return;
+   if(!ansi_mode || pbx_petscii) return;
    std::string fn = (arg.find(':') != std::string::npos || arg[0] == '\\') ? arg : std::string((char *)FileName(cfg.txtpath, (char *)arg.c_str()));
    if(fn.find('.', fn.find_last_of("\\/") + 1) == std::string::npos) fn += ".SIX";
    char host[1024];
@@ -1079,6 +1079,7 @@ pbx_mci(const char *s, bool file)
       int n = (s[3] - '0') * 10 + (s[4] - '0');
       bool withChar = strchr("clrDX", b) != NULL;
       if(withChar && !s[5]) return 0;
+      if(b == 'D' && pbx_mc_cols() < 80) n = std::min(n, pbx_mc_cols() - 1);   /* a rule for 80 columns: one line here too */
       if(b == 'D') { put(std::string(size_t(n), s[5])); return 6; }
       if(b == 'X') return 0;                                        /* io.cpp does |$X (it knows the column) */
       fmt.type = char(b); fmt.width = n; fmt.fill = withChar ? s[5] : ' ';
@@ -1136,7 +1137,7 @@ pbx_mci(const char *s, bool file)
       std::string arg(s + 3, size_t(e - (s + 3)));
       if(a == 'I') picture(arg);
       else if(b == 'U') sound(arg);
-      else if(ansi_mode) put("\x1b[M" + arg + "\x0e");
+      else if(ansi_mode && !pbx_petscii) put("\x1b[M" + arg + "\x0e");
       return int(e - s) + 1;
    }
 

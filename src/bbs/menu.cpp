@@ -24,6 +24,8 @@ static int pbx_run_menu_key(const char *menu, const std::string& key);
 #include "pbx_callerset.hpp"
 #include "pbx_matrix.hpp"
 #include "session.hpp"
+#include "pbx_prompt.hpp"
+#include "pbx_msgc.hpp"
 
 
 /* PB-X: the answer to the last Yes/No question (function 79, like Mystic's
@@ -56,7 +58,7 @@ static void ansi_editor(char *data)
       io << S_SYSOP_ONLY;
       return;
    }
-   if(!ansi_mode)
+   if(!ansi_mode || pbx_petscii)
    {
       io << S_DRAW_NO_ANSI;
       return;
@@ -546,6 +548,22 @@ without_passwords(const char *d)
    return s;
 }
 
+/* PB-X: does this item need 80 columns?  cols=40 / cols=80 in the .MNU, else
+   by its function: doors and calls to other systems do, unless nothing of
+   them is seen (*=) */
+static bool
+needs_80(MenuItem *item)
+{
+   byte c = item->extra[PBX_ITEM_COLS];
+   if(c) return c >= 80;
+   switch(item->function)
+   {
+      case 7:  return !strstr(item->data, "*=");
+      case 77: case 78: case 81: case 86: case 87: return true;
+   }
+   return false;
+}
+
 static void _near
 execute_function(MenuItem *item)
 {
@@ -558,6 +576,18 @@ execute_function(MenuItem *item)
       && !(item->attr & MNU_RIP_NO_RESET))
    {
       rip_textmode();
+   }
+
+   if(pbx_petscii && pbx_mc_cols() < 80 && needs_80(item))   // PB-X: a 40 column Commodore
+   {
+      if((byte)item->hotKey < ' ') return;    // an automatic item: nothing to tell
+      LOG(1, "Menu <%s>: the caller has 40 columns, this needs 80", (char *)curmenu);
+      PbxSettings st;
+      st.load(syspath);
+      io << "\n\f";
+      pbx_say((char *)S_NEEDS_80_COLUMNS, { st.get("PETSCII", "Port80", "6401") });
+      io << '\n' << S_PRESS_ENTER_TO_CONTINUE;
+      return;
    }
 
    if(item->attr & MENU_PASSWORD)

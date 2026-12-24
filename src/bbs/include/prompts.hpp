@@ -1187,5 +1187,7 @@
 #define K_RSS_ASK_NUMBER pb_lang[ 776 ].hotkeys
 #define S_RSS_EMPTY pb_lang[ 777 ].s
 #define K_RSS_EMPTY pb_lang[ 777 ].hotkeys
+#define S_NEEDS_80_COLUMNS pb_lang[ 778 ].s
+#define K_NEEDS_80_COLUMNS pb_lang[ 778 ].hotkeys
 #define S_QUOTE_LINE                                         pb_lang[ 630 ].s
 #define K_QUOTE_LINE                                         pb_lang[ 630 ].hotkeys

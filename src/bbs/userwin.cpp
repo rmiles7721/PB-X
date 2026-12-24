@@ -11,6 +11,7 @@ static Window w;
 void
 update_user_window()
 {
+ if(!tsw_refresh) return;                    // PB-X: nobody sees it (tsw_hsize is the caller's then)
  if(tsw_hsize>=132) update_right_window();
     else if(tsw_vsize>=43) update_bottom_window();
 }

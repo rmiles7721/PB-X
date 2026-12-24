@@ -1,5 +1,5 @@
 # PB-X node program (pbx) and telnet server (pbxd)
-add_library(pbxconn STATIC connection.cpp)
+add_library(pbxconn STATIC connection.cpp petscii.cpp)
 target_include_directories(pbxconn PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(pbxconn PUBLIC pbbs)
 if(WIN32)

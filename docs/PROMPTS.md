@@ -319,3 +319,4 @@ screen, month names, and what add-ons print (they have their own settings).
 | 775 | RSS_READ_FOOT | bottom line of the item |
 | 776 | RSS_ASK_NUMBER | the lists without a lightbar |
 | 777 | RSS_EMPTY | nothing fetched yet, or no such feed (|&1) |
+| 778 | NEEDS_80_COLUMNS | a door that needs 80 columns, chosen by a Commodore (PETSCII) caller with 40 (docs/PETSCII.md). |&1 = the 80 column PETSCII port |

@@ -918,7 +918,7 @@ bool newuser( char *username )
           }
 
 
-          if ( cfg.allowansi )
+          if ( cfg.allowansi  &&  ! pbx_petscii )
           {
                io << "\n\n" 
                   << S_ASK_ANSI;
@@ -931,7 +931,7 @@ bool newuser( char *username )
           }
 
 
-          if ( cfg.allowavatar )
+          if ( cfg.allowavatar  &&  ! pbx_petscii )
           {
                io << "\n\n" 
                   << S_ASK_AVATAR;
@@ -1349,7 +1349,10 @@ void show_intro()
      }*/
 
 
-     io << "\x1b[5n\x1b[c\x1b[!\r";          // PB-X: + ESC[c: which terminal (CTerm / SyncTERM type)
+     if ( pbx_petscii )                       // PB-X: a Commodore doesn't answer
+          user.uFlags |= UFLAG_ANSI;
+     else
+          io << "\x1b[5n\x1b[c\x1b[!\r";     // PB-X: + ESC[c: which terminal (CTerm / SyncTERM type)
      io.flush();   // PB-X: send the probe now, or the answer comes after the wait
 
   // io  <<  form( "Checksum=%ld\n", checksum );
@@ -1359,7 +1362,7 @@ void show_intro()
      dword  ticks = clockticks();
 
 
-     for ( ;  clockdiff( ticks )  <  30  &&  io.baud; )
+     for ( ;  clockdiff( ticks )  <  30  &&  io.baud  &&  ! pbx_petscii; )
      {
           char k = io.readkey();
 

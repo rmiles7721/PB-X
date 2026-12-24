@@ -193,7 +193,9 @@ upload(char *data)
    }
    else
    {
+      pbx_file_transfer = true;               // PB-X: every byte as it is, for a PETSCII caller too
       shell(shell_vars(command));
+      pbx_file_transfer = false;
    }
 
    popdir();
@@ -690,7 +692,11 @@ send_files( protocol& p , LinkedList<DownloadFile>& files , LinkedList<String>& 
    if(command[0]=='@')
       run_sdkfile(replace_stringvars(&command[1]));
    else
+   {
+      pbx_file_transfer = true;               // PB-X
       shell(shell_vars(command));
+      pbx_file_transfer = false;
+   }
 
    return check_dszlog(p , downloads , uploads);
 }

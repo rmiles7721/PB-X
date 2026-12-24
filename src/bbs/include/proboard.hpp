@@ -731,8 +731,11 @@ extern char *EMPTY_STRING;
 #define ANS_STOP   1    // showansasc retval if file stopped
 #define ANS_NOFILE 2    // showansasc retval if no file
 
-extern bool pbx_petscii;   // PB-X: a PETSCII caller: no ANSI / Avatar, whatever the user record says
-#define ansi_mode  ((user.uFlags & UFLAG_ANSI) && !pbx_petscii)
+extern bool pbx_file_transfer; // PB-X: extprog.cpp
+void pbx_fit_screen();         // PB-X: io.cpp
+extern bool pbx_petscii_template;   // PB-X: showansasc() is showing a screen PB-X draws in
+extern bool pbx_petscii;   // PB-X: a PETSCII caller: ANSI codes are turned into PETSCII on the way out (src/node/petscii.cpp)
+#define ansi_mode  ((user.uFlags & UFLAG_ANSI) || pbx_petscii)
 #define cls_mode   (user.uFlags & UFLAG_CLEAR)
 #define pause_mode (user.uFlags & UFLAG_PAUSE)
 #define fsed_mode  (user.uFlags & UFLAG_FSED)

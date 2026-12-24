@@ -90,6 +90,32 @@ static void bclose(bsock s) { if(s >= 0) close(s); }
 static bsock g_bridgeDoor = BSOCK_BAD;      /* the door's end */
 static bsock g_bridgeOurs = BSOCK_BAD;      /* ours, relayed to the caller */
 
+/* PB-X: a PETSCII caller in a door (not in a file transfer, which must get
+   every byte as it is) */
+bool pbx_file_transfer = false;
+static bool translated() { return pbx_session_console && pbx_session_console->petscii() && !pbx_file_transfer; }
+
+/* telnet commands a DOOR32 door sends: not for the translation */
+static std::string
+withoutTelnet(const char *p, size_t n)
+{
+   static int st = 0;
+   std::string o;
+   for(size_t i = 0; i < n; i++)
+   {
+      unsigned char c = (unsigned char)p[i];
+      switch(st)
+      {
+         case 0: if(c == 255) st = 1; else o += char(c); break;
+         case 1: st = c >= 251 && c <= 254 ? 2 : c == 250 ? 3 : 0; if(c == 255) o += char(c); break;
+         case 2: st = 0; break;
+         case 3: if(c == 255) st = 4; break;
+         case 4: st = c == 240 ? 0 : 3; break;
+      }
+   }
+   return o;
+}
+
 intptr_t
 pbx_door_socket()
 {
@@ -99,7 +125,8 @@ pbx_door_socket()
 
    struct sockaddr_storage a;
    socklen_t al = sizeof a;
-   if(getsockname((bsock)s, (struct sockaddr *)&a, &al) != 0 || a.ss_family != AF_INET6)
+   if(!translated()                                /* a Commodore's door is always bridged: its output is turned into PETSCII */
+      && (getsockname((bsock)s, (struct sockaddr *)&a, &al) != 0 || a.ss_family != AF_INET6))
       return s;                                   /* IPv4: the caller's own socket */
 
    bsock ls = socket(AF_INET, SOCK_STREAM, 0);
@@ -143,6 +170,30 @@ bridgeRelay(int waitMs)
    int n = select(int((caller > ours ? caller : ours) + 1), &rs, NULL, NULL, &tv);
    if(n <= 0) return true;
    char buf[4096];
+   if(translated())
+   {
+      if(FD_ISSET(caller, &rs))
+      {
+         std::string keys;
+         if(!pumpKeys(keys)) return false;
+         for(size_t i = 0; i < keys.size();) { int k = (int)send(ours, keys.data() + i, int(keys.size() - i), 0); if(k <= 0) return false; i += size_t(k); }
+      }
+      if(FD_ISSET(ours, &rs))
+      {
+         int got = (int)recv(ours, buf, sizeof buf, 0);
+         if(got <= 0) return false;
+         std::string t = withoutTelnet(buf, size_t(got));
+         pbx_session_console->out(t);
+         pbx_session_console->flush();
+         if(t.find("\x1b[") != std::string::npos)              /* "where is the cursor?": PB-X answers for the Commodore */
+         {
+            std::string keys;
+            if(!pumpKeys(keys)) return false;
+            if(!keys.empty()) send(ours, keys.data(), int(keys.size()), 0);
+         }
+      }
+      return true;
+   }
    bsock from[2] = { caller, ours }, to[2] = { ours, caller };
    for(int i = 0; i < 2; i++)
    {
@@ -297,7 +348,7 @@ run_program_impl(const char *cmd, int mode, const char *dir)
       /* PB-X: DOOR32 door - the caller hung up?  DOOR_GRACE s, then end it */
       if(mode == PBX_RUN_SOCKET && w != WAIT_OBJECT_0)
       {
-         if(!goneAt && ((wasBridged && !bridged) || (!wasBridged && callerGone())))
+         if(!goneAt && (!wasBridged || !bridged) && callerGone())       /* (a bridge also ends when the door closes its side) */
          {
             goneAt = time(NULL);
             logHangup("Caller hung up in a DOOR32 door - it gets 30 s to end");
@@ -433,7 +484,7 @@ run_program_impl(const char *cmd, int mode, const char *dir)
          /* PB-X: DOOR32 door - the caller hung up?  DOOR_GRACE s, then end it */
          if(mode == PBX_RUN_SOCKET)
          {
-            if(!goneAt && ((wasBridged && !bridged) || (!wasBridged && callerGone())))
+            if(!goneAt && (!wasBridged || !bridged) && callerGone())       /* (a bridge also ends when the door closes its side) */
             {
                goneAt = time(NULL);
                logHangup("Caller hung up in a DOOR32 door - it gets 30 s to end");
