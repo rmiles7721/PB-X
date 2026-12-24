@@ -4,6 +4,7 @@ SSDLST10.ZIP  DOORLIST - lightbar door list (PEX)
 SSDCNT10.ZIP  DOORSTAT - door play counter
 SSFONT10.ZIP  FONTVIEW - TheDraw font gallery
 SSFSCN10.ZIP  FSCAN - new file scan settings (PEX)
+SSGATE10.ZIP  GATEKEEP - bot check with random letters (PEX)
 SSILC10.ZIP   ILC - InterBBS last callers (JavaScript)
 SS8BAL10.ZIP  MAGIC8 - Magic 8 Ball
 SSNWPB12.ZIP  NEWS - news board (PEX)
@@ -11,6 +12,7 @@ SSNEWU10.ZIP  NEWUSERS - new users list
 SSNDLS10.ZIP  NODELIST - node list browser
 SSLINE11.ZIP  ONELINER - one-liner wall (PEX)
 SSZMPB10.ZIP  PBXZ - Z-machine games, with Zork I
+SSAFK10.ZIP   RCSAFK - idle timer with away screens
 SSRPPB10.ZIP  RNDPRMPT - random menu prompts
 SSSATT10.ZIP  SATTRACK - satellite tracker (Python)
 SSTDIH10.ZIP  TDIH - this day in history

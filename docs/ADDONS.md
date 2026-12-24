@@ -44,7 +44,7 @@ is run and unloaded right after, as a PEX is.  `[Addons] LoadOnUse = No` turns
 that off.  pbxcfg's add-on list shows which is which.
 
 Since 24 Dec 2026 PbxHost also has user_record, user_theme, user_screen,
-run_function (run a menu function) and send_file; check `host->size` before
+run_function (run a menu function), send_file and set_status (the text in who's online); check `host->size` before
 using them, so the add-on still works in an older PB-X.
 
 ## TGRELAY - Telegram (src/addons/tgrelay)

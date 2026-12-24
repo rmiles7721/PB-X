@@ -153,6 +153,37 @@ h_send_file(const char *path)
    return h_run_function(32, d.c_str());
 }
 
+/* USERDOES.<node> in the system folder: written by DOES.PEX, read by the
+   who's online lists.  "" puts back what was there, unless a menu has
+   written something new meanwhile */
+static int PBX_ADDON_CALL
+h_set_status(const char *text)
+{
+   static std::string before, mine;
+   static bool set = false;
+   if(pbx_invisible) return 0;
+   std::string path = g_sysDir + "USERDOES." + std::to_string(node_number), now;
+   if(FILE *f = fopen(path.c_str(), "rb")) { char b[200]; size_t n = fread(b, 1, sizeof b, f); now.assign(b, n); fclose(f); }
+   std::string t = text ? text : "";
+   for(char& c : t) if((unsigned char)c < 32) c = ' ';
+   if(t.size() > 26) t.resize(26);
+   if(t.empty())
+   {
+      if(!set) return 0;
+      set = false;
+      if(now != mine) return 0;
+      t = before;
+   }
+   else
+   {
+      if(!set || now != mine) before = now;
+      set = true;
+      mine = t;
+   }
+   if(FILE *f = fopen(path.c_str(), "wb")) { fwrite(t.data(), 1, t.size(), f); fclose(f); }
+   return 0;
+}
+
 PbxAddons&
 pbx_node_addons()
 {
@@ -187,6 +218,7 @@ pbx_node_addons()
    h.user_screen  = h_user_screen;
    h.run_function = h_run_function;
    h.send_file    = h_send_file;
+   h.set_status   = h_set_status;
    addons.loadAll(g_settings, h);
    return addons;
 }

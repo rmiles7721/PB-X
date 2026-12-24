@@ -11,8 +11,8 @@ good = mk({'demo-1.0/DEMO.so': SO, 'demo-1.0/DEMO.SET': 'File=x', 'demo-1.0/DEMO
 wrong = bytearray(SO); wrong[4] = 1
 Z = {'good': good, 'evil': mk({'DEMO.so': SO, 'DEMO/../../../etc/x': 'x'}), 'abs': mk({'DEMO.so': SO, 'C:/x.set': 'x'}), 'bits': mk({'DEMO.so': bytes(wrong)}), 'text': mk({'DEMO.so': 'hello'}), 'none': mk({'a.txt': 'x'}), 'junk': b'no zip', 'sum': good,
      'manout': mk({'DEMO.so': SO, 'PBXADDON.INI': '[Files]\nx.txt = ../etc\n', 'x.txt': 'x'}), 'manroot': mk({'PBXADDON.INI': '[Files]\nx.exe = .\n', 'x.exe': 'x'})}
-MAN = '; what goes where\r\n[Files]\r\nM.INI = DATA   ; mine\r\nART.ANS=TXTFILES\r\nTODAY/* = DATA\\TDIH\r\nS.JS = JS/MODS\r\nSET.INI = PBX.INI\r\n[Install]\r\nNote = Menu item: function 60, data DEMO2\r\n'
-FOLD = {'demo2.zip': mk({'WIN32/DEMO2.so': bytes(wrong), 'WIN64/DEMO2.so': SO, 'PBXADDON.INI': MAN, 'M.INI': 'new', 'ART.ANS': 'art', 'TODAY/today.01': 'jan', 'S.JS': 'js2', 'SET.INI': '; words\n[Demo2]\nA=1\n\n[Login]\nB=2\n', 'SRC/M.INI': 'no'}),
+MAN = '; what goes where\r\n[Files]\r\nM.INI = DATA   ; mine\r\nART.ANS=TXTFILES\r\nART.C40.ANS = TXTFILES\r\nAFK/* = TXTFILES/AFK\r\nTODAY/* = DATA\\TDIH\r\nS.JS = JS/MODS\r\nSET.INI = PBX.INI\r\n[Install]\r\nNote = Menu item: function 60, data DEMO2\r\n'
+FOLD = {'demo2.zip': mk({'WIN32/DEMO2.so': bytes(wrong), 'WIN64/DEMO2.so': SO, 'PBXADDON.INI': MAN, 'M.INI': 'new', 'ART.ANS': 'art', 'ART.C40.ANS': 'a40', 'AFK/10.ANS': 'afk', 'TODAY/today.01': 'jan', 'S.JS': 'js2', 'SET.INI': '; words\n[Demo2]\nA=1\n\n[Login]\nB=2\n', 'SRC/M.INI': 'no'}),
         'INDEX.TXT': b'DEMO2.ZIP  A demo with a manifest\r\n', 'README.md': b'r'}
 def gitsha(d): return hashlib.sha1(b'blob %d\0' % len(d) + d).hexdigest()
 class H(http.server.BaseHTTPRequestHandler):
@@ -45,7 +45,7 @@ for r, w in (('evil', "isn't allowed"), ('abs', "isn't allowed"), ('bits', '32-b
 for d in ('DATA', 'JS/MODS', 'TXTFILES'): os.makedirs(work + '/' + d, exist_ok=True)
 open(work + '/DATA/M.INI', 'w').write('mine'); open(work + '/JS/MODS/S.JS', 'w').write('js1'); open(work + '/DATA/PBX.INI', 'w').write('[login]\nB=9')
 c, o = run('me/fold'); check(c == 0 and 'TEXT A demo with a manifest' in o and 'NOTE Menu item: function 60, data DEMO2' in o, 'folder install', o)
-check(R('ADDONS/DEMO2.so') == SO and R('DATA/M.INI') == b'mine' and R('DATA/M.INI.NEW') == b'new' and R('TXTFILES/ART.ANS') == b'art' and R('DATA/TDIH/today.01') == b'jan', 'manifest places')
+check(R('ADDONS/DEMO2.so') == SO and R('DATA/M.INI') == b'mine' and R('DATA/M.INI.NEW') == b'new' and R('TXTFILES/ART.ANS') == b'art' and R('TXTFILES/ART.C40.ANS') == b'a40' and R('TXTFILES/AFK/10.ANS') == b'afk' and R('DATA/TDIH/today.01') == b'jan', 'manifest places')
 check(R('JS/MODS/S.JS') == b'js2' and R('JS/MODS/S.JS.OLD') == b'js1', 'script replaced')
 check(R('DATA/PBX.INI') == b'[login]\nB=9\r\n\r\n[Demo2]\r\nA=1\r\n\r\n' and R('DATA/PBX.INI.OLD') == b'[login]\nB=9', 'new sections only', R('DATA/PBX.INI'))
 c, o = run('me/fold'); check('PBX.INI' not in o and 'TXTFILES' not in o, 'what is there already is left', o)

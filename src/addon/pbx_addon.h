@@ -116,6 +116,11 @@ typedef struct PbxHost
 
    /* send one file to the caller (they pick the protocol) */
    int  (PBX_ADDON_CALL *send_file)(const char *path);
+
+   /* what the others see this caller doing in who's online (26 characters),
+      e.g. "Away from keyboard!"; "" = what it was before.  Nothing is shown of
+      an invisible caller.  Returns 0 */
+   int  (PBX_ADDON_CALL *set_status)(const char *text);
 } PbxHost;
 
 typedef struct PbxAddon
