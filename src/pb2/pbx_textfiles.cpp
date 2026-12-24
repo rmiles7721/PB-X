@@ -20,6 +20,7 @@
 static_assert(sizeof(LanguageFile) == 813, "LanguageFile");
 static_assert(sizeof(_MenuFile)    == 315, "_MenuFile");
 static_assert(sizeof(_MenuItem)    == 514, "_MenuItem");
+static_assert(sizeof(PbxMenuPrompts) == 404 && sizeof(PbxMenuPrompts) < sizeof(_MenuItem), "PbxMenuPrompts");
 
 /* ------------------------------------------------------------------ */
 /* quoting                                                             */
@@ -408,6 +409,9 @@ pbx_menu_to_text(const char *pbm, const char *txt, std::string& err)
    o += "; PB-X menu - edit freely.  PB-X rebuilds the .PBM file from this one when\r\n";
    o += "; this one is newer (and this one from the .PBM after editing in pbxcfg).\r\n";
    o += ";\r\n";
+   o += "; [Menu] Prompt.C40 / Prompt.C132: another prompt for callers narrower than 80\r\n";
+   o += "; columns / 132 or wider.  Without them everyone gets Prompt.\r\n";
+   o += ";\r\n";
    o += "; Item lines:  key  function  colour  \"data\"  \"text\"  [settings]\r\n";
    o += ";   key: the hotkey, or #n for a key by its code (#1 = runs automatically);\r\n";
    o += ";     up to 8 characters (/SYSOP) for a key that is typed; TIMER = Mystic's timer item\r\n";
@@ -423,6 +427,13 @@ pbx_menu_to_text(const char *pbm, const char *txt, std::string& err)
    o += ";   \\x## = a character by its hex code (control codes, a quote).\r\n";
    o += "\r\n[Menu]\r\n";
    o += "Prompt    = " + quote(h.prompt) + "\r\n";
+   {
+      PbxMenuPrompts mp;
+      size_t end = sizeof h + n * sizeof(_MenuItem);
+      if(d.size() > end) mp.load(&d[end], d.size() - end);
+      if(mp.c40[0])  o += "Prompt.C40 = " + quote(mp.c40) + "\r\n";
+      if(mp.c132[0]) o += "Prompt.C132 = " + quote(mp.c132) + "\r\n";
+   }
    o += "Color     = " + std::to_string(h.color) + "\r\n";
    o += "Highlight = " + std::to_string(h.highlight) + "\r\n";
    o += "Attr      = " + std::to_string((unsigned long)h.attr) + "\r\n";
@@ -478,6 +489,7 @@ pbx_text_to_menu(const char *txt, const char *pbm, std::string& err)
    std::vector<std::string> lines = lines_of(d);
    _MenuFile h;
    memset(&h, 0, sizeof h);
+   PbxMenuPrompts mp;
    std::string items;
    int section = 0, ln = 0;
 
@@ -494,6 +506,12 @@ pbx_text_to_menu(const char *txt, const char *pbm, std::string& err)
          std::string k, v;
          if(!keyvalue(t, k, v)) { err = where + "expected Name = value"; return false; }
          if(ieq(k, "Prompt"))         put_cstr(h.prompt, sizeof h.prompt, v);
+         else if(ieq(k, "Prompt.C40") || ieq(k, "Prompt.C132"))
+         {
+            char *to = ieq(k, "Prompt.C40") ? mp.c40 : mp.c132;
+            if(v.size() >= sizeof mp.c40) { err = where + k + " is longer than 199 characters"; return false; }
+            put_cstr(to, sizeof mp.c40, v);
+         }
          else if(ieq(k, "Color"))     h.color = uint8_t(atoi(v.c_str()));
          else if(ieq(k, "Highlight")) h.highlight = uint8_t(atoi(v.c_str()));
          else if(ieq(k, "Attr"))      h.attr = uint32_t(strtoul(v.c_str(), NULL, 10));
@@ -569,6 +587,7 @@ pbx_text_to_menu(const char *txt, const char *pbm, std::string& err)
    }
    std::string o((const char *)&h, sizeof h);
    o += items;
+   if(mp.any()) { mp.mark(); o.append((const char *)&mp, sizeof mp); }
    return writeall(pbm, o, err);
 }
 

@@ -23,6 +23,7 @@ static int pbx_run_menu_key(const char *menu, const std::string& key);
 #include "extprog.hpp"
 #include "pbx_callerset.hpp"
 #include "pbx_matrix.hpp"
+#include "session.hpp"
 
 
 /* PB-X: the answer to the last Yes/No question (function 79, like Mystic's
@@ -922,6 +923,7 @@ menu_processor()
  int glob_numitems = 0;
 
  menufile = new _MenuFile;
+ PbxMenuPrompts sized;                       // PB-X: Prompt.C40 / Prompt.C132
 
  if(rl_origin.empty())                       // PB-X: else the menu a door code opened
     strcpy(curmenu,pbx_matrix_on ? pbx_matrix_menu().c_str() : pbx_rlogin_start_menu());  // PB-X: [RLogin] Menu for rlogin callers
@@ -991,6 +993,11 @@ menu_processor()
    f.read(menufile,sizeof(_MenuFile));
    for(i=0;i<numitems;i++)
       f.read(items[i],sizeof(MenuItem));
+   {                                         // PB-X: the prompts per width, after the items
+      char tail[sizeof(PbxMenuPrompts)];
+      int got = f.read(tail, sizeof tail);
+      sized.load(tail, got > 0 ? size_t(got) : 0);
+   }
    f.close();
 
    if(glob_numitems && f.open(menu_path("GLOBAL")))
@@ -1173,7 +1180,8 @@ menu_processor()
 
     if(menuchanged) break;
 
-    io << '\n' << translate_menutext(menufile->prompt,   // hidden constructor
+    io << '\n' << translate_menutext(const_cast<char *>(sized.pick(menufile->prompt,   // hidden constructor
+                                         pbx_session_console ? pbx_session_console->termCols() : 80)),
                                      menufile->color,
                                      menufile->highlight,
                                      TRUE);

@@ -7,6 +7,8 @@
 #include <string.h>
 #include "pb_lib.hpp"
 #include "pb2_users.h"
+#include "pbx_textfiles.hpp"
+#include <string>
 
 static int failures = 0;
 
@@ -112,6 +114,30 @@ int main(int argc, char **argv)
         item.hotKey = 'R';
         item.access.minLevel = 10;
         CHECK(sizeof(_MenuFile) + 3 * sizeof(_MenuItem) == 1857);   // a 3-item .PBM
+
+        /* a .MNU with prompts per width -> .PBM -> .MNU -> .PBM */
+        std::string mnu = std::string(argv[1]) + "/W.MNU", pbm = std::string(argv[1]) + "/W.PBM",
+                    mnu2 = std::string(argv[1]) + "/W2.MNU", err;
+        for(int withc40 = 0; withc40 < 2; withc40++)
+        {
+            FILE *o = fopen(mnu.c_str(), "wb");
+            fprintf(o, "[Menu]\r\nPrompt = \"std\"\r\n%s\r\n[Items]\r\nA 1 7 \"MAIN\" \"\"\r\nB 2 7 \"X\" \"\"\r\n",
+                    withc40 ? "Prompt.C40 = \"small|ANspin|\"\r\n" : "");
+            fclose(o);
+            CHECK(pbx_text_to_menu(mnu.c_str(), pbm.c_str(), err));
+            CHECK(pbx_menu_to_text(pbm.c_str(), mnu2.c_str(), err));
+            CHECK(pbx_text_to_menu(mnu2.c_str(), pbm.c_str(), err));
+            FILE *i = fopen(pbm.c_str(), "rb");
+            static char b[4096];
+            size_t n = fread(b, 1, sizeof b, i), want = sizeof(_MenuFile) + 2 * sizeof(_MenuItem);
+            fclose(i);
+            CHECK(n == want + (withc40 ? sizeof(PbxMenuPrompts) : 0));
+            CHECK((n - sizeof(_MenuFile)) / sizeof(_MenuItem) == 2);
+            PbxMenuPrompts mp;
+            mp.load(b + want, n - want);
+            CHECK(!strcmp(mp.pick("std", 40), withc40 ? "small|ANspin|" : "std"));
+            CHECK(!strcmp(mp.pick("std", 80), "std") && !strcmp(mp.pick("std", 132), "std"));
+        }
 
         CombinedType c;
         c.disconnect(5);

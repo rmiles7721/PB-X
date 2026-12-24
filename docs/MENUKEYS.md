@@ -28,6 +28,20 @@ How the keys are typed is set for each menu (`[Menu] Keys`, pbxcfg Alt-P
 | `Typed` | Every command is typed and ended with Enter (Mystic's long keys), e.g. `M` Enter, `/SYSOP` Enter. |
 | `Fixed n` | Every command is n characters (1-8): it runs after n keys, or Enter for a shorter one. |
 
+## A prompt for each width
+
+```
+[Menu]
+Prompt      = "|[X10|[Y22Command: "
+Prompt.C40  = "|[X02|[Y23Command: "
+Prompt.C132 = "|[X30|[Y22Command: "
+```
+
+`Prompt.C40` is for callers narrower than 80 columns, `Prompt.C132` for 132 or
+wider, as the `.C40` and `.C132` display files.  Without it, or empty, they get
+`Prompt`; `";"` shows no prompt.  Up to 199 characters each.  pbxcfg: menu
+editor, Alt-P.
+
 ## TIMER
 
 ```
@@ -43,4 +57,6 @@ a timer, the same as interval).  pbxcfg: Timer secs / Timer type in the item
 editor.  A TIMER in GLOBAL works in every menu.
 
 Storage (for tools): item extra bytes 1-8 = the key, 9-10 = seconds, 11 =
-type; menu extra byte 0 = Keys (0 Hotkeys, 1 Typed, 2 Fixed), 1 = length.
+type; menu extra byte 0 = Keys (0 Hotkeys, 1 Typed, 2 Fixed), 1 = length.  The
+prompts per width: 404 bytes after the last item, `PBXP`, 200 for C40, 200 for
+C132.

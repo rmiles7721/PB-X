@@ -891,6 +891,29 @@ inline unsigned pbx_item_timer(const _MenuItem& it)
 inline void pbx_item_set_timer(_MenuItem& it, unsigned secs)
 { it.extra[PBX_ITEM_TIMER] = uint8_t(secs & 0xFF); it.extra[PBX_ITEM_TIMER + 1] = uint8_t((secs >> 8) & 0xFF); }
 
+/* PB-X: [Menu] Prompt.C40 / Prompt.C132 - the prompt for callers narrower than
+   80 columns / 132 or wider, "" = Prompt.  Stored after the last item of the
+   .PBM; shorter than an item, so whatever counts or reads items ignores it. */
+struct PbxMenuPrompts
+{
+   char magic[4];          /* "PBXP" */
+   char c40 [200];
+   char c132[200];
+   PbxMenuPrompts() { memset(this, 0, sizeof *this); }
+   bool any() const { return c40[0] || c132[0]; }
+   void mark() { memcpy(magic, "PBXP", 4); c40[199] = c132[199] = 0; }
+   /* p = the bytes after the last whole item */
+   void load(const void *p, size_t n)
+   {
+      memset(this, 0, sizeof *this);
+      if(n < sizeof *this || memcmp(p, "PBXP", 4)) return;
+      memcpy(this, p, sizeof *this);
+      mark();
+   }
+   const char *pick(const char *std, int cols) const
+   { return cols < 80 && c40[0] ? c40 : cols >= 132 && c132[0] ? c132 : std; }
+};
+
 const uint32_t PVTFILE_KEEP = 0x00000001uL;
 struct _PrivateFile
 {

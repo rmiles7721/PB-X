@@ -526,6 +526,7 @@ edit_menu(char *menu)
  mfile = new MenuFile;
 
  CLEAR_OBJECT(*mfile);
+ PbxMenuPrompts sized;                       // PB-X: Prompt.C40 / Prompt.C132
 
  File f(fn);
  if(!f.opened())
@@ -543,9 +544,16 @@ edit_menu(char *menu)
       if(f.read(mitem[num_mitems],sizeof(MenuItem)) != sizeof(MenuItem))
          break;
 
+    f.seek(long(sizeof(*mfile)) + long(num_mitems) * long(sizeof(MenuItem)));
+    {
+       char tail[sizeof(PbxMenuPrompts)];
+       int got = f.read(tail, sizeof tail);
+       sized.load(tail, got > 0 ? size_t(got) : 0);
+    }
     f.close();
    }
 
+ PbxMenuPrompts sized0 = sized;
  word crc = 0;
 
  for(i=0;i<num_mitems;i++)
@@ -591,7 +599,7 @@ edit_menu(char *menu)
 
        newcrc += ::crc(mfile,sizeof(*mfile));
 
-       if(crc != newcrc)
+       if(crc != newcrc || strcmp(sized.c40, sized0.c40) || strcmp(sized.c132, sized0.c132))
          {
           int choice = ask_save();
           if(choice>=0)
@@ -605,6 +613,7 @@ edit_menu(char *menu)
                    f.write(mfile,sizeof(*mfile));
                    for(i=0;i<num_mitems;i++)
                      f.write(mitem[i],sizeof(MenuItem));
+                   if(sized.any()) { sized.mark(); f.write(&sized,sizeof sized); }
                    f.close();
                   }
                }
@@ -649,7 +658,7 @@ edit_menu(char *menu)
                          FormWindow w( 7,
                                        4,
                                        74,
-                                       14,
+                                       17,
                                        0x3F,
                                        SHADOW | EXPLODE | BRACKETS | SHADOW,
                                        CHISEL_BORDER,
@@ -661,35 +670,42 @@ edit_menu(char *menu)
 
                          w.title( "Prompt", 0x3E );
 
-                         w << "\n    Prompt:\n"
+                         w << "\n    Prompt:"
+                              "\n   40 col.:"
+                              "\n  132 col.:"
+                              "\n             (40 / 132 columns: empty = Prompt)"
                               "\n     Color:"
                               "\n Highlight:\n"
                               "\n  RIP Menu:      (Name:          )"
                               "\n      Keys:              Fixed length:";
 
                          Field frm[]={
-                                      { FRM_STRING, 0, 0,0, 0,     50, 50, 13,2 },
-                                      { FRM_FUNCTION, 0, 0,colorselect,0, 25, 25, 13,4 },
-                                      { FRM_FUNCTION, 0, 0,colorselect,0, 25, 25, 13,5 },
-                                      { FRM_YESNO,    0, 0,0 ,0,     3,3  , 13,7 },
-                                      { FRM_STRING, 0, 0,0,FRM_UPPER,8,9,25,7},
-                                      { FRM_CHOICE, 0, keymodes,0,0,  7, 7, 13,8 },
-                                      { FRM_UNSIGNED, 0, 0,0,0,       1, 2, 40,8 }
+                                      { FRM_STRING, 0, 0,0, 0,    199, 50, 13,2 },
+                                      { FRM_STRING, 0, 0,0, 0,    199, 50, 13,3 },
+                                      { FRM_STRING, 0, 0,0, 0,    199, 50, 13,4 },
+                                      { FRM_FUNCTION, 0, 0,colorselect,0, 25, 25, 13,6 },
+                                      { FRM_FUNCTION, 0, 0,colorselect,0, 25, 25, 13,7 },
+                                      { FRM_YESNO,    0, 0,0 ,0,     3,3  , 13,9 },
+                                      { FRM_STRING, 0, 0,0,FRM_UPPER,8,9,25,9},
+                                      { FRM_CHOICE, 0, keymodes,0,0,  7, 7, 13,10 },
+                                      { FRM_UNSIGNED, 0, 0,0,0,       1, 2, 40,10 }
                                      };
                          frm[0].value=mfile->prompt;
-                         frm[1].value=&mfile->color;
-                         frm[2].value=&mfile->highlight;
-                         frm[3].value=&mfile->attr;
-                         frm[4].value=mfile->RIPname;
+                         frm[3].value=&mfile->color;
+                         frm[4].value=&mfile->highlight;
+                         frm[5].value=&mfile->attr;
+                         frm[6].value=mfile->RIPname;
                          byte keymode = mfile->extra[0] <= PBX_MKEYS_FIXED ? mfile->extra[0] : 0;
                          word keylen  = mfile->extra[1];
-                         frm[5].value=&keymode;
-                         frm[6].value=&keylen;
+                         frm[7].value=&keymode;
+                         frm[8].value=&keylen;
+                         frm[1].value=sized.c40;
+                         frm[2].value=sized.c132;
 
                          //if(strlen(mitem->data) > 8 || !mitem->attr) mitem->data[0]='\0';
 
                          w.define( frm,
-                                   7,
+                                   9,
                                    0x31,
                                    0x4E );
 
