@@ -151,3 +151,9 @@ The editor checks spelling with Hunspell (src/ext/hunspell) and Mystic's diction
 - Words the dictionary doesn't know are drawn in `spell_attr` (MSG_EDITOR.INI [Options]); quoted lines aren't checked.
 - **Ctrl-W**: suggestions for the word under the cursor in a box; pick one to replace it.
 - `auto_suggest = true`: suggestions for the word being typed on the Coord6 line after str16 (str17 clears it); `suggest_delay = true` waits until the caller stops typing for half a second.
+
+## Editing text files (for the news)
+
+- **82 `edittext [n]`**: the full-screen editor on an empty page, lines of at most n characters. The text is left in `MSGTMP` in the node's folder for the program that asked (NEWS.PEX makes a news item of it); no `MSGTMP` = nothing written.
+- **82 `editfile <file>`**: the full-screen editor on a text file (a name without a path is in the system folder). The old file is kept as `<file>.bak`. Give the menu item a sysop level.
+- **NEWS.PEX** (sysop, level 255, while reading the news): `A` adds an item, `E` asks A)dd news item / E)dit whole file / Q)uit, as Mystic's xq-aboard. Source: `tools/pexsdk/shadowscope/NEWS.C`.

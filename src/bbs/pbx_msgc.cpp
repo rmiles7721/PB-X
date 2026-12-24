@@ -1032,6 +1032,14 @@ void pbx_msgcenter(char *data)
    else if(mode == "tagmode") pbx_tagline_mode_menu();
    else if(mode == "mandatory") doMandatory();
    else if(mode == "drafts") pbx_drafts(strstr(lower(d).c_str(), "/scan") != nullptr);   /* Mystic MF */                /* new messages in the mandatory areas */       /* the caller sets their tagline mode */
+   else if(mode == "edittext") pbx_edit_text("", d.find(' ') == std::string::npos ? 0 : atoi(d.c_str() + d.find(' ')));           /* NEWS.PEX: write a news item */
+   else if(mode == "editfile")                              /* NEWS.PEX: edit the whole news file */
+   {
+      size_t sp = d.find(' ');
+      std::string f = sp == std::string::npos ? "" : trim(d.substr(sp));
+      if(f.empty()) LOG("Message center: editfile without a file name");
+      else pbx_edit_text(f, 0);
+   }
    else if(mode == "groups") doGroups();
    else if(mode == "areas") pbx_mc_areas();
    else if(mode == "post") pbx_mc_post(area, nullptr);

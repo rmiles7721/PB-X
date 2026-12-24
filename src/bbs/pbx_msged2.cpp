@@ -126,6 +126,8 @@ static bool save_draft(const std::string& subj, const std::vector<std::string>& 
    return true;
 }
 
+static int g_editWidth = 0;                                 /* 82 edittext <n>: lines of at most n characters */
+
 namespace
 {
 std::string initials(const std::string& name)
@@ -190,7 +192,7 @@ struct Editor
    bool autoSuggest = true, suggestDelay = true, suggestShown = false;
 
    std::string str(int n, const char *def = "") { return ini.get("prompts", (std::string("str") + std::to_string(n)).c_str(), def); }
-   int width() { return std::max(10, x2 - x1 + 1); }
+   int width() { int w = std::max(10, x2 - x1 + 1); return g_editWidth > 10 ? std::min(w, g_editWidth + 1) : w; }
    int bottom() { return quoting ? std::min(qTopText, y2) : y2; }
    int rows() { return std::max(1, bottom() - y1 + 1); }
 
@@ -572,6 +574,7 @@ struct Editor
                size_t b = items.find(',', a);
                std::string it = items.substr(a, b == std::string::npos ? std::string::npos : b - a);
                a = b == std::string::npos ? items.size() + 1 : b + 1;
+               if(toupper((unsigned char)it.c_str()[0]) == 'F' && g_draftArea <= 0) continue;   /* a text file, not a message: no drafts */
                if(it.size() > 2 && strchr("CSAQHBFTU", toupper((unsigned char)it[0]))) { if(!keep.empty()) keep += ','; keep += it; }
             }
             int c = pbx_mc_popup(title.c_str(), keep);
@@ -812,6 +815,68 @@ void pbx_mc_edit(int area, Message& m)
    copy.add();
    unlink("MSGTMP");
    io << S_MC_SAVED;
+}
+
+/* 82 edittext [n]: the editor on an empty page (lines of at most n characters); the text is left in MSGTMP in the
+   node's folder (NEWS.PEX makes a news item of it), no MSGTMP = nothing written.
+   82 editfile <file>: the editor on a text file (the news); a name without a
+   path is in the system folder.  The old file is kept as <file>.bak. */
+void pbx_edit_text(const std::string& file, int lineWidth)
+{
+   int keepArea = g_draftArea;
+   g_draftArea = 0;                                         /* not a message: a hang-up keeps no draft of it */
+   unlink("MSGTMP");
+   std::string subj, host;
+   if(!file.empty())
+   {
+      std::string dos = file.find_first_of("\\/:") == std::string::npos ? std::string(syspath) + file : file;
+      char h[1024];
+      pbx_host_path(dos.c_str(), h, sizeof h);
+#ifndef _WIN32
+      pbx_resolve_case(h, sizeof h);
+#endif
+      host = h;
+      FILE *in = fopen(h, "rb"), *out = fopen("MSGTMP", "wb");
+      if(in && out)
+      {
+         int c, last = 0;
+         while((c = fgetc(in)) != EOF)
+         {
+            if(c == 26) break;
+            if(c == '\n' && last != '\r') fputc('\r', out);
+            fputc(c, out);
+            last = c;
+         }
+      }
+      if(in) fclose(in);
+      if(out) fclose(out);
+      size_t cut = dos.find_last_of("\\/:");
+      subj = cut == std::string::npos ? dos : dos.substr(cut + 1);
+   }
+   g_editWidth = lineWidth;
+   bool ok = pbx_mystic_editor("", subj, {}, "", "", !file.empty());
+   g_editWidth = 0;
+   g_draftArea = keepArea;
+   if(file.empty()) return;                                 /* edittext: MSGTMP stays for whoever asked */
+   if(ok)
+   {
+      std::string tmp = host + ".new";
+      FILE *in = fopen("MSGTMP", "rb"), *out = fopen(tmp.c_str(), "wb");
+      bool good = in && out;
+      int c;
+      while(good && (c = fgetc(in)) != EOF) if(fputc(c, out) == EOF) good = false;
+      if(in) fclose(in);
+      if(out && fclose(out) != 0) good = false;
+      if(good)
+      {
+         unlink((host + ".bak").c_str());
+         rename(host.c_str(), (host + ".bak").c_str());
+         good = rename(tmp.c_str(), host.c_str()) == 0;
+      }
+      else unlink(tmp.c_str());
+      LOG(1, "%s %s", good ? "Text file edited:" : "ERROR: could not save", host.c_str());
+   }
+   unlink("MSGTMP");
 }
 
 /* ---------------------------------------------------- 82 drafts (Mystic MF) */
