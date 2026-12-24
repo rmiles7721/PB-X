@@ -1,3 +1,5 @@
+#include <vector>
+#include <string>
 #define Use_MsgBase
 #define Use_TagList
 #define Use_LinkedList
@@ -595,6 +597,18 @@ const int ALIGN_LEFT   = 0,
 byte
 fossilio::sendfile(char *fn,char *hotkeys)
 {
+   /* PB-X: a file that shows itself (|DFNAME| in NAME.ANS), or files that show
+      each other: once is enough.  It ran until the stack was full and the
+      node crashed (Shadow Moon's login, 12-24) */
+   static std::vector<std::string> showing;
+   for(const std::string& x : showing)
+      if(!stricmp(x.c_str(), fn) || showing.size() > 12)
+      {
+         LOG(1, "Display file %.100s shows itself: skipped", fn);
+         return 0;
+      }
+   struct Inside { Inside(const char *n) { showing.push_back(n); } ~Inside() { showing.pop_back(); } } inside(fn);
+
 bool fflag  = FALSE,
      kflag  = FALSE,
      moreok = TRUE,
