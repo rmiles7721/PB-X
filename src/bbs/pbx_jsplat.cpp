@@ -32,7 +32,8 @@ static int waitSock(sock_t s, bool write, int ms)
 {
    fd_set fs; FD_ZERO(&fs); FD_SET(s, &fs);
    timeval tv = { ms / 1000, (ms % 1000) * 1000 };
-   return select(int(s) + 1, write ? NULL : &fs, write ? &fs : NULL, NULL, ms < 0 ? NULL : &tv);
+   fd_set ex; FD_ZERO(&ex); FD_SET(s, &ex);         /* Windows tells a refused connection only here */
+   return select(int(s) + 1, write ? NULL : &fs, write ? &fs : NULL, write ? &ex : NULL, ms < 0 ? NULL : &tv);
 }
 
 intptr_t jsplat_connect(const char *host, int port, int timeoutMs, int *error)
@@ -43,8 +44,19 @@ intptr_t jsplat_connect(const char *host, int port, int timeoutMs, int *error)
    char ps[16]; snprintf(ps, sizeof ps, "%d", port);
    if(getaddrinfo(host, ps, &hints, &res) || !res) { if(error) *error = -1; return -1; }
    intptr_t out = -1;
-   for(addrinfo *a = res; a && out < 0; a = a->ai_next)
+   /* this computer: 127.0.0.1 before ::1.  Few of the local programs listen on
+      ::1, and Windows takes two seconds to say no (the JSON doors, 12-24) */
+   std::vector<addrinfo *> list;
+   for(addrinfo *a = res; a; a = a->ai_next) list.push_back(a);
+#ifdef _WIN32
+   if(!_stricmp(host, "localhost"))
+#else
+   if(!strcasecmp(host, "localhost"))
+#endif
+      std::stable_sort(list.begin(), list.end(), [](addrinfo *x, addrinfo *y) { return x->ai_family == AF_INET && y->ai_family != AF_INET; });
+   for(addrinfo *a : list)
    {
+      if(out >= 0) break;
       sock_t s = socket(a->ai_family, a->ai_socktype, a->ai_protocol);
 #ifdef _WIN32
       if(s == INVALID_SOCKET) continue;
