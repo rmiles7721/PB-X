@@ -885,6 +885,9 @@ static void checkCertificate()
 #endif
 }
 
+struct Waiting { ptrdiff_t service; std::string host, shown; };
+static std::map<int, Waiting> g_waiting;          /* encryption being set up, by sec_start_relay's number */
+
 static void
 answer(Service& svc, intptr_t ls)
 {
@@ -971,6 +974,17 @@ answer(Service& svc, intptr_t ls)
 
    if(svc.name == "binkp") { startBinkp(s, hostOnly); return; }
 
+   /* PB-X: SSH / telnet over TLS / WebSocket: a thread does the encryption;
+      the node is started when that is set up (startReady) */
+   SecKind sk = svc.name == "ssh" ? SEC_SSH : svc.name == "telnet-tls" ? SEC_TLS :
+                svc.name == "websocket" ? SEC_WS : svc.name == "websocket-tls" ? SEC_WSS : SecKind(0);
+   if(sk)
+   {
+      int id = sec_start_relay(sk, s, hostOnly);
+      if(!id) { closeSocket(s); logLine("%s: %s turned away, too many connections being set up", svc.name.c_str(), h.c_str()); return; }
+      g_waiting[id] = { &svc - &services[0], hostOnly, h };
+      return;
+   }
    Node *free = nullptr;
    for(Node& n : nodes) if(!n.busy) { free = &n; break; }
    if(!free)
@@ -979,40 +993,6 @@ answer(Service& svc, intptr_t ls)
       send((int)s, msg, (int)strlen(msg), 0);
       closeSocket(s);
       logLine("%s: %s turned away, all nodes busy", svc.name.c_str(), h.c_str());
-      return;
-   }
-   /* PB-X: SSH / telnet over TLS / WebSocket: pbxd does the encryption in a
-      thread and the node gets the plain bytes through a local socket pair */
-   SecKind sk = svc.name == "ssh" ? SEC_SSH : svc.name == "telnet-tls" ? SEC_TLS :
-                svc.name == "websocket" ? SEC_WS : svc.name == "websocket-tls" ? SEC_WSS : SecKind(0);
-   if(sk)
-   {
-      intptr_t relayEnd = -1, nodeEnd = -1;
-      if(!sec_make_pair(relayEnd, nodeEnd))
-      {
-         logLine("%s: can't make a local connection for %s", svc.name.c_str(), host);
-         closeSocket(s);
-         return;
-      }
-      std::vector<std::string> more = { std::string("-PEER") + hostOnly };
-      if(sk == SEC_SSH) more.push_back("-RAWssh");
-      else more.push_back("-VIA" + svc.name);
-      if(!startNode(*free, nodeEnd, false, NULL, more))
-      {
-         logLine("node %d: can't start %s", free->number, pbxPath.c_str());
-         closeSocket(s); closeSocket(relayEnd); closeSocket(nodeEnd);
-         return;
-      }
-      closeSocket(nodeEnd);                  /* the node has its own copy */
-      sec_start_relay(sk, s, relayEnd, hostOnly);
-      free->busy = true;
-      free->local = false;
-      free->peer = h;
-      free->service = svc.name;
-      free->since = time(nullptr);
-      svc.calls++;
-      callsToday++;
-      logLine("node %d: %s caller from %s", free->number, svc.name.c_str(), h.c_str());
       return;
    }
    if(!startNode(*free, s, svc.name == "rlogin",
@@ -1031,6 +1011,42 @@ answer(Service& svc, intptr_t ls)
    callsToday++;
    logLine("node %d: %s caller from %s", free->number, svc.name.c_str(), h.c_str());
    closeSocket(s);                        /* the node has its own copy */
+}
+
+/* callers whose encryption is set up: a node for each, joined to the thread
+   by a local socket pair */
+static void
+startReady()
+{
+   std::vector<std::pair<int, std::string>> ready = sec_take_ready();
+   for(auto& r : ready)
+   {
+      auto it = g_waiting.find(r.first);
+      if(it == g_waiting.end()) { sec_give_node(r.first, -1); continue; }
+      Waiting w = it->second;
+      g_waiting.erase(it);
+      Service& svc = services[size_t(w.service)];
+      Node *free = nullptr;
+      for(Node& n : nodes) if(!n.busy) { free = &n; break; }
+      intptr_t relayEnd = -1, nodeEnd = -1;
+      if(!free) { sec_give_node(r.first, -1); logLine("%s: %s turned away, all nodes busy", svc.name.c_str(), w.shown.c_str()); continue; }
+      if(!sec_make_pair(relayEnd, nodeEnd)) { sec_give_node(r.first, -1); logLine("%s: can't make a local connection for %s", svc.name.c_str(), w.host.c_str()); continue; }
+      std::vector<std::string> more = { std::string("-PEER") + w.host };
+      if(svc.name == "ssh") more.push_back("-RAWssh"); else more.push_back("-VIA" + svc.name);
+      bool ok = startNode(*free, nodeEnd, false, NULL, more);
+      closeSocket(nodeEnd);                  /* the node has its own copy */
+      if(!ok) { closeSocket(relayEnd); sec_give_node(r.first, -1); logLine("node %d: can't start %s", free->number, pbxPath.c_str()); continue; }
+      sec_give_node(r.first, relayEnd);
+      free->busy = true;
+      free->local = false;
+      free->peer = w.shown;
+      free->service = svc.name;
+      free->since = time(nullptr);
+      svc.calls++;
+      callsToday++;
+      logLine("node %d: %s caller from %s", free->number, svc.name.c_str(), w.shown.c_str());
+   }
+   if(g_waiting.size() > 200) g_waiting.erase(g_waiting.begin());      /* setups that failed */
 }
 
 /* ------------------------------------------------------------------ */
@@ -1873,10 +1889,11 @@ main(int argc, char **argv)
          if(s.sock >= 0)  { FD_SET(s.sock, &rs);  if(s.sock > maxfd) maxfd = s.sock; }
          if(s.sock6 >= 0) { FD_SET(s.sock6, &rs); if(s.sock6 > maxfd) maxfd = s.sock6; }
       }
-      struct timeval tv = { 0, screen ? 250000 : 1000000 };
+      struct timeval tv = { 0, sec_pending() ? 50000 : screen ? 250000 : 1000000 };
       int ready = select(int(maxfd + 1), &rs, NULL, NULL, &tv);
       reap();
       reapBinkp();
+      startReady();
       watchServices();
       for(const std::string& l : sec_take_log()) logLine("%s", l.c_str());
       checkCertificate();

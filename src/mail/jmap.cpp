@@ -1575,7 +1575,7 @@ readReq(NetConn& c, HttpReq& r, int& err)
          if(!c.readLine(l)) return false;
          size_t n = strtoul(l.c_str(), nullptr, 16);
          if(n == 0) { while(c.readLine(l) && !l.empty()) {} break; }
-         if(r.body.size() + n > max) { err = 413; return true; }
+         if(n > max || r.body.size() + n > max) { err = 413; return true; }
          std::string part;
          if(!c.readBytes(n, part)) return false;
          r.body += part;

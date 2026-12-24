@@ -18,6 +18,9 @@
 #include <string>
 #include <vector>
 #include <mutex>
+#include <condition_variable>
+#include <chrono>
+#include <map>
 #include <memory>
 #include <thread>
 #include <algorithm>
@@ -417,14 +420,61 @@ static bool wsParse(Stream& st, std::string& buf, std::string& out)
 /* the relays                                                          */
 /* ------------------------------------------------------------------ */
 
-static void relayStream(SecKind kind, sock_t caller, sock_t node, std::string peer)
+/* 12-24: a caller gets a node only after its TLS / SSH / WebSocket setup is
+   done, and has 30 seconds for that: a silent connection can't hold a node.
+   pbxd's main loop takes the finished ones (sec_take_ready), starts a node
+   and gives the thread the node's socket (sec_give_node). */
+struct Setup { sock_t caller; std::string peer; time_t start; bool done = false, given = false; sock_t node = (sock_t)-1; };
+static std::mutex              g_setMx;
+static std::condition_variable g_setCv;
+static std::map<int, Setup>    g_set;
+static int                     g_setNext = 1;
+
+int sec_pending() { std::lock_guard<std::mutex> l(g_setMx); return int(g_set.size()); }
+std::vector<std::pair<int, std::string>> sec_take_ready()
 {
+   std::vector<std::pair<int, std::string>> v;
+   std::lock_guard<std::mutex> l(g_setMx);
+   for(auto& x : g_set)
+      if(x.second.done) { if(!x.second.given) v.push_back({ x.first, x.second.peer }); }
+      else if(time(nullptr) - x.second.start > 30 && x.second.start)
+      {
+         shutdown(x.second.caller, 2);                /* wakes the thread, which closes it */
+         x.second.start = 0;
+         slog("%s: no complete connection in 30 seconds - hung up", x.second.peer.c_str());
+      }
+   return v;
+}
+void sec_give_node(int id, intptr_t relayEnd)
+{
+   std::lock_guard<std::mutex> l(g_setMx);
+   auto it = g_set.find(id);
+   if(it == g_set.end()) { if(relayEnd >= 0) closeSock((sock_t)relayEnd); return; }
+   it->second.node = (sock_t)relayEnd; it->second.given = true;
+   g_setCv.notify_all();
+}
+static void setupFailed(int id) { std::lock_guard<std::mutex> l(g_setMx); g_set.erase(id); }
+static bool waitNode(int id, sock_t& node)
+{
+   std::unique_lock<std::mutex> l(g_setMx);
+   g_set[id].done = true;
+   g_setCv.wait_for(l, std::chrono::seconds(20), [&] { return g_set[id].given; });
+   bool ok = g_set[id].given && (intptr_t)g_set[id].node >= 0;
+   node = g_set[id].node;
+   g_set.erase(id);
+   return ok;
+}
+static const char BUSY[] = "\r\nAll nodes are busy - please call back later.\r\n";
+
+static void relayStream(SecKind kind, sock_t caller, int id, std::string peer)
+{
+   sock_t node;
    Stream st(caller);
    const char *what = kind == SEC_TLS ? "telnet-tls" : kind == SEC_WSS ? "wss" : "websocket";
    if((kind == SEC_TLS || kind == SEC_WSS) && !st.startTls())
    {
       slog("%s: %s - TLS handshake failed", what, peer.c_str());
-      closeSock(caller); closeSock(node);
+      setupFailed(id); closeSock(caller);
       return;
    }
    std::string wsBuf;
@@ -432,7 +482,13 @@ static void relayStream(SecKind kind, sock_t caller, sock_t node, std::string pe
    if(ws && !wsHandshake(st, wsBuf))
    {
       slog("%s: %s - not a WebSocket request", what, peer.c_str());
-      closeSock(caller); closeSock(node);
+      setupFailed(id); closeSock(caller);
+      return;
+   }
+   if(!waitNode(id, node))
+   {
+      if(ws) wsSend(st, BUSY, sizeof BUSY - 1); else st.write(BUSY, sizeof BUSY - 1);
+      closeSock(caller);
       return;
    }
    char buf[8192];
@@ -491,8 +547,9 @@ bool sec_ssh_load(const std::string& hostKeyFile, std::string& why)
    return true;
 }
 
-static void relaySsh(sock_t caller, sock_t node, std::string peer)
+static void relaySsh(sock_t caller, int id, std::string peer)
 {
+   sock_t node = (sock_t)-1;
    ssh_bind b = ssh_bind_new();
    ssh_session s = ssh_new();
    ssh_channel chan = nullptr;
@@ -550,6 +607,8 @@ static void relaySsh(sock_t caller, sock_t node, std::string peer)
       ok = shell;
    } while(false);
 
+   if(!ok) setupFailed(id);
+   else if(!waitNode(id, node)) { ok = false; ssh_channel_write(chan, BUSY, sizeof BUSY - 1); }
    if(ok)
    {
       slog("ssh: %s connected (SSH user \"%s\")", peer.c_str(), user.c_str());
@@ -572,16 +631,26 @@ static void relaySsh(sock_t caller, sock_t node, std::string peer)
    ssh_disconnect(s);
    ssh_free(s);
    ssh_bind_free(b);
-   closeSock(node);
+   if((intptr_t)node >= 0) closeSock(node);
    closeSock(caller);
 }
 
-void sec_start_relay(SecKind kind, intptr_t caller, intptr_t relayEnd, const std::string& peer)
+int sec_start_relay(SecKind kind, intptr_t caller, const std::string& peer)
 {
    sec_no_inherit(caller);
-   sec_no_inherit(relayEnd);
-   if(kind == SEC_SSH) std::thread(relaySsh, (sock_t)caller, (sock_t)relayEnd, peer).detach();
-   else std::thread(relayStream, kind, (sock_t)caller, (sock_t)relayEnd, peer).detach();
+   int id;
+   {
+      std::lock_guard<std::mutex> l(g_setMx);
+      int same = 0;
+      for(auto& x : g_set) if(x.second.peer == peer) same++;
+      if(same >= 5 || g_set.size() >= 60) return 0;
+      id = g_setNext++;
+      Setup u; u.caller = (sock_t)caller; u.peer = peer; u.start = time(nullptr);
+      g_set[id] = u;
+   }
+   if(kind == SEC_SSH) std::thread(relaySsh, (sock_t)caller, id, peer).detach();
+   else std::thread(relayStream, kind, (sock_t)caller, id, peer).detach();
+   return id;
 }
 
 /* ------------------------------------------------------------------ */

@@ -169,7 +169,7 @@ mail_find_user(const std::string& who0)
    {
       if(!u.read(r)) continue;
       if(u.uFlags & UFLAG_DELETED) continue;
-      if(u.level < g_mail.minLevel) continue;
+      if(u.level < g_mail.minLevel || u.level == 0 || (u.uFlags & UFLAG_GUEST)) continue;
       std::string nm = cstr(u.name, sizeof u.name), al = cstr(u.alias, sizeof u.alias);
       if(nm.empty()) continue;
       if(!lp.empty())
@@ -192,6 +192,8 @@ mail_check_password(const std::string& user, const std::string& pw)
       char nm[36];
       snprintf(nm, sizeof nm, "%s", user.c_str());
       if(!u.search(nm) || (u.uFlags & UFLAG_DELETED) || pw.empty()) return false;
+      /* locked out (level 0 or the Locked setting), guests, and levels below MinLevel have no mailbox login */
+      if(u.level == 0 || (u.pbxFlags & PBXU_LOCKED) || (u.uFlags & UFLAG_GUEST) || u.level < g_mail.minLevel) return false;
    }
    return u.checkPassword(pw.c_str());            /* takes a moment (PBKDF2): not under the lock */
 }
