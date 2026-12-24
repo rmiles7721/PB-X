@@ -14,6 +14,7 @@
 #include "proboard.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_rlogin.hpp"
+#include "pbx_browse.hpp"
 #include "pbx_codes.hpp"
 #include "pbx_lang.hpp"
 #include "pbx_settings.hpp"
@@ -465,7 +466,10 @@ void (*menufunctions[])(char *) =
      (void (*)(char *)) pbx_validate_email,// function 84 -> PB-X: e-mail validation (Mystic -V)
      (void (*)(char *)) pbx_2fa_menu,     // function 85 -> PB-X: two-factor login set up / off
      (void (*)(char *)) pbx_bbslink,      // function 86 -> PB-X: BBSLink door
-     (void (*)(char *)) pbx_doorparty     // function 87 -> PB-X: DoorParty
+     (void (*)(char *)) pbx_doorparty,    // function 87 -> PB-X: DoorParty
+     (void (*)(char *)) pbx_gallery,      // function 88 -> PB-X: art gallery (Mystic GA)
+     (void (*)(char *)) pbx_bbslist,      // function 89 -> PB-X: BBS list (Mystic BA / BS / BL)
+     (void (*)(char *)) pbx_textfiles     // function 90 -> PB-X: text files library (gfiles)
     };
 
 // PB-X: the table size, for callers outside menus (PEX MenuFunction)

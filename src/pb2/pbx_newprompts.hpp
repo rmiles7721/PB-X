@@ -119,10 +119,48 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 492, "FV_WHICH",            7, 15, 15, 1, "",        "|09View which file |08(|07its letter, |15Enter|08=|07none|08)|07: |15" },   /* V in a file listing */
    { 493, "FV_CANT_VIEW",        7, 15,  0, 0, "",        "|CR|12|&1 can't be viewed.|CR|PA" },
    { 494, "FV_VIEW_KEY",         7, 15,  0, 0, "",        " |08[|15V|08]|07iew " },   /* added after prompts 134 / 347 when they have no view key of their own */
+   { 495, "BL_HEAD",             7, 15,  0, 0, "",        "|CL|15BBS name                 Type    Phone / address                Software|CR|08|$D79\xC4" "|CR" },   /* function 89 (Mystic 260) */
+   { 496, "BL_LINE",             7, 15,  0, 0, "",        "|15|$R25|&1 |08|$R06|&2  |07|$R30|&3 |07|$R10|&4|CR" },   /* 261: &1 name &2 type &3 phone or address &4 software */
+   { 497, "BL_FOOT",             7, 15,  0, 0, "",        "|08|$D79\xC4" "|CR|PA" },   /* 262 */
+   { 498, "BL_EXT_HEAD",         7, 15,  0, 0, "",        "|CR|15Extended BBS listing:|CR" },   /* 264 */
+   { 499, "BL_EXT_INFO",         7, 15,  0, 0, "",        "|CR|09BBS name       |08: |15|&1|CR|09BBS type       |08: |07|&2|CR|09Telnet address |08: |07|&3|CR|09Phone number   |08: |07|&9|CR|09Max baud rate  |08: |07|&7|CR|09Location       |08: |07|&5|CR|09Sysop name     |08: |07|&6|CR|09Software       |08: |07|&4|CR|09Added by       |08: |07|&8|CR|09Last verified  |08: |07|&0|CR" },   /* 265 */
+   { 500, "BL_EXT_ASK",          7, 15, 15, 1, "DVQ",     "|CR|08(|15Enter|08) |07Continue, |08(|15D|08)|07elete, |08(|15V|08)|07erify, |08(|15Q|08)|07uit? " },   /* 267 */
+   { 501, "BL_SEARCH",           7, 15, 15, 1, "",        "|CR|09Search for |08(|15Enter|08=|07all|08)|07: |15" },   /* 292 */
+   { 502, "BL_ASK_NAME",         7, 15, 15, 1, "",        "|09BBS name        |08: |15" },   /* 284 */
+   { 503, "BL_ASK_TYPE",         7, 15, 15, 1, "DTB",     "|09Reached by |08(|15D|08)|07ial-up, |08(|15T|08)|07elnet, |08(|15B|08)|07oth: |15" },   /* 361 */
+   { 504, "BL_ASK_PHONE",        7, 15, 15, 1, "",        "|09Phone number    |08: |15" },   /* 283 */
+   { 505, "BL_ASK_TELNET",       7, 15, 15, 1, "",        "|09Telnet address  |08: |15" },   /* 330 */
+   { 506, "BL_ASK_BAUD",         7, 15, 15, 1, "",        "|09Max baud rate   |08: |15" },   /* 287 */
+   { 507, "BL_ASK_SYSOP",        7, 15, 15, 1, "",        "|09Sysop name      |08: |15" },   /* 286 */
+   { 508, "BL_ASK_LOCATION",     7, 15, 15, 1, "",        "|09Location        |08: |15" },   /* 285 */
+   { 509, "BL_ASK_SOFTWARE",     7, 15, 15, 1, "",        "|09BBS software    |08: |15" },   /* 288 */
+   { 510, "BL_ASK_SAVE",         7, 15, 15, 1, "YN",      "|CR|09Save this entry to the BBS list? " },   /* 290 */
+   { 511, "BL_ASK_DELETE",       7, 15, 15, 1, "YN",      "|CR|09Delete this BBS from the list? " },   /* 294 */
+   { 512, "BL_ASK_VERIFY",       7, 15, 15, 1, "YN",      "|CR|09Is this BBS still online? " },   /* 266 */
+   { 513, "BL_EMPTY",            7, 15,  0, 0, "",        "|CR|07No entries found in the BBS list.|CR|PA" },
+   { 514, "BL_ASK_DOWNLOAD",     7, 15, 15, 1, "YN",      "|CR|09Download the BBS list? " },   /* bbslist.mps */
+   { 515, "BL_TYPES",            7, 15,  0, 2, "",        "Dialup,Telnet,Both" },   /* dial-up, telnet, both */
+   { 516, "FB_NO_FOLDER",        7, 15,  0, 0, "",        "|CR|12That folder isn't available right now.|CR|PA" },   /* functions 88 / 90 */
+   { 517, "FB_HEAD",             7, 15,  0, 0, "",        "|15|&1|CR|08|$D79\xC4" "|CR" },   /* without a theme screen: &1 folder */
+   { 518, "FB_GALLERY_FOOT",     7, 15,  0, 0, "",        "|08[|15Enter|08] |07View  |08[|15Esc|08] |07Back  |08[|15Ctrl-D|08] |07Download  |08Type to search|07: |15|$R20|&3" },   /* &1 number &2 of &3 search text */
+   { 519, "FB_TEXT_FOOT",        7, 15,  0, 0, "",        "|08[|15Enter|08] |07Read  |08[|15D|08] |07Download  |08[|15?|08] |07Help  |08[|15Esc|08] |07Back   |08|&1/|&2     " },
+   { 520, "FB_VIEW_HEAD",        7, 15,  0, 0, "",        "|15|&1|CR|08|$D79\xC4" },   /* the viewer without a theme screen: &1 title */
+   { 521, "FB_VIEW_FOOT",        7, 15,  0, 0, "",        "|08[|15Arrows|08/|15PgUp|08/|15PgDn|08] |07Move  |08[|15Enter|08] |07Full screen  |08[|15D|08] |07Download  |08[|15Esc|08] |07Back  |15|$L03|&1%" },   /* &1 percent */
+   { 522, "FB_VIEW_HELP",        7, 15,  0, 0, "",        "|15Viewer|CR|CR|07Arrows, PgUp, PgDn, Home, End   |08move|CR|07Enter                           |08full screen, as it was drawn|CR|07D                               |08download|CR|07Esc                             |08back|CR" },
+   { 523, "FB_GALLERY_HELP",     7, 15,  0, 0, "",        "|15Gallery|CR|CR|07Arrows, PgUp, PgDn, Home, End   |08move|CR|07Enter                           |08open|CR|07Type letters                    |08search, Ctrl-A again, Ctrl-Y clear|CR|07Ctrl-D                          |08download|CR|07Esc                             |08back|CR" },
+   { 524, "FB_TEXT_HELP",        7, 15,  0, 0, "",        "|15Text files|CR|CR|07Arrows, PgUp, PgDn, Home, End   |08move|CR|07Enter                           |08read|CR|07D                               |08download|CR|07Esc                             |08back|CR|07S, T                            |08sort by title, by author|CR|07U, E, C, K                      |08sysop: title and author, edit, new, delete|CR" },
+   { 525, "FB_PLAIN_LINE",       7, 15,  0, 0, "",        "|15|$L04|&1|08) |07|&2 |08|&3|CR" },   /* callers without ANSI: &1 number &2 name &3 <DIR> */
+   { 526, "FB_PLAIN_ASK",        7, 15, 15, 1, "",        "|CR|09Number |08(|15Enter|08=|07back|08)|07: |15" },
+   { 527, "GF_ASK_TITLE",        7, 15, 15, 1, "",        "|CR|09Title  |08: |15" },   /* function 90, sysop U */
+   { 528, "GF_ASK_AUTHOR",       7, 15, 15, 1, "",        "|09Author |08: |15" },
+   { 529, "BL_ALREADY",          7, 15,  0, 0, "",        "|CR|12|&1 is already in the BBS list.|CR|PA" },
+   { 530, "BL_NOT_YOURS",        7, 15,  0, 0, "",        "|CR|12Only the caller who added this BBS can delete it.|CR" },
+   { 531, "GF_ASK_NAME",         7, 15, 15, 1, "",        "|CR|09Name of the new file |08(|15Enter|08=|07none|08)|07: |15" },   /* function 90, sysop C */
+   { 532, "GF_ASK_DELETE",       7, 15, 15, 1, "YN",      "|CR|09Delete the file |15|&1|09? " },                                    /* sysop K */
    { 441, "MC_TAGLINE_ASK",     7, 15, 15, 1, "",       "|CR|09Tagline |08(|15Enter|08=|07use, |15R|08=|07random, |15S|08=|07search, |15N|08=|07none|08)|07: " },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 495;                  /* 0 .. 494: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 533;                  /* 0 .. 532: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

@@ -551,6 +551,8 @@ Window::operator<<(char c)
                   }
                   break;
                case 'H': case 'f': setPos(p1 ? p1 : 1, p0 ? p0 : 1); break;
+               case 'G': setPos(p0 ? p0 : 1, curY); break;       /* PB-X: column / row alone (|[X##, |[Y##) */
+               case 'd': setPos(curX > w ? w : curX, p0 ? p0 : 1); break;
                case 'A': moveCursor(0, -(p0 ? p0 : 1)); break;
                case 'B': moveCursor(0,  (p0 ? p0 : 1)); break;
                case 'C': moveCursor( (p0 ? p0 : 1), 0); break;
