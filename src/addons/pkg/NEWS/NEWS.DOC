@@ -1,0 +1,28 @@
+  NEWS 1.2  -  News board for PB-X (PEX)
+  --------------------------------------
+  by Captain Obvious, Shadowscope BBS  (bbs.shadowscope.com)   Dec 2026
+  Port of XQ-ABOARD.MPS by xqtr (Another Droid BBS)
+
+  NEEDS
+  PB-X (the ProBoard 2.22 fork) of 23 Dec 2026 or later: adding and editing
+  news uses its full-screen editor.  Reading also works on ProBoard 2.30.
+
+  INSTALL
+  1. Copy NEWS.PEX into the PEX folder, NEWSBG.ANS into TXTFILES and
+     NEWS.TXT into the ProBoard folder.
+  2. Menu items, function 60 (run SDK file):
+        NEWS SHOW          read the news
+        NEWS LOGIN         the same, only when it changed since the caller
+                           last saw it (for the login menu, automatic)
+        NEWS EDIT          change it (sysop)
+     A file name after it uses that file instead of NEWS.TXT.
+
+  KEYS
+  Up/Down, PgUp/PgDn, Home/End; Esc or Enter leaves.  Level 255 also has
+  A = add news, E = add or edit the whole file.
+
+  NEWS.TXT is plain text, one line a screen line, |00-|23 colours allowed.
+  The window on NEWSBG.ANS is 67 x 16, from column 7, row 6.
+
+  LICENCE
+  Freeware, C source in SRC (needs PB-X's PEX SDK).

@@ -1,0 +1,8 @@
+build
+obj
+old_obj
+new_obj
+*.OBJ
+*.EXE
+backup
+.git

@@ -1,0 +1,8 @@
+; Settings screen in pbxcfg, Add-ons (TGRELAY).  PBX.INI [Telegram]
+File=PBX.INI
+Section=Telegram
+Item = Relay;Relay the group's messages;yes;No
+Item = Posts;Post logons and logoffs;yes;Yes
+Item = Days;Days of chat to keep;number;30
+Item = Config;Bot settings file (empty = DATA\TELEGRAM.CFG);text;
+Item = ChatLog;Chat log (empty = DATA\TGCHAT\CHAT.LOG);text;

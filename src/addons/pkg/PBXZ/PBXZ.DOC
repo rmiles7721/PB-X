@@ -1,0 +1,35 @@
+  PBXZ 1.0  -  Z-Machine stories (Zork ...) as a door
+  ---------------------------------------------------
+  by Captain Obvious, Shadowscope BBS  (bbs.shadowscope.com)   Dec 2026
+
+  WHAT IT DOES
+  Plays text adventures written for Infocom's Z-Machine, versions 1-5, 7 and
+  8.  Version 6 (with pictures) can't be played.  Zork I is included.
+
+  NEEDS
+  A BBS that gives a program the caller through standard input and output,
+  as PB-X does.  Callers need ANSI and 40 columns or more.
+
+  INSTALL (PB-X)
+  1. Copy PBXZ.EXE (WIN32 or WIN64) into the PB-X folder.
+  2. Copy the ZGAMES folder there too.  Put more stories in it; titles for
+     the list go in ZGAMES\PBXZ.INI.
+  3. Menu item, function 7 (shell), data:
+        *Q C:\PB\PBXZ.EXE -dC:\PB\ZGAMES -u@<NAME>@
+     Put a story's file name at the end to start that one:
+        *Q C:\PB\PBXZ.EXE -dC:\PB\ZGAMES -u@<NAME>@ zork1.z3
+
+  OPTIONS
+  -d folder   -u caller's name   -w columns   -h rows
+  -t minutes without a key before the game ends (15)
+
+  SAVED GAMES
+  Nine for each caller and story, in ZGAMES\SAVES.  Stories can't write any
+  other file.
+
+  LICENCE
+  PBXZ: GPL 3, source at github.com/rmiles7721/PB-X (src/pbxz).  The game
+  machine is Frotz by Stefan Jokisch, Galen Hazelwood, David Griffith and
+  others (GPL 2 or later).
+  Zork I: copyright Microsoft, MIT licence (ZGAMES\ZORK1.LIC), from
+  github.com/historicalsource/zork1.  ZORK is a trademark of its owner.

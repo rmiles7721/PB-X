@@ -1,0 +1,9 @@
+TGRELAY 1.0 - Telegram relay for PB-X
+(ProBoard fork), add-on DLL
+
+Brings a Telegram group's messages to
+the BBS chat log, and posts logons and
+logoffs to the group. Needs your own
+free Telegram bot. 32/64 bit, GPL,
+with source.
+By Captain Obvious, Shadowscope BBS

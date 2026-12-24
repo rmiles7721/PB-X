@@ -1,0 +1,42 @@
+  WEATHER 1.0  -  Weather bar and weather screen for PB-X (add-on DLL)
+  --------------------------------------------------------------------
+  by Captain Obvious, Shadowscope BBS  (bbs.shadowscope.com)   Dec 2026
+
+  WHAT IT DOES
+  PB-X's server (pbxd) fetches the weather every 30 minutes and writes
+  display files: a one-line bar for a menu, and a full screen for 80 or 40
+  columns.  When the weather can't be fetched, the old files stay.  The
+  weather comes from Open-Meteo (open-meteo.com): free, no account, no key.
+
+  NEEDS
+  PB-X (the ProBoard 2.22 fork) of 24 Dec 2026 or later.  Not a PEX; it
+  doesn't run on ProBoard 2.x.  For Mystic BBS: SSWTHR11.ZIP.
+
+  INSTALL
+  1. Copy the DLL for your PB-X (WIN32 or WIN64) into the ADDONS folder,
+     with WEATHER.SET and the whole WEATHER folder.
+  2. pbxcfg, Add-ons: choose WEATHER, "Load it".  Then "Its settings": the
+     town, its latitude and longitude (from any map site), units, clock.
+  3. ADDONS\WEATHER\WEATHER.INI: one [Screen N] section for each display
+     file.  The two in it write TXTFILES\WEATHER.ANS (the bar) and
+     TXTFILES\WEATHER-.ANS (the screen).  With themes, make a section for
+     each theme's TXTFILES folder.
+  4. Restart pbxd (R in its window).
+  5. In a menu: function 5 (show ANSI/ASCII file), data WEATHER- for the
+     screen.  For the bar, a function 5 item with data WEATHER that runs
+     automatically; Row and Col say where it goes on the menu's screen.
+
+  Menu function 60 (run SDK file), data WEATHER, fetches at once.
+
+  CHANGING THE LOOK (folder ADDONS\WEATHER)
+  *.TPL   the layout.  {words} come from the language file or the weather,
+          {c:name} is a colour from the palette, {x:13} is 13 wide.
+  *.LNG   the words.  Copy EN.LNG to make another language.
+  WEATHER.INI [Palette ...]   the colours, as |00-|23.
+
+  Changes work at the next fetch.  Errors are in pbxd's log.
+
+  LICENCE
+  GPL 3.  Source in SRC and at github.com/rmiles7721/PB-X.  After
+  sm-weather.py by Captain Obvious, which follows xqtr's "Weather status
+  bar in your BBS".  Weather data by Open-Meteo.com (CC BY 4.0).

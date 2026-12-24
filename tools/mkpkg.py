@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""The add-on packages for the file base: tools/mkpkg.py <out folder> [folder with NEWS.PEX, NEWSBG.ANS, zork1.z3, zork1.lic]
+Windows programs come from build/win32 and build/win64.  DOS line ends, sorted names, no paths of this PC."""
+import glob, os, sys, zipfile
+R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); out = sys.argv[1]; ext = sys.argv[2] if len(sys.argv) > 2 else ''
+P = R + '/src/addons/pkg/'; os.makedirs(out, exist_ok=True)
+TEXT = ('.diz', '.doc', '.ini', '.set', '.tpl', '.cfg', '.txt', '.lic', '.c', '.h', '.cpp', '.hpp')
+def rd(f):
+    d = open(f, 'rb').read()
+    if f.lower().endswith(TEXT): d = d.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
+    return d
+def exe(n):
+    r = {}
+    for w in ('32', '64'):
+        f = [x for x in glob.glob(R + '/build/win' + w + '/src/**/' + n, recursive=True)][0]; t = '/tmp/mkpkg.bin'
+        os.system('x86_64-w64-mingw32-strip -o %s "%s"' % (t, f)); r['WIN%s/%s' % (w, n.upper())] = open(t, 'rb').read()
+    return r
+def pack(name, files):
+    for l in files['FILE_ID.DIZ'].split(b'\r\n'): assert len(l) <= 45, l
+    z = zipfile.ZipFile(out + '/' + name + '.ZIP', 'w', zipfile.ZIP_DEFLATED, compresslevel=9)
+    for n in sorted(files, key=lambda n: (n != 'FILE_ID.DIZ', '/' in n, n)): z.writestr(n, files[n])
+    z.close(); print(name, os.path.getsize(out + '/' + name + '.ZIP'), len(files), 'files')
+def base(d): return {f.upper(): rd(P + d + '/' + f) for f in os.listdir(P + d)}
+A = R + '/src/addons/'
+f = base('WEATHER'); f.update(exe('WEATHER.DLL')); f['WEATHER.SET'] = rd(A + 'weather/WEATHER.SET')
+for x in os.listdir(A + 'weather/WEATHER'): f['WEATHER/' + x] = rd(A + 'weather/WEATHER/' + x)
+src = {'SRC/' + os.path.basename(x): rd(x) for x in (A + 'weather/weather.cpp', A + 'tgrelay/http.cpp', A + 'tgrelay/http.hpp', A + 'tgrelay/minijson.hpp', R + '/src/addon/pbx_addon.h')}
+f.update(src); f['SRC/BUILD.TXT'] = b'The files as in github.com/rmiles7721/PB-X, where the build files are.\r\n'; pack('SSWEPB10', f)
+f = base('TGRELAY'); f.update(exe('TGRELAY.DLL')); f['TGRELAY.SET'] = rd(A + 'tgrelay/TGRELAY.SET'); del src['SRC/weather.cpp']; f.update(src); f['SRC/tgrelay.cpp'] = rd(A + 'tgrelay/tgrelay.cpp')
+f['SRC/BUILD.TXT'] = b'The files as in github.com/rmiles7721/PB-X, where the build files are.\r\n'; pack('SSTGPB10', f)
+if ext:
+    f = base('NEWS'); f['NEWS.PEX'] = rd(ext + '/NEWS.PEX'); f['NEWSBG.ANS'] = rd(ext + '/NEWSBG.ANS'); f['SRC/NEWS.C'] = rd(R + '/tools/pexsdk/shadowscope/NEWS.C')
+    f['NEWS.TXT'] = b'|15Welcome\r\n|07This is the news board. Replace this text with your own.\r\n'; pack('SSNWPB12', f)
+    f = base('PBXZ'); f.update(exe('pbxz.exe')); f['ZGAMES/PBXZ.INI'] = rd(R + '/src/pbxz/ZGAMES/PBXZ.INI'); f['ZGAMES/ZORK1.Z3'] = rd(ext + '/zork1.z3'); f['ZGAMES/ZORK1.LIC'] = rd(ext + '/zork1.lic')
+    f['COPYING'] = rd(R + '/src/ext/frotz/COPYING'); pack('SSZMPB10', f)

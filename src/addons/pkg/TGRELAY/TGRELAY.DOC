@@ -1,0 +1,30 @@
+  TGRELAY 1.0  -  Telegram relay for PB-X (add-on DLL)
+  ----------------------------------------------------
+  by Captain Obvious, Shadowscope BBS  (bbs.shadowscope.com)   Dec 2026
+
+  WHAT IT DOES
+  Relay   pbxd reads your Telegram group through a bot and adds each message
+          to a chat log, one JSON object a line, for a chat door to show.
+  Posts   the nodes post "X logged on" / "X logged off" to the group.
+
+  NEEDS
+  PB-X (the ProBoard 2.22 fork), Windows 8 or later (Windows 7 with update
+  KB3140245), and a Telegram bot: talk to @BotFather in Telegram, make a bot,
+  switch its "group privacy" off, and add it to your group.
+
+  INSTALL
+  1. Copy the DLL for your PB-X (WIN32 or WIN64) and TGRELAY.SET into ADDONS.
+  2. Copy TELEGRAM.CFG into DATA and fill in the bot's token, the group's
+     number, and telegram_enabled = yes.
+  3. pbxcfg, Add-ons: choose TGRELAY, "Load it"; "Its settings" has the relay
+     (off at first), the posts, and how many days of chat to keep.
+  4. Restart pbxd (R in its window).
+
+  Only ONE program may read a bot.  Don't run this and another relay with the
+  same bot.  A menu item can post too: function 60, data
+        TGRELAY TEXT your message
+
+  Its log is DATA\TGRELAY.LOG.  The token is never written to a log.
+
+  LICENCE
+  GPL 3.  Source in SRC and at github.com/rmiles7721/PB-X.
