@@ -44,6 +44,8 @@ struct MailCfg
    std::string heloName;                // EHLO name for direct delivery (default: domain)
    bool        dane = true, mtaSts = true;
    std::string caFile;                  // PEM list of trusted CAs (host path), for MTA-STS
+   std::string dkim = "Direct";         // sign: No / Direct (only direct delivery) / Always (the relay too)
+   std::string dkimSelector = "pbx", dkimKey;   // the key file (host path)
    int         caWarnDays = 45;         // warn the sysop when the CA list is older than this
    /* fetching from a mailbox at the web host (IMAP) - Email 2 */
    std::string imapHost, imapUser, imapPass, imapFolder = "INBOX", imapDone = "BBS-Delivered", imapRejected = "BBS-Rejected";
@@ -73,6 +75,11 @@ void mail_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 /* ---- direct delivery (direct.cpp) ----------------------------------- */
 bool direct_send(const std::string& from, const std::string& to, const std::string& data,
                  std::string& err, bool& permanent);
+/* ---- DKIM (dkim.cpp) ------------------------------------------------- */
+std::string dkim_sign(const std::string& msg, const std::string& domain, const std::string& selector, const std::string& keyFile, std::string& err);
+std::string dkim_outgoing(const std::string& msg, bool direct);
+int  dkim_make_key();
+int  dkim_check();
 /* "pbxmail checkmx <domain>": what direct delivery would do, printed */
 int  direct_check(const std::string& domain);
 /* the CA list's age and the updater's last result; warns the sysop (once a day) */

@@ -83,6 +83,13 @@ MailCfg::load(const PbxSettings& st, const std::string& dataDir, std::string& er
       if(ca.empty()) caFile = dataDir + "CACERT.PEM";
       else { char h[1024]; pbx_host_path(ca.c_str(), h, sizeof h); caFile = h; }
    }
+   dkim = trim(st.get(E, "DKIM", "Direct"));
+   dkimSelector = trim(st.get(E, "DkimSelector", "pbx"));
+   {
+      std::string k = trim(st.get(E, "DkimKeyFile"));
+      if(k.empty()) dkimKey = dataDir + "DKIM.KEY";
+      else { char h[1024]; pbx_host_path(k.c_str(), h, sizeof h); dkimKey = h; }
+   }
    caWarnDays = atoi(st.get(E, "CaWarnDays", "45").c_str());
    retryMinutes = atoi(st.get(E, "RetryMinutes", "15").c_str());
    giveUpHours = atoi(st.get(E, "GiveUpHours", "72").c_str());
@@ -703,10 +710,11 @@ reply(NetConn& c, std::string& text)
 }
 
 bool
-smtp_send(const std::string& from, const std::vector<std::string>& to, const std::string& data,
+smtp_send(const std::string& from, const std::vector<std::string>& to, const std::string& unsignedData,
           std::string& err, bool& permanent)
 {
    permanent = false;
+   const std::string data = dkim_outgoing(unsignedData, g_mail.direct);
    if(g_mail.direct)                                     /* PB-X: no relay, straight to their MX */
    {
       bool all = true;

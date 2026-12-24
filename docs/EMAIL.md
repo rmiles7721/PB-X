@@ -16,6 +16,8 @@ pbxmail [-D<dir>] fetch      fetch the catch-all mailbox once
 pbxmail [-D<dir>] forward    forward new mail once
 pbxmail [-D<dir>] purge      remove attachments older than AttachKeepDays
 pbxmail [-D<dir>] users      list every user's address
+pbxmail [-D<dir>] dkimkey    make the DKIM key, show its DNS record
+pbxmail [-D<dir>] dkimcheck  is the record in DNS, and right?
 ```
 
 Stop the server by creating `DATA\MAIL\PBXMAIL.STOP`, or with Ctrl+C. The log is `DATA\MAIL\PBXMAIL.LOG`.
@@ -138,6 +140,14 @@ A server that refuses (5xx) returns the message; anything else tries the next se
 
 **The CA list:** `tools\pbxcaupd.py` (standard Python 3) downloads curl's copy of Mozilla's trusted CAs, checks its SHA-256 and replaces `CaFile`; it writes `CACERT.PEM.STATUS` (`OK ...` / `FAIL ... why`). Run it from an event every week or so. pbxmail checks every hour and emails the sysop (once a day) when the list is missing, older than `CaWarnDays`, or the last update failed.
 
+**DKIM:** pbxmail signs mail with your domain's own key, so other systems can see it really comes from you.
+
+1. `pbxmail dkimkey` makes the key (`DATA\DKIM.KEY`, 2048-bit RSA) and shows the TXT record, also kept in `DATA\MAIL\DKIM.TXT`.
+2. Add that record at your DNS provider.
+3. `pbxmail dkimcheck` tells you when the record is there and matches.
+
+Nothing is signed until the key exists. `DKIM` = `Direct` (default: only mail delivered directly), `Always` (mail through the relay too; for a relay that doesn't sign), or `No`. `DkimSelector` (`pbx`) and `DkimKeyFile` are for a key you already have. The signature is rsa-sha256, relaxed/relaxed. To change keys, use a new selector and leave the old record in DNS for a week. Add an SPF record for your address too.
+
 **Checking a domain:** `pbxmail checkmx example.com` prints the mail servers, whether DANE applies, and the MTA-STS policy.
 
 ## Reading mail in a mail program
@@ -197,7 +207,6 @@ Captain Obvious = captain@gmail.com
 
 ## Not yet
 
-- DKIM signing of mail sent directly (use the relay, or a relay that signs, for now).
 
 ## Standards
 

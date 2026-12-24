@@ -305,6 +305,7 @@ const char *relayTls[] = { "StartTLS", "TLS", "No", NULL };
 const char *spamF[]    = { "None", "SpamAssassin", "Rspamd", NULL };
 const char *virusF[]   = { "None", "ClamAV", NULL };
 const char *delivery[] = { "Relay", "Direct", NULL };
+const char *dkimHow[] = { "Direct", "Always", "No", NULL };
 
 void
 editEmail()
@@ -365,6 +366,9 @@ editEmail()
       { "Follow MTA-STS policies"    , "MTASTS"         , K_YES, 0 , "Yes", NULL },
       { "CA list (PEM, empty=default)","CaFile"         , K_STR, 80, "", NULL },
       { "Warn when CA list older (days)","CaWarnDays"   , K_STR, 5 , "45", NULL },
+      { "Sign mail (DKIM)"           , "DKIM"           , K_CHOICE, 0, "Direct", dkimHow },
+      { "DKIM selector"              , "DkimSelector"   , K_STR, 40, "pbx", NULL },
+      { "DKIM key (empty=DKIM.KEY)"  , "DkimKeyFile"    , K_STR, 80, "", NULL },
    };
    for(;;)
    {
