@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <deque>
 #include <string>
+#include <random>
 #include <vector>
 
 #include "connection.h"
@@ -80,7 +81,11 @@ struct Node
 #endif
    std::string peer, service;
    time_t since = 0;
+   int    web = 0;                /* PB-X: a web terminal's number (pbxsecure), 0 = not one */
+   bool   webIn = false, webTrusted = false;
+   std::string webAddr;
 };
+static void webNodeEnded(Node& n);
 
 struct Service
 {
@@ -213,6 +218,7 @@ reap()
          n.process = NULL;
          n.busy = false;
          logLine("node %d: %s left (errorlevel %lu)", n.number, n.peer.c_str(), code);
+         webNodeEnded(n);
       }
 #else
       int status;
@@ -221,6 +227,7 @@ reap()
          n.busy = false;
          logLine("node %d: %s left (errorlevel %d)", n.number, n.peer.c_str(),
                  WIFEXITED(status) ? WEXITSTATUS(status) : -1);
+         webNodeEnded(n);
       }
 #endif
    }
@@ -889,6 +896,47 @@ static void checkCertificate()
 struct Waiting { ptrdiff_t service; std::string host, shown; };
 static std::map<int, Waiting> g_waiting;          /* encryption being set up, by sec_start_relay's number */
 
+/* ---- PB-X: the web server ([Web], docs/WEB.md) ---------------------- */
+static std::string g_webNodeDir;                  /* NODE<n>.TXT with a web caller's address */
+static int         g_webPort = 0;                 /* pbxweb's, on 127.0.0.1 */
+static std::string g_webKey;
+
+static bool
+webTrusted(const std::string& addr)
+{
+   PbxSettings st;
+   st.load(sysDir.c_str());
+   PbxAccess acc;
+   const char *dd = pbx_data_dir();
+   acc.load(dd ? std::string(dd) : sysDir, st);
+   std::string why, cc;
+   return acc.check(addr, why, cc) && why == "allow list";
+}
+
+static void
+webNodeEnded(Node& n)
+{
+   if(!n.web) return;
+   if(!n.webIn) web_failed(n.webAddr, n.webTrusted, "terminal sessions without a login");
+   if(!g_webNodeDir.empty()) remove((g_webNodeDir + "node" + std::to_string(n.number) + ".txt").c_str());
+   n.web = 0;
+}
+
+/* a name on the node: the web caller is logged in */
+static void
+webTick()
+{
+   for(Node& n : nodes)
+      if(n.busy && n.web && !n.webIn)
+      {
+         OnlineRec r;
+         if(!readOnline(n.number, r) || !r.name[0] || r.status == -2) continue;
+         n.webIn = true;
+         web_logged_in(n.web);
+         logLine("node %d: web caller %s logged in as %s", n.number, n.webAddr.c_str(), r.name);
+      }
+}
+
 static void
 answer(Service& svc, intptr_t ls)
 {
@@ -927,7 +975,7 @@ answer(Service& svc, intptr_t ls)
       std::string why, cc;
       if(!acc.check(h, why, cc))
       {
-         if(!acc.blockedMessage.empty() && svc.name != "binkp")
+         if(!acc.blockedMessage.empty() && svc.name != "binkp" && svc.name.compare(0, 3, "web") != 0)
          {
             std::string m = "\r\n" + acc.blockedMessage + "\r\n";
             send((int)s, m.c_str(), (int)m.size(), 0);
@@ -941,6 +989,13 @@ answer(Service& svc, intptr_t ls)
          FloodSeconds seconds puts it in DENYLIST.TXT (off when 0) */
       int floodCalls = atoi(st.get("Access", "FloodCalls", "0").c_str());
       int floodSecs  = atoi(st.get("Access", "FloodSeconds", "60").c_str());
+      const bool webPort = svc.name == "web" || svc.name == "web-tls";
+      if(webPort)                        /* a page is many connections: the web server has its own limits */
+      {
+         web_start(s, svc.name == "web-tls", hostOnly, why == "allow list");
+         svc.calls++;
+         return;
+      }
       if(floodCalls > 0 && why != "allow list")
       {
          static std::map<std::string, std::deque<time_t>> recent;
@@ -1023,9 +1078,16 @@ startReady()
    for(auto& r : ready)
    {
       auto it = g_waiting.find(r.first);
-      if(it == g_waiting.end()) { sec_give_node(r.first, -1); continue; }
-      Waiting w = it->second;
-      g_waiting.erase(it);
+      int webCols = 0, webRows = 0;
+      bool web = it == g_waiting.end() && web_caller(r.first, webCols, webRows);
+      if(it == g_waiting.end() && !web) { sec_give_node(r.first, -1); continue; }
+      Waiting w;
+      if(web)
+      {
+         w = { 0, r.second, r.second };
+         for(size_t i = 0; i < services.size(); i++) if(services[i].name == "web" || services[i].name == "web-tls") w.service = ptrdiff_t(i);
+      }
+      else { w = it->second; g_waiting.erase(it); }
       Service& svc = services[size_t(w.service)];
       Node *free = nullptr;
       for(Node& n : nodes) if(!n.busy) { free = &n; break; }
@@ -1033,7 +1095,8 @@ startReady()
       if(!free) { sec_give_node(r.first, -1); logLine("%s: %s turned away, all nodes busy", svc.name.c_str(), w.shown.c_str()); continue; }
       if(!sec_make_pair(relayEnd, nodeEnd)) { sec_give_node(r.first, -1); logLine("%s: can't make a local connection for %s", svc.name.c_str(), w.host.c_str()); continue; }
       std::vector<std::string> more = { std::string("-PEER") + w.host };
-      if(svc.name == "ssh") more.push_back("-RAWssh"); else more.push_back("-VIA" + svc.name);
+      if(web) more.push_back("-RAWweb:" + std::to_string(webCols) + ":" + std::to_string(webRows));
+      else if(svc.name == "ssh") more.push_back("-RAWssh"); else more.push_back("-VIA" + svc.name);
       bool ok = startNode(*free, nodeEnd, false, NULL, more);
       closeSocket(nodeEnd);                  /* the node has its own copy */
       if(!ok) { closeSocket(relayEnd); sec_give_node(r.first, -1); logLine("node %d: can't start %s", free->number, pbxPath.c_str()); continue; }
@@ -1041,11 +1104,18 @@ startReady()
       free->busy = true;
       free->local = false;
       free->peer = w.shown;
-      free->service = svc.name;
+      free->service = web ? "web" : svc.name;
       free->since = time(nullptr);
-      svc.calls++;
+      free->web = web ? r.first : 0;
+      if(web)
+      {
+         free->webIn = false; free->webAddr = w.host; free->webTrusted = webTrusted(w.host);
+         if(!g_webNodeDir.empty())
+            if(FILE *f = fopen((g_webNodeDir + "node" + std::to_string(free->number) + ".txt").c_str(), "wb")) { fprintf(f, "%s\r\n", w.host.c_str()); fclose(f); }
+      }
+      else svc.calls++;
       callsToday++;
-      logLine("node %d: %s caller from %s", free->number, svc.name.c_str(), w.shown.c_str());
+      logLine("node %d: %s caller from %s", free->number, web ? "web" : svc.name.c_str(), w.shown.c_str());
    }
    if(g_waiting.size() > 200) g_waiting.erase(g_waiting.begin());      /* setups that failed */
 }
@@ -1121,9 +1191,95 @@ watchServices()
    }
 }
 
+/* PB-X: pbxweb makes the web pages: started here, started again if it ends */
+#ifdef _WIN32
+static HANDLE g_webProc = NULL;
+#else
+static pid_t  g_webProc = 0;
+#endif
+static time_t g_webStart = 0;
+static int    g_webTries = 0;
+
+static void
+webBackendStart()
+{
+   std::string exe = pbxPath.substr(0, pbxPath.find_last_of("/\\") + 1);
+   g_webStart = time(nullptr);
+#ifdef _WIN32
+   if(!g_serviceJob)
+   {
+      g_serviceJob = CreateJobObjectA(NULL, NULL);
+      if(g_serviceJob)
+      {
+         JOBOBJECT_EXTENDED_LIMIT_INFORMATION li;
+         memset(&li, 0, sizeof li);
+         li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+         SetInformationJobObject(g_serviceJob, JobObjectExtendedLimitInformation, &li, sizeof li);
+      }
+   }
+   std::string line = quoteArgs({ exe + "pbxweb.exe", "-D" + sysDirArg(), "-P" + std::to_string(g_webPort) });
+   STARTUPINFOA si; PROCESS_INFORMATION pi;
+   memset(&si, 0, sizeof si); si.cb = sizeof si;
+   SetEnvironmentVariableA("PBXWEB_KEY", g_webKey.c_str());          /* only for pbxweb, not for nodes and doors */
+   BOOL ok = CreateProcessA(NULL, &line[0], NULL, NULL, FALSE, CREATE_NO_WINDOW | CREATE_SUSPENDED, NULL, sysDir.empty() ? NULL : sysDir.c_str(), &si, &pi);
+   SetEnvironmentVariableA("PBXWEB_KEY", NULL);
+   if(!ok) { logLine("web: can't start %spbxweb.exe", exe.c_str()); return; }
+   if(g_serviceJob) AssignProcessToJobObject(g_serviceJob, pi.hProcess);
+   ResumeThread(pi.hThread);
+   CloseHandle(pi.hThread);
+   g_webProc = pi.hProcess;
+#else
+   std::string d = "-D" + sysDirArg(), p = "-P" + std::to_string(g_webPort);
+   std::string prog = exe + "pbxweb";
+   if(access(prog.c_str(), X_OK)) prog = exe + "../web/pbxweb";          /* a build folder */
+   pid_t pid = fork();
+   if(pid == 0)
+   {
+      setenv("PBXWEB_KEY", g_webKey.c_str(), 1);
+      int nul = open("/dev/null", O_RDWR);
+      if(nul >= 0) { dup2(nul, 0); dup2(nul, 1); dup2(nul, 2); }
+      execl(prog.c_str(), prog.c_str(), d.c_str(), p.c_str(), (char *)NULL);
+      _exit(127);
+   }
+   if(pid > 0) g_webProc = pid;
+#endif
+}
+
+static void
+webBackendCheck()
+{
+   if(!g_webPort) return;
+   if(g_webProc)
+   {
+      long rc = 0;
+#ifdef _WIN32
+      if(WaitForSingleObject(g_webProc, 0) != WAIT_OBJECT_0) { if(time(nullptr) - g_webStart > 60) g_webTries = 0; return; }
+      DWORD code = 0;
+      GetExitCodeProcess(g_webProc, &code);
+      rc = long(code);
+      CloseHandle(g_webProc); g_webProc = NULL;
+#else
+      int st = 0;
+      if(waitpid(g_webProc, &st, WNOHANG) != g_webProc) { if(time(nullptr) - g_webStart > 60) g_webTries = 0; return; }
+      rc = WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+      g_webProc = 0;
+#endif
+      logLine("web: pbxweb ended (exit code %ld), it is started again", rc);
+   }
+   if(time(nullptr) - g_webStart < std::min(60, 2 << std::min(g_webTries, 5))) return;
+   g_webTries++;
+   webBackendStart();
+}
+
 static void
 stopServices()
 {
+#ifdef _WIN32
+   if(g_webProc) { TerminateProcess(g_webProc, 0); CloseHandle(g_webProc); g_webProc = NULL; }
+#else
+   if(g_webProc) { kill(g_webProc, SIGTERM); g_webProc = 0; }
+#endif
+   g_webPort = 0;
 #ifdef _WIN32
    for(HANDLE h : g_services) { TerminateProcess(h, 0); CloseHandle(h); }   /* the job stops their programs */
 #else
@@ -1554,7 +1710,7 @@ mqttTick()
    std::vector<MspUser> on;
    MqttWeb web;
    for(const Service& s : services)
-      if((s.name == "websocket" || s.name == "websocket-tls") && (s.sock >= 0 || s.sock6 >= 0)) web.on = true;
+      if((s.name == "websocket" || s.name == "websocket-tls" || s.name == "web" || s.name == "web-tls") && (s.sock >= 0 || s.sock6 >= 0)) web.on = true;
    for(const Node& n : nodes)
    {
       MqttNode m;
@@ -1568,7 +1724,7 @@ mqttTick()
          OnlineRec r;
          if(readOnline(n.number, r) && r.name[0] && r.status != -2) { m.user = r.name; m.location = r.city; m.action = "Online"; }
          if(readOnline(n.number, r, false) && r.name[0] && r.status != -2) { MspUser u; u.node = n.number; u.name = r.name; u.action = "Online"; u.since = n.since; on.push_back(u); }
-         if(n.service == "websocket" || n.service == "websocket-tls") web.callers++;
+         if(n.service == "websocket" || n.service == "websocket-tls" || n.service == "web") web.callers++;
       }
       v.push_back(m);
    }
@@ -1727,7 +1883,13 @@ main(int argc, char **argv)
       std::string cert = settings.get("Certificate", "CertFile"), key = settings.get("Certificate", "KeyFile");
       if(cert.empty()) cert = settings.get("Email", "CertFile");
       if(key.empty())  key  = settings.get("Email", "KeyFile");
-      bool wantTls = on("TelnetTLS") || (on("WebSocket") && atoi(settings.get("WebSocket", "TLSPort", "0").c_str()) > 0);
+      const bool webOn = on("Web");
+      const int  webTls = webOn ? atoi(settings.get("Web", "TLSPort", "443").c_str()) : 0;
+      bool wantTls = on("TelnetTLS") || (on("WebSocket") && atoi(settings.get("WebSocket", "TLSPort", "0").c_str()) > 0) || webTls > 0;
+      if(cert.empty() && key.empty() && !settings.get("Certificate", "Domain").empty())
+      {                                   /* fetched by pbxd itself: they are in the certificate folder */
+         cert = certFolder(settings) + "fullchain.pem"; key = certFolder(settings) + "domain.key";
+      }
       std::string why;
       if(wantTls)
       {
@@ -1755,6 +1917,75 @@ main(int argc, char **argv)
          if(tp > 0 && sec_tls_ready()) add("websocket-tls", tp);
       }
       int hp = atoi(settings.get("Certificate", "HttpPort", "0").c_str());
+      if(webOn)
+      {
+         auto num = [&](const char *k, int d) { std::string v = settings.get("Web", k); return v.empty() ? d : atoi(v.c_str()); };
+         auto yes = [&](const char *k, bool d) { std::string v = settings.get("Web", k); return v.empty() ? d : strchr("YyTt1", v[0]) != nullptr; };
+         auto low = [](std::string v) { for(char& c : v) c = char(tolower((unsigned char)c)); return v; };
+         auto host = [&](const char *k, const std::string& d) {
+            std::string v = settings.get("Web", k);
+            if(v.empty()) return d;
+            char h[1024]; pbx_host_path(v.c_str(), h, sizeof h);
+            return std::string(h);
+         };
+         const int webPort = num("Port", 80);
+         const std::string dd = dataDirOr();
+         WebCfg w;
+         w.host = low(settings.get("Web", "HostName"));
+         std::string x = low(settings.get("Web", "ExtraOrigins")), one;
+         for(char c : x + " ") if(strchr(" ,;", c)) { if(!one.empty()) w.extraOrigins.push_back(one); one.clear(); } else one += c;
+         w.tlsPort = webTls;
+         w.redirect = yes("RedirectToTLS", true);
+         w.hsts = yes("HSTS", true);
+         w.challengeDir = certChallengeDir(settings);
+         w.maxSessions = num("MaxSessions", 20);
+         w.perAddress = num("SessionsPerAddress", 3);
+         w.perMinute = num("ConnectsPerMinute", 10);
+         w.idleMinutes = num("IdleMinutes", 30);
+         w.requestsPerMinute = num("RequestsPerMinute", 600);
+         w.tlsFailMinutes = num("TLSFailRepeatMinutes", 10);
+         w.failedLogins = num("FailedLogins", 5);
+         w.windowMinutes = num("WindowMinutes", 30);
+         w.banMinutes = num("BanMinutes", 60);
+         w.floodBan = yes("BanConnectFloods", true);
+         w.toDenyList = yes("AddToDenyList", false);
+         w.bansFile = host("BansFile", dd + "WEBBANS.TXT");
+         w.denyFile = dd + "DENYLIST.TXT";
+         w.capture = yes("Capture", false);
+         auto folder = [](std::string f) {
+#ifdef _WIN32
+            if(!f.empty() && f.back() != '\\' && f.back() != '/') f += '\\';
+#else
+            if(!f.empty() && f.back() != '/') f += '/';
+#endif
+            if(!f.empty()) pbx_mkdir(f.substr(0, f.size() - 1).c_str());
+            return f;
+         };
+         if(w.capture) w.captureDir = folder(host("CaptureFolder", sysDir + "LOGS/WEBCAP"));
+         g_webNodeDir = folder(host("NodeAddressFolder", ""));
+         /* a free local port for pbxweb, and a key only the two know */
+         {
+            int s = (int)socket(AF_INET, SOCK_STREAM, 0);
+            struct sockaddr_in a; memset(&a, 0, sizeof a);
+            a.sin_family = AF_INET; a.sin_addr.s_addr = htonl(0x7F000001);
+            socklen_t al = sizeof a;
+            if(!bind(s, (struct sockaddr *)&a, sizeof a) && !getsockname(s, (struct sockaddr *)&a, &al)) g_webPort = ntohs(a.sin_port);
+            closeSocket(s);
+            std::random_device rd;
+            char b[12];
+            for(int i = 0; i < 8; i++) { snprintf(b, sizeof b, "%08x", unsigned(rd())); g_webKey += b; }
+         }
+         w.backPort = g_webPort; w.backKey = g_webKey;
+         web_config(w);
+         if(webPort > 0) { add("web", webPort); if(hp == webPort) hp = 0; }        /* it answers Let's Encrypt too */
+         if(webTls > 0)
+         {
+            add("web-tls", webTls);
+            if(!sec_tls_ready()) logLine("web: https works as soon as there is a certificate (docs/SECURE.md)");
+         }
+         else if(yes("LoginNeedsTLS", true)) logLine("web: without https nobody can log in on the web pages (LoginNeedsTLS)");
+         webBackendStart();
+      }
       if(hp > 0) add("http", hp);
       if(on("SSH"))
       {
@@ -1929,6 +2160,8 @@ main(int argc, char **argv)
       reapBinkp();
       startReady();
       watchServices();
+      webBackendCheck();
+      webTick();
       for(const std::string& l : sec_take_log()) logLine("%s", l.c_str());
       checkCertificate();
       flushAddonLog();

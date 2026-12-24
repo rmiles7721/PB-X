@@ -174,6 +174,20 @@ settings(std::string& mode, int& level)
 
 static bool required_for_me(const std::string& mode, int level) { return !strcasecmp(mode.c_str(), "Required") && user.level >= level; }
 
+/* the web login (pbxweb): 0 no code needed, 1 needed, 2 required but not set up yet */
+int
+pbx_2fa_state()
+{
+   std::string mode;
+   int level;
+   settings(mode, level);
+   if(!strcasecmp(mode.c_str(), "Off")) return 0;
+   if(!pbx_userx_get("TwoFactorKey", "").empty()) return 1;
+   return required_for_me(mode, level) ? 2 : 0;
+}
+bool
+pbx_2fa_code_ok(const std::string& code) { return code_ok(pbx_userx_get("TwoFactorKey", ""), code); }
+
 /* function 85: set up / turn off */
 void
 pbx_2fa_menu(char *)

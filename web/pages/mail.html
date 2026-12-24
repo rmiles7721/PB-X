@@ -1,0 +1,8 @@
+<h1>{{#sent}}Mail you sent{{/sent}}{{^sent}}Your mail{{/sent}}</h1>
+<p>{{#sent}}<a href="/mail">Received</a>{{/sent}}{{^sent}}<a href="/mail?box=sent">Sent</a>{{/sent}}
+{{#email_area}}<a class="button" href="/messages/{{email_area}}/post">Write</a>{{/email_area}}</p>
+<table>
+<tr><th>Subject</th><th>From</th><th>To</th><th>Date</th><th>Area</th></tr>
+{{#messages}}<tr><td><a href="/messages/{{area}}/{{num}}">{{subject}}</a>{{#new}} <span class="new">new</span>{{/new}}</td><td>{{from}}</td><td>{{to}}</td><td class="n">{{date}}</td><td class="dim">{{name}}</td></tr>
+{{/messages}}</table>
+{{^messages}}<p>No mail.</p>{{/messages}}

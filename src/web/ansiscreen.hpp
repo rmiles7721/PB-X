@@ -1,0 +1,48 @@
+/*
+ * ansiscreen.hpp - PB-X: ANSI / pipe-code text on a page of character cells,
+ * as HTML (web messages) or as a picture (pbxpng).  Code page 437.
+ */
+#pragma once
+#include <cstdint>
+#include <string>
+#include <vector>
+
+class AnsiScreen
+{
+public:
+   struct Cell { uint8_t ch = ' '; uint32_t fg = 0xAAAAAA, bg = 0; };
+
+   explicit AnsiScreen(int columns = 80, bool pipeCodes = true, int maxRows = 1000);
+   void feed(const std::string& s);            /* stops at Ctrl-Z (a SAUCE record) */
+   void ice(bool on) { iceMode = on; }         /* blinking = bright background */
+   int  columns() const { return cols; }
+   int  rows() const { return int(page.size()); }   /* up to the last line used */
+   int  cursorRow() const { return y; }
+   int  lastRow() const;                       /* the last line with something on it, + 1 */
+   const Cell& at(int row, int col) const { return page[size_t(row)][size_t(col)]; }
+
+   /* rows [from, to) as lines of <span>s, or as a PNG (scale 1, 2, 3 ...) */
+   std::string html(int from, int to) const;
+   std::string png(int from, int to, int scale) const;
+
+private:
+   int cols, maxr;
+   bool pipes, iceMode = false;
+   std::vector<std::vector<Cell>> page;
+   int x = 0, y = 0, sx = 0, sy = 0, top = 0;
+   int fg = 7, bg = 0;
+   bool bold = false, blink = false, rev = false;
+   int64_t fgRgb = -1, bgRgb = -1;
+   int state = 0;
+   std::string args, pend;
+   bool ended = false;
+
+   void put(uint8_t c);
+   void need(int row);
+   void csi(char cmd, const std::string& a);
+   uint32_t color(bool back) const;
+};
+
+std::string cp437_to_utf8(const std::string& s);
+std::string utf8_to_cp437_web(const std::string& s);    /* characters it doesn't have: ? or the nearest */
+std::string html_escape(const std::string& s);

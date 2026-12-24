@@ -1,0 +1,14 @@
+<p class="path"><a href="/messages">Message areas</a> / <a href="/messages/{{area}}">{{name}}</a></p>
+<h1>{{#reply}}Reply{{/reply}}{{^reply}}New message{{/reply}}</h1>
+{{#error}}<p class="error">{{error}}</p>{{/error}}
+<form class="box wide" method="post" action="/messages/{{area}}/post">
+  <input type="hidden" name="csrf" value="{{csrf}}">
+  {{#reply}}<input type="hidden" name="reply" value="{{reply}}">{{/reply}}
+  {{^to_all}}<label>To <input name="to" value="{{to}}" maxlength="70"></label>{{/to_all}}
+  {{#ask_address}}<label>Address (zone:net/node.point) <input name="address" value="{{address}}" maxlength="40"></label>{{/ask_address}}
+  <label>Subject <input name="subject" value="{{subject}}" maxlength="63"></label>
+  <label>Text <textarea name="text" rows="18" cols="80">{{text}}</textarea></label>
+  {{#ask_private}}<label class="tick"><input type="checkbox" name="private" value="1" {{#private}}checked{{/private}}> Private</label>{{/ask_private}}
+  {{#ask_alias}}<label class="tick"><input type="checkbox" name="alias" value="1"> Sign as {{ask_alias}}</label>{{/ask_alias}}
+  <button>Post</button>
+</form>

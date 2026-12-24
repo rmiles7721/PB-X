@@ -1,0 +1,26 @@
+<section class="hero">
+  <h1>{{bbs}}</h1>
+  <p>Games, messages and files, as BBSes were meant to be.</p>
+  <p><a class="button big" href="/terminal">Connect now</a></p>
+</section>
+{{>news}}
+{{#lists}}
+{{#pictures}}<figure><img src="{{picture}}" alt="{{title}}"></figure>
+{{/pictures}}
+<div class="columns">
+<section>
+  <h2>Online now</h2>
+  <table>{{#online}}<tr><td class="n">{{node}}</td><td>{{name}}</td><td class="dim">{{city}}</td><td>{{doing}}</td></tr>{{/online}}</table>
+  {{^online}}<p class="dim">Nobody at the moment.</p>{{/online}}
+</section>
+<section>
+  <h2>Last callers <span class="dim">{{calls_today}} today</span></h2>
+  <table>{{#callers}}<tr><td>{{name}}</td><td class="dim">{{city}}</td><td class="n">{{date}} {{time}}</td></tr>{{/callers}}</table>
+</section>
+<section>
+  <h2>Most played doors</h2>
+  <table>{{#doors}}<tr><td class="n">{{rank}}</td><td>{{door}}</td><td class="n">{{plays}}</td></tr>{{/doors}}</table>
+  {{^doors}}<p class="dim">No plays counted yet.</p>{{/doors}}
+</section>
+</div>
+{{/lists}}

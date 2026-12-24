@@ -1,0 +1,4 @@
+<table>
+<tr><th>File</th><th>Size</th><th>Date</th><th>Description</th></tr>
+{{#files}}<tr><td class="file">{{#here}}<a href="{{link}}">{{file}}</a>{{/here}}{{^here}}{{file}} <span class="dim">offline</span>{{/here}}</td><td class="n">{{size}}</td><td class="n">{{date}}</td><td>{{description}}{{#more}}<details><summary>more</summary><pre>{{{more}}}</pre></details>{{/more}}</td></tr>
+{{/files}}</table>

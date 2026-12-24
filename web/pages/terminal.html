@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{bbs}}</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/term/xterm.css">
+<link rel="stylesheet" href="/term/term.css">
+</head>
+<body data-bbs="{{bbs}}" data-telnet="{{telnet}}">
+<div id="wrap">
+  {{! A line for phones: take the remark marks away and put your own link in.
+  <div id="app">Best seen in BBSTerm on Android <a href="https://github.com/rmiles7721/BBSTerm/releases">Get BBSTerm</a></div> }}
+  <div id="term"></div>
+  <div id="bar"><a href="/?home=1">{{bbs}}</a> &middot; <span id="status">Starting...</span>{{#telnet}} &middot; telnet: {{telnet}}{{/telnet}} &middot;
+    <a href="/term/credits.html">credits</a></div>
+  <div id="keys">
+    <button data-k="esc">ESC</button>
+    <button data-k="ctrl">CTRL</button>
+    <button data-k="alt">ALT</button>
+    <button data-k="left">&#9664;</button>
+    <button data-k="up">&#9650;</button>
+    <button data-k="down">&#9660;</button>
+    <button data-k="right">&#9654;</button>
+    <button data-k="kbd" title="Keyboard">&#9000;</button>
+  </div>
+</div>
+<div id="overlay"></div>
+<script src="/term/xterm.js"></script>
+<script src="/term/zmodem.js"></script>
+<script src="/term/addon-image.js"></script>
+<script src="/term/media.js"></script>
+<script src="/term/kitty-tap.js"></script>
+<script src="/term/term.js"></script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+<p class="path"><a href="/files">File areas</a></p>
+<h1>{{name}} <span class="dim">{{count}} files</span></h1>
+{{>filetable}}
+{{^files}}<p>No files.</p>{{/files}}
+<p class="pager">{{#previous}}<a href="/files/{{area}}?page={{previous}}">Previous</a>{{/previous}} page {{page_number}} of {{pages}} {{#next}}<a href="/files/{{area}}?page={{next}}">Next</a>{{/next}}</p>

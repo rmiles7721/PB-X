@@ -70,6 +70,9 @@ int  pbx_wrong_password();                           /* 0 again, 1 locked, 2 new
 void pbx_right_password();
 void pbx_logout_alert();                             /* pbx_nodemsg.cpp */
 void pbx_2fa_menu(char *data);                       /* pbx_2fa.cpp: function 85 */
+int  pbx_count_wrong_password();
+int  pbx_2fa_state();
+bool pbx_2fa_code_ok(const std::string& code);
 void pbx_2fa_login();                                /* after the password */
 void pbx_bbslink(char *data);                        /* pbx_doorlinks.cpp: function 86 */
 void pbx_msp(char *data);                            /* pbx_msp.cpp: function 93 */

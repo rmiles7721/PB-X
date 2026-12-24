@@ -1,0 +1,8 @@
+# PB-X web server's pages (pbxweb, run by pbxd) and ANSI -> PNG (pbxpng)
+add_library(pbxwebdata STATIC ansiscreen.cpp bbsdata.cpp)
+target_include_directories(pbxwebdata PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(pbxwebdata PUBLIC pbbs PRIVATE miniz_pbx)
+add_executable(pbxpng pbxpng.cpp)
+target_link_libraries(pbxpng PRIVATE pbxwebdata)
+add_executable(pbxweb pbxweb.cpp template.cpp)
+target_link_libraries(pbxweb PRIVATE pbxwebdata pbxnet)

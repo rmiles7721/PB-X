@@ -242,9 +242,10 @@ password_reset()
    return false;
 }
 
-/* 0 = ask again, 1 = locked: the call ends, 2 = a new password was set: logged in */
+/* one more wrong password for this account: how many now.  At LockAfter it is
+   locked and the sysop gets a message (never the sysop's own); 0 = not counted */
 int
-pbx_wrong_password()
+pbx_count_wrong_password()
 {
    int max = lock_after();
    if(max == 0 || (user.uFlags & UFLAG_GUEST) || sysop_account()) return 0;
@@ -255,6 +256,19 @@ pbx_wrong_password()
       LOG("Account locked after %d wrong passwords: %s", n, user.name);
       write_msgtmp((char *)pbx_fill(S_LOCK_TO_SYSOP, { user.name, std::to_string(n) }).c_str());
       post_message((char *)S_SEC_FROM, cfg.sysopname, (char *)S_SEC_SUBJECT, cfg.securityboard, TRUE);
+   }
+   return n;
+}
+
+/* 0 = ask again, 1 = locked: the call ends, 2 = a new password was set: logged in */
+int
+pbx_wrong_password()
+{
+   int max = lock_after();
+   if(max == 0 || (user.uFlags & UFLAG_GUEST) || sysop_account()) return 0;
+   int n = pbx_count_wrong_password();
+   if(n >= max)
+   {
       pbx_say(S_LOGIN_LOCKED, {});
       io.flush();
       sleep(2);

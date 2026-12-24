@@ -1,0 +1,1269 @@
+/*
+ * pbxweb - PB-X: the pages of the board's web site
+ *
+ * Started and watched by pbxd ([Web] in PBX.INI).  pbxd owns the ports: it
+ * does TLS, the allow / deny lists, bans and limits and the web terminal's
+ * callers, and passes every other request on to this program, on a local port,
+ * with a key only the two know (environment PBXWEB_KEY) and the caller's
+ * address.  Pages are the files in WEB\PAGES (template.hpp), everything in
+ * WEB\WWW is given as it is.
+ *
+ *   pbxweb -D<dir> -P<port>
+ *
+ * docs/WEB.md.  Copyright (C) 2026 PB-X contributors.  GPL 3.
+ */
+#define Use_MsgBase
+#define Use_LinkedList
+#include "pbx_dbglog.hpp"
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <csignal>
+#include <cstdarg>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
+#include <map>
+#include <mutex>
+#include <random>
+#include <set>
+#include <string>
+#include <thread>
+#include <vector>
+#include <sys/stat.h>
+#include "netconn.hpp"
+#include "proboard.hpp"
+#include "session.hpp"
+#include "pbx_platform.h"
+#include "pbx_settings.hpp"
+#include "pbx_msgc.hpp"
+#include "pbx_upload.hpp"
+#include "pbx_callerset.hpp"
+#include "bbsdata.hpp"
+#include "ansiscreen.hpp"
+#include "template.hpp"
+#ifdef _WIN32
+#  include <winsock2.h>
+#  include <ws2tcpip.h>
+#  include <windows.h>
+#  include <direct.h>
+#  define chdir _chdir
+#  define closeSock closesocket
+   typedef SOCKET sock_t;
+#else
+#  include <unistd.h>
+#  include <dirent.h>
+#  include <arpa/inet.h>
+#  include <netinet/in.h>
+#  include <sys/socket.h>
+#  define closeSock ::close
+   typedef int sock_t;
+#endif
+#undef min
+#undef max
+
+typedef std::string S;
+bool is_freefile(char *fname);
+std::string pbx_userx_get(const std::string& key, const std::string& def);
+void pbx_userx_set(const std::string& key, const std::string& value);
+extern int num_limits;
+
+static std::mutex g_bbs;                 /* the message / user code: one request at a time */
+static std::atomic<bool> g_stop(false);
+
+/* ------------------------------------------------------------------ */
+/* settings, log                                                       */
+/* ------------------------------------------------------------------ */
+
+static struct
+{
+   S name, host, root, pages, key, logFile, termName;
+   bool guestLists = true, loginTls = true, messages = true, files = true, post = true, termFirst = false;
+   int level = 0, sessionMinutes = 60, perPage = 40, linesPerPage = 100;
+   int emailArea = 0;
+} g;
+
+static bool yes(const S& v, bool d) { return v.empty() ? d : strchr("YyTt1", v[0]) != nullptr; }
+static S lower(S s) { for(char& c : s) c = char(tolower((unsigned char)c)); return s; }
+static S U(const char *s) { return cp437_to_utf8(s); }
+static S U(const S& s) { return cp437_to_utf8(s); }
+static bool same(const char *a, const S& b) { return !strcasecmp(a, b.c_str()); }
+
+static void wlog(const char *fmt, ...)
+{
+   static std::mutex mx;
+   char b[800], t[32];
+   va_list va; va_start(va, fmt); vsnprintf(b, sizeof b, fmt, va); va_end(va);
+   for(char *p = b; *p; p++) if((unsigned char)*p < 32) *p = '?';       /* nothing a visitor sends can fake a line */
+   time_t now = time(nullptr);
+   std::lock_guard<std::mutex> l(mx);
+   strftime(t, sizeof t, "%Y-%m-%d %H:%M:%S", localtime(&now));
+   if(FILE *f = fopen(g.logFile.c_str(), "ab")) { fprintf(f, "%s  %s\r\n", t, b); fclose(f); }
+}
+
+/* ------------------------------------------------------------------ */
+/* requests                                                            */
+/* ------------------------------------------------------------------ */
+
+struct Req
+{
+   S method, path, peer, host;
+   bool tls = false;
+   std::map<S, S> h, q, form, cookie;
+   S arg(const S& k) const { auto i = form.find(k); if(i != form.end()) return i->second; i = q.find(k); return i == q.end() ? "" : i->second; }
+   long num(const S& k, long d = 0) const { S v = arg(k); return v.empty() ? d : atol(v.c_str()); }
+};
+struct Resp
+{
+   int code = 200;
+   S type = "text/html; charset=utf-8", body, extra;
+   S file, fileName;                   /* a file to send (host path) */
+   long long fileSize = 0;
+   bool cache = false;
+};
+
+struct Session
+{
+   S user, csrf, peer, pwMark;
+   long record = -1;
+   time_t last = 0;
+   bool needCode = false;              /* password right, the authenticator code still to come */
+   int codeTries = 0;
+};
+static std::map<S, Session> g_sess;
+static std::mutex g_sessMx;
+
+static S randomHex(int bytes)
+{
+   std::random_device rd;
+   S o; char b[4];
+   for(int i = 0; i < bytes; i++) { snprintf(b, sizeof b, "%02x", unsigned(rd() & 0xFF)); o += b; }
+   return o;
+}
+
+static S urlDecode(const S& s, bool plus = true)
+{
+   S o;
+   for(size_t i = 0; i < s.size(); i++)
+      if(s[i] == '%' && i + 2 < s.size() && isxdigit((unsigned char)s[i + 1]) && isxdigit((unsigned char)s[i + 2]))
+      { o += char(strtol(s.substr(i + 1, 2).c_str(), nullptr, 16)); i += 2; }
+      else o += (plus && s[i] == '+') ? ' ' : s[i];
+   return o;
+}
+static S urlEncode(const S& s)
+{
+   S o; char b[8];
+   for(unsigned char c : s) if(isalnum(c) || strchr("-_.~", c)) o += char(c); else { snprintf(b, sizeof b, "%%%02X", c); o += b; }
+   return o;
+}
+static void parseForm(const S& s, std::map<S, S>& m)
+{
+   size_t i = 0;
+   while(i < s.size())
+   {
+      size_t e = s.find('&', i); if(e == S::npos) e = s.size();
+      S kv = s.substr(i, e - i);
+      size_t q = kv.find('=');
+      if(!kv.empty()) m[urlDecode(kv.substr(0, q))] = q == S::npos ? "" : urlDecode(kv.substr(q + 1));
+      i = e + 1;
+   }
+}
+
+/* ------------------------------------------------------------------ */
+/* pages                                                               */
+/* ------------------------------------------------------------------ */
+
+static S pageFile(const S& name)
+{
+   S d;
+   for(char c : name) if(!isalnum((unsigned char)c) && c != '_' && c != '-') return "";
+   bbs_read_file(bbs_host(g.pages + name + ".HTML"), d);
+   return d;
+}
+
+static void page(Resp& r, const S& name, Vars& v, Session *se)
+{
+   v["bbs"] = g.name;
+   v["sysop"] = U(cfg.sysopname);
+   v["page"] = name;
+   v["host"] = g.host;
+   v["year"] = [] { time_t t = time(nullptr); char b[8]; strftime(b, sizeof b, "%Y", localtime(&t)); return S(b); }();
+   if(g.messages) v["has_messages"] = "1";
+   if(g.files) v["has_files"] = "1";
+   if(se && !se->needCode) { v["user"] = U(se->user); v["csrf"] = se->csrf; }
+   if(g.guestLists || (se && !se->needCode)) v["lists"] = "1";
+   S t = pageFile(name);
+   if(t.empty()) { r.code = 500; r.type = "text/plain; charset=utf-8"; r.body = "The page " + name + ".html is missing in WEB\\PAGES.\n"; return; }
+   v["content"] = template_fill(t, v, pageFile);
+   S l = pageFile("layout");
+   r.body = l.empty() ? v["content"] : template_fill(l, v, pageFile);
+}
+
+static void message(Resp& r, int code, const S& text, Session *se)      /* the page "message": a line for the visitor */
+{
+   Vars v;
+   /* the texts are in WEB\PAGES\TEXTS.INI (name = text) so every one can be changed */
+   v["text"] = text;
+   v["title"] = "";
+   page(r, "message", v, se);
+   r.code = code;
+}
+
+static S text(const char *name)
+{
+   static std::mutex mx;
+   static std::map<S, S> t;
+   static time_t read = 0;
+   std::lock_guard<std::mutex> l(mx);
+   if(time(nullptr) - read > 30)
+   {
+      read = time(nullptr);
+      t.clear();
+      S d;
+      bbs_read_file(bbs_host(g.pages + "TEXTS.INI"), d);
+      size_t i = 0;
+      while(i < d.size())
+      {
+         size_t e = d.find('\n', i); if(e == S::npos) e = d.size();
+         S line = bbs_trim(d.substr(i, e - i));
+         i = e + 1;
+         size_t q = line.find('=');
+         if(line.empty() || line[0] == ';' || q == S::npos) continue;
+         t[lower(bbs_trim(line.substr(0, q)))] = bbs_trim(line.substr(q + 1));
+      }
+   }
+   auto it = t.find(lower(name));
+   return it == t.end() ? S(name) : it->second;
+}
+
+static void redirect(Resp& r, const S& to) { r.code = 303; r.extra += "Location: " + to + "\r\n"; r.body.clear(); }
+
+/* ------------------------------------------------------------------ */
+/* the visitor's account                                               */
+/* ------------------------------------------------------------------ */
+
+static S pwMark(User& u)                 /* changes with the password: other sessions end */
+{
+   S s((const char *)u.pwHash, sizeof u.pwHash);
+   s += std::to_string(u.passWordCRC);
+   unsigned long long h = 1469598103934665603ULL;
+   for(unsigned char c : s) h = (h ^ c) * 1099511628211ULL;
+   return std::to_string(h);
+}
+
+static bool mayLogin(User& u) { return u.name[0] && !(u.uFlags & (UFLAG_DELETED | UFLAG_GUEST | UFLAG_LOCALONLY)) && u.level > 0 && !(u.pbxFlags & PBXU_LOCKED) && u.level >= g.level; }
+
+/* g_bbs held: `user` becomes this visitor (nobody: level 0, no flags) */
+static bool become(Session *se)
+{
+   User none;
+   user = none;
+   user_recnr = -1;
+   if(!se || se->needCode) return false;
+   User u;
+   if(!u.read(se->record) || !same(u.name, se->user) || !mayLogin(u) || pwMark(u) != se->pwMark) return false;
+   user = u;
+   user_recnr = se->record;
+   /* an account that ran out has its lower level here too */
+   if(user.expDate[0] && user.expDate - Date(TODAY) <= 0 && user.expLevel < user.level)
+   {
+      user.level = user.expLevel;
+      for(int f = 1; f <= 32; f++) { if(user.expFlagsOn.getflag(f)) user.aFlags.setflag(f); if(user.expFlagsOff.getflag(f)) user.aFlags.clearflag(f); }
+   }
+   if(!(user.lastDate == Date(TODAY))) user.kbToday = 0;
+   adjust_limits();
+   return true;
+}
+
+static int age()
+{
+   Date b = user.birthDate, t(TODAY);
+   if(!b[0] || !b[1]) return 0;
+   int a = t.year() - b.year();
+   if(t[1] < b[1] || (t[1] == b[1] && t[0] < b[0])) a--;
+   return a;
+}
+
+/* wrong logins from one address: after 10 in 15 minutes it waits */
+static std::map<S, std::vector<time_t>> g_fails;
+static bool tooMany(const S& ip)
+{
+   std::lock_guard<std::mutex> l(g_sessMx);
+   auto& v = g_fails[ip];
+   time_t now = time(nullptr);
+   v.erase(std::remove_if(v.begin(), v.end(), [&](time_t t) { return now - t > 900; }), v.end());
+   return v.size() >= 10;
+}
+static void failed(const S& ip, Resp& r)
+{
+   { std::lock_guard<std::mutex> l(g_sessMx); g_fails[ip].push_back(time(nullptr)); if(g_fails.size() > 5000) g_fails.clear(); }
+   r.extra += "X-PBX-Login-Failed: 1\r\n";              /* pbxd counts it for its bans */
+}
+
+static void login(const Req& q, Resp& r, Session *se)
+{
+   Vars v;
+   S back = q.arg("back");
+   if(back.empty() || back[0] != '/' || back.compare(0, 2, "//") == 0 || back.find_first_of("\\\r\n") != S::npos) back = "/";
+   v["back"] = back;
+   const bool here = q.peer == "127.0.0.1" || q.peer == "::1";          /* on this computer nothing goes over a wire */
+   if(g.loginTls && !q.tls && !here) { message(r, 403, text("LoginNeedsTls"), nullptr); return; }
+   if(q.method != "POST") { page(r, "login", v, se); return; }
+   /* a login form sent from another site */
+   auto o = q.h.find("origin");
+   if(o != q.h.end() && o->second != "null" && o->second.find("://") != S::npos && lower(o->second.substr(o->second.find("://") + 3)) != lower(q.host)) { message(r, 403, text("WrongSite"), nullptr); return; }
+   if(tooMany(q.peer)) { message(r, 429, text("TooManyLogins"), nullptr); return; }
+   S name = bbs_trim(utf8_to_cp437_web(q.arg("name"))), pw = utf8_to_cp437_web(q.arg("password"));
+   if(name.size() > 35 || pw.size() > 100) { name.clear(); }
+   User u;
+   bool found = false;
+   {
+      std::lock_guard<std::mutex> l(g_bbs);
+      char n[36]; snprintf(n, sizeof n, "%s", name.c_str());
+      found = !name.empty() && (u.search(n) || u.search(n, TRUE, FALSE, TRUE)) && !(u.uFlags & UFLAG_DELETED);
+   }
+   bool ok = false;
+   if(found) ok = u.checkPassword(pw.c_str());         /* slow on purpose: not under the lock */
+   else { User x; x.setPassword("nobody"); }            /* the same time when there's no such user */
+   if(ok && !mayLogin(u)) { wlog("%s: %s may not log in here (level, locked or local only)", q.peer.c_str(), u.name); message(r, 403, text("NoWebAccess"), nullptr); return; }
+   if(!ok)
+   {
+      failed(q.peer, r);
+      wlog("%s: wrong login as \"%s\"", q.peer.c_str(), name.c_str());
+      if(found)
+      {
+         std::lock_guard<std::mutex> l(g_bbs);
+         user = u; user_recnr = u.record;
+         msgbase.open();
+         pbx_count_wrong_password();
+         msgbase.close();
+      }
+      std::this_thread::sleep_for(std::chrono::seconds(1));
+      v["error"] = text("WrongLogin");
+      v["name"] = q.arg("name").substr(0, 60);
+      page(r, "login", v, nullptr);
+      r.code = 401;
+      return;
+   }
+   Session s;
+   int tfa;
+   {
+      std::lock_guard<std::mutex> l(g_bbs);
+      user = u; user_recnr = u.record;
+      tfa = pbx_2fa_state();
+      if(u.failedLogins && tfa != 1) { User w; if(w.read(u.record)) { w.setFailedLogins(0); w.write(FALSE); } }
+   }
+   if(tfa == 2) { message(r, 403, text("TwoFactorSetup"), nullptr); return; }
+   s.user = u.name; s.record = u.record; s.csrf = randomHex(16); s.peer = q.peer; s.last = time(nullptr); s.pwMark = pwMark(u); s.needCode = tfa == 1;
+   S id = randomHex(32);
+   {
+      std::lock_guard<std::mutex> l(g_sessMx);
+      time_t now = time(nullptr);
+      for(auto i = g_sess.begin(); i != g_sess.end();) if(now - i->second.last > g.sessionMinutes * 60L) i = g_sess.erase(i); else ++i;
+      if(g_sess.size() > 2000) g_sess.clear();
+      g_sess[id] = s;
+   }
+   r.extra += "Set-Cookie: pbxweb=" + id + "; Path=/; HttpOnly; SameSite=Lax" + (q.tls ? "; Secure" : "") + "\r\n";
+   if(s.needCode) { redirect(r, "/code?back=" + urlEncode(back)); return; }
+   wlog("%s: %s logged in", q.peer.c_str(), u.name);
+   redirect(r, back);
+}
+
+static void codePage(const Req& q, Resp& r, const S& id, Session *se)
+{
+   Vars v;
+   S back = q.arg("back");
+   if(back.empty() || back[0] != '/' || back.compare(0, 2, "//") == 0 || back.find_first_of("\\\r\n") != S::npos) back = "/";
+   v["back"] = back;
+   if(!se) { redirect(r, "/login"); return; }
+   if(!se->needCode) { redirect(r, back); return; }
+   if(q.method != "POST") { page(r, "code", v, nullptr); return; }
+   bool ok = false;
+   S code;
+   for(char c : q.arg("code")) if(isdigit((unsigned char)c)) code += c;
+   {
+      std::lock_guard<std::mutex> l(g_bbs);
+      User u;
+      if(u.read(se->record) && same(u.name, se->user)) { user = u; user_recnr = se->record; ok = pbx_2fa_code_ok(code); if(ok && u.failedLogins) { u.setFailedLogins(0); u.write(FALSE); } }
+   }
+   std::lock_guard<std::mutex> l(g_sessMx);
+   auto it = g_sess.find(id);
+   if(it == g_sess.end()) { redirect(r, "/login"); return; }
+   if(ok)
+   {
+      /* a new cookie: the one from before the code is worth nothing now */
+      Session s = it->second; s.needCode = false;
+      g_sess.erase(it);
+      S nid = randomHex(32);
+      g_sess[nid] = s;
+      r.extra += "Set-Cookie: pbxweb=" + nid + "; Path=/; HttpOnly; SameSite=Lax" + (q.tls ? "; Secure" : "") + "\r\n";
+      wlog("%s: %s logged in (with code)", q.peer.c_str(), s.user.c_str());
+      redirect(r, back);
+      return;
+   }
+   wlog("%s: wrong code for %s", q.peer.c_str(), it->second.user.c_str());
+   r.extra += "X-PBX-Login-Failed: 1\r\n";
+   if(++it->second.codeTries >= 3) { g_sess.erase(it); redirect(r, "/login"); return; }
+   v["error"] = text("WrongCode");
+   page(r, "code", v, nullptr);
+   r.code = 401;
+}
+
+/* ------------------------------------------------------------------ */
+/* messages                                                            */
+/* ------------------------------------------------------------------ */
+
+static S groupName(const char *file, int n)
+{
+   if(!n) return "";
+   File f(FileName(syspath, file));
+   AreaGroup ag;
+   if(!f.opened()) return "";
+   f.seek(long(n - 1) * long(sizeof ag));
+   if(f.read(&ag, sizeof ag) != sizeof ag) return "";
+   return bbs_trim(ag.name);
+}
+
+static bool readable(MsgArea& ma) { return pbx_mc_can_read(ma) && (!ma.minAge || age() >= ma.minAge || ma.sysopAccess()); }
+
+static S msgDate(Message& m)
+{
+   char b[40];
+   snprintf(b, sizeof b, "%d %s %d %02d:%02d", m.postDate[0], months_short[m.postDate[1] <= 12 ? m.postDate[1] : 0], m.postDate.year(), m.postTime[0], m.postTime[1]);
+   return b;
+}
+
+static void areasPage(Resp& r, Session *se)
+{
+   Vars v;
+   std::map<int, std::vector<Vars>> by;
+   int high = MsgArea::highAreaNum();
+   for(int a = 1; a <= high; a++)
+   {
+      MsgArea ma;
+      if(!ma.read(a) || !ma.name[0] || !readable(ma)) continue;
+      Vars x;
+      x["area"] = std::to_string(a);
+      x["name"] = U(bbs_trim(ma.name));
+      long n = ma.numMsgs();
+      x["count"] = std::to_string(n);
+      if(n > 0 && ma.lastRead(user_recnr) < ma.highMsg()) x["new"] = "1";
+      by[ma.allGroups ? 0 : ma.groups[0]].push_back(x);
+   }
+   for(auto& x : by)
+   {
+      Vars& gr = v.add("groups");
+      S n = groupName("MGROUPS.PB", x.first);
+      gr["group"] = n.empty() ? text("GeneralGroup") : U(n);
+      gr.lists["areas"] = x.second;
+   }
+   page(r, "areas", v, se);
+}
+
+static void listPage(const Req& q, Resp& r, Session *se, int area)
+{
+   MsgArea ma;
+   if(!ma.read(area) || !readable(ma)) { message(r, 404, text("NoSuchArea"), se); return; }
+   Vars v;
+   v["area"] = std::to_string(area);
+   v["name"] = U(bbs_trim(ma.name));
+   if(g.post && pbx_mc_can_write(ma)) v["can_post"] = "1";
+   long low = ma.lowMsg(), high = ma.highMsg(), from = q.num("from", high), last = ma.lastRead(user_recnr);
+   if(from > high) from = high;
+   int got = 0, looked = 0;
+   long n = from;
+   Message m;
+   if(m.setArea(area))
+      for(; n >= std::max(1L, low) && got < g.perPage && looked < 3000; n--, looked++)
+      {
+         if(!m.read(n, area) || m.num != n || (m.attr & MSGATTR_DELETED) || !m.readAccess()) continue;
+         Vars& x = v.add("messages");
+         x["num"] = std::to_string(n);
+         x["area"] = std::to_string(area);
+         x["from"] = U(bbs_trim(m.from)); x["to"] = U(bbs_trim(m.to));
+         x["subject"] = bbs_trim(m.subj).empty() ? text("NoSubject") : U(bbs_trim(m.subj));
+         x["date"] = msgDate(m);
+         if(n > last) x["new"] = "1";
+         if(pbx_mc_to_me(m)) x["mine"] = "1";
+         if(m.attr & MSGATTR_PRIVATE) x["private"] = "1";
+         got++;
+      }
+   if(n >= std::max(1L, low)) v["older"] = std::to_string(n);
+   if(from < high) v["newer"] = std::to_string(std::min(high, from + g.perPage));
+   page(r, "list", v, se);
+}
+
+/* message text as HTML: colours when it has them, else plain lines with quotes and links marked */
+static S bodyHtml(const std::vector<S>& lines)
+{
+   bool ansi = false, codes = false;
+   for(const S& l : lines)
+   {
+      if(l.find("\x1b[") != S::npos) ansi = true;
+      for(size_t i = l.find('|'); i != S::npos && i + 2 < l.size(); i = l.find('|', i + 1))
+         if(isdigit((unsigned char)l[i + 1]) && isdigit((unsigned char)l[i + 2]) && l[i + 1] < '4') codes = true;
+   }
+   S o;
+   if(ansi || codes)
+   {
+      AnsiScreen s(ansi ? 80 : 160, codes, 2000);
+      for(const S& l : lines) s.feed(l + "\r\n");
+      return s.html(0, s.lastRow());
+   }
+   for(const S& l : lines)
+   {
+      size_t gt = l.find('>');
+      bool quote = gt != S::npos && gt < 6 && l.substr(0, gt).find_first_of("<(") == S::npos;
+      S e = html_escape(U(l)), out;
+      size_t i = 0;
+      while(i < e.size())
+      {
+         size_t a = e.find("http", i);
+         while(a != S::npos && e.compare(a, 7, "http://") != 0 && e.compare(a, 8, "https://") != 0) a = e.find("http", a + 4);
+         if(a == S::npos) { out += e.substr(i); break; }
+         size_t z = a;
+         while(z < e.size() && (unsigned char)e[z] > 32 && e.compare(z, 4, "&lt;") != 0 && e.compare(z, 4, "&gt;") != 0 && e.compare(z, 6, "&quot;") != 0) z++;
+         while(z > a && strchr(".,;:!?)]'", e[z - 1])) z--;
+         S u = e.substr(a, z - a);
+         out += e.substr(i, a - i) + "<a href=\"" + u + "\" rel=\"noopener nofollow ugc\" target=\"_blank\">" + u + "</a>";
+         i = z;
+      }
+      o += quote ? "<span class=\"quote\">" + out + "</span>\n" : out + "\n";
+   }
+   return o;
+}
+
+static long nextMsg(int area, long n, int step, long low, long high)
+{
+   Message m;
+   for(int k = 0; k < 2000; k++)
+   {
+      n += step;
+      if(n < std::max(1L, low) || n > high) return 0;
+      if(m.read(n, area) && m.num == n && !(m.attr & MSGATTR_DELETED) && m.readAccess()) return n;
+   }
+   return 0;
+}
+
+static void readPage(Resp& r, Session *se, int area, long num)
+{
+   MsgArea ma;
+   Message m;
+   if(!ma.read(area) || !readable(ma) || !m.read(num, area) || m.num != num || (m.attr & MSGATTR_DELETED) || !m.readAccess())
+   { message(r, 404, text("NoSuchMessage"), se); return; }
+   Vars v;
+   v["area"] = std::to_string(area); v["num"] = std::to_string(num);
+   v["name"] = U(bbs_trim(ma.name));
+   v["from"] = U(bbs_trim(m.from)); v["to"] = U(bbs_trim(m.to)); v["subject"] = U(bbs_trim(m.subj)); v["date"] = msgDate(m);
+   if(m.attr & MSGATTR_PRIVATE) v["private"] = "1";
+   v["body"] = bodyHtml(pbx_mc_text(m, false, 100000));
+   if(g.post && pbx_mc_can_write(ma)) v["can_reply"] = "1";
+   if(se && user_recnr >= 0)
+   {
+      if(num > ma.lastRead(user_recnr)) ma.setLastRead(user_recnr, num);
+      if(pbx_mc_to_me(m) && !(m.attr & MSGATTR_RECEIVED)) m.setFlag(MSGATTR_RECEIVED);
+   }
+   long low = ma.lowMsg(), high = ma.highMsg(), p = nextMsg(area, num, -1, low, high), n = nextMsg(area, num, 1, low, high);
+   if(p) v["previous"] = std::to_string(p);
+   if(n) v["next"] = std::to_string(n);
+   page(r, "read", v, se);
+}
+
+/* mail to (or from) the visitor: private messages, netmail and the email area */
+static void mailPage(const Req& q, Resp& r, Session *se)
+{
+   bool sent = q.arg("box") == "sent";
+   struct Item { long long key; Vars x; };
+   std::vector<Item> items;
+   for(int a = 1; a <= MsgArea::highAreaNum(); a++)
+   {
+      MsgArea ma;
+      if(!ma.read(a) || !readable(ma)) continue;
+      bool email = a == g.emailArea, net = ma.msgKind == MSG_NET;
+      if(!email && !net && (ma.msgType == MSG_PUB || ma.msgType == MSG_TOALL)) continue;
+      long low = std::max(1L, ma.lowMsg());
+      Message m;
+      int looked = 0;
+      for(long n = ma.highMsg(); n >= low && looked < 5000; n--, looked++)
+      {
+         if(!m.read(n, a) || m.num != n || (m.attr & MSGATTR_DELETED) || !m.readAccess()) continue;
+         if(!(sent ? pbx_mc_from_me(m) : pbx_mc_to_me(m)) || (!email && !net && !(m.attr & MSGATTR_PRIVATE))) continue;
+         Item it;
+         it.key = ((((long long)(m.postDate.year()) * 12 + m.postDate[1]) * 31 + m.postDate[0]) * 24 + m.postTime[0]) * 60 + m.postTime[1];
+         Vars& x = it.x;
+         x["num"] = std::to_string(n); x["area"] = std::to_string(a); x["name"] = U(bbs_trim(ma.name));
+         x["from"] = U(bbs_trim(m.from)); x["to"] = U(bbs_trim(m.to));
+         x["subject"] = bbs_trim(m.subj).empty() ? text("NoSubject") : U(bbs_trim(m.subj)); x["date"] = msgDate(m);
+         if(!sent && !(m.attr & MSGATTR_RECEIVED)) x["new"] = "1";
+         items.push_back(it);
+      }
+   }
+   std::stable_sort(items.begin(), items.end(), [](const Item& a, const Item& b) { return a.key > b.key; });
+   Vars v;
+   if(sent) v["sent"] = "1";
+   for(size_t i = 0; i < items.size() && i < 200; i++) v.lists["messages"].push_back(items[i].x);
+   MsgArea ea;
+   if(g.post && g.emailArea && ea.read(g.emailArea) && pbx_mc_can_write(ea)) v["email_area"] = std::to_string(g.emailArea);
+   page(r, "mail", v, se);
+}
+
+static std::vector<S> wrap(const S& t)
+{
+   std::vector<S> out;
+   size_t i = 0;
+   while(i <= t.size())
+   {
+      size_t e = t.find('\n', i); if(e == S::npos) e = t.size();
+      S l = t.substr(i, e - i);
+      if(!l.empty() && l.back() == '\r') l.pop_back();
+      for(char& c : l) if((unsigned char)c < 32 && c != '\t') c = ' ';        /* no kludge lines, no escape codes */
+      size_t p; while((p = l.find('\t')) != S::npos) l.replace(p, 1, "   ");
+      size_t gt = l.find('>');
+      bool quote = gt != S::npos && gt < 6;
+      while(!quote && l.size() > 78)
+      {
+         size_t c = l.rfind(' ', 78);
+         if(c == S::npos || c < 30) c = l.find(' ', 78);          /* a long word (a link) stays whole */
+         if(c == S::npos) break;
+         out.push_back(l.substr(0, c));
+         l.erase(0, c + 1);
+      }
+      out.push_back(l);
+      i = e + 1;
+   }
+   while(!out.empty() && bbs_trim(out.back()).empty()) out.pop_back();
+   return out;
+}
+
+static void postPage(const Req& q, Resp& r, Session *se, int area)
+{
+   MsgArea ma;
+   if(!g.post || !ma.read(area) || !pbx_mc_can_write(ma) || (!readable(ma))) { message(r, 403, text("NoPosting"), se); return; }
+   long re = q.num("reply");
+   Message orig;
+   bool isReply = re > 0 && orig.read(re, area) && orig.num == re && !(orig.attr & MSGATTR_DELETED) && orig.readAccess();
+   int target = isReply && ma.replyBoard ? ma.replyBoard : area;
+   MsgArea ta;
+   if(!ta.read(target) || !pbx_mc_can_write(ta)) { target = area; ta.read(area); }
+   bool net = ta.msgKind == MSG_NET, email = target == g.emailArea;
+   Vars v;
+   v["area"] = std::to_string(area); v["name"] = U(bbs_trim(ta.name));
+   if(isReply) v["reply"] = std::to_string(re);
+   if(ta.flags == 2 && user.alias[0]) v["ask_alias"] = U(user.alias);
+   if(ta.msgType == MSG_BOTH) v["ask_private"] = "1";
+   if(ta.msgType == MSG_TOALL) v["to_all"] = "1";
+   if(net && !isReply) v["ask_address"] = "1";
+   auto form = [&](const S& err)
+   {
+      v["error"] = err;
+      v["to"] = q.method == "POST" ? q.arg("to") : isReply ? U(bbs_trim(orig.from)) : ta.msgType == MSG_PVT || net || email ? "" : "All";
+      S subj = isReply ? U(bbs_trim(orig.subj)) : "";
+      if(isReply && lower(subj.substr(0, 3)) != "re:") subj = "Re: " + subj;
+      v["subject"] = q.method == "POST" ? q.arg("subject") : subj;
+      v["address"] = q.arg("address");
+      if((q.method == "POST" && !q.arg("private").empty()) || (q.method != "POST" && isReply && (orig.attr & MSGATTR_PRIVATE))) v["private"] = "1";
+      if(q.method == "POST") v["text"] = q.arg("text");
+      else if(isReply)
+      {
+         S ini, t;
+         bool sp = true;
+         for(char c : S(orig.from)) { if(c == ' ') sp = true; else if(sp) { if(ini.size() < 3) ini += c; sp = false; } }
+         for(const S& l : pbx_mc_text(orig, false, 72)) { S p; bool esc = false; for(char c : l) { if(c == 27) { esc = true; continue; } if(esc) { if(isalpha((unsigned char)c)) esc = false; continue; } p += c; } t += (bbs_trim(p).empty() ? S() : ini + "> " + p) + "\n"; }
+         v["text"] = U(t) + "\n";
+      }
+      page(r, "post", v, se);
+      if(!err.empty()) r.code = 400;
+   };
+   if(q.method != "POST") { form(""); return; }
+
+   S to = bbs_trim(utf8_to_cp437_web(q.arg("to"))), subj = bbs_trim(utf8_to_cp437_web(q.arg("subject")));
+   for(S *p : { &to, &subj }) for(char& c : *p) if((unsigned char)c < 32) c = ' ';
+   if(ta.msgType == MSG_TOALL) to = "All";
+   if(to.empty()) { form(text("NoTo")); return; }
+   if(subj.empty()) { form(text("NoSubjectGiven")); return; }
+   std::vector<S> lines = wrap(utf8_to_cp437_web(q.arg("text")));
+   if(lines.empty()) { form(text("NoText")); return; }
+   if(!email && !net && to.find('@') != S::npos) { form(text("NotAnEmailArea")); return; }
+
+   Message msg(target);
+   snprintf(msg.from, sizeof msg.from, "%s", ta.flags == 3 && user.alias[0] ? user.alias : ta.flags == 2 && user.alias[0] && !q.arg("alias").empty() ? user.alias : user.name);
+   snprintf(msg.to, sizeof msg.to, "%s", to.c_str());
+   snprintf(msg.subj, sizeof msg.subj, "%s", subj.substr(0, 63).c_str());
+   if(ta.msgType == MSG_PVT || net || email || (ta.msgType == MSG_BOTH && !q.arg("private").empty())) msg.attr |= MSGATTR_PRIVATE;
+   if(net)
+   {
+      if(isReply && orig.areaNum() == target) { msg.destZone = orig.origZone; msg.destNet = orig.origNet; msg.destNode = orig.origNode; msg.destPoint = orig.pointNum(0); }
+      else
+      {
+         int z = 0, n = 0, f = 0, p = 0;
+         if(sscanf(q.arg("address").c_str(), "%d:%d/%d.%d", &z, &n, &f, &p) < 3 || z < 1) { form(text("BadAddress")); return; }
+         msg.destZone = z; msg.destNet = n; msg.destNode = f; msg.destPoint = p;
+      }
+      if(cfg.killsent) msg.attr |= MSGATTR_KILL;
+   }
+   FILE *f = fopen("MSGTMP", "wb");
+   if(!f) { form(text("SaveFailed")); return; }
+   for(const S& l : lines) fprintf(f, "%s\r\n", l.c_str());
+   fclose(f);
+   pbx_add_signature("MSGTMP");
+   if(to.find('@') != S::npos && to.size() > sizeof msg.to - 1) pbx_msg_add_kludges.push_back("TO-ADDR: " + to);
+   msg.postDate.today();
+   msg.postTime.now();
+   long nr = msg.add();
+   remove("MSGTMP");
+   if(nr < 1) { form(text("SaveFailed")); return; }
+   if(isReply && target == area) msg.addReply(orig);
+   long shown = msg.msgBase()->msgNum(*msg.msgArea, nr);
+   User u;
+   if(u.read(user_recnr) && same(u.name, se->user)) { u.msgsPosted++; u.write(FALSE); }
+   wlog("%s: %s posted message %ld in area %d", q.peer.c_str(), user.name, shown, target);
+   redirect(r, "/messages/" + std::to_string(target) + "/" + std::to_string(shown));
+}
+
+/* ------------------------------------------------------------------ */
+/* files                                                               */
+/* ------------------------------------------------------------------ */
+
+struct Entry { S name, desc; std::vector<S> more; };
+
+static std::vector<Entry> fileList(FileArea& fa)
+{
+   std::vector<Entry> out;
+   S d;
+   bbs_read_file(bbs_host(fa.listpath), d);
+   size_t i = 0;
+   bool last = false;
+   while(i < d.size())
+   {
+      size_t e = d.find('\n', i); if(e == S::npos) e = d.size();
+      S l = d.substr(i, e - i);
+      i = e + 1;
+      if(!l.empty() && l.back() == '\r') l.pop_back();
+      if(l.empty()) { last = false; continue; }
+      unsigned char c0 = (unsigned char)l[0];
+      if(!(c0 == '"' || (c0 > ' ' && !strchr("-+|!;*", c0))))
+      {
+         size_t nb = l.find_first_not_of(" \t");
+         if(last && nb != S::npos && strchr("+|!", l[nb])) { S t = l.substr(nb + 1); if(!t.empty() && t[0] == ' ') t.erase(0, 1); out.back().more.push_back(t); }
+         else last = false;
+         continue;
+      }
+      Entry x;
+      size_t p;
+      if(c0 == '"') { p = l.find('"', 1); x.name = l.substr(1, p == S::npos ? S::npos : p - 1); p = p == S::npos ? l.size() : p + 1; }
+      else { p = l.find_first_of(" \t"); x.name = l.substr(0, p); if(p == S::npos) p = l.size(); }
+      S t = bbs_trim(l.substr(p));
+      if(!t.empty() && t[0] == '[') { size_t k = t.find(']'); if(k != S::npos && k < 8) t = bbs_trim(t.substr(k + 1)); }   /* the download counter */
+      x.desc = t;
+      out.push_back(x);
+      last = true;
+   }
+   return out;
+}
+
+static bool canGet(FileArea& fa) { return check_access(fa.level, fa.flags, fa.flagsNot) && (!fa.minAge || age() >= fa.minAge); }
+
+/* the file on disk: only a plain name, only in the area's own folder */
+static S filePath(FileArea& fa, const S& name, long long& size, time_t& when)
+{
+   if(name.empty() || name.find_first_of("/\\:*?\"<>|") != S::npos || name == "." || name == "..") return "";
+   S dir = fa.filepath;
+   if(dir.empty()) return "";
+   if(dir.back() != '\\') dir += '\\';
+   S p = bbs_host(dir + name);
+   struct stat st;
+   if(stat(p.c_str(), &st) || (st.st_mode & S_IFMT) != S_IFREG) return "";
+   size = st.st_size; when = st.st_mtime;
+   return p;
+}
+
+static S sizeText(long long n)
+{
+   char b[32];
+   if(n < 1024) snprintf(b, sizeof b, "%lld B", n);
+   else if(n < 1024 * 1024) snprintf(b, sizeof b, "%.0f KB", double(n) / 1024);
+   else if(n < 1024LL * 1024 * 1024) snprintf(b, sizeof b, "%.1f MB", double(n) / 1048576);
+   else snprintf(b, sizeof b, "%.2f GB", double(n) / 1073741824.0);
+   return b;
+}
+
+static void fileVars(Vars& x, FileArea& fa, int area, const Entry& e)
+{
+   x["area"] = std::to_string(area);
+   x["area_name"] = U(bbs_trim(fa.name));
+   x["file"] = U(e.name);
+   x["link"] = "/files/" + std::to_string(area) + "/" + urlEncode(U(e.name));
+   x["description"] = U(e.desc);
+   if(!e.more.empty())
+   {
+      AnsiScreen s(100, true, 200);
+      for(const S& l : e.more) s.feed(l + "\r\n");
+      x["more"] = s.html(0, s.lastRow());
+   }
+   long long n; time_t t;
+   if(!filePath(fa, e.name, n, t).empty())
+   {
+      char b[32]; strftime(b, sizeof b, "%Y-%m-%d", localtime(&t));
+      x["size"] = sizeText(n); x["date"] = b; x["here"] = "1";
+   }
+}
+
+static void fileAreasPage(Resp& r, Session *se)
+{
+   Vars v;
+   std::map<int, std::vector<Vars>> by;
+   for(int a = 1; a <= FileArea::highAreaNum(); a++)
+   {
+      FileArea fa;
+      if(!fa.read(a) || !fa.name[0] || !canGet(fa)) continue;
+      Vars x;
+      x["area"] = std::to_string(a);
+      x["name"] = U(bbs_trim(fa.name));
+      by[fa.allGroups ? 0 : fa.groups[0]].push_back(x);
+   }
+   for(auto& x : by)
+   {
+      Vars& gr = v.add("groups");
+      S n = groupName("FGROUPS.PB", x.first);
+      gr["group"] = n.empty() ? text("GeneralGroup") : U(n);
+      gr.lists["areas"] = x.second;
+   }
+   page(r, "fileareas", v, se);
+}
+
+static void filesPage(const Req& q, Resp& r, Session *se, int area)
+{
+   FileArea fa;
+   if(!fa.read(area) || !canGet(fa)) { message(r, 404, text("NoSuchArea"), se); return; }
+   std::vector<Entry> e = fileList(fa);
+   Vars v;
+   v["area"] = std::to_string(area);
+   v["name"] = U(bbs_trim(fa.name));
+   v["count"] = std::to_string(e.size());
+   long pg = std::max(1L, q.num("page", 1)), pages = std::max(1L, long(e.size() + size_t(g.linesPerPage) - 1) / g.linesPerPage);
+   if(pg > pages) pg = pages;
+   for(size_t i = size_t((pg - 1) * g.linesPerPage); i < e.size() && i < size_t(pg * g.linesPerPage); i++) fileVars(v.add("files"), fa, area, e[i]);
+   v["page_number"] = std::to_string(pg); v["pages"] = std::to_string(pages);
+   if(pg > 1) v["previous"] = std::to_string(pg - 1);
+   if(pg < pages) v["next"] = std::to_string(pg + 1);
+   page(r, "files", v, se);
+}
+
+static void searchPage(const Req& q, Resp& r, Session *se)
+{
+   Vars v;
+   S w = bbs_trim(q.arg("q")).substr(0, 60);
+   v["q"] = w;
+   if(!w.empty())
+   {
+      PbxQuery query;
+      query.parse(utf8_to_cp437_web(w));
+      int hits = 0;
+      auto start = std::chrono::steady_clock::now();
+      for(int a = 1; a <= FileArea::highAreaNum() && hits < 200; a++)
+      {
+         FileArea fa;
+         if(!fa.read(a) || !canGet(fa)) continue;
+         if(std::chrono::steady_clock::now() - start > std::chrono::seconds(8)) { v["cut"] = "1"; break; }
+         for(const Entry& e : fileList(fa))
+         {
+            S t = e.name + " " + e.desc;
+            for(const S& l : e.more) t += " " + l;
+            if(!query.match(t)) continue;
+            fileVars(v.add("files"), fa, a, e);
+            if(++hits >= 200) { v["cut"] = "1"; break; }
+         }
+      }
+      v["searched"] = "1";
+      v["count"] = std::to_string(hits);
+   }
+   page(r, "search", v, se);
+}
+
+static void downloadFile(const Req& q, Resp& r, Session *se, int area, const S& nameU)
+{
+   FileArea fa;
+   if(!fa.read(area) || !canGet(fa)) { message(r, 404, text("NoSuchArea"), se); return; }
+   S name = utf8_to_cp437_web(nameU), path;
+   long long size = 0; time_t when;
+   for(const Entry& e : fileList(fa)) if(!strcasecmp(e.name.c_str(), name.c_str())) { name = e.name; path = filePath(fa, e.name, size, when); break; }
+   if(path.empty()) { message(r, 404, text("NoSuchFile"), se); return; }
+   char fn[256]; snprintf(fn, sizeof fn, "%s", name.c_str());
+   bool ignore = (user.uFlags & UFLAG_IGNORE) != 0, freeFile = fa.free || is_freefile(fn);
+   long kb = long((size + 1023) / 1024);
+   /* the web's own count of today, for callers who weren't on the BBS today */
+   char today[16]; { time_t t = time(nullptr); strftime(today, sizeof today, "%Y%m%d", localtime(&t)); }
+   long webKb = 0;
+   { S w = pbx_userx_get("WebKB", ""); if(w.compare(0, 8, today) == 0 && w.size() > 9) webKb = atol(w.c_str() + 9); }
+   if(!ignore && !cfg.downloadHours.enabled()) { message(r, 403, text("NotNow"), se); return; }
+   if(!ignore && !freeFile)
+   {
+      if(user.kbToday + webKb + kb > long(download_limit)) { message(r, 403, text("DailyLimit"), se); return; }
+      if(upload_needed > 0) { message(r, 403, text("UploadFirst"), se); return; }
+   }
+   if(q.method == "HEAD") { r.file = path; r.fileSize = size; r.fileName = U(name); return; }
+   if(!ignore)
+   {
+      User u;
+      if(u.read(user_recnr) && same(u.name, se->user))
+      {
+         u.numDownloads++;
+         if(!freeFile) u.kbDownloaded += uint32_t(kb);
+         u.write(FALSE);
+      }
+      if(!freeFile) pbx_userx_set("WebKB", S(today) + " " + std::to_string(webKb + kb));
+   }
+   { File f; f.open(FileName(syspath, "DOWNLOAD.LOG"), fmode_write | fmode_append | fmode_copen | fmode_text); f.printf("%05d %s\n", area, (char *)(S(fa.filepath) + name).c_str()); f.close(); }
+   wlog("%s: %s downloads %s (area %d, %ld KB)", q.peer.c_str(), user.name, name.c_str(), area, kb);
+   r.file = path; r.fileSize = size; r.fileName = U(name);
+}
+
+/* ------------------------------------------------------------------ */
+/* the front page, static files                                        */
+/* ------------------------------------------------------------------ */
+
+static void addRows(Vars& v, const char *list, const std::vector<BbsRow>& rows, std::initializer_list<const char *> names)
+{
+   v.lists[list];
+   for(const BbsRow& row : rows)
+   {
+      Vars& x = v.add(list);
+      size_t k = 0;
+      for(const char *n : names) { if(k < row.size()) x[n] = U(row[k]); k++; }
+   }
+}
+
+static std::vector<S> pictures()
+{
+   std::vector<S> v;
+   S dir = bbs_host(g.root + "PICTURES");
+#ifdef _WIN32
+   WIN32_FIND_DATAA fd;
+   HANDLE h = FindFirstFileA((dir + "\\*.png").c_str(), &fd);
+   if(h != INVALID_HANDLE_VALUE) { do v.push_back(fd.cFileName); while(FindNextFileA(h, &fd)); FindClose(h); }
+#else
+   if(DIR *d = opendir(dir.c_str())) { while(dirent *e = readdir(d)) { S n = e->d_name; if(n.size() > 4 && lower(n.substr(n.size() - 4)) == ".png") v.push_back(n); } closedir(d); }
+#endif
+   std::sort(v.begin(), v.end());
+   return v;
+}
+
+static void board(Vars& v, Session *se, int callers)
+{
+   if(!g.guestLists && (!se || se->needCode)) return;
+   addRows(v, "online", bbs_online(), { "node", "name", "city", "doing" });
+   addRows(v, "callers", bbs_last_callers(callers), { "name", "city", "time", "date", "node" });
+   addRows(v, "doors", bbs_top_doors(10), { "rank", "door", "plays", "last" });
+   addRows(v, "top_callers", bbs_top_users("callers", 10), { "rank", "name", "number", "city" });
+   addRows(v, "top_posters", bbs_top_users("posters", 10), { "rank", "name", "number", "city" });
+   v["calls_today"] = std::to_string(bbs_calls_today());
+   for(const S& p : pictures())
+   {
+      Vars& x = v.add("pictures");
+      struct stat st;
+      long long t = stat(bbs_host(g.root + "PICTURES\\" + p).c_str(), &st) ? 0 : (long long)st.st_mtime;
+      x["picture"] = "/pictures/" + urlEncode(p) + "?" + std::to_string(t);     /* a new one is fetched at once */
+      x["title"] = p.substr(0, p.size() - 4);
+   }
+}
+
+static const std::map<S, const char *> MIME = {
+   { "html", "text/html; charset=utf-8" }, { "htm", "text/html; charset=utf-8" }, { "js", "application/javascript" }, { "css", "text/css" },
+   { "png", "image/png" }, { "gif", "image/gif" }, { "jpg", "image/jpeg" }, { "jpeg", "image/jpeg" }, { "webp", "image/webp" }, { "ico", "image/x-icon" },
+   { "svg", "image/svg+xml" }, { "woff", "font/woff" }, { "woff2", "font/woff2" }, { "ttf", "font/ttf" }, { "txt", "text/plain; charset=utf-8" },
+   { "json", "application/json" }, { "mp3", "audio/mpeg" }, { "wav", "audio/wav" }, { "ogg", "audio/ogg" }, { "pdf", "application/pdf" },
+   { "zip", "application/zip" }, { "wasm", "application/wasm" }, { "apk", "application/vnd.android.package-archive" } };
+
+static bool staticFile(const Req& q, Resp& r)
+{
+   S p = q.path;
+   if(p.find_first_of(S("\\:\0", 3)) != S::npos) return false;
+   S full = g.root, part;
+   if(p.back() == '/') p += "index.html";
+   for(size_t i = 0; i <= p.size(); i++)
+   {
+      if(i < p.size() && p[i] != '/') { part += p[i]; continue; }
+      if(!part.empty())
+      {
+         if(part[0] == '.' || part.back() == '.' || part.back() == ' ') return false;
+         full += (full.back() == '\\' ? "" : "\\") + part;
+         part.clear();
+      }
+   }
+   size_t dot = full.rfind('.');
+   if(dot == S::npos) return false;
+   S ext = lower(full.substr(dot + 1));
+   auto it = MIME.find(ext);
+   if(it == MIME.end()) return false;
+   S h = bbs_host(full);
+   struct stat st;
+   if(stat(h.c_str(), &st) || (st.st_mode & S_IFMT) != S_IFREG) return false;
+   char tag[64]; snprintf(tag, sizeof tag, "\"%llx-%llx\"", (long long)st.st_mtime, (long long)st.st_size);
+   r.extra += S("ETag: ") + tag + "\r\n";
+   auto inm = q.h.find("if-none-match");
+   r.cache = ext != "html" && ext != "htm" && ext != "js" && ext != "css";
+   r.type = it->second;
+   if(inm != q.h.end() && inm->second == tag) { r.code = 304; return true; }
+   r.file = h; r.fileSize = st.st_size;
+   return true;
+}
+
+/* ------------------------------------------------------------------ */
+
+static void handle(const Req& q, Resp& r)
+{
+   S id;
+   Session copy, *se = nullptr;
+   {
+      auto c = q.cookie.find("pbxweb");
+      if(c != q.cookie.end())
+      {
+         std::lock_guard<std::mutex> l(g_sessMx);
+         auto it = g_sess.find(c->second);
+         if(it != g_sess.end())
+         {
+            if(time(nullptr) - it->second.last > g.sessionMinutes * 60L) g_sess.erase(it);
+            else { it->second.last = time(nullptr); copy = it->second; se = &copy; id = c->second; }
+         }
+      }
+   }
+   const S& p = q.path;
+   if(p == "/login") { login(q, r, se); return; }
+   if(p == "/code") { codePage(q, r, id, se); return; }
+   bool in = se && !se->needCode;
+   if(q.method == "POST" && (!in || q.arg("csrf") != se->csrf)) { message(r, 403, text("FormTooOld"), in ? se : nullptr); return; }
+   if(p == "/logout")
+   {
+      if(q.method == "POST") { std::lock_guard<std::mutex> l(g_sessMx); g_sess.erase(id); wlog("%s: %s logged out", q.peer.c_str(), copy.user.c_str()); }
+      r.extra += "Set-Cookie: pbxweb=; Path=/; HttpOnly; Max-Age=0\r\n";
+      redirect(r, "/");
+      return;
+   }
+   if(p == "/terminal") { Vars v; v["cols"] = q.arg("cols"); S t = pageFile("terminal"); if(t.empty()) { message(r, 404, text("NoSuchPage"), in ? se : nullptr); return; }
+                          v["bbs"] = g.name; v["host"] = g.host; v["telnet"] = g.termName; r.body = template_fill(t, v, pageFile); return; }
+   if(p == "/" && g.termFirst && q.arg("home").empty() && !in) { redirect(r, "/terminal"); return; }
+
+   bool msgs = p == "/messages" || p.compare(0, 10, "/messages/") == 0, mail = p == "/mail";
+   bool files = p == "/files" || p.compare(0, 7, "/files/") == 0;
+   if(p != "/" && p != "/callers" && !msgs && !mail && !files)
+   {
+      if(q.method != "POST" && staticFile(q, r)) return;
+      message(r, 404, text("NoSuchPage"), in ? se : nullptr);
+      return;
+   }
+   if(((msgs || mail) && !g.messages) || (files && !g.files)) { message(r, 404, text("NoSuchPage"), in ? se : nullptr); return; }
+
+   std::lock_guard<std::mutex> l(g_bbs);
+   if(!become(in ? se : nullptr) && in)
+   {
+      std::lock_guard<std::mutex> l2(g_sessMx);
+      g_sess.erase(id);                                     /* deleted, locked, or a new password */
+      in = false;
+   }
+   if(!in) se = nullptr;
+   if((msgs || mail || files) && !in) { redirect(r, "/login?back=" + urlEncode(p)); return; }
+   if(p == "/" || p == "/callers") { Vars v; board(v, se, p == "/" ? 10 : 50); page(r, p == "/" ? "home" : "callers", v, se); return; }
+
+   int area = 0; long num = 0; S rest;
+   {
+      size_t a = p.find('/', 1);
+      if(a != S::npos) { area = atoi(p.c_str() + a + 1); size_t b = p.find('/', a + 1); if(b != S::npos) { rest = p.substr(b + 1); num = atol(rest.c_str()); } }
+   }
+   msgbase.open();
+   try
+   {
+      if(mail) mailPage(q, r, se);
+      else if(msgs)
+      {
+         if(!area) areasPage(r, se);
+         else if(rest == "post") postPage(q, r, se, area);
+         else if(num > 0) readPage(r, se, area, num);
+         else listPage(q, r, se, area);
+      }
+      else if(p == "/files/search") searchPage(q, r, se);
+      else if(!area) fileAreasPage(r, se);
+      else if(!rest.empty()) downloadFile(q, r, se, area, rest);
+      else filesPage(q, r, se, area);
+   }
+   catch(PbxExit&) { message(r, 500, text("Failed"), se); wlog("%s: %s ended with an error", q.peer.c_str(), p.c_str()); }
+   catch(std::exception& e) { message(r, 500, text("Failed"), se); wlog("%s: %s: %s", q.peer.c_str(), p.c_str(), e.what()); }
+   msgbase.close();
+   FileArea::close();
+}
+
+/* ------------------------------------------------------------------ */
+/* HTTP (from pbxd only)                                               */
+/* ------------------------------------------------------------------ */
+
+static const char *reason(int c)
+{
+   switch(c) { case 200: return "OK"; case 303: return "See Other"; case 304: return "Not Modified"; case 400: return "Bad Request"; case 401: return "Unauthorized";
+               case 403: return "Forbidden"; case 404: return "Not Found"; case 405: return "Method Not Allowed"; case 413: return "Payload Too Large"; case 429: return "Too Many Requests"; default: return "Error"; }
+}
+
+static void serve(sock_t s)
+{
+   NetConn c;
+   c.attach((long long)s, 60);
+   c.setMaxLine(20000);
+   S l;
+   if(!c.readLine(l)) return;
+   Req q;
+   size_t a = l.find(' '), b = l.rfind(' ');
+   if(a == S::npos || b <= a) return;
+   q.method = l.substr(0, a);
+   S target = l.substr(a + 1, b - a - 1);
+   while(c.readLine(l) && !l.empty())
+   {
+      size_t k = l.find(':');
+      if(k != S::npos) q.h[lower(bbs_trim(l.substr(0, k)))] = bbs_trim(l.substr(k + 1));
+   }
+   if(q.h["x-pbx-key"] != g.key || g.key.empty()) return;       /* not pbxd */
+   q.peer = q.h["x-pbx-peer"]; q.tls = q.h["x-pbx-tls"] == "1"; q.host = q.h["host"];
+   size_t qm = target.find('?');
+   q.path = urlDecode(target.substr(0, qm), false);
+   if(q.path.empty() || q.path[0] != '/') q.path = "/";
+   if(q.path.size() > 1 && q.path.back() == '/' && q.path.find('.') == S::npos) q.path.pop_back();
+   if(qm != S::npos) parseForm(target.substr(qm + 1), q.q);
+   {
+      S ck = q.h["cookie"]; size_t i = 0;
+      while(i < ck.size())
+      {
+         size_t e = ck.find(';', i); if(e == S::npos) e = ck.size();
+         S kv = bbs_trim(ck.substr(i, e - i)); size_t k = kv.find('=');
+         if(k != S::npos) q.cookie[kv.substr(0, k)] = kv.substr(k + 1);
+         i = e + 1;
+      }
+   }
+   Resp r;
+   size_t n = size_t(strtoul(q.h["content-length"].c_str(), nullptr, 10));
+   if(q.method != "GET" && q.method != "HEAD" && q.method != "POST") { r.code = 405; r.body = "Not allowed\n"; r.type = "text/plain"; }
+   else if(n > 300000) { r.code = 413; r.body = "Too big\n"; r.type = "text/plain"; }
+   else
+   {
+      S body;
+      if(n && !c.readBytes(n, body)) return;
+      if(q.method == "POST") parseForm(body, q.form);
+      handle(q, r);
+   }
+   bool head = q.method == "HEAD";
+   S h = "HTTP/1.1 " + std::to_string(r.code) + " " + reason(r.code) + "\r\nContent-Type: " + r.type + "\r\n" + r.extra;
+   h += r.cache ? "Cache-Control: public, max-age=86400\r\n" : "Cache-Control: no-cache\r\n";
+   if(!r.fileName.empty())
+   {
+      S ascii; for(char ch : r.fileName) ascii += (unsigned char)ch < 32 || (unsigned char)ch > 126 || ch == '"' || ch == '\\' ? '_' : ch;
+      h += "Content-Disposition: attachment; filename=\"" + ascii + "\"; filename*=UTF-8''" + urlEncode(r.fileName) + "\r\n";
+      size_t t = h.find("Content-Type: "); h.replace(t, h.find("\r\n", t) - t, "Content-Type: application/octet-stream");
+   }
+   if(!r.file.empty())
+   {
+      FILE *f = fopen(r.file.c_str(), "rb");
+      if(!f) { c.writeAll("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"); return; }
+      c.writeAll(h + "Content-Length: " + std::to_string(r.fileSize) + "\r\nConnection: close\r\n\r\n");
+      if(!head)
+      {
+         S buf(65536, 0);
+         long long left = r.fileSize;
+         while(left > 0)
+         {
+            size_t k = fread(&buf[0], 1, size_t(std::min<long long>(left, (long long)buf.size())), f);
+            if(!k || !c.writeAll(buf.substr(0, k))) break;
+            left -= (long long)k;
+         }
+      }
+      fclose(f);
+      return;
+   }
+   if(r.code == 304) { c.writeAll(h + "Connection: close\r\n\r\n"); return; }
+   c.writeAll(h + "Content-Length: " + std::to_string(r.body.size()) + "\r\nConnection: close\r\n\r\n" + (head ? "" : r.body));
+}
+
+static void onSignal(int) { g_stop = true; }
+
+int main(int argc, char **argv)
+{
+   pbx_log_args(argc, argv);
+   S sysDir, dosDir;
+   int port = 0;
+   for(int i = 1; i < argc; i++)
+   {
+      S a = argv[i];
+      if(a.size() > 2 && a[0] == '-' && a[1] == 'D') sysDir = a.substr(2);
+      else if(a.size() > 2 && a[0] == '-' && a[1] == 'S') dosDir = a.substr(2);
+      else if(a.size() > 2 && a[0] == '-' && a[1] == 'P') port = atoi(a.c_str() + 2);
+      else { printf("pbxweb - the pages of PB-X's web server.  pbxd starts it ([Web] in PBX.INI, docs/WEB.md).\n"); return 0; }
+   }
+   const char *key = getenv("PBXWEB_KEY");
+   if(!port || !key || !*key) { fprintf(stderr, "pbxweb: is started by pbxd ([Web] in PBX.INI)\n"); return 2; }
+   S why;
+   if(!bbs_start(sysDir, dosDir, "PBXWEB", why)) { fprintf(stderr, "pbxweb: %s\n", why.c_str()); return 2; }
+   PbxSettings st;
+   st.load(bbs_dos.c_str());
+   auto get = [&](const char *k, const char *d) { return bbs_trim(st.get("Web", k, d)); };
+   g.key = key;
+   g.name = get("Title", "");
+   if(g.name.empty()) g.name = cfg.bbsname[0] ? U(cfg.bbsname) : "PB-X BBS";
+   g.host = get("HostName", "");
+   g.termName = get("TelnetAddress", "");
+   auto dir = [&](const S& v, const char *d) { S p = v.empty() ? bbs_dos + d : v; if(p.back() != '\\') p += '\\'; return p; };
+   g.root = dir(get("Root", ""), "WEB\\WWW");
+   g.pages = dir(get("Pages", ""), "WEB\\PAGES");
+   g.guestLists = yes(get("PublicLists", ""), true);
+   g.loginTls = yes(get("LoginNeedsTLS", ""), true);
+   g.messages = yes(get("Messages", ""), true);
+   g.files = yes(get("Files", ""), true);
+   g.post = yes(get("Posting", ""), true);
+   g.termFirst = lower(get("FrontPage", "Home")) == "terminal";
+   g.level = atoi(get("LoginLevel", "0").c_str());
+   g.sessionMinutes = std::max(5, atoi(get("SessionMinutes", "60").c_str()));
+   g.emailArea = atoi(st.get("Email", "MailArea", "0").c_str());
+   S logs = bbs_dos + "LOGS\\";
+   pbx_mkdir(logs.c_str());
+   S lf = get("LogFile", "");
+   g.logFile = bbs_host(lf.empty() ? logs + "WEB.LOG" : lf);
+   {
+      File f;
+      if(f.open(FileName(syspath, "LIMITS.PRO"))) { num_limits = f.read(limit, 50 * sizeof(limits)) / int(sizeof(limits)); f.close(); }
+      if(num_limits < 1) num_limits = 1;
+   }
+   /* its own folder for MSGTMP: pbxmail and the nodes write theirs elsewhere */
+   S tmp = bbs_dos + "WEB\\TMP";
+   pbx_mkdir((bbs_dos + "WEB").c_str());
+   pbx_mkdir(tmp.c_str());
+   if(chdir(bbs_host(tmp).c_str())) { fprintf(stderr, "pbxweb: can't use %s\n", tmp.c_str()); return 2; }
+   msgbase.close();
+
+   netconn_startup();
+   signal(SIGINT, onSignal);
+   signal(SIGTERM, onSignal);
+#ifndef _WIN32
+   signal(SIGPIPE, SIG_IGN);
+#endif
+   sock_t ls = socket(AF_INET, SOCK_STREAM, 0);
+   sockaddr_in sa; memset(&sa, 0, sizeof sa);
+   sa.sin_family = AF_INET; sa.sin_addr.s_addr = htonl(0x7F000001); sa.sin_port = htons((unsigned short)port);
+#ifndef _WIN32
+   int one = 1; setsockopt(ls, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+#endif
+   if(bind(ls, (sockaddr *)&sa, sizeof sa) || listen(ls, 50)) { wlog("can't use the local port %d", port); return 3; }
+   wlog("pbxweb started: %s", g.name.c_str());
+   static std::atomic<int> busy(0);
+   while(!g_stop)
+   {
+      fd_set fs; FD_ZERO(&fs); FD_SET(ls, &fs);
+      timeval tv = { 1, 0 };
+      if(select(int(ls) + 1, &fs, NULL, NULL, &tv) <= 0) continue;
+      sock_t s = accept(ls, NULL, NULL);
+#ifdef _WIN32
+      if(s == INVALID_SOCKET) continue;
+#else
+      if(s < 0) continue;
+#endif
+      if(busy >= 100) { closeSock(s); continue; }
+      busy++;
+      std::thread([s] { try { serve(s); } catch(...) {} busy--; }).detach();
+   }
+   wlog("pbxweb ended");
+   return 0;
+}

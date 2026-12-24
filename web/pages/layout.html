@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{bbs}}</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="/?home=1">{{bbs}}</a>
+  <nav>
+    <a href="/terminal">Terminal</a>
+    {{#has_messages}}<a href="/messages">Messages</a> <a href="/mail">Mail</a>{{/has_messages}}
+    {{#has_files}}<a href="/files">Files</a>{{/has_files}}
+    {{#lists}}<a href="/callers">Callers</a>{{/lists}}
+  </nav>
+  <div class="who">
+    {{#user}}<span>{{user}}</span>
+    <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{csrf}}"><button>Log out</button></form>{{/user}}
+    {{^user}}<a class="button" href="/login">Log in</a>{{/user}}
+  </div>
+</header>
+<main>
+{{{content}}}
+</main>
+<footer>{{bbs}} &middot; sysop {{sysop}} &middot; PB-X</footer>
+</body>
+</html>

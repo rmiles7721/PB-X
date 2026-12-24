@@ -1,0 +1,9 @@
+<h1>Log in</h1>
+{{#error}}<p class="error">{{error}}</p>{{/error}}
+<form class="box" method="post" action="/login">
+  <input type="hidden" name="back" value="{{back}}">
+  <label>BBS name <input name="name" value="{{name}}" maxlength="35" autocomplete="username" autofocus required></label>
+  <label>Password <input name="password" type="password" maxlength="100" autocomplete="current-password" required></label>
+  <button>Log in</button>
+</form>
+<p>No account yet? <a href="/terminal">Connect with the terminal</a> and sign up there.</p>

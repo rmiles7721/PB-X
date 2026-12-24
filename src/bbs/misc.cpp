@@ -104,6 +104,8 @@ void LOG( int   level,
 
 
 
+bool pbx_fatal_throws = false;     // PB-X: pbxweb goes on with the next visitor (PbxFatal)
+
 void fatalerror( char *s )
 {
      String  str( "Fatal error: " );
@@ -112,6 +114,11 @@ void fatalerror( char *s )
      str << s;
 
      LOG( "%s",  (char *) str );
+
+     if ( pbx_fatal_throws )
+     {
+          throw PbxFatal( (char *) str );
+     }
 
 
      if ( io.baud > 0 )

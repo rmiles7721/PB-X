@@ -1,0 +1,5 @@
+<p class="path"><a href="/files">File areas</a></p>
+<h1>Search files</h1>
+<form class="search" action="/files/search"><input name="q" value="{{q}}" maxlength="60" autofocus><button>Search</button></form>
+{{#searched}}<p>{{count}} found{{#cut}} (there are more: add a word){{/cut}}.</p>
+{{>filetable}}{{/searched}}

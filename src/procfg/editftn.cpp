@@ -1541,6 +1541,46 @@ edit_pbx_menu()
       { "WebSocket port (ws://)"     , "Port"        , K_STR, 5 , "8080", NULL },
       { "Secure port (wss://, 0=off)", "TLSPort"     , K_STR, 5 , "0", NULL },
    };
+   static const char *webFront[] = { "Home", "Terminal", NULL };
+   static const Item webItems[] = {
+      { "Web server on"              , "Enabled"     , K_YES, 0 , "No", NULL },
+      { "Host name (bbs.example.com)", "HostName"    , K_STR, 60, "", NULL },
+      { "https port (0 = off)"       , "TLSPort"     , K_STR, 5 , "443", NULL },
+      { "http port (0 = off)"        , "Port"        , K_STR, 5 , "80", NULL },
+      { "Send http callers to https" , "RedirectToTLS", K_YES, 0, "Yes", NULL },
+      { "Tell browsers: only https"  , "HSTS"        , K_YES, 0 , "Yes", NULL },
+      { "Title (blank = BBS name)"   , "Title"       , K_STR, 60, "", NULL },
+      { "Telnet address shown"       , "TelnetAddress", K_STR, 60, "", NULL },
+      { "Front page"                 , "FrontPage"   , K_CHOICE, 0, "Home", webFront },
+      { "Everybody sees the callers" , "PublicLists" , K_YES, 0 , "Yes", NULL },
+      { "Message areas"              , "Messages"    , K_YES, 0 , "Yes", NULL },
+      { "Writing messages"           , "Posting"     , K_YES, 0 , "Yes", NULL },
+      { "File areas"                 , "Files"       , K_YES, 0 , "Yes", NULL },
+      { "Level to log in"            , "LoginLevel"  , K_STR, 5 , "0", NULL },
+      { "Log in only over https"     , "LoginNeedsTLS", K_YES, 0, "Yes", NULL },
+      { "Logged out after (minutes)" , "SessionMinutes", K_STR, 4, "60", NULL },
+      { "Files folder (WEB\\WWW)"    , "Root"        , K_STR, 70, "", NULL },
+      { "Pages folder (WEB\\PAGES)"  , "Pages"       , K_STR, 70, "", NULL },
+   };
+   static const Item webLimits[] = {
+      { "Web terminals at once"      , "MaxSessions" , K_STR, 4 , "20", NULL },
+      { "... from one address"       , "SessionsPerAddress", K_STR, 3, "3", NULL },
+      { "... started in a minute"    , "ConnectsPerMinute", K_STR, 3, "10", NULL },
+      { "Idle terminal ends (min)"   , "IdleMinutes" , K_STR, 4 , "30", NULL },
+      { "Pages a minute per address" , "RequestsPerMinute", K_STR, 5, "600", NULL },
+      { "Ban after failed logins"    , "FailedLogins", K_STR, 3 , "5", NULL },
+      { "... within (minutes)"       , "WindowMinutes", K_STR, 4, "30", NULL },
+      { "Ban lasts (minutes)"        , "BanMinutes"  , K_STR, 6 , "60", NULL },
+      { "Ban connection floods"      , "BanConnectFloods", K_YES, 0, "Yes", NULL },
+      { "Also put in DENYLIST.TXT"   , "AddToDenyList", K_YES, 0, "No", NULL },
+      { "Bans file (DATA\\WEBBANS.TXT)", "BansFile" , K_STR, 70, "", NULL },
+      { "Folder: node addresses"     , "NodeAddressFolder", K_STR, 70, "", NULL },
+      { "Other names / origins"      , "ExtraOrigins", K_STR, 79, "", NULL },
+      { "Log file (LOGS\\WEB.LOG)"   , "LogFile"     , K_STR, 70, "", NULL },
+      { "Repeat https errors (min)"  , "TLSFailRepeatMinutes", K_STR, 4, "10", NULL },
+      { "Record web terminals"       , "Capture"     , K_YES, 0 , "No", NULL },
+      { "Recordings folder"          , "CaptureFolder", K_STR, 70, "", NULL },
+   };
    static const Item certItems[] = {
       { "Certificate file (PEM)"     , "CertFile"    , K_STR, 70, "", NULL },
       { "Key file (PEM)"             , "KeyFile"     , K_STR, 70, "", NULL },
@@ -1655,12 +1695,29 @@ edit_pbx_menu()
          { 'F', 6, 6, "     Login, matrix, callers' settings" },
          { 'B', 6, 6, "     Networks: BBSLink, DoorParty ..." },
          { 'O', 6, 6, "     Logging, passwords, programs" },
+         { 'V', 6, 6, "     Web server (pages, terminal)" },
          { 0, 0, 0, NULL }
       };
       int c = pickMenu(items, "PB-X Settings", 40, 2, 76, 24);
       if(c < 1) break;
       if(c == 1) edit_pbx_settings();
       if(c == 19) editSystem();
+      if(c == 20) for(;;)
+      {
+         menu_item web[] = {
+            { 'S', 6, 6, "     Site: ports, name, pages" },
+            { 'L', 6, 6, "     Limits, bans, logs" },
+            { 0, 0, 0, NULL }
+         };
+         int k = pickMenu(web, "Web server", 40, 18, 76, 21);
+         if(k < 1) break;
+         Ini ini;
+         ini.load("PBX.INI");
+         if(k == 1) saved(ini, editItems(ini, "Web", "Web server (PBX.INI [Web])", webItems, sizeof webItems / sizeof *webItems,
+                              "Uses the certificate under Certificate.  pbxd restart needed.  docs/WEB.md"));
+         if(k == 2) saved(ini, editItems(ini, "Web", "Web server: limits, bans, logs", webLimits, sizeof webLimits / sizeof *webLimits,
+                              "ALLOWLIST.TXT and DENYLIST.TXT count here too.  pbxd restart needed"));
+      }
       if(c == 18) for(;;)
       {
          menu_item nets[] = {

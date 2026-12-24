@@ -1,0 +1,6 @@
+<p class="path"><a href="/messages">Message areas</a> / <a href="/messages/{{area}}">{{name}}</a></p>
+<h1>{{subject}}</h1>
+<p class="dim">From <b>{{from}}</b> to <b>{{to}}</b>, {{date}}{{#private}}, private{{/private}}</p>
+<pre class="text">{{{body}}}</pre>
+<p class="pager">{{#previous}}<a href="/messages/{{area}}/{{previous}}">Previous</a>{{/previous}} {{#next}}<a href="/messages/{{area}}/{{next}}">Next</a>{{/next}}
+{{#can_reply}}<a class="button" href="/messages/{{area}}/post?reply={{num}}">Reply</a>{{/can_reply}}</p>

@@ -15,7 +15,7 @@ which means no telnet commands.
 | `[Certificate]` | `CertFile`, `KeyFile` | PEM files. Blank = the mail server's (`[Email] CertFile / KeyFile`) |
 | | `Domain`, `Email`, `RenewDaysLeft` (30), `HttpPort` (0), `Staging` (No), `Folder` (DATA\CERTS), `AcmeScript` (system folder\ssacme.py), `Python` (python) | Let's Encrypt, below |
 
-All of these are in pbxcfg under Shift-F7 (PB-X Settings): SSH server,
+All of these are in pbxcfg under Shift-F4 (PB-X Settings): SSH server,
 Telnet over TLS, WebSocket, Certificate, and Get a new certificate now.
 Restart pbxd after changing them.
 
@@ -32,5 +32,8 @@ pbxd runs it when fewer than `RenewDaysLeft` days are left, and when pbxcfg's "G
 - The new `fullchain.pem` / `domain.key` are copied over `CertFile` / `KeyFile`. The old files are kept as `.old`.
 - New TLS callers get the new certificate at once. Restart pbxmail for mail.
 - A failed try waits 12 hours. The request's own messages are in `<Folder>\acme.log`.
+
+With PB-X's web server on (docs/WEB.md), its port 80 answers the check and
+`HttpPort` stays 0.
 
 Only one program can answer on port 80. If ssweb already does (and gets its own certificate), leave `HttpPort` at 0 and point `CertFile` / `KeyFile` at ssweb's `certs\fullchain.pem` and `certs\domain.key`.

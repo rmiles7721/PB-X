@@ -1,0 +1,8 @@
+<h1>Message areas</h1>
+{{#groups}}
+<h2>{{group}}</h2>
+<table>
+{{#areas}}<tr><td class="n">{{area}}</td><td><a href="/messages/{{area}}">{{name}}</a></td><td class="n">{{count}}</td><td>{{#new}}<span class="new">new</span>{{/new}}</td></tr>
+{{/areas}}</table>
+{{/groups}}
+{{^groups}}<p>There are no message areas for you.</p>{{/groups}}

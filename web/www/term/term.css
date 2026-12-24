@@ -1,0 +1,39 @@
+/* the web terminal page (WEB\PAGES\terminal.html) */
+@font-face { font-family: "IBM VGA"; src: url("ibmvga.woff") format("woff"); }
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+#wrap { display: flex; flex-direction: column; align-items: center; height: 100%; }
+#term { margin-top: 4px; }
+.xterm .xterm-viewport { overflow-y: hidden !important; scrollbar-width: none; }
+.xterm .xterm-viewport::-webkit-scrollbar { display: none; }
+#bar { font: 12px Consolas, monospace; color: #555; padding: 6px; }
+#bar a { color: #666; }
+#status { color: #a00; }
+#overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.6);
+           align-items: center; justify-content: center; }
+.box { background: #111; border: 2px solid #555; color: #ccc; padding: 18px 24px;
+       font: 15px Consolas, monospace; min-width: 320px; text-align: center; }
+.box h3 { color: #f55; margin: 0 0 10px; letter-spacing: 3px; }
+.box button { font: 15px Consolas, monospace; background: #300; color: #fff; border: 1px solid #a00;
+              padding: 4px 14px; cursor: pointer; margin-top: 8px; }
+.box input { color: #ccc; margin: 8px 0; }
+.pbar { width: 320px; height: 14px; margin: 10px auto 4px; border: 1px solid #555; background: #000; }
+#zfill { height: 100%; width: 0; background: linear-gradient(#f55, #a00); transition: width .2s; }
+#zpct { font-size: 13px; color: #999; margin: 4px 0 6px; }
+/* touch key bar - phones and tablets only */
+#keys { display: none; width: 100%; box-sizing: border-box; padding: 4px 2px;
+        background: #111; border-top: 1px solid #333; gap: 4px; justify-content: center;
+        flex-wrap: nowrap; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+body.touch #keys { display: flex; }
+body.touch #wrap { justify-content: flex-start; }
+body.touch #term { flex: 1 1 auto; }
+#keys button { flex: 1 1 0; min-width: 0; max-width: 70px; height: 42px; padding: 0;
+               font: bold 15px Consolas, monospace; color: #ddd; background: #222;
+               border: 1px solid #555; border-radius: 6px; -webkit-tap-highlight-color: transparent; }
+#keys button:active { background: #500; }
+#keys button.on { background: #a00; color: #fff; border-color: #f55; }
+/* BBSTerm download banner - mobile browsers only */
+#app { display: none; width: 100%; box-sizing: border-box; padding: 6px 8px; text-align: center;
+       font: 14px Consolas, monospace; color: #ccc; background: #200; border-bottom: 1px solid #a00; }
+body.mobile #app { display: block; }
+#app a { color: #fff; background: #a00; border: 1px solid #f55; border-radius: 6px;
+         padding: 3px 10px; margin-left: 6px; text-decoration: none; white-space: nowrap; }

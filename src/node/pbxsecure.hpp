@@ -45,3 +45,29 @@ void sec_no_inherit(intptr_t s);
 
 /* port 80: answer Let's Encrypt's http-01 check from challengeDir */
 void sec_start_http(intptr_t caller, const std::string& challengeDir, const std::string& peer);
+
+/* ---- the web server ([Web] in PBX.INI, docs/WEB.md) ------------------ */
+struct WebCfg
+{
+   std::string host;                       /* the name people type; others are sent there */
+   std::vector<std::string> extraOrigins;  /* other sites whose pages may open the terminal; other names of this one */
+   int  tlsPort = 0;                       /* 0 = no https */
+   bool redirect = true, hsts = true;      /* http -> https; tell browsers to stay on https */
+   int  backPort = 0;                      /* pbxweb on 127.0.0.1 */
+   std::string backKey, challengeDir;
+   int  maxSessions = 20, perAddress = 3, perMinute = 10, idleMinutes = 30, requestsPerMinute = 600;
+   int  tlsFailMinutes = 10;
+   bool capture = false;
+   std::string captureDir;
+   int  failedLogins = 5, windowMinutes = 30, banMinutes = 60;
+   bool floodBan = true, toDenyList = false;
+   std::string bansFile, denyFile;
+};
+void web_config(const WebCfg& c);
+/* a connection on the http / https port; trusted = in ALLOWLIST.TXT (never banned) */
+void web_start(intptr_t caller, bool tls, const std::string& peer, bool trusted);
+/* one of sec_take_ready's callers: is it a web terminal?  Its size, address */
+bool web_caller(int id, int& cols, int& rows);
+void web_logged_in(int id);                /* the name is known: keys may be captured, no failed login */
+void web_failed(const std::string& peer, bool trusted, const char *what);   /* a session that never logged in */
+int  web_terminals();                      /* web terminal callers on now */

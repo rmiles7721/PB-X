@@ -1,0 +1,9 @@
+<p class="path"><a href="/messages">Message areas</a></p>
+<h1>{{name}}</h1>
+<p>{{#can_post}}<a class="button" href="/messages/{{area}}/post">Write a message</a>{{/can_post}}</p>
+<table>
+<tr><th>No.</th><th>Subject</th><th>From</th><th>To</th><th>Date</th></tr>
+{{#messages}}<tr class="{{#mine}}mine{{/mine}}"><td class="n">{{num}}</td><td><a href="/messages/{{area}}/{{num}}">{{subject}}</a>{{#new}} <span class="new">new</span>{{/new}}{{#private}} <span class="dim">private</span>{{/private}}</td><td>{{from}}</td><td>{{to}}</td><td class="n">{{date}}</td></tr>
+{{/messages}}</table>
+{{^messages}}<p>No messages.</p>{{/messages}}
+<p class="pager">{{#newer}}<a href="/messages/{{area}}?from={{newer}}">Newer</a>{{/newer}} {{#older}}<a href="/messages/{{area}}?from={{older}}">Older</a>{{/older}}</p>

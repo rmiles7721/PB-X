@@ -19,7 +19,7 @@ A menu item with function 94 changes one of the caller's settings. Data:
 | `autosig` | the signature goes under new messages | not | off |
 | `qwke` | mail packets (function 98) in QWKE format | plain QWK | off |
 
-The caller sees what it is now (prompts 730 and up, `docs/PROMPTS.md`).
+The caller sees what it is now (prompts 737-748, `docs/PROMPTS.md`).
 
 What new callers get is in PBX.INI `[Callers]` (pbxcfg: PB-X Settings,
 "Login, matrix, callers' settings").  Each caller's own choices are in

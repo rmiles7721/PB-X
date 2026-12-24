@@ -1,0 +1,24 @@
+<h1>Callers</h1>
+{{#lists}}
+<div class="columns">
+<section>
+  <h2>Online now</h2>
+  <table>{{#online}}<tr><td class="n">{{node}}</td><td>{{name}}</td><td class="dim">{{city}}</td><td>{{doing}}</td></tr>{{/online}}</table>
+  {{^online}}<p class="dim">Nobody at the moment.</p>{{/online}}
+</section>
+<section>
+  <h2>Top callers</h2>
+  <table>{{#top_callers}}<tr><td class="n">{{rank}}</td><td>{{name}}</td><td class="n">{{number}}</td></tr>{{/top_callers}}</table>
+</section>
+<section>
+  <h2>Top message writers</h2>
+  <table>{{#top_posters}}<tr><td class="n">{{rank}}</td><td>{{name}}</td><td class="n">{{number}}</td></tr>{{/top_posters}}</table>
+</section>
+</div>
+<h2>Last callers</h2>
+<table>
+<tr><th>Name</th><th>From</th><th>Date</th><th>Time</th><th>Node</th></tr>
+{{#callers}}<tr><td>{{name}}</td><td class="dim">{{city}}</td><td class="n">{{date}}</td><td class="n">{{time}}</td><td class="n">{{node}}</td></tr>
+{{/callers}}</table>
+{{/lists}}
+{{^lists}}<p>Log in to see who has called.</p>{{/lists}}
