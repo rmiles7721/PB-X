@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 #include "pbx_textfiles.hpp"
+bool pbx_cfg_remote = false;                       // PB-X: shown in a caller's terminal
 extern void (*tsw_key_log)(const char *where, unsigned key, unsigned shift);   // tswin.cpp
 
 // de VERSION define staat nu in PROCFG.HPP
@@ -838,33 +839,35 @@ main(int argc,char *argv[])
    // PB-X: TSWIN draws into memory.  Windows: in pbxcfg's own resizable
    //       window (the text grows with it); -console = in a console window
    //       as before.  Linux: in the terminal.
+   //       Started from a menu of the BBS (pipes): in the caller's terminal.
+   bool remote = pbx_cfg_remote = tsw_remote_open();
 #ifdef _WIN32
    bool useConsole = false;
    for(int i = 1; i < argc; i++) if(!stricmp(argv[i], "-console") || !stricmp(argv[i], "/console")) useConsole = true;
-   if(useConsole)
+   if(useConsole && !remote)
    {
       if(!AttachConsole(ATTACH_PARENT_PROCESS)) AllocConsole();
       freopen("CONOUT$", "w", stdout);
       freopen("CONOUT$", "w", stderr);
    }
-   if(!useConsole && !tsw_window_open("pbxcfg - PB-X configuration"))
+   if(!remote && !useConsole && !tsw_window_open("pbxcfg - PB-X configuration"))
    {
       MessageBoxA(NULL, "pbxcfg could not open its window.  Try:  pbxcfg -console", "pbxcfg", MB_OK | MB_ICONERROR);
       return 1;
    }
-   if(useConsole && !tsw_console_open())
+   if(!remote && useConsole && !tsw_console_open())
    {
       MessageBoxA(NULL, "pbxcfg needs a console window", "pbxcfg", MB_OK | MB_ICONERROR);
       return 1;
    }
 #else
-   if(!tsw_console_open())
+   if(!remote && !tsw_console_open())
    {
       fprintf(stderr, "pbxcfg needs a console window or terminal\n");
       return 1;
    }
 #endif
-   atexit(tsw_console_close);
+   atexit(remote ? tsw_remote_close : tsw_console_close);
 
    /* the names a command line can open a screen with ("pbxcfg UE") */
    char *modes[] =
@@ -965,7 +968,7 @@ main(int argc,char *argv[])
 
 
    t.attrib( 0x71 );
-   t.centerLine( 1, "ProBoard Configuration Utility v" VERSION );
+   t.centerLine( 1, "PB-X Configuration Utility" );
 
 
    PopMenu menu( mainmenu,
@@ -1113,6 +1116,7 @@ main(int argc,char *argv[])
 
    commit_begin();
 
+   bool single = false;
    if(argc > 1)
    {
       for(int i = 0; modes[i] ; i++)
@@ -1120,6 +1124,7 @@ main(int argc,char *argv[])
          if(!strnicmp(argv[1],modes[i],strlen(modes[i])))
          {
             KB.push(keys[i]);
+            single = remote;                 // PB-X: from a menu of the BBS: that screen, then back
             break;
          }
       }
@@ -1127,7 +1132,7 @@ main(int argc,char *argv[])
 
    for(;;)
    {
-      tsw_showfooter("Copyright (c) 1990-2019  ProBoard Development Ninja Team.  All Rights Reserved", BAR_COLOR);
+      tsw_showfooter("2026-2027  Open Source, GPLv3 Licensed", BAR_COLOR);
       //tsw_fillrect(1,tsw_vsize-1,tsw_hsize,tsw_vsize-1,'°',0x70);
 
       int choice=menu.process();
@@ -1159,7 +1164,7 @@ main(int argc,char *argv[])
 
       commit_settings();                 // PB-X 12-24: saved when a screen is left, not at the very end
 
-      if(argc > 2)
+      if(argc > 2 || single)
          break;
    }
 

@@ -1381,9 +1381,10 @@ runAnsiEditor()
 #ifdef _WIN32
    cmd = "\"" + cmd + "\"";          /* cmd.exe /C takes the outer quotes off */
 #endif
-   tsw_console_close();
+   extern bool pbx_cfg_remote;
+   if(!pbx_cfg_remote) tsw_console_close();
    int rc = system(cmd.c_str());
-   tsw_console_open();
+   if(!pbx_cfg_remote) tsw_console_open(); else tsw_remote_open();
    if(rc == -1) tsw_beep();
 }
 

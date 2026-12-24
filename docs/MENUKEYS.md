@@ -68,3 +68,19 @@ Storage (for tools): item extra bytes 1-8 = the key, 9-10 = seconds, 11 =
 type; menu extra byte 0 = Keys (0 Hotkeys, 1 Typed, 2 Fixed), 1 = length.  The
 prompts per width: 404 bytes after the last item, `PBXP`, 200 for C40, 200 for
 C132.
+
+## pbxcfg from a menu
+
+Function 7 with `*SPBXCFG.EXE` shows pbxcfg in the caller's terminal (80x25, code
+page 437).  Started by hand it opens its own window.  Two letters after the name
+open one screen, and leaving it goes back to the BBS:
+
+| | | | |
+|---|---|---|---|
+| OP Options | PR Protocols | MA Message areas | MG Message area groups |
+| FA File areas | FG File area groups | LI Time/download limits | UE User editor |
+| ME, TH Theme options | SM Sysop macros | EV Events | PF Personal files |
+| VTE Validate templates | PB PB-X Settings | IN Internet & FidoNet | AD Add-ons |
+
+Example: `M  7  7 "*SPBXCFG.EXE MA"`.  Give such an item level 255: who gets in can
+change everything.  Without a Shift key that reaches the BBS, use the arrow keys.

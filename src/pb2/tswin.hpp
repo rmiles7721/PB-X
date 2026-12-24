@@ -611,6 +611,8 @@ void pbx_screen_row(int y, char *text, ATTR *attrs);
 const word *tsw_cells(int y);            /* row y (1-based), tsw_hsize cells */
 bool tsw_console_open();                 /* tswin_console: use the real console */
 void tsw_console_close();
+bool tsw_remote_open();                  /* PB-X: standard input/output are a caller's line */
+void tsw_remote_close();
 extern bool tsw_console_resizable;       /* PB-X: set before open = follow the window size (pbxd) */
 bool tsw_console_resized();               /* PB-X: true = the window size changed, redraw */
 #ifdef _WIN32

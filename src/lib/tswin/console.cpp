@@ -22,6 +22,7 @@
 #  include <termios.h>
 #  include <unistd.h>
 #  include <poll.h>
+#  include <sys/stat.h>
 #  include <sys/ioctl.h>
 #endif
 
@@ -56,6 +57,229 @@ static KEY fkey(int n, bool shift, bool ctrl, bool alt)     /* n = 1..10 */
 {
    int base = alt ? 0x68 : ctrl ? 0x5E : shift ? 0x54 : 0x3B;
    return KEY((base + n - 1) << 8);
+}
+
+/* ================================================================== */
+/* A terminal: the Linux one, or a caller's (pbxcfg started from a menu) */
+/* ================================================================== */
+
+namespace tswterm
+{
+static bool bbs = false;               /* a caller: code page 437 as it is, no scrolling */
+
+static void out(const std::string& o)
+{
+#ifdef _WIN32
+   DWORD n; size_t at = 0;
+   while(at < o.size() && WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), o.data() + at, DWORD(o.size() - at), &n, NULL) && n) at += n;
+#else
+   size_t at = 0;
+   while(at < o.size()) { ssize_t n = write(1, o.data() + at, o.size() - at); if(n <= 0) break; at += size_t(n); }
+#endif
+}
+
+/* control characters have a shape on the PC screen, but not in a terminal */
+static char plain(int c)
+{
+   static const char low[33] = "\x20\x01\x02***\x05\xF9\xFEo\xFE*+\x0E*\x0F" "><|!PS_|^v><L-^v";
+   if(c >= 32) return c == 127 ? '^' : char(c);
+   char r = low[c];
+   return (unsigned char)r < 32 ? '*' : r;
+}
+
+static std::string inbuf;
+
+static void
+put(std::string& o, unsigned short u)
+{
+   if(u < 0x80) o += char(u);
+   else if(u < 0x800) { o += char(0xC0 | (u >> 6)); o += char(0x80 | (u & 0x3F)); }
+   else { o += char(0xE0 | (u >> 12)); o += char(0x80 | ((u >> 6) & 0x3F)); o += char(0x80 | (u & 0x3F)); }
+}
+
+static void
+refresh()
+{
+   static const int pc2ansi[8] = { 0, 4, 2, 6, 1, 5, 3, 7 };
+   std::string o;
+   int lastA = -1;
+   for(int y = 1; y <= tsw_vsize; y++)
+   {
+      const word *row = tsw_cells(y);
+      int at = -1;                     /* column the terminal cursor is at */
+      for(int x = 0; x < tsw_hsize; x++)
+      {
+         if(shownValid && shown[y - 1][x] == row[x]) continue;
+         if(bbs && y == tsw_vsize && x == tsw_hsize - 1) continue;   /* many terminals would scroll */
+         shown[y - 1][x] = row[x];
+         if(at != x) { o += "\x1b[" + std::to_string(y) + ";" + std::to_string(x + 1) + "H"; }
+         int a = row[x] >> 8;
+         if(a != lastA)
+         {
+            o += "\x1b[0;";
+            if(a & 0x08) o += "1;";
+            o += "3" + std::to_string(pc2ansi[a & 7]) + ";4" + std::to_string(pc2ansi[(a >> 4) & 7]) + "m";
+            lastA = a;
+         }
+         if(bbs) o += plain(row[x] & 0xFF); else put(o, cp437[row[x] & 0xFF]);
+         at = x + 1;
+      }
+   }
+   shownValid = true;
+   o += tsw_cursorstate ? "\x1b[?25h" : "\x1b[?25l";
+   o += "\x1b[" + std::to_string(tsw_cursor_y) + ";" + std::to_string(tsw_cursor_x) + "H";
+   out(o);
+}
+
+static bool
+fill(int ms)
+{
+   char b[64];
+#ifdef _WIN32
+   HANDLE h = GetStdHandle(STD_INPUT_HANDLE);
+   DWORD have = 0, n = 0;
+   for(int t = 0; ; t += 10)
+   {
+      if(!PeekNamedPipe(h, NULL, 0, NULL, &have, NULL)) exit(0);      /* the caller is gone */
+      if(have) break;
+      if(ms >= 0 && t >= ms) return false;
+      Sleep(10);
+   }
+   if(!ReadFile(h, b, have < sizeof b ? have : DWORD(sizeof b), &n, NULL) || !n) exit(0);
+#else
+   struct pollfd p = { 0, POLLIN, 0 };
+   if(poll(&p, 1, ms) <= 0) return false;
+   ssize_t n = read(0, b, sizeof b);
+   if(n <= 0) exit(0);
+#endif
+   inbuf.append(b, size_t(n));
+   return true;
+}
+
+static KEY
+parse()
+{
+   if(inbuf.empty()) return 0;
+   unsigned char c = (unsigned char)inbuf[0];
+   if(c != 27)
+   {
+      inbuf.erase(0, 1);
+      if(c == 127) return 8;
+      if(c == '\n') return bbs ? 0 : KEY_ENT;
+      if(c >= 0xC0 && !bbs)                    /* UTF-8 -> CP437 */
+      {
+         size_t n = c >= 0xE0 ? 2 : 1;
+         while(inbuf.size() < n && fill(50)) {}
+         unsigned u = n == 1 ? ((c & 0x1F) << 6) | (inbuf[0] & 0x3F)
+                             : ((c & 0x0F) << 12) | ((inbuf[0] & 0x3F) << 6) | (inbuf[1] & 0x3F);
+         inbuf.erase(0, std::min(n, inbuf.size()));
+         for(int i = 128; i < 256; i++) if(cp437[i] == u) return KEY(i);
+         return 0;
+      }
+      return KEY(c);
+   }
+   if(inbuf.size() == 1) fill(50);
+   if(inbuf.size() == 1) { inbuf.clear(); return KEY_ESC; }
+   if(inbuf[1] != '[' && inbuf[1] != 'O')            /* Alt+key */
+   {
+      static const char row1[] = "qwertyuiop", row2[] = "asdfghjkl", row3[] = "zxcvbnm";
+      char k = char(tolower(inbuf[1]));
+      inbuf.erase(0, 2);
+      if(const char *p = strchr(row1, k)) return KEY((0x10 + (p - row1)) << 8);
+      if(const char *p = strchr(row2, k)) return KEY((0x1E + (p - row2)) << 8);
+      if(const char *p = strchr(row3, k)) return KEY((0x2C + (p - row3)) << 8);
+      if(k >= '1' && k <= '9') return KEY((0x78 + k - '1') << 8);
+      if(k == '0') return KEY_ALT0;
+      return KEY_ESC;
+   }
+   /* CSI / SS3: wait for the final byte */
+   size_t i = 2;
+   for(;;)
+   {
+      while(i < inbuf.size() && (inbuf[i] < 0x40 || inbuf[i] > 0x7E)) i++;
+      if(i < inbuf.size()) break;
+      if(!fill(50)) { inbuf.clear(); return KEY_ESC; }
+   }
+   std::string seq = inbuf.substr(0, i + 1);
+   inbuf.erase(0, i + 1);
+   char fin = seq.back();
+   int p1 = 0, mod = 1;
+   sscanf(seq.c_str() + 2, "%d;%d", &p1, &mod);
+   bool shift = (mod - 1) & 1, alt = (mod - 1) & 2, ctrl = (mod - 1) & 4;
+   switch(fin)
+   {
+      case 'A': return KEY_UP;
+      case 'B': return KEY_DN;
+      case 'C': return ctrl ? KEY_CTL_RT : KEY_RT;
+      case 'D': return ctrl ? KEY_CTL_LT : KEY_LT;
+      case 'H': return KEY_HOME;
+      case 'F': return KEY_END;
+      case 'Z': return KEY_STAB;
+      case 'P': return fkey(1, shift, ctrl, alt);
+      case 'Q': return fkey(2, shift, ctrl, alt);
+      case 'R': return fkey(3, shift, ctrl, alt);
+      case 'S': return fkey(4, shift, ctrl, alt);
+      case '~':
+         switch(p1)
+         {
+            case 1: case 7: return KEY_HOME;
+            case 4: case 8: return KEY_END;
+            case 2: return KEY_INS;
+            case 3: return KEY_DEL;
+            case 5: return ctrl ? KEY_CPGUP : KEY_PGUP;
+            case 6: return ctrl ? KEY_CPGDN : KEY_PGDN;
+            case 11: case 12: case 13: case 14: return fkey(p1 - 10, shift, ctrl, alt);
+            case 15: return fkey(5, shift, ctrl, alt);
+            case 17: case 18: case 19: case 20: case 21: return fkey(p1 - 11, shift, ctrl, alt);
+            /* Shift-F1 to Shift-F8 as the Linux console, rxvt and VT220 send them */
+            case 25: case 26: return fkey(p1 - 24, true, false, false);
+            case 28: case 29: return fkey(p1 - 25, true, false, false);
+            case 31: case 32: case 33: case 34: return fkey(p1 - 26, true, false, false);
+            case 23: case 24: return fkey(p1 - 12, shift, ctrl, alt);   /* F11/F12 -> F11/F12 slots unused */
+         }
+   }
+   return 0;
+}
+
+static bool keyReady() { while(fill(0)) {} return !inbuf.empty(); }
+
+static KEY keyGet()
+{
+   for(;;)
+   {
+      while(inbuf.empty()) fill(-1);
+      KEY k = parse();
+      if(k) return k;
+   }
+}
+}
+
+/* the program's input and output are a caller's line (pbx, function 7) */
+bool
+tsw_remote_open()
+{
+#ifdef _WIN32
+   if(GetFileType(GetStdHandle(STD_INPUT_HANDLE)) != FILE_TYPE_PIPE || GetFileType(GetStdHandle(STD_OUTPUT_HANDLE)) != FILE_TYPE_PIPE) return false;
+#else
+   struct stat a, b;
+   if(fstat(0, &a) || fstat(1, &b) || !S_ISFIFO(a.st_mode) || !S_ISFIFO(b.st_mode)) return false;
+#endif
+   tswterm::bbs = true;
+   tsw_hsize = 80; tsw_vsize = 25;
+   shownValid = false;
+   tswterm::out("\x1b[0m\x1b[2J\x1b[H");
+   tsw_refresh = tswterm::refresh;
+   pbx_local_key_ready = tswterm::keyReady;
+   pbx_local_key_get = tswterm::keyGet;
+   tsw_keys_block = TRUE;
+   return true;
+}
+
+void
+tsw_remote_close()
+{
+   tswterm::out("\x1b[0m\x1b[?25h\x1b[2J\x1b[H");
+   tsw_refresh = NULL; pbx_local_key_ready = NULL; pbx_local_key_get = NULL;
 }
 
 #ifdef _WIN32
@@ -267,143 +491,8 @@ tsw_console_close()
 
 static struct termios oldTio;
 static bool rawOn = false;
-static std::string inbuf;
-
-static void
-put(std::string& o, unsigned short u)
-{
-   if(u < 0x80) o += char(u);
-   else if(u < 0x800) { o += char(0xC0 | (u >> 6)); o += char(0x80 | (u & 0x3F)); }
-   else { o += char(0xE0 | (u >> 12)); o += char(0x80 | ((u >> 6) & 0x3F)); o += char(0x80 | (u & 0x3F)); }
-}
-
-static void
-refresh()
-{
-   static const int pc2ansi[8] = { 0, 4, 2, 6, 1, 5, 3, 7 };
-   std::string o;
-   int lastA = -1;
-   for(int y = 1; y <= tsw_vsize; y++)
-   {
-      const word *row = tsw_cells(y);
-      int at = -1;                     /* column the terminal cursor is at */
-      for(int x = 0; x < tsw_hsize; x++)
-      {
-         if(shownValid && shown[y - 1][x] == row[x]) continue;
-         shown[y - 1][x] = row[x];
-         if(at != x) { o += "\x1b[" + std::to_string(y) + ";" + std::to_string(x + 1) + "H"; }
-         int a = row[x] >> 8;
-         if(a != lastA)
-         {
-            o += "\x1b[0;";
-            if(a & 0x08) o += "1;";
-            o += "3" + std::to_string(pc2ansi[a & 7]) + ";4" + std::to_string(pc2ansi[(a >> 4) & 7]) + "m";
-            lastA = a;
-         }
-         put(o, cp437[row[x] & 0xFF]);
-         at = x + 1;
-      }
-   }
-   shownValid = true;
-   o += tsw_cursorstate ? "\x1b[?25h" : "\x1b[?25l";
-   o += "\x1b[" + std::to_string(tsw_cursor_y) + ";" + std::to_string(tsw_cursor_x) + "H";
-   if(write(1, o.data(), o.size()) < 0) {}
-}
-
-static bool
-fill(int ms)
-{
-   struct pollfd p = { 0, POLLIN, 0 };
-   if(poll(&p, 1, ms) <= 0) return false;
-   char b[64];
-   ssize_t n = read(0, b, sizeof b);
-   if(n <= 0) exit(0);
-   inbuf.append(b, size_t(n));
-   return true;
-}
-
-static KEY
-parse()
-{
-   if(inbuf.empty()) return 0;
-   unsigned char c = (unsigned char)inbuf[0];
-   if(c != 27)
-   {
-      inbuf.erase(0, 1);
-      if(c == 127) return 8;
-      if(c == '\n') return KEY_ENT;
-      if(c >= 0xC0)                    /* UTF-8 -> CP437 */
-      {
-         size_t n = c >= 0xE0 ? 2 : 1;
-         while(inbuf.size() < n && fill(50)) {}
-         unsigned u = n == 1 ? ((c & 0x1F) << 6) | (inbuf[0] & 0x3F)
-                             : ((c & 0x0F) << 12) | ((inbuf[0] & 0x3F) << 6) | (inbuf[1] & 0x3F);
-         inbuf.erase(0, std::min(n, inbuf.size()));
-         for(int i = 128; i < 256; i++) if(cp437[i] == u) return KEY(i);
-         return 0;
-      }
-      return KEY(c);
-   }
-   if(inbuf.size() == 1) fill(50);
-   if(inbuf.size() == 1) { inbuf.clear(); return KEY_ESC; }
-   if(inbuf[1] != '[' && inbuf[1] != 'O')            /* Alt+key */
-   {
-      static const char row1[] = "qwertyuiop", row2[] = "asdfghjkl", row3[] = "zxcvbnm";
-      char k = char(tolower(inbuf[1]));
-      inbuf.erase(0, 2);
-      if(const char *p = strchr(row1, k)) return KEY((0x10 + (p - row1)) << 8);
-      if(const char *p = strchr(row2, k)) return KEY((0x1E + (p - row2)) << 8);
-      if(const char *p = strchr(row3, k)) return KEY((0x2C + (p - row3)) << 8);
-      if(k >= '1' && k <= '9') return KEY((0x78 + k - '1') << 8);
-      if(k == '0') return KEY_ALT0;
-      return KEY_ESC;
-   }
-   /* CSI / SS3: wait for the final byte */
-   size_t i = 2;
-   for(;;)
-   {
-      while(i < inbuf.size() && (inbuf[i] < 0x40 || inbuf[i] > 0x7E)) i++;
-      if(i < inbuf.size()) break;
-      if(!fill(50)) { inbuf.clear(); return KEY_ESC; }
-   }
-   std::string seq = inbuf.substr(0, i + 1);
-   inbuf.erase(0, i + 1);
-   char fin = seq.back();
-   int p1 = 0, mod = 1;
-   sscanf(seq.c_str() + 2, "%d;%d", &p1, &mod);
-   bool shift = (mod - 1) & 1, alt = (mod - 1) & 2, ctrl = (mod - 1) & 4;
-   switch(fin)
-   {
-      case 'A': return KEY_UP;
-      case 'B': return KEY_DN;
-      case 'C': return ctrl ? KEY_CTL_RT : KEY_RT;
-      case 'D': return ctrl ? KEY_CTL_LT : KEY_LT;
-      case 'H': return KEY_HOME;
-      case 'F': return KEY_END;
-      case 'Z': return KEY_STAB;
-      case 'P': return fkey(1, shift, ctrl, alt);
-      case 'Q': return fkey(2, shift, ctrl, alt);
-      case 'R': return fkey(3, shift, ctrl, alt);
-      case 'S': return fkey(4, shift, ctrl, alt);
-      case '~':
-         switch(p1)
-         {
-            case 1: case 7: return KEY_HOME;
-            case 4: case 8: return KEY_END;
-            case 2: return KEY_INS;
-            case 3: return KEY_DEL;
-            case 5: return ctrl ? KEY_CPGUP : KEY_PGUP;
-            case 6: return ctrl ? KEY_CPGDN : KEY_PGDN;
-            case 11: case 12: case 13: case 14: return fkey(p1 - 10, shift, ctrl, alt);
-            case 15: return fkey(5, shift, ctrl, alt);
-            case 17: case 18: case 19: case 20: case 21: return fkey(p1 - 11, shift, ctrl, alt);
-            case 23: case 24: return fkey(p1 - 12, shift, ctrl, alt);   /* F11/F12 -> F11/F12 slots unused */
-         }
-   }
-   return 0;
-}
-
-static bool keyReady() { while(fill(0)) {} return !inbuf.empty(); }
+static void refresh() { tswterm::refresh(); }
+static bool keyReady() { return tswterm::keyReady(); }
 
 /* PB-X: the terminal's size changed: the screen follows it */
 bool
@@ -423,16 +512,7 @@ tsw_console_resized()
    return true;
 }
 
-static KEY
-keyGet()
-{
-   for(;;)
-   {
-      while(inbuf.empty()) fill(-1);
-      KEY k = parse();
-      if(k) return k;
-   }
-}
+static KEY keyGet() { return tswterm::keyGet(); }
 
 bool
 tsw_console_open()
