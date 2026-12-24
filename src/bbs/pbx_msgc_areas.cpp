@@ -182,6 +182,9 @@ void pbx_mc_area_index()
    bool sortName = ini.flag("options", "sort", true);
    std::string dfmt = ini.get("options", "date_format", "DD NNN YYYY");
    std::string scanOn = ini.get("options", "scan_on", "ON"), scanOff = ini.get("options", "scan_off", "OFF");
+   /* PB-X: Enter on an area: "menu" = make it the current area and go back
+      to the menu (Mystic's MA; the default), "list" = open its message list */
+   bool enterList = lowerS(ini.get("options", "enter_action", "menu")) == "list";
    int x1 = 3, y1 = 5, x2 = 78, y2 = 18, at = -1;
    ini.coord("Coord1", x1, y1, at);
    ini.coord("Coord2", x2, y2, at);
@@ -328,6 +331,7 @@ void pbx_mc_area_index()
          else if((k == 13 || k == MK_RIGHT) && sel < int(rows.size()) && rows[size_t(sel)].area)
          {
             user.msgArea = uint16_t(rows[size_t(sel)].area);
+            if(!enterList) { pbx_mc_cls(); return; }
             pbx_msgcenter((char *)"list");
             rebuild = true;
          }

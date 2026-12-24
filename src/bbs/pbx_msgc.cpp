@@ -633,6 +633,9 @@ struct Center
             }
             if(k == MK_ESC)
             {
+               /* PB-X: a theme with prompt MC_COMMANDS_LIST (432) empty has no
+                  pop-up: Esc quits the reader, as Mystic's themes (sysop 2026-12-23) */
+               if(!trim(std::string((char *)S_MC_COMMANDS_LIST)).size()) { g_pend = 'Q'; continue; }
                int c = escMenu(owner);
                if(c) { g_pend = c; }
                continue;
