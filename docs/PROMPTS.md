@@ -219,3 +219,20 @@ screen, month names, and what add-ons print (they have their own settings).
 | 675 | MSP_SENT | delivered |
 | 676 | MSP_REFUSED | &2 = the other board's reason |
 | 677 | MSP_FAILED | no connection |
+| 678 | LOGIN_TRIES | after the 2nd wrong password: &1 tries left &2 LOGIN_TRY / LOGIN_TRYS |
+| 679 | LOGIN_TRY | in LOGIN_TRIES, one left |
+| 680 | LOGIN_TRYS | in LOGIN_TRIES, more left |
+| 681 | LOGIN_RESET_ASK | Yes/No question after the 2nd wrong password, callers with a verified address |
+| 682 | LOGIN_LOCKED | account locked, now or earlier; the call ends |
+| 683 | RESET_SENT | &1 = the address, mostly hidden |
+| 684 | RESET_ASK_CODE | 3 tries |
+| 685 | RESET_ASK_NEW | &1 = shortest length |
+| 686 | RESET_ASK_AGAIN | second time |
+| 687 | RESET_DIFFERENT | asks again |
+| 688 | RESET_OK | done |
+| 689 | RESET_FAILED | code wrong, stopped or mail not sent |
+| 690 | RESET_SUBJECT | subject of the email |
+| 691 | RESET_BODY | the email: &1 name &2 board &3 code |
+| 692 | LOCK_TO_SYSOP | message to the sysop: &1 name &2 tries |
+| 693 | LOGOUT_ALERT | to everybody on when somebody leaves ([Login] LogoutAlert): &1 name &2 node, as function 83 |
+| 694 | NEWUSER_ASK_EMAIL | new users, when pbxcfg asks for it |

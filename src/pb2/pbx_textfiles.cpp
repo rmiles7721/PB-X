@@ -534,6 +534,7 @@ pbx_text_to_menu(const char *txt, const char *pbm, std::string& err)
          if(text.size() >= sizeof it.text) { err = where + "text is longer than 159 characters"; return false; }
          put_cstr(it.data, sizeof it.data, data);
          put_cstr(it.text, sizeof it.text, text);
+         bool hasPw = false;
          for(;;)
          {
             while(*p == ' ' || *p == '\t') p++;
@@ -546,7 +547,7 @@ pbx_text_to_menu(const char *txt, const char *pbm, std::string& err)
             if(*p == '"') { if(!unquote(p, v)) { err = where + "missing closing quote"; return false; } }
             else getword(p, v);
             if(ieq(k, "attr"))           it.attr = uint32_t(strtoul(v.c_str(), NULL, 10));
-            else if(ieq(k, "password"))  put_cstr(it.password, sizeof it.password, v);
+            else if(ieq(k, "password"))  { put_cstr(it.password, sizeof it.password, v); hasPw = !v.empty(); }
             else if(ieq(k, "extra"))     { uint8_t keep = it.extra[0];
                                            if(!unhex(v, it.extra, sizeof it.extra)) { err = where + "extra must be 100 hex digits"; return false; }
                                            if(keep == 1 || keep == 2) it.extra[0] = keep; }
@@ -559,6 +560,7 @@ pbx_text_to_menu(const char *txt, const char *pbm, std::string& err)
                                            else { err = where + "timertype must be interval, once or redraw"; return false; } }
             else if(!set_access(it.access, k, v)) { err = where + "bad setting " + k + "=" + v; return false; }
          }
+         if(hasPw) it.attr |= MENU_PASSWORD;       /* 12-24: a password written in the .MNU without its attr bit was never asked */
          if(!longKey.empty()) pbx_item_set_key(it, longKey.c_str());
          if(timerSecs >= 0) pbx_item_set_timer(it, unsigned(timerSecs > 65535 ? 65535 : timerSecs));
          if(timerType >= 0) it.extra[PBX_ITEM_TIMERTYPE] = uint8_t(timerType);

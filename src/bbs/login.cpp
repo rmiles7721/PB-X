@@ -462,6 +462,14 @@ int login()
      }
 
 
+     if ( pbx_account_locked() )             // PB-X
+     {
+          user_recnr = -1;
+
+          return -1;
+     }
+
+
      if ( ( user.uFlags & UFLAG_LOCALONLY )  && 
           io.baud )
      {
@@ -514,6 +522,8 @@ int login()
                          user.write( FALSE );
                     }
 
+                    pbx_right_password();                 // PB-X: tries counted from 0 again
+
                     break;
                }
 
@@ -525,6 +535,25 @@ int login()
 
                io << "\n\n" 
                   << S_WRONG_PASSWORD;
+
+
+               {                                          // PB-X: count it, warn, lock ([Login] LockAfter)
+                    int r = pbx_wrong_password();
+
+                    if ( r == 2 )
+                    {
+                         pbx_right_password();
+
+                         break;
+                    }
+
+                    if ( r == 1 )
+                    {
+                         user_recnr = -1;
+
+                         return -1;
+                    }
+               }
 
 
                if ( i  ==  cfg.max_passinput - 1 )
@@ -1019,6 +1048,23 @@ bool newuser( char *username )
                   << S_ASK_FAX_PHONE;
 
                io.read( user.faxPhone, 15 );
+          }
+
+
+          {                                          // PB-X: PBX.INI [NewUsers] AskEmail
+               PbxSettings st;
+
+               st.load( syspath );
+
+               std::string ask = st.get( "NewUsers", "AskEmail", "No" );
+
+               if ( ! ask.empty()  &&  toupper( (unsigned char) ask[ 0 ] ) == 'Y' )
+               {
+                    std::string a = pbx_mc_ask( S_NEWUSER_ASK_EMAIL, 60, "" );
+
+                    if ( a.find( '@' ) != std::string::npos ) 
+                         user.setEmail( a.c_str() );
+               }
           }
 
 

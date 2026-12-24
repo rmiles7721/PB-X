@@ -62,6 +62,12 @@ void pbx_node_message(char *data);                   /* pbx_nodemsg.cpp: functio
 void pbx_node_message_check();                       /* at the menu: waiting node messages */
 void pbx_validate_email(char *data);                 /* pbx_emailval.cpp: function 84 (Mystic -V [level]) */
 bool pbx_email_validated();
+void pbx_email_from_userx();
+void pbx_set_email(const std::string& a);
+bool pbx_account_locked();                           /* says so; the call must end */
+int  pbx_wrong_password();                           /* 0 again, 1 locked, 2 new password by email */
+void pbx_right_password();
+void pbx_logout_alert();                             /* pbx_nodemsg.cpp */
 void pbx_2fa_menu(char *data);                       /* pbx_2fa.cpp: function 85 */
 void pbx_2fa_login();                                /* after the password */
 void pbx_bbslink(char *data);                        /* pbx_doorlinks.cpp: function 86 */

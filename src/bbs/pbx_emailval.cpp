@@ -46,13 +46,42 @@ good_address(const std::string& a)
 bool
 pbx_email_validated()
 {
+   return user.email[0] && (user.pbxFlags & PBXU_VERIFIED);
+}
+
+/* the address was checked: the record's mark and the flag menus can ask for
+   (PBX.INI [Login] VerifiedFlag, V) */
+static void
+set_verified(User& u, bool on)
+{
+   u.setPbxFlag(PBXU_VERIFIED, on);
+   PbxSettings st;
+   st.load(syspath);
+   int f = toupper((unsigned char)(st.get("Login", "VerifiedFlag", "V") + " ")[0]) - 'A' + 1;
+   if(f >= 1 && f <= 26) { if(on) u.aFlags.setflag(f); else u.aFlags.clearflag(f); }
+}
+
+/* before 12-24 the address was in DATA\USERX\<n>.INI: into the user's record */
+void
+pbx_email_from_userx()
+{
+   if(user.email[0]) return;
    std::string a = pbx_userx_get("Email", ""), v = pbx_userx_get("EmailValidated", "");
-   return !a.empty() && !strcasecmp(a.c_str(), v.c_str());
+   if(a.empty()) return;
+   user.setEmail(a.c_str());
+   if(!strcasecmp(a.c_str(), v.c_str())) set_verified(user, true);
+}
+void
+pbx_set_email(const std::string& a)
+{
+   if(!strcasecmp(a.c_str(), user.email)) return;
+   user.setEmail(a.c_str());
+   set_verified(user, false);
 }
 
 /* the code goes out as a private message in the email area (pbxmail sends it) */
 static bool
-queue_code(const std::string& to, const std::string& code)
+queue_code(const std::string& to, const std::string& code, const char *subject, const char *body)
 {
    PbxSettings st;
    st.load(syspath);
@@ -62,11 +91,11 @@ queue_code(const std::string& to, const std::string& code)
    if(!msg.setArea(area)) return false;
    snprintf(msg.from, sizeof msg.from, "%s", cfg.sysopname);
    snprintf(msg.to, sizeof msg.to, "%s", to.c_str());
-   snprintf(msg.subj, sizeof msg.subj, "%s", (char *)S_EV_SUBJECT);
+   snprintf(msg.subj, sizeof msg.subj, "%s", subject);
    msg.attr = MSGATTR_PRIVATE;
    FILE *f = fopen("MSGTMP", "wb");
    if(!f) return false;
-   fputs(pbx_fill((char *)S_EV_BODY, { user.name, cfg.bbsname, code }).c_str(), f);
+   fputs(pbx_fill(body, { user.name, cfg.bbsname, code }).c_str(), f);
    fclose(f);
    pbx_msg_add_kludges.push_back("TO-ADDR: " + to);
    msg.postDate.today();
@@ -93,7 +122,7 @@ void
 pbx_validate_email(char *data)
 {
    int level = data ? atoi(data) : 0;
-   std::string cur = pbx_userx_get("Email", "");
+   std::string cur = user.email;
    if(pbx_email_validated())
    {
       if(level > 0 && user.level < level) user.level = uint16_t(level);
@@ -104,14 +133,14 @@ pbx_validate_email(char *data)
    std::string addr = trimS(pbx_mc_ask(S_EV_ASK_EMAIL, 60, cur.c_str()));
    if(addr.empty()) return;
    if(!good_address(addr)) { io << S_MB_BAD_ADDRESS; return; }
-   pbx_userx_set("Email", addr);
+   pbx_set_email(addr);
 
    std::random_device rd;
    char code[8];
    snprintf(code, sizeof code, "%06u", unsigned(rd() % 1000000u));
    pbx_mc_info({ addr });
    io << S_EV_SENDING;
-   if(!queue_code(addr, code)) { io << S_EV_SEND_FAILED; LOG(1, "E-mail validation: can't send to %s", addr.c_str()); return; }
+   if(!queue_code(addr, code, S_EV_SUBJECT, S_EV_BODY)) { io << S_EV_SEND_FAILED; LOG(1, "E-mail validation: can't send to %s", addr.c_str()); return; }
    io << S_EV_SENT;
    LOG(1, "E-mail validation code sent to %s", addr.c_str());
    for(int tries = 0; tries < 3; tries++)
@@ -120,7 +149,7 @@ pbx_validate_email(char *data)
       if(in.empty()) break;
       if(in == code)
       {
-         pbx_userx_set("EmailValidated", addr);
+         set_verified(user, true);
          if(level > 0 && user.level < level) { user.level = uint16_t(level); LOG(1, "E-mail validated: level raised to %d", level); }
          else LOG(1, "E-mail validated");
          io << S_EV_OK;
@@ -129,4 +158,122 @@ pbx_validate_email(char *data)
    }
    LOG(1, "E-mail validation failed");
    io << S_EV_FAILED;
+}
+
+/* ------------------------------------------------- wrong passwords (12-24) */
+
+static bool
+sysop_account()
+{
+   return !stricmp(user.name, cfg.sysopname) || (user.alias[0] && !stricmp(user.alias, cfg.sysopname));
+}
+static int
+lock_after()
+{
+   PbxSettings st;
+   st.load(syspath);
+   int n = atoi(st.get("Login", "LockAfter", "5").c_str());
+   return n < 0 ? 0 : n > 250 ? 250 : n;
+}
+
+/* a change to the caller's record before the password was right: nothing else
+   of this call (theme, terminal) may be saved with it */
+static void
+save_only(int failed, bool lock, const char *newpw)
+{
+   User u;
+   if(user_recnr < 0 || !u.read(user_recnr)) return;
+   u.setFailedLogins(failed);
+   if(lock) u.setPbxFlag(PBXU_LOCKED, true);
+   if(newpw) { u.setPassword(newpw); user.setPassword(newpw); }
+   u.write(FALSE);
+   user.setFailedLogins(failed);
+   if(lock) user.setPbxFlag(PBXU_LOCKED, true);
+}
+
+bool
+pbx_account_locked()
+{
+   if(!(user.pbxFlags & PBXU_LOCKED) || sysop_account()) return false;
+   LOG("Account is locked: %s", user.name);
+   pbx_say(S_LOGIN_LOCKED, {});
+   io.flush();
+   sleep(2);
+   return true;
+}
+
+/* a code to the verified address, then a new password; true = it is set */
+static bool
+password_reset()
+{
+   std::random_device rd;
+   char code[8];
+   snprintf(code, sizeof code, "%06u", unsigned(rd() % 1000000u));
+   std::string a = user.email, shown = a;
+   size_t at = shown.find('@');
+   for(size_t i = 1; i < shown.size() && i < at; i++) shown[i] = '*';
+   if(!queue_code(a, code, S_RESET_SUBJECT, S_RESET_BODY)) { LOG(1, "Password reset: can't send the code"); pbx_say(S_RESET_FAILED, {}); return false; }
+   LOG("Password reset code sent for %s", user.name);
+   pbx_say(S_RESET_SENT, { shown });
+   bool ok = false;
+   for(int t = 0; t < 3 && !ok; t++)
+   {
+      std::string in = trimS(pbx_mc_ask(S_RESET_ASK_CODE, 10, ""));
+      if(in.empty()) break;
+      ok = in == code;
+   }
+   for(int t = 0; ok && t < 5; t++)
+   {
+      char p1[16] = "", p2[16] = "";
+      pbx_say(S_RESET_ASK_NEW, { std::to_string(int(cfg.min_passlength)) });
+      io.read(p1, 15, READMODE_PWD);
+      if(!p1[0]) break;
+      pbx_say(S_RESET_ASK_AGAIN, {});
+      io.read(p2, 15, READMODE_PWD);
+      if(strlen(p1) < cfg.min_passlength || strcmpl(p1, p2)) { pbx_say(S_RESET_DIFFERENT, {}); continue; }
+      save_only(0, false, p1);
+      pbx_typed_password = p1;
+      LOG("New password set with the code from the email: %s", user.name);
+      pbx_say(S_RESET_OK, {});
+      return true;
+   }
+   LOG("Password reset not finished: %s", user.name);
+   pbx_say(S_RESET_FAILED, {});
+   return false;
+}
+
+/* 0 = ask again, 1 = locked: the call ends, 2 = a new password was set: logged in */
+int
+pbx_wrong_password()
+{
+   int max = lock_after();
+   if(max == 0 || (user.uFlags & UFLAG_GUEST) || sysop_account()) return 0;
+   int n = user.failedLogins + 1;
+   save_only(n, n >= max, nullptr);
+   if(n >= max)
+   {
+      LOG("Account locked after %d wrong passwords: %s", n, user.name);
+      write_msgtmp((char *)pbx_fill(S_LOCK_TO_SYSOP, { user.name, std::to_string(n) }).c_str());
+      post_message((char *)S_SEC_FROM, cfg.sysopname, (char *)S_SEC_SUBJECT, cfg.securityboard, TRUE);
+      pbx_say(S_LOGIN_LOCKED, {});
+      io.flush();
+      sleep(2);
+      return 1;
+   }
+   if(n < 2) return 0;
+   pbx_say(S_LOGIN_TRIES, { std::to_string(max - n), max - n == 1 ? S_LOGIN_TRY : S_LOGIN_TRYS });
+   if(!user.email[0]) pbx_email_from_userx();
+   if(pbx_email_validated())
+   {
+      pbx_say(S_LOGIN_RESET_ASK, {});
+      if(io.ask(0) && password_reset()) return 2;
+   }
+   return 0;
+}
+
+void
+pbx_right_password()
+{
+   if(user.failedLogins) save_only(0, false, nullptr);
+   pbx_email_from_userx();
 }

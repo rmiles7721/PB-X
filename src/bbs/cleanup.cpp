@@ -6,6 +6,7 @@
 #include <dos.h>
 #include <tswin.hpp>
 #include "proboard.hpp"
+#include "pbx_msgc.hpp"
 #include "pbx_codes.hpp"
 #include "session.hpp"
 #include "pbx_msgc.hpp"
@@ -61,7 +62,7 @@ cleanup()
    // PB-X: add-ons (e.g. Telegram logoff post)
    if(!fatal && user_recnr >= 0)
    {
-      if(!pbx_invisible) try { pbx_addon_event("logoff", user.name); } catch(...) {}
+      if(!pbx_invisible) try { { pbx_logout_alert(); pbx_addon_event("logoff", user.name); } } catch(...) {}
    }
 
    if(!fatal)

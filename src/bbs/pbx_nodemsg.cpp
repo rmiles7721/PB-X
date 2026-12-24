@@ -14,6 +14,8 @@
 #include "pbx_platform.h"
 #include "pbx_msgc.hpp"
 #include "pbx_browse.hpp"
+#include "pbx_prompt.hpp"
+#include "pbx_settings.hpp"
 #include <string>
 #include <vector>
 #include <cstdio>
@@ -156,5 +158,22 @@ pbx_node_message_check()
       pbx_mc_info({ p[1], p[2], p[3] });
       if(p[0] == "M") { pbx_show_fields(S_MSP_RECEIVED); continue; }
       io << (p[0] == "S" ? S_NS_SYSTEM : S_NS_RECEIVED);
+   }
+}
+
+/* the call ends: a line to everybody on (PBX.INI [Login] LogoutAlert, default Yes) */
+void
+pbx_logout_alert()
+{
+   PbxSettings st;
+   st.load(syspath);
+   std::string on = st.get("Login", "LogoutAlert", "Yes");
+   if(!on.empty() && toupper((unsigned char)on[0]) == 'N') return;
+   std::string t = pbx_fill(fill(S_LOGOUT_ALERT).c_str(), {});
+   if(t.empty()) return;
+   for(int i = 1; i <= cfg.numnodes; i++)
+   {
+      std::string nm;
+      if(i != node_number && node_online(i, nm)) put(i, 'S', t);
    }
 }

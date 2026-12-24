@@ -306,9 +306,26 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 675, "MSP_SENT", 7, 15, 0, 2, "", "|CR|10|&1 at |&2 has your message.|CR|PA" },
    { 676, "MSP_REFUSED", 7, 15, 0, 2, "", "|CR|12Not delivered to |&1: |07|&2|CR|PA" },
    { 677, "MSP_FAILED", 7, 15, 0, 2, "", "|CR|12|&1 doesn't answer.|CR|PA" },
+   { 678, "LOGIN_TRIES", 7, 15, 0, 2, "", "|CR|CR|14You have |15|&1|14 more |&2 before this account is locked." },
+   { 679, "LOGIN_TRY", 7, 15, 0, 2, "", "try" },
+   { 680, "LOGIN_TRYS", 7, 15, 0, 2, "", "tries" },
+   { 681, "LOGIN_RESET_ASK", 7, 15, 0, 2, "", "|CR|CR|14Forgot it?  A code can be sent to your verified email address, and with that|CR|14you choose a new password.  Send it?" },
+   { 682, "LOGIN_LOCKED", 7, 15, 0, 2, "", "|CR|CR|12This account is locked after too many wrong passwords.|CR|14Only the sysop can unlock it.|CR" },
+   { 683, "RESET_SENT", 7, 15, 0, 2, "", "|CR|CR|10A code is on its way to |15|&1|10." },
+   { 684, "RESET_ASK_CODE", 7, 15, 0, 2, "", "|CR|14Code from the email, Enter = stop|08: |07" },
+   { 685, "RESET_ASK_NEW", 7, 15, 0, 2, "", "|CR|14New password (|&1 to 15 characters)|08: |07" },
+   { 686, "RESET_ASK_AGAIN", 7, 15, 0, 2, "", "|CR|14The same again|08: |07" },
+   { 687, "RESET_DIFFERENT", 7, 15, 0, 2, "", "|CR|12Too short, or not the same twice." },
+   { 688, "RESET_OK", 7, 15, 0, 2, "", "|CR|CR|10Your new password works from now on.|CR" },
+   { 689, "RESET_FAILED", 7, 15, 0, 2, "", "|CR|12No new password was set." },
+   { 690, "RESET_SUBJECT", 7, 15, 0, 2, "", "Your password reset code" },
+   { 691, "RESET_BODY", 7, 15, 0, 2, "", "Hello |&1,|CR|CRSomeone, most likely you, asked for a new password at |&2.|CRThe code is |&3 and works only during that call.|CR|CRIf it wasn't you, do nothing: your password stays as it is.|CR" },
+   { 692, "LOCK_TO_SYSOP", 7, 15, 0, 2, "", "The account of |&1 was locked after |&2 wrong passwords.|CRUnlock it in pbxcfg, User Editor.|CR" },
+   { 693, "LOGOUT_ALERT", 7, 15, 0, 2, "", "&1 just logged off node &2" },
+   { 694, "NEWUSER_ASK_EMAIL", 7, 15, 0, 2, "", "|CR|CR|14Your email address, Enter = none|08: |07" },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 678;                  /* 0 .. 677: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 695;                  /* 0 .. 694: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)
