@@ -165,12 +165,12 @@ pbx_write_area(int area, const FtnMsg& m, uint32_t attr, const std::string& note
    }
    for(const std::string& v : m.via) t += "\1" + v + "\r";
 
-   FILE *f = fopen("MSGTMP", "wb");
+   FILE *f = fopen(pbx_msgtmp.c_str(), "wb");
    if(!f) return -1;
    fwrite(t.data(), 1, t.size(), f);
    fclose(f);
    long n = msg.msgBase()->appendMsg(msg);
-   remove("MSGTMP");
+   remove(pbx_msgtmp.c_str());
    return n;
 }
 
@@ -241,8 +241,6 @@ struct Tosser
          if(c.dupeArea) pbx_write_area(c.dupeArea, m, MSGATTR_ECHOMAIL | MSGATTR_SENT, "AREA:" + e->tag);
          return;
       }
-      dupes.add(dh);
-
       /* FTS-0004: forward to every link of the echo not in SEEN-BY (and not the sender);
          SEEN-BY gets us and everyone we send to; PATH gets us */
       FtnAddr me = c.akaFor(from);
@@ -271,6 +269,7 @@ struct Tosser
          if(n < 1) { say("!can't write to area %d (%s)", e->area, e->tag.c_str()); bad(m, "area write failed"); return; }
          st.echomail++;
       }
+      dupes.add(dh);               /* only now: a packet that is kept can be tossed again */
       for(const FtnLink *l : to)
       {
          FtnMsg f = loc;
@@ -285,7 +284,7 @@ struct Tosser
       }
    }
 
-   void netmail(FtnMsg& m)
+   void netmail(FtnMsg& m, bool secure)
    {
       if(m.dest.domain.empty()) m.dest.domain = c.domainFor(m.dest.zone);
       FtnAddr boss = m.dest; boss.point = 0;
@@ -302,7 +301,8 @@ struct Tosser
          say("  netmail from %s (%s) to %s", m.from.c_str(), m.orig.str().c_str(), m.to.c_str());
          return;
       }
-      /* not ours: route it (FTS-4009: add a Via line) */
+      /* not ours: route it (FTS-4009: add a Via line), but only for our links */
+      if(!secure) { bad(m, "netmail for " + m.dest.str() + " in the unsecure inbound"); return; }
       const FtnLink *r = c.routeFor(m.dest);
       if(!r) { bad(m, "no route to " + m.dest.str()); return; }
       time_t t = time(NULL);
@@ -341,10 +341,10 @@ struct Tosser
          n++;
          if(m.orig.domain.empty()) m.orig.domain = c.domainFor(m.orig.zone);
          if(!m.area.empty()) echomail(m, h, secure && l);
-         else netmail(m);
+         else netmail(m, secure && l);
       }
       if(k < 0) say("!%s: %s after %d message(s)", name.c_str(), r.error().c_str(), n);
-      return true;
+      return k == 0;              /* PB-X: damaged: kept as .bad.  What was in it already is a dupe next time */
    }
 
    void dir(const std::string& d, bool secure)

@@ -95,7 +95,8 @@ lookup(const std::string& pattern, int level, std::vector<Hit>& out, size_t max)
       snprintf(nm, sizeof nm, "%s", upper(name).c_str());
       if(!matchfile(pat, nm)) return;
       FileArea fa;
-      if(!fa.read(area) || fa.level > level) return;
+      if(!fa.read(area) || fa.level > level || fa.minAge) return;
+      for(int k = 1; k <= 32; k++) if(fa.flags.getflag(k)) return;          /* PB-X: closed by a flag: callers only */
       LinkedList<String> dirs;
       create_dirlist(area, fa.filepath, dirs);
       for(dirs.rewind(); !dirs.eol(); dirs++)

@@ -29,9 +29,7 @@ Message::move()
 
     createMsgTextFile("MSGTMP",FALSE);
 
-    remove();
-
-    msg.add();
+    if(msg.add() > 0) remove();              // PB-X: the old one only goes when the new one is there
 
     io << "\n\n";
 }

@@ -118,55 +118,55 @@ varvalue_raw(char *s,int len)
 
  for(int i=0;varnames[i];i++)
    {
-    char ts[80];
+    char ts[300];
 
     if(strcmpl(varnames[i],s)) continue;
 
     switch(i)
       {
-       case  0: sprintf(ts,"%*s",len,user.name);
+       case  0: snprintf(ts,sizeof ts,"%*s",len,user.name);
                 tmp = ts;
                 break;
-       case  1: sprintf(ts,"%*s",len,user.city);
+       case  1: snprintf(ts,sizeof ts,"%*s",len,user.city);
                 tmp = ts;
                 break;
-       case  2: sprintf(ts,"%*d",len,node_number);
+       case  2: snprintf(ts,sizeof ts,"%*d",len,node_number);
                 tmp = ts;
                 break;
-       case  3: sprintf(ts,"%*s",len,syspath);
+       case  3: snprintf(ts,sizeof ts,"%*s",len,syspath);
                 tmp = ts;
                 break;
-       case  4: sprintf(ts,"%*s",len,mypath);
+       case  4: snprintf(ts,sizeof ts,"%*s",len,mypath);
                 tmp = ts;
                 break;
-       case  5: sprintf(ts,"%*s",len,cfg.uploadpath);
+       case  5: snprintf(ts,sizeof ts,"%*s",len,cfg.uploadpath);
                 tmp = ts;
                 break;
-       case  6: sprintf(ts,"%*s",len,cfg.pvtuploadpath);
+       case  6: snprintf(ts,sizeof ts,"%*s",len,cfg.pvtuploadpath);
                 tmp = ts;
                 break;
-       case  7: sprintf(ts,"%*ld",len,io.baud);
+       case  7: snprintf(ts,sizeof ts,"%*ld",len,io.baud);
                 tmp = ts;
                 break;
-       case  8: sprintf(ts,"%*d",len,io.port+1);
+       case  8: snprintf(ts,sizeof ts,"%*d",len,io.port+1);
                 tmp = ts;
                 break;
-       case  9: sprintf(ts,"%*s",len,user_firstname);
+       case  9: snprintf(ts,sizeof ts,"%*s",len,user_firstname);
                 tmp = ts;
                 break;
        case 10: {
-                 for(int i=0;i<strlen(user.name);i++) if(user.name[i]==' ') break;
-                 sprintf(ts,"%*s",len,&user.name[i+1]);
+                 const char *l = strchr(user.name,' ');       // PB-X: a hidden "i" made it empty
+                 snprintf(ts,sizeof ts,"%*s",len,l ? l+1 : "");
                  tmp = ts;
                 }
                 break;
-       case 11: sprintf(ts,"%*d",len,timer.left());
+       case 11: snprintf(ts,sizeof ts,"%*d",len,timer.left());
                 tmp = ts;
                 break;
-       case 12: sprintf(ts,"%*d",len,timer.online());
+       case 12: snprintf(ts,sizeof ts,"%*d",len,timer.online());
                 tmp = ts;
                 break;
-       case 13: sprintf(ts,"%*u",len,user.level);
+       case 13: snprintf(ts,sizeof ts,"%*u",len,user.level);
                 tmp = ts;
                 break;
        case 14: {
@@ -176,73 +176,73 @@ varvalue_raw(char *s,int len)
                 } break;
        case 15: {
                  Time t(NOW);
-                 sprintf(ts,"%02d:%02d",t[0],t[1]);
+                 snprintf(ts,sizeof ts,"%02d:%02d",t[0],t[1]);
                  tmp = ts;
                 } break;
-       case 16: sprintf(ts,"%*s",len,user.alias);
+       case 16: snprintf(ts,sizeof ts,"%*s",len,user.alias);
                 tmp = ts;
                 break;
-       case 17: sprintf(ts,"%*s",len,cfg.mnupath);
+       case 17: snprintf(ts,sizeof ts,"%*s",len,cfg.mnupath);
                 tmp = ts;
                 break;
-       case 18: sprintf(ts,"%*s",len,cfg.txtpath);
+       case 18: snprintf(ts,sizeof ts,"%*s",len,cfg.txtpath);
                 tmp = ts;
                 break;
-       case 19: sprintf(ts,"%*s",len,cfg.msgpath);
+       case 19: snprintf(ts,sizeof ts,"%*s",len,cfg.msgpath);
                 tmp = ts;
                 break;
-       case 20: sprintf(ts,"%*s",len,cfg.sysopname);
+       case 20: snprintf(ts,sizeof ts,"%*s",len,cfg.sysopname);
                 tmp = ts;
                 break;
        case 21: snprintf(ts,sizeof ts,"%*s",len,pbx_typed_password.c_str());
                 tmp = ts;
                 break;
-       case 22: sprintf(ts,"%*s",len,cfg.nodelistdir);
+       case 22: snprintf(ts,sizeof ts,"%*s",len,cfg.nodelistdir);
                 tmp = ts;
                 break;
-       case 23: sprintf(ts,"%*s",len,cfg.pexpath);
+       case 23: snprintf(ts,sizeof ts,"%*s",len,cfg.pexpath);
                 tmp = ts;
                 break;
-       case 24: sprintf(ts,"%*u",len,user.fileArea);
+       case 24: snprintf(ts,sizeof ts,"%*u",len,user.fileArea);
                 tmp = ts;
                 break;
-       case 25: sprintf(ts,"%*u",len,user.msgArea);
+       case 25: snprintf(ts,sizeof ts,"%*u",len,user.msgArea);
                 tmp = ts;
                 break;
        case 26: {
                  FileArea fa;
                  if(fa.read(user.fileArea))
-                  sprintf(ts,"%*s",len,fa.name);
+                  snprintf(ts,sizeof ts,"%*s",len,fa.name);
                  else
-                  sprintf(ts,"%*s",len,(char *)S_AREA_NONE);
+                  snprintf(ts,sizeof ts,"%*s",len,(char *)S_AREA_NONE);
 
                  tmp = ts;
                 } break;
        case 27: {
                  MsgArea ma;
                  if(ma.read(user.msgArea))
-                  sprintf(ts,"%*s",len,ma.name);
+                  snprintf(ts,sizeof ts,"%*s",len,ma.name);
                  else
-                  sprintf(ts,"%*s",len,(char *)S_AREA_NONE);
+                  snprintf(ts,sizeof ts,"%*s",len,(char *)S_AREA_NONE);
 
                  tmp = ts;
                 } break;
-       case 28: sprintf(ts,"%*s",len,curmenu);
+       case 28: snprintf(ts,sizeof ts,"%*s",len,curmenu);
                 tmp = ts;
                 break;
-       case 29: sprintf(ts,"%*d",len,num_users);
+       case 29: snprintf(ts,sizeof ts,"%*d",len,num_users);
                 tmp = ts;
                 break;
        case 30: {
                  for(int i=0;i<num_limits;i++)
                    if(limit[i].level==user.level)
                      {
-                      sprintf(ts,"%*s",len,limit[i].id);
+                      snprintf(ts,sizeof ts,"%*s",len,limit[i].id);
                       tmp = ts;
                      }
                 }
                 break;
-       case 31: sprintf(ts,"%*d",len,user_recnr);
+       case 31: snprintf(ts,sizeof ts,"%*d",len,user_recnr);
                 tmp = ts;
                 break;
        case 32: tmp = "\1";
@@ -276,47 +276,47 @@ varvalue_raw(char *s,int len)
        case 46: {
                  MsgArea ma;
                  ma.read(user.msgArea);
-                 sprintf(ts,"%*ld",len,ma.numMsgs());
+                 snprintf(ts,sizeof ts,"%*ld",len,ma.numMsgs());
                  tmp = ts;
                 }
                 break;
-       case 47: sprintf(ts,"%*d",len,0);
+       case 47: snprintf(ts,sizeof ts,"%*d",len,0);
                 tmp = ts;
                 break;
-       case 48: sprintf(ts,"%*d",len,0);
+       case 48: snprintf(ts,sizeof ts,"%*d",len,0);
                 tmp = ts;
                 break;
-       case 49: sprintf(ts,"%*ld",len,msgbase.totalMsgs());
+       case 49: snprintf(ts,sizeof ts,"%*ld",len,msgbase.totalMsgs());
                 tmp = ts;
                 break;
        case 50: tmp = user.lastDate.format("DD MMM CCYY");
                 break;
        case 51: tmp = user.lastTime.format("HH:MM");
                 break;
-       case 52: sprintf(ts,"%*ld",len,totalcalls);
+       case 52: snprintf(ts,sizeof ts,"%*ld",len,totalcalls);
                 tmp = ts;
                 break;
-       case 53: sprintf(ts,"%*s",len,VERSION);
+       case 53: snprintf(ts,sizeof ts,"%*s",len,VERSION);
                 tmp = ts;
                 break;
-       case 54: sprintf(ts,"%*s",len,user.voicePhone);
+       case 54: snprintf(ts,sizeof ts,"%*s",len,user.voicePhone);
                 tmp = ts;
                 break;
-       case 55: sprintf(ts,"%*s",len,user.dataPhone);
+       case 55: snprintf(ts,sizeof ts,"%*s",len,user.dataPhone);
                 tmp = ts;
                 break;
-       case 56: sprintf(ts,"%*s",len,user.country);
+       case 56: snprintf(ts,sizeof ts,"%*s",len,user.country);
                 tmp = ts;
                 break;
-       case 57: sprintf(ts,"%*d",len,num_yells);
+       case 57: snprintf(ts,sizeof ts,"%*d",len,num_yells);
                 tmp = ts;
                 break;
        case 58: {
                  FileArea fa;
                  if(fa.read(user.fileArea))
-                  sprintf(ts,"%*s",len,fa.filepath);
+                  snprintf(ts,sizeof ts,"%*s",len,fa.filepath);
                  else
-                  sprintf(ts,"%*s",len,(char *)S_AREA_NONE);
+                  snprintf(ts,sizeof ts,"%*s",len,(char *)S_AREA_NONE);
 
                  tmp = ts;
                 } break;
@@ -343,7 +343,7 @@ varvalue_raw(char *s,int len)
                    }
                    break;
 
-        case 63:  sprintf(ts,"%*s",len,user.language);
+        case 63:  snprintf(ts,sizeof ts,"%*s",len,user.language);
                   tmp = ts;
                   break;
       }

@@ -424,7 +424,7 @@ SquishMsgBase::appendMsg(Message& msg)
 
  if((sqarea = readArea(*msg.msgArea)) == NULL) return -1;
 
- if( !f.open("MSGTMP",fmode_read,512) )
+ if( !f.open((char *)pbx_msgtmp.c_str(),fmode_read,512) )
    {
     return -1;
    }
@@ -739,7 +739,8 @@ SquishMsgBase::scanMail(MessageIndex *mi,word maxmsgs)
 
        if(si.hash == name_hashvalue || si.hash == alias_hashvalue)
          {
-          for(int i=index-1 ; i >= 0 ; i--)
+          int i;                          // PB-X: a hidden "i" made check mail find nothing here
+          for(i=index-1 ; i >= 0 ; i--)
           {
               if(si.umsgid == mi[i].num && ma.areaNum == mi[i].area) break;
           }

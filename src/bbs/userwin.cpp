@@ -65,7 +65,7 @@ update_right_window()
  w << s;
  sprintf(s," Time online: %-3d min             STACKING: [%c]\n\n",timer.online(),(stack_mode)?'û':' ');
  w << s;
- sprintf(s," Last Call  : %2d-%3.3s-19%d at %02d:%02d:%02d\n\n\n\n",user.lastDate[0],months_short[user.lastDate[1]],user.lastDate[2],
+ sprintf(s," Last Call  : %2d-%3.3s-%d at %02d:%02d:%02d\n\n\n\n",user.lastDate[0],months_short[user.lastDate[1]],user.lastDate.year(),
                                                                 user.lastTime[0],user.lastTime[1],user.lastTime[2]);
  w << s;
 

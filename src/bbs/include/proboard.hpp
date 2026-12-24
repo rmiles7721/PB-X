@@ -525,6 +525,8 @@ extern Date login_date;
 extern Time login_time;
 
 void chat();
+void pbx_own_msgtmp();
+extern std::string pbx_msgtmp;               // the text of the message that is being added
 void LOG(char * ...);
 void LOG(int level, char * ...);
 void fatalerror(char *s);
@@ -626,7 +628,8 @@ void  rip_show_enter();
 String meganum(word);
 
 void  readconfig();
-int   parse_data(char *s,String *param);     // ret=number of params
+int   parse_data(char *s,String *param,int max);     // ret=number of params
+template<int N> int parse_data(char *s,String (&param)[N]) { return parse_data(s,param,N); }   // PB-X: never more than there is room for
 void  create_arealist(String param[],int numpara,BitArray& arealist,bool msgareas = FALSE);
 void  adjust_limits();
 void  deltrailspaces(char *);

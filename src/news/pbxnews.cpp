@@ -486,7 +486,7 @@ exportArea(Nntp& nntp, const NewsCfg& nc, const Link& l, MsgArea& ma, Ids& ids, 
 static bool
 writeMsgTmp(const std::string& data)
 {
-   FILE *f = fopen("MSGTMP", "wb");
+   FILE *f = fopen(pbx_msgtmp.c_str(), "wb");
    if(!f) return false;
    fwrite(data.data(), 1, data.size(), f);
    fclose(f);
@@ -709,7 +709,7 @@ importArea(Nntp& nntp, const NewsCfg& nc, const Link& l, MsgArea& ma, Ids& ids, 
       if(!writeMsgTmp(kl + body)) { say("!can't write MSGTMP"); return done; }
 
       long newNum = msg.msgBase()->appendMsg(msg);
-      remove("MSGTMP");
+      remove(pbx_msgtmp.c_str());
       if(newNum < 1) { say("!article %ld: writing to area %d failed", num, l.area); continue; }
       ids.add(newNum, 'I', id);
       if(!lastRef.empty() && ids.byId.count(lastRef))
@@ -824,6 +824,7 @@ main(int argc, char **argv)
    pbx_session_console = &console;
    strcpy(syspath, sysDos.c_str());
    readconfig();
+   pbx_own_msgtmp();
    pbx_session_start(sysDos.c_str());
 
    /* one server at a time (-s N picks one: 1 = the first) */

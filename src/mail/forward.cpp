@@ -255,9 +255,9 @@ forward_handle_reply(const std::vector<std::string>& lines, const std::string& r
          }
          std::string body;
          for(auto& l : cp) body += l + "\r";
-         if(FILE *mf = fopen("MSGTMP", "wb")) { fwrite(body.data(), 1, body.size(), mf); fclose(mf); }
+         if(FILE *mf = fopen(pbx_msgtmp.c_str(), "wb")) { fwrite(body.data(), 1, body.size(), mf); fclose(mf); }
          long r = msg.msgBase()->appendMsg(msg);
-         remove("MSGTMP");
+         remove(pbx_msgtmp.c_str());
          msg.msgBase()->close();
          ok = r > 0;
          if(ok && om.num > 0) { Message mine; if(mine.read(r, t.area)) mine.addReply(om); }

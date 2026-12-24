@@ -670,7 +670,7 @@ JamMsgBase::appendMsg(Message& msg)
    std::vector<std::string> kludges;
    {
       File f_txt;
-      if(f_txt.open("MSGTMP",fmode_read,512))
+      if(f_txt.open((char *)pbx_msgtmp.c_str(),fmode_read,512))
       {
          std::string kl;
          bool inKludge = false;

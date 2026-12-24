@@ -38,7 +38,8 @@ tops(char *data)
      default : return;
      }
      int num=atoi(&data[1]);
-     if(!num) num=10;
+     if(num < 1) num=10;
+     if(num > 20) num=20;
 
 
      //----------------------------  

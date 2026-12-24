@@ -35,10 +35,10 @@ for(int i=0;i<5;i++)
     if(param[i][0]=='/')
        switch(toupper(param[i][1]))
           {
-          case 'T': strcpy(msg.to,(char *)(param[i])+3);
+          case 'T': snprintf(msg.to,sizeof msg.to,"%s",strlen(param[i])>3 ? (char *)(param[i])+3 : "");
                     to_specified = TRUE;
                     break;
-          case 'S': strcpy(msg.subj,(char *)(param[i])+3);
+          case 'S': snprintf(msg.subj,sizeof msg.subj,"%s",strlen(param[i])>3 ? (char *)(param[i])+3 : "");
                     if(msg.subj[0])
                      subj_specified = TRUE;
                     break;

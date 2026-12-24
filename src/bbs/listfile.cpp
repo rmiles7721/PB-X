@@ -389,7 +389,7 @@ keyword_search(char *data)
    for(int i = 0;i<npara;i++)
    {
       if(param[i] == "/FG")
-         group           = user.msgGroup;
+         group           = user.fileGroup;
 
       if(!strnicmp(param[i],"/FG=",4))
          group           = atoi(&param[i][4]);
@@ -523,7 +523,7 @@ void new_files( char *data )
      {
           if ( param[ i ]  ==  "/FG" )
           {
-               group  =  user.msgGroup;
+               group  =  user.fileGroup;
           }
 
 
@@ -816,7 +816,7 @@ filename_search(char *data)
    for(int i = 0;i<npara;i++)
    {
       if(param[i] == "/FG")
-         group           = user.msgGroup;
+         group           = user.fileGroup;
 
       if(!strnicmp(param[i],"/FG=",4))
          group           = atoi(&param[i][4]);

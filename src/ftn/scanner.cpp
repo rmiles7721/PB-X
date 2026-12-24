@@ -123,7 +123,7 @@ ftn_scan(FtnConfig& c, FtnOutbound& out, bool all, const std::function<void(cons
 #ifndef _WIN32
    pbx_resolve_case(host, sizeof host);
 #endif
-   bool useLog = false;
+   bool useLog = false, failed = false;
    if(!all)
       if(FILE *f = fopen(host, "rt"))
       {
@@ -171,6 +171,7 @@ ftn_scan(FtnConfig& c, FtnOutbound& out, bool all, const std::function<void(cons
          for(const FtnAddr& a : e.links)
             if(const FtnLink *l = c.link(a)) if(l->active) to.push_back(l);
          for(const FtnLink *l : to) if(l->addr.zone == aka.zone && !l->addr.point) m.seenby.push_back(l->addr);
+         bool sent = true;
          for(const FtnLink *l : to)
          {
             FtnMsg f = m;
@@ -180,14 +181,15 @@ ftn_scan(FtnConfig& c, FtnOutbound& out, bool all, const std::function<void(cons
                if(!aka.point) f.seenby.push_back(me);
                if(!l->addr.point) f.seenby.push_back(l->addr);
             }
-            out.echo(*l, f);
+            if(!out.echo(*l, f)) sent = false;
          }
+         if(!sent) { say("!%s #%ld couldn't be written for every link: again next time", e.tag.c_str(), n); failed = true; continue; }
          msg.setFlag(MSGATTR_SENT);
          st.echomail++;
          say("  %s #%ld \"%s\" -> %u link(s)", e.tag.c_str(), n, m.subj.c_str(), unsigned(to.size()));
       }
    }
-   if(useLog) remove(host);
+   if(useLog && !failed) remove(host);
 
    /* netmail */
    if(c.netmailArea)
@@ -251,7 +253,7 @@ ftn_scan(FtnConfig& c, FtnOutbound& out, bool all, const std::function<void(cons
                }
                m.subj = names;
             }
-            out.netmail(*r, m);
+            if(!out.netmail(*r, m)) { say("!netmail #%ld couldn't be written: again next time", n); continue; }
             if(msg.attr & MSGATTR_KILL) msg.msgBase()->deleteMsg(msg);
             else msg.setFlag(MSGATTR_SENT);
             st.netmail++;

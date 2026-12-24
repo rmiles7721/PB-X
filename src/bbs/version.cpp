@@ -13,7 +13,7 @@ version_info(char *)
      for(int i=0;i<54-strlen(VERSION);i++) io << ' ';
 	 io << "³\n";
 	 io << " ³ \1(c) 2019 John Riley\7                                                    ³\n";
-	 io << " ³ \1(c) Originally Developed by Philippe Leybaert\7                          ³\n";
+	 io << " ³ \1(c) Originally Developed by Philippe Leybaert\7                          ³\n"
                " ³                                                                        ³\n";
      io << "\7 ³ Copyright (c) 1990-2019  ProBoard Developmment Ninja Team              ³\n";
      io << "\7 ³ All Rights Reserved                                                    ³\n";
@@ -33,8 +33,7 @@ version_info(char *)
           if ( max_node_count == 0 )
           {
                strcpy( buf, 
-                       form( buf,
-                             "%s (Unlimited nodes)",
+                       form( "%s (Unlimited nodes)",
                              software_serial_number() ) );
           }
           else

@@ -800,10 +800,9 @@ void pbx_mc_copy(Message& m, int toArea, bool move)
       if(f) { fprintf(f, "%s\r\n\r\n", note.c_str()); fwrite(body.data(), 1, body.size(), f); fclose(f); }
       strncpy(msg.from, user.name, sizeof msg.from - 1);
    }
-   if(move) m.remove();
    msg.postDate.today();
    msg.postTime.now();
-   msg.add();
+   if(msg.add() > 0 && move) m.remove();        /* the old one only goes when the new one is there */
    unlink("MSGTMP");
 }
 

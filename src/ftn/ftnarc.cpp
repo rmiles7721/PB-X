@@ -274,7 +274,7 @@ ftn_bso_lock(const std::string& base)
       struct stat st;
       if(stat(b.c_str(), &st) == 0 && time(NULL) - st.st_mtime > 3 * 3600)
       {
-         remove(b.c_str());
+         if(remove(b.c_str())) return false;              /* in use: not again and again */
          return ftn_bso_lock(base);
       }
       return false;

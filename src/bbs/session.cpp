@@ -17,6 +17,11 @@
 #include <stdexcept>
 
 #include "proboard.hpp"
+#ifdef _WIN32
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
 #include "session.hpp"
 #include "pbx_platform.h"
 
@@ -85,6 +90,15 @@ Date login_date;
 Time login_time;
 
 bool echo_entered   = FALSE;
+std::string pbx_msgtmp = "MSGTMP";      // PB-X: programs that work in the system folder take a name of their own
+void pbx_own_msgtmp()
+{
+#ifdef _WIN32
+   pbx_msgtmp = "MSGTMP." + std::to_string(_getpid());
+#else
+   pbx_msgtmp = "MSGTMP." + std::to_string(getpid());
+#endif
+}
 bool net_entered    = FALSE;
 bool registered     = TRUE;
 int  num_users      = 0;

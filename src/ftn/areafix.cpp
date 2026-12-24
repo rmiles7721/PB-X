@@ -106,7 +106,7 @@ ftn_areafix(FtnConfig& c, FtnOutbound& out, const FtnMsg& m, const std::function
       {
          std::string t = trim(line);
          if(t.compare(0, 3, "---") == 0) break;
-         if(t.empty() || t.compare(0, 9, " * Origin") == 0) continue;
+         if(t.empty() || t.compare(0, 8, "* Origin") == 0) continue;
          cmds.push_back(t);
       }
       for(std::string t : cmds)
@@ -162,7 +162,13 @@ ftn_areafix(FtnConfig& c, FtnOutbound& out, const FtnMsg& m, const std::function
       log("  AreaFix: request from " + from.str() + (changed ? ", subscriptions changed" : ""));
    }
 
-   /* the answer */
+   /* the answer; not to another robot, or the two go on for ever */
+   {
+      std::string who = upper(trim(m.from));
+      for(const char *x : { "AREAFIX", "AREAMGR", "AREALINK", "ECHOMGR", "FILEFIX", "ALLFIX", "UPLINK MANAGER" })
+         if(who.compare(0, strlen(x), x) == 0) { log("  AreaFix: no answer to " + m.from); return changed; }
+      if(upper(trim(m.subj)).compare(0, 13, "AREAFIX REPLY") == 0) { log("  AreaFix: no answer to an answer"); return changed; }
+   }
    FtnMsg r;
    r.orig = c.akaFor(from);
    r.dest = from;

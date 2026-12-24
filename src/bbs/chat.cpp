@@ -1,4 +1,5 @@
 #include <string.h>
+#include <string>
 #include <tswin.hpp>
 #include "proboard.hpp"
 
@@ -16,7 +17,10 @@ ask_leave_message(char *subj)
       if(cfg.pageArea == 0)
          cfg.pageArea = cfg.securityboard;
 
-      writemsg(form("%d /T=Sysop /S=\"%s\"",cfg.pageArea,subj));
+      std::string s = subj;                       // PB-X: a " ended the subject and could end the call
+      for(char& c : s) if(c == '"') c = '\'';
+
+      writemsg(form("%d /T=Sysop /S=\"%s\"",cfg.pageArea,s.c_str()));
 
       LOG(1,"Wrote a message to the sysop");
    }

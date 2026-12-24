@@ -127,7 +127,7 @@ int login()
                showansascrip( "BEFOREPW" );
 
 
-               for ( int i = 0;  i < cfg.max_passinput;  i++ )
+               for ( i = 0;  i < cfg.max_passinput;  i++ )   // PB-X: was "int i": three wrong ones got in
                {
                     char pwd[ 16 ];
 
@@ -152,7 +152,7 @@ int login()
                          io << S_WRONG_PASSWORD 
                             << "\n\n";
 
-                         LOG( "Wrong system password: '%s'", pwd );
+                         LOG( "Wrong system password" );
                     }
                }
 

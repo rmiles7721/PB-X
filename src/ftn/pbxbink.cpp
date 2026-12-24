@@ -443,7 +443,7 @@ main(int argc, char **argv)
       tmp.addr = ad;
       std::string base = ftn_link_bso_base(c, tmp);
       ftn_mkdirs(dirOf(base));
-      FILE *r = fopen((base + ".req").c_str(), "at");
+      FILE *r = fopen((base + ".req").c_str(), "ab");
       if(!r) { fprintf(stderr, "pbxbink: can't write %s.req\n", base.c_str()); return 2; }
       for(size_t i = 1; i < args.size(); i++)
       {

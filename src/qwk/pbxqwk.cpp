@@ -330,9 +330,9 @@ static int import(const Link& l, const S& packet)
          body += t + "\r";
          if((bytes += t.size() + 1) > 60000) { body += "[... the rest was too long ...]\r"; break; }
       }
-      if(!writeFile("MSGTMP", body)) { say("!can't write MSGTMP"); return -1; }
+      if(!writeFile(pbx_msgtmp, body)) { say("!can't write MSGTMP"); return -1; }
       long n = msg.msgBase()->appendMsg(msg);
-      remove("MSGTMP");
+      remove(pbx_msgtmp.c_str());
       if(n < 1) { say("!writing to area %d failed", a->area); continue; }
       ids.add(n, l.key(), q.id, via.substr(0, 200));
       if(!q.reply.empty() && ids.byId.count(q.reply))
@@ -473,6 +473,7 @@ int main(int argc, char **argv)
    pbx_session_console = &console;
    strcpy(syspath, sysDos.c_str());
    readconfig();
+   pbx_own_msgtmp();
    pbx_session_start(sysDos.c_str());
    netconn_startup();
    S lock = g_dir + "PBXQWK.RUN";

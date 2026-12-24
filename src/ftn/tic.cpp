@@ -232,7 +232,7 @@ sendOn(FtnConfig& c, const FtnEcho& fe, const Tic& in, const FtnAddr *from, cons
       char tn[16];
       snprintf(tn, sizeof tn, "%08x", ftn_serial(c.workDir));
       std::string tic = tdir + SEP + std::string(tn) + ".tic";
-      FILE *f = fopen(tic.c_str(), "wt");
+      FILE *f = fopen(tic.c_str(), "wb");
       if(!f) { log("!can't write " + tic); continue; }
       static const char *skip[] = { "From", "To", "Pw", "Path", "Seenby", nullptr };
       for(auto& kv : in.lines)

@@ -283,12 +283,12 @@ writeBbs(const std::string& from, const std::string& to, const std::string& subj
       for(char& c : l) if(c == 1) c = '@';
       t += l + "\r";
    }
-   FILE *f = fopen("MSGTMP", "wb");
+   FILE *f = fopen(pbx_msgtmp.c_str(), "wb");
    if(!f) { err = "can't write MSGTMP"; return -1; }
    fwrite(t.data(), 1, t.size(), f);
    fclose(f);
    long n = msg.msgBase()->appendMsg(msg);
-   remove("MSGTMP");
+   remove(pbx_msgtmp.c_str());
    msg.msgBase()->close();               /* a server: write it out now (the next use opens it again) */
    if(n < 1) err = "writing to the mail area failed";
    return n;

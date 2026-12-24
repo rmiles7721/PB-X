@@ -688,7 +688,7 @@ write_exitinfo1()
  c2pas(ei->TimeOfCreation);
  sprintf(ei->LoginTime,"%02d:%02d",login_time[0],login_time[1]);
  c2pas(ei->LoginTime);
- sprintf(ei->LoginDate,"%02d-%02d-%02d",login_date[0],login_date[1],login_date[2]);
+ sprintf(ei->LoginDate,"%02d-%02d-%02d",login_date[0],login_date[1],login_date[2] % 100);
  c2pas(ei->LoginDate);
 
  ei->PageTimes=num_yells;
@@ -721,10 +721,10 @@ write_exitinfo1()
  strcpy(ei->usersxi_bbs.Comment,user.comment);
  strcpy(ei->usersxi_bbs.ForwardFor,user.forwardTo);
 
- sprintf(ei->usersxi_bbs.BirthDate,"%02d-%02d-%02d",user.birthDate[1],user.birthDate[0],user.birthDate[2]);
- sprintf(ei->usersxi_bbs.FirstDate,"%02d-%02d-%02d",user.firstDate[1],user.firstDate[0],user.firstDate[2]);
- sprintf(ei->usersxi_bbs.SubDate  ,"%02d-%02d-%02d",user.expDate[1],user.expDate[0],user.expDate[2]);
- sprintf(ei->users_bbs  .LastDate ,"%02d-%02d-%02d",user.lastDate[1],user.lastDate[0],user.lastDate[2]);
+ sprintf(ei->usersxi_bbs.BirthDate,"%02d-%02d-%02d",user.birthDate[1],user.birthDate[0],user.birthDate[2] % 100);
+ sprintf(ei->usersxi_bbs.FirstDate,"%02d-%02d-%02d",user.firstDate[1],user.firstDate[0],user.firstDate[2] % 100);
+ sprintf(ei->usersxi_bbs.SubDate  ,"%02d-%02d-%02d",user.expDate[1],user.expDate[0],user.expDate[2] % 100);
+ sprintf(ei->users_bbs  .LastDate ,"%02d-%02d-%02d",user.lastDate[1],user.lastDate[0],user.lastDate[2] % 100);
  sprintf(ei->users_bbs  .LastTime ,"%02d:%02d"     ,user.lastTime[0],user.lastTime[1]);
 
  ei->users_bbs.Security     = user.level        ;

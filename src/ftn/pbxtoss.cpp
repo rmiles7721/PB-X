@@ -90,6 +90,7 @@ cmdToss(FtnConfig& c, const std::string& sysDos, bool doToss, bool doScan, bool 
    pbx_session_console = &console;
    strcpy(syspath, sysDos.c_str());
    readconfig();
+   pbx_own_msgtmp();
    pbx_session_start(sysDos.c_str());
    say(std::string("pbxtoss ") + REVISION + (doToss && doScan ? ": toss + scan" : doToss ? ": toss" : ": scan"));
    TossStats s;
@@ -302,6 +303,7 @@ main(int argc, char **argv)
       pbx_session_console = &console;
       strcpy(syspath, sysDos.c_str());
       readconfig();
+      pbx_own_msgtmp();
       pbx_session_start(sysDos.c_str());
       return ftn_tic_hatch(cfg, args[0], args[1], desc, rep, say) ? 0 : 1;
    }

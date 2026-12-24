@@ -962,7 +962,7 @@ long HudsonMsgBase::appendMsg( Message &msg )
      index  =  word( f_msghdr.len()  /  sizeof( HudsonMsgHdr ) );
 
 
-     if ( ! ft.open( "MSGTMP" ) )
+     if ( ! ft.open( (char *) pbx_msgtmp.c_str() ) )
      {
           unlock();
 

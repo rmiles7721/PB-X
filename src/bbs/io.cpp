@@ -1295,7 +1295,7 @@ fossilio::read(char *s,int max,byte mode)
                   case READMODE_ALL    : break;
                   case READMODE_DIGITS : if(!isdigit(k)) continue;
                                          break;
-                  case READMODE_UPFIRST: if(s[i-1]=='.' ||  s[i-1]==' ' ||  s[i-1]=='-' || i==0)
+                  case READMODE_UPFIRST: if(i==0 || s[i-1]=='.' ||  s[i-1]==' ' ||  s[i-1]=='-')
                                                 k=toupper(k);
                                            else k=tolower(k);
                                          break;

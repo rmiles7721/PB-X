@@ -501,7 +501,8 @@ void strip_fname( char *s )
 
 
 int parse_data( char   *s,
-                String *param )
+                String *param,
+                int max )
 {
      int i;   // PB-X: was declared in for()
 
@@ -512,7 +513,7 @@ int parse_data( char   *s,
           return 0;
      }
 
-     for(i = 0;  ;  i++ )
+     for(i = 0;  i < max;  i++ )
      {
           int inquote = 0;
 

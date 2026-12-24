@@ -308,7 +308,7 @@ gotomenu(char *data)
 
                      if(strcmpl(&(param[i][3]),s))
                        {
-                        LOG(1,"Wrong password for menu <%s> : %s",newmenu,strupr(s));
+                        LOG(1,"Wrong password for menu <%s>",newmenu);
                         io << '\n' << S_ACCESS_DENIED << "\n\n" << S_PRESS_ENTER_TO_CONTINUE;
                         return;
                        }
@@ -526,6 +526,25 @@ pbx_usage_log(const char *menu, int function, const char *data)
    fclose(f);
 }
 
+// PB-X: a menu item's data for the logs, without the passwords in it (/pass=.. of the door
+//       servers, /P=.. of goto menu)
+static std::string
+without_passwords(const char *d)
+{
+   std::string s = d ? d : "";
+   for(size_t i = 0; i + 2 < s.size(); i++)
+   {
+      if(s[i] != '/' && s[i] != '-') continue;
+      size_t n = !strnicmp(s.c_str() + i + 1, "pass=", 5) ? 6 : !strnicmp(s.c_str() + i + 1, "password=", 9) ? 10 : !strnicmp(s.c_str() + i + 1, "p=", 2) ? 3 : 0;
+      if(!n) continue;
+      size_t b = i + n, e = b;
+      if(e < s.size() && s[e] == '"') { e = s.find('"', e + 1); e = e == std::string::npos ? s.size() : e + 1; }
+      else e = std::min(s.find(' ', b), s.size());
+      s.replace(b, e - b, "***");
+   }
+   return s;
+}
+
 static void _near
 execute_function(MenuItem *item)
 {
@@ -566,10 +585,10 @@ execute_function(MenuItem *item)
       char k[8];
       if((byte)item->hotKey >= ' ') sprintf(k, "%c", item->hotKey); else sprintf(k, "#%d", int((byte)item->hotKey));
       pbx_debug("menu %s key %s func %d data \"%s\" (user \"%s\" level %u)", (char *)curmenu, k,
-                int(item->function), (char *)data, user.name, unsigned(user.level));
+                int(item->function), without_passwords(data).c_str(), user.name, unsigned(user.level));
    }
    if((byte)item->hotKey >= ' ')                  // not the menu's automatic items
-      pbx_usage_log(curmenu, item->function, data);
+      pbx_usage_log(curmenu, item->function, without_passwords(data).c_str());
    if(item->function >= num_menufunctions)        // PB-X: a function this version doesn't have
    {
       LOG(1,"Menu <%s>: unknown function %d",(char *)curmenu,int(item->function));

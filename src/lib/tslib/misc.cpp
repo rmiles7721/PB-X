@@ -21,7 +21,7 @@ append_backspace(char *s)
 void
 strip_linefeed(char *s)
 {
-    if(s[strlen(s)-1] == '\n') s[strlen(s)-1] = '\0';
+    if(*s && s[strlen(s)-1] == '\n') s[strlen(s)-1] = '\0';
 }
 
 void
