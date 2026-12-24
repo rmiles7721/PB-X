@@ -1,8 +1,10 @@
 # Web server
 
-pbxd serves the board's web site: pages with callers, doors, messages and
-files, a web login, and the web terminal, where callers use the whole BBS and
-its doors in a browser.  Off by default.
+pbxd serves the board's web site: a front page with the web terminal in it
+(callers use the whole BBS and its doors in a browser), games, pictures of
+screens and banners of other boards; files, messages, links and tutorials; and
+a web login with a page where callers see and change their account.  Off by
+default.
 
 pbxd owns the ports.  It does https, the allow and deny lists, bans and limits,
 and the web terminal's callers (a node sees their real address).  `pbxweb`
@@ -67,7 +69,30 @@ are from and to.  Signatures (function 94) go under messages here too.
 Downloads count for the daily limit and need an upload when the level says so.
 Not there yet: uploading, and signing up (that's in the terminal).
 
+"My account" shows a caller's own numbers (calls, time, level, messages, files,
+daily limit) and changes the password, email address, city, signature and the
+settings of function 94.  A new password or address needs the old password.  A
+new address must be confirmed on the BBS again (function 84); a new password
+ends the web logins in other browsers.
+
 Invisible callers are never on the pages or in the pictures.
+
+## The front page, links and tutorials
+
+`WEB\PAGES\HOME.INI` has the games (`[Games]`) and the other boards
+(`[Banners]`), `WEB\PAGES\LINKS.INI` the page "Links & tutorials", with a
+`[Heading]` for every list:
+
+    Name = address | text | picture
+
+Text and picture may be left out.  Pictures are files in `WEB\WWW\BANNERS`; a
+banner without one shows its name.  A game without an address goes to the
+terminal.  Both are read for every visitor, so a change shows at once.  Under
+the links come the news feeds with "On the web pages" (docs/RSS.md).
+
+The terminal is `term.html`, on the front page and full screen on `/terminal`.
+While a call is on, links open in a new tab, and the browser asks before the
+page is left: leaving it hangs up.
 
 ## Changing the pages
 

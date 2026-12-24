@@ -9,9 +9,13 @@ a:hover { text-decoration: underline; }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .brand { font: 16px "IBM VGA", monospace; font-size: 24px; color: var(--accent); }
 nav { display: flex; flex-wrap: wrap; gap: 4px 18px; flex: 1; }
+nav a, .who a { padding: 4px 2px; border-bottom: 2px solid transparent; }
+nav a:hover, .who a:hover { text-decoration: none; border-color: var(--line); }
+nav a.here, .who a.here { color: var(--hi); border-color: var(--main); }
+.who a.button { padding: 5px 14px; border: 1px solid #5555ff; }
 .who { display: flex; align-items: center; gap: 10px; }
 .who form { margin: 0; }
-main { max-width: 1100px; margin: 0 auto; padding: 18px 20px 40px; }
+main { max-width: 1140px; margin: 0 auto; padding: 18px 20px 40px; }
 footer { padding: 14px 20px; color: var(--dim); border-top: 1px solid var(--line); text-align: center; font-size: 14px; }
 h1 { color: var(--hi); font-size: 26px; line-height: 1.2; margin: 10px 0 14px; overflow-wrap: anywhere; }
 h2 { color: var(--accent); font-size: 18px; margin: 22px 0 8px; }
@@ -50,3 +54,27 @@ details pre { background: #000; padding: 10px; }
 figure { margin: 18px auto; text-align: center; }
 figure img { max-width: 100%; height: auto; border: 1px solid var(--line); }
 :focus-visible { outline: 2px solid var(--accent); }
+#embed { margin-bottom: 10px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.card { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; color: var(--text); }
+.card:hover, .banners a:hover { border-color: var(--main); text-decoration: none; }
+.card b { font: 16px/1.2 "IBM VGA", monospace; color: var(--main); }
+.card span { font-size: 14px; color: var(--dim); }
+.card img { max-width: 100%; margin-bottom: 8px; }
+.played { display: inline-block; margin: 10px 18px 0 0; }
+.banners { display: flex; flex-wrap: wrap; gap: 12px; }
+.banners a { display: flex; flex-direction: column; justify-content: center; align-items: center; width: 340px; max-width: 100%; min-height: 60px; background: #000; border: 1px solid var(--line); text-align: center; }
+.banners img { display: block; max-width: 100%; height: auto; }
+.banners b { font: 16px/1.2 "IBM VGA", monospace; font-size: 24px; color: var(--accent); }
+.banners span { font-size: 13px; color: var(--dim); }
+.links { list-style: none; margin: 0; padding: 0; }
+.links li { padding: 4px 0; border-bottom: 1px solid var(--line); }
+.done { color: #55ff55; }
+.stats { max-width: 760px; }
+.stats td:nth-child(odd) { color: var(--dim); }
+.forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; margin-top: 24px; align-items: start; }
+.forms .box { max-width: none; margin-bottom: 18px; }
+.forms h2 { margin-top: 0; }
+.forms .tick { margin-bottom: 8px; }
+.forms .tick input { margin: 0 6px 0 0; }
+@media (max-width: 720px) { nav { order: 3; flex-basis: 100%; } header { justify-content: space-between; } main { padding: 12px 10px 30px; } }

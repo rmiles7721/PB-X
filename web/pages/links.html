@@ -1,0 +1,13 @@
+<h1>Links &amp; tutorials</h1>
+{{#sections}}
+<h2>{{section}}</h2>
+<ul class="links">
+{{#links}}<li><a href="{{url}}"{{#outside}} target="_blank" rel="noopener"{{/outside}}>{{name}}</a>{{#text}} <span class="dim">{{text}}</span>{{/text}}</li>
+{{/links}}</ul>
+{{/sections}}
+{{#feeds}}
+<h2>News: {{feed}}</h2>
+<ul class="links">
+{{#items}}<li><span class="n">{{date}}</span> {{#url}}<a href="{{url}}" target="_blank" rel="noopener nofollow">{{title}}</a>{{/url}}{{^url}}{{title}}{{/url}}</li>
+{{/items}}</ul>
+{{/feeds}}

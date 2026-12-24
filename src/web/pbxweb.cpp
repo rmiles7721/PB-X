@@ -44,6 +44,7 @@
 #include "ansiscreen.hpp"
 #include "template.hpp"
 #include "webos.hpp"
+#include "pbx_rssfeed.hpp"
 #ifdef _WIN32
 #  include <direct.h>
 #  define chdir _chdir
@@ -177,6 +178,11 @@ static void page(Resp& r, const S& name, Vars& v, Session *se)
    v["bbs"] = g.name;
    v["sysop"] = U(cfg.sysopname);
    v["page"] = name;
+   {
+      static const std::map<S, S> under = { { "areas", "messages" }, { "list", "messages" }, { "read", "messages" }, { "post", "messages" }, { "fileareas", "files" }, { "search", "files" }, { "code", "login" }, { "callers", "home" } };
+      auto u = under.find(name);
+      v["at_" + (u == under.end() ? name : u->second)] = "1";              /* the menu shows where the visitor is */
+   }
    v["host"] = g.host;
    v["year"] = [] { time_t t = time(nullptr); char b[8]; strftime(b, sizeof b, "%Y", localtime(&t)); return S(b); }();
    if(g.messages) v["has_messages"] = "1";
@@ -945,6 +951,167 @@ static void board(Vars& v, Session *se, int callers)
    }
 }
 
+/* LINKS.INI, HOME.INI in WEB\PAGES: [section] and "name = address | text | picture";
+   pictures are in WEB\WWW\BANNERS */
+static void linkFile(Vars& v, const char *file, const char *only, const char *list)
+{
+   S d, sec;
+   bbs_read_file(bbs_host(g.pages + file), d);
+   if(d.compare(0, 3, "\xEF\xBB\xBF") == 0) d.erase(0, 3);
+   size_t i = 0;
+   Vars *cur = nullptr;
+   while(i < d.size())
+   {
+      size_t e = d.find('\n', i); if(e == S::npos) e = d.size();
+      S l = bbs_trim(d.substr(i, e - i));
+      i = e + 1;
+      if(l.empty() || l[0] == ';') continue;
+      if(l[0] == '[') { sec = bbs_trim(l.substr(1, l.find(']') - 1)); if(!only) { cur = &v.add(list); (*cur)["section"] = sec; } continue; }
+      if(only && !same(only, sec)) continue;
+      size_t q = l.find(" = ");
+      if(q == S::npos) q = l.find('=');
+      if(q == S::npos || (!only && !cur)) continue;
+      S rest = l.substr(l.compare(q, 3, " = ") == 0 ? q + 3 : q + 1), part[3];
+      size_t a = 0;
+      for(int k = 0; k < 3 && a <= rest.size(); k++) { size_t b = rest.find('|', a); if(b == S::npos) b = rest.size(); part[k] = bbs_trim(rest.substr(a, b - a)); a = b + 1; }
+      S low = lower(part[0].substr(0, 8));
+      bool web = low.compare(0, 7, "http://") == 0 || low == "https://" || low.compare(0, 6, "ftp://") == 0;
+      if(!web && !part[0].empty() && part[0][0] != '/' && part[0][0] != '#' && low.compare(0, 7, "telnet:") != 0) part[0] = "https://" + part[0];
+      Vars& x = only ? v.add(list) : cur->add("links");
+      x["name"] = bbs_trim(l.substr(0, q));
+      x["url"] = part[0]; x["text"] = part[1];
+      if(!part[2].empty()) x["picture"] = "/banners/" + urlEncode(part[2]);
+      if(!part[0].empty() && part[0][0] != '/' && part[0][0] != '#') x["outside"] = "1";
+   }
+}
+
+/* the news feeds pbxrss keeps ([RSS Feed n] with Web = Yes) */
+static void feeds(Vars& v, size_t max)
+{
+   PbxSettings st;
+   st.load(bbs_dos.c_str());
+   for(const PbxRssFeed& f : pbx_rss_feeds(st))
+   {
+      if(!f.web || f.level > user.level) continue;
+      std::vector<PbxRssItem> it = pbx_rss_load(f);
+      if(it.empty()) continue;
+      Vars& x = v.add("feeds");
+      x["feed"] = f.name;
+      for(size_t i = 0; i < it.size() && i < max; i++)
+      {
+         Vars& y = x.add("items");
+         y["title"] = it[i].title;
+         y["url"] = it[i].link;
+         if(it[i].date) { char b[24]; time_t t = time_t(it[i].date); strftime(b, sizeof b, "%d %b", localtime(&t)); y["date"] = b; }
+      }
+   }
+}
+
+/* ------------------------------------------------------------------ */
+/* the visitor's own account                                           */
+/* ------------------------------------------------------------------ */
+
+static S dateText(const Date& d) { Date x = d; if(!x[0] || !x[1] || x[1] > 12) return ""; char b[24]; snprintf(b, sizeof b, "%d %s %d", x[0], months_short[x[1]], x.year()); return b; }
+static S kbText(double kb) { char b[32]; if(kb >= 1048576) snprintf(b, sizeof b, "%.1f GB", kb / 1048576); else if(kb >= 1024) snprintf(b, sizeof b, "%.1f MB", kb / 1024); else snprintf(b, sizeof b, "%.0f KB", kb); return b; }
+
+static void accountPage(const Req& q, Resp& r, Session *se, const S& id)
+{
+   Vars v;
+   S err, done;
+   if(q.method == "POST")
+   {
+      S what = q.arg("what");
+      User u;
+      if(!u.read(user_recnr) || !same(u.name, se->user)) { message(r, 500, text("Failed"), se); return; }
+      bool online = false;
+      for(const BbsRow& o : bbs_online()) if(o.size() > 1 && (same(user.name, o[1]) || (user.alias[0] && same(user.alias, o[1])))) online = true;
+      auto passwordRight = [&] {
+         if(tooMany(q.peer)) { err = text("TooManyLogins"); return false; }
+         if(u.checkPassword(utf8_to_cp437_web(q.arg("password")).c_str())) return true;
+         failed(q.peer, r);
+         wlog("%s: %s gave a wrong password on the account page", q.peer.c_str(), user.name);
+         err = text("WrongPassword");
+         return false;
+      };
+      if(what == "password")
+      {
+         S n = utf8_to_cp437_web(q.arg("new"));
+         if(!passwordRight()) ;
+         else if(n != utf8_to_cp437_web(q.arg("again"))) err = text("PasswordsDiffer");
+         else if(int(n.size()) < std::max<int>(1, cfg.min_passlength)) err = text("PasswordTooShort");
+         else if(n.size() > 15) err = text("PasswordTooLong");
+         else
+         {
+            u.setPassword(n.c_str());
+            u.lastPwdChange.today();
+            u.write(FALSE);
+            User w;
+            if(w.read(user_recnr))
+            {
+               std::lock_guard<std::mutex> l(g_sessMx);
+               auto it = g_sess.find(id);
+               if(it != g_sess.end()) it->second.pwMark = pwMark(w);       /* this visitor stays; other browsers are logged out */
+            }
+            wlog("%s: %s changed the password", q.peer.c_str(), user.name);
+            done = text("PasswordChanged");
+         }
+      }
+      else if(what == "email")
+      {
+         S a = bbs_trim(q.arg("email"));
+         if(!passwordRight()) ;
+         else if(!a.empty() && (a.size() > 60 || !pbx_good_address(a) || a.find_first_of("<>\",;\r\n") != S::npos)) err = text("BadEmail");
+         else { user = u; pbx_set_email(a); user.write(FALSE); wlog("%s: %s changed the email address", q.peer.c_str(), user.name); done = text("Saved"); }
+      }
+      else if(what == "city")
+      {
+         S c = bbs_trim(utf8_to_cp437_web(q.arg("city")));
+         for(char& ch : c) if((unsigned char)ch < 32) ch = ' ';
+         if(online) err = text("OnlineNow");                 /* the node would write its own copy back */
+         else if(c.empty()) err = text("NoCity");
+         else { snprintf(u.city, sizeof u.city, "%s", c.c_str()); u.write(FALSE); user = u; done = text("Saved"); }
+      }
+      else if(what == "settings")
+      {
+         for(int i = 0; pbx_caller_set_name(i); i++) if(pbx_caller_set(i) != !q.arg(S("set_") + pbx_caller_set_name(i)).empty()) pbx_caller_set_to(i, !pbx_caller_set(i));
+         done = text("Saved");
+      }
+      else if(what == "signature")
+      {
+         size_t most = 0;
+         pbx_signature(&most);
+         std::vector<S> l = wrap(utf8_to_cp437_web(q.arg("signature")));
+         if(l.size() > most) err = text("SignatureTooLong");
+         else if(!pbx_set_signature(l)) err = text("SaveFailed");
+         else done = text("Saved");
+      }
+      if(err.empty() && !done.empty()) { redirect(r, "/account?done=" + urlEncode(what == "password" ? "PasswordChanged" : "Saved")); return; }
+   }
+   else if(q.arg("done") == "PasswordChanged" || q.arg("done") == "Saved") done = text(q.arg("done").c_str());
+   v["error"] = err; v["done"] = done;
+   v["name"] = U(user.name); v["alias"] = U(user.alias); v["city"] = q.arg("what") == "city" ? q.arg("city") : U(user.city); v["email"] = U(user.email);
+   if(user.email[0]) v[(user.pbxFlags & PBXU_VERIFIED) ? "verified" : "unverified"] = "1";
+   v["level"] = std::to_string(user.level);
+   v["calls"] = std::to_string(user.timesCalled); v["posts"] = std::to_string(user.msgsPosted);
+   v["first_call"] = dateText(user.firstDate); v["last_call"] = dateText(user.lastDate);
+   v["uploads"] = std::to_string(user.numUploads); v["upload_size"] = kbText(user.kbUploaded);
+   v["downloads"] = std::to_string(user.numDownloads); v["download_size"] = kbText(user.kbDownloaded);
+   char hm[40]; snprintf(hm, sizeof hm, "%lu:%02lu", (unsigned long)user.totalTimeUsed / 60, (unsigned long)user.totalTimeUsed % 60);
+   v["time_online"] = hm;
+   if(!(user.uFlags & UFLAG_IGNORE)) v["download_limit"] = kbText(double(download_limit));
+   v["expires"] = dateText(user.expDate);
+   v["password_min"] = std::to_string(std::max<int>(1, cfg.min_passlength));
+   v["two_factor"] = pbx_2fa_state() == 1 ? "1" : "";
+   for(int i = 0; pbx_caller_set_name(i); i++) if(pbx_caller_set(i)) v[S("set_") + pbx_caller_set_name(i)] = "1";
+   size_t most = 0;
+   S sig;
+   for(const S& l : pbx_signature(&most)) sig += U(l) + "\n";
+   v["signature"] = q.arg("what") == "signature" ? q.arg("signature") : sig;
+   v["signature_lines"] = std::to_string(most);
+   page(r, "account", v, se);
+   if(!err.empty()) r.code = 400;
+}
+
 static const std::map<S, const char *> MIME = {
    { "html", "text/html; charset=utf-8" }, { "htm", "text/html; charset=utf-8" }, { "js", "application/javascript" }, { "css", "text/css" },
    { "png", "image/png" }, { "gif", "image/gif" }, { "jpg", "image/jpeg" }, { "jpeg", "image/jpeg" }, { "webp", "image/webp" }, { "ico", "image/x-icon" },
@@ -1023,7 +1190,8 @@ static void handle(const Req& q, Resp& r)
 
    bool msgs = p == "/messages" || p.compare(0, 10, "/messages/") == 0, mail = p == "/mail";
    bool files = p == "/files" || p.compare(0, 7, "/files/") == 0;
-   if(p != "/" && p != "/callers" && !msgs && !mail && !files)
+   bool account = p == "/account";
+   if(p != "/" && p != "/callers" && p != "/links" && !account && !msgs && !mail && !files)
    {
       if(q.method != "POST" && staticFile(q, r)) return;
       message(r, 404, text("NoSuchPage"), in ? se : nullptr);
@@ -1039,8 +1207,23 @@ static void handle(const Req& q, Resp& r)
       in = false;
    }
    if(!in) se = nullptr;
-   if((msgs || mail || files) && !in) { redirect(r, "/login?back=" + urlEncode(p)); return; }
-   if(p == "/" || p == "/callers") { Vars v; board(v, se, p == "/" ? 10 : 50); page(r, p == "/" ? "home" : "callers", v, se); return; }
+   if((msgs || mail || files || account) && !in) { redirect(r, "/login?back=" + urlEncode(p)); return; }
+   if(p == "/links") { Vars v; linkFile(v, "LINKS.INI", nullptr, "sections"); feeds(v, 8); page(r, "links", v, se); return; }
+   if(p == "/" || p == "/callers")
+   {
+      Vars v;
+      board(v, se, p == "/" ? 10 : 50);
+      if(p == "/") { linkFile(v, "HOME.INI", "Banners", "banners"); linkFile(v, "HOME.INI", "Games", "games"); v["telnet"] = g.termName; }
+      page(r, p == "/" ? "home" : "callers", v, se);
+      return;
+   }
+   if(account)
+   {
+      try { accountPage(q, r, se, id); }
+      catch(PbxExit&) { message(r, 500, text("Failed"), se); }
+      catch(std::exception& e) { message(r, 500, text("Failed"), se); wlog("%s: account: %s", q.peer.c_str(), e.what()); }
+      return;
+   }
 
    int area = 0; long num = 0; S rest;
    {

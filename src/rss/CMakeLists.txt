@@ -1,0 +1,7 @@
+# pbxrss: fetches news feeds (docs/RSS.md)
+add_executable(pbxrss pbxrss.cpp ${CMAKE_SOURCE_DIR}/src/addons/tgrelay/http.cpp)
+target_include_directories(pbxrss PRIVATE ${CMAKE_SOURCE_DIR}/src/addons/tgrelay)
+target_link_libraries(pbxrss PRIVATE pbbs pbxnet pbxftn)
+if(WIN32)
+  target_link_libraries(pbxrss PRIVATE winhttp)
+endif()

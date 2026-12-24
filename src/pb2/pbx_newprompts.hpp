@@ -395,9 +395,20 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 764, "QWK_POSTED", 7, 15, 0, 2, "", "|CR|CR|10|&1 messages posted, |&2 not (no access or no such area).|CR" },
    { 765, "MATRIX_ASK_NAME", 7, 15, 0, 2, "", "|CR|CR|09Your name: |15" },
    { 766, "MATRIX_ASK_USER_PASSWORD", 7, 15, 0, 2, "", "|CR|09Your password: |15" },
+   { 767, "RSS_FEEDS_HEAD", 7, 15, 0, 0, "", "|15News|CR|08|$D79Ä" },
+   { 768, "RSS_FEED", 7, 15, 0, 0, "", " |14|&1 |07|&2 |08|&3  |&4" },
+   { 769, "RSS_FEED_BAR", 7, 15, 0, 0, "", "|17 |14|&1 |15|&2 |07|&3  |&4 |16" },
+   { 770, "RSS_ITEMS_HEAD", 7, 15, 0, 0, "", "|15|&1 |08- |07|&2 |08(|&3)|CR|08|$D79Ä" },
+   { 771, "RSS_ITEM", 7, 15, 0, 0, "", " |14|&1 |08|&2 |07|&3" },
+   { 772, "RSS_ITEM_BAR", 7, 15, 0, 0, "", "|17 |14|&1 |07|&2 |15|&3 |16" },
+   { 773, "RSS_LIST_FOOT", 7, 15, 0, 0, "", "|08[|15Up|08/|15Down|08] |07Choose  |08[|15Enter|08] |07Read  |08[|15Q|08] |07Back" },
+   { 774, "RSS_READ_HEAD", 7, 15, 0, 0, "", "|15|&1|CR|11|&2 |08- |07|&3 |08(|&4/|&5)|CR|08|$D79Ä" },
+   { 775, "RSS_READ_FOOT", 7, 15, 0, 0, "", "|08[|15Space|08] |07Page  |08[|15N|08/|15P|08] |07Next/Previous  |08[|15Q|08] |07Back" },
+   { 776, "RSS_ASK_NUMBER", 7, 15, 15, 1, "", "|CR|09Number |08(|15Enter|08=|07back|08)|07:|15 " },
+   { 777, "RSS_EMPTY", 7, 15, 0, 0, "", "|CR|07No news here yet. |08|&1|CR|PA" },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 767;                  /* 0 .. 766: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 778;                  /* 0 .. 777: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

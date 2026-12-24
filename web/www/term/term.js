@@ -1,9 +1,11 @@
 // term.js - PB-X web terminal (xterm.js + zmodem.js + media.js), from Shadowscope
 // BBS's ssweb, 11-2026.  Talks to pbxd over a WebSocket.  The board's name and
-// telnet address come from the page (WEB\PAGES\terminal.html, data- of <body>).
+// telnet address come from the page (WEB\PAGES\term.html, data- of #wrap).
 (function () {
   'use strict';
-  var BBS = document.body.dataset.bbs || 'the BBS', TELNET = document.body.dataset.telnet || '';
+  var wrapEl = document.getElementById('wrap');
+  var BBS = wrapEl.dataset.bbs || 'the BBS', TELNET = wrapEl.dataset.telnet || '';
+  var EMBED = !document.documentElement.classList.contains('terminal');       // on another page (the front page)
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   var HI = "\u00c7\u00fc\u00e9\u00e2\u00e4\u00e0\u00e5\u00e7\u00ea\u00eb\u00e8\u00ef\u00ee\u00ec\u00c4\u00c5\u00c9\u00e6\u00c6\u00f4\u00f6\u00f2\u00fb\u00f9\u00ff\u00d6\u00dc\u00a2\u00a3\u00a5\u20a7\u0192\u00e1\u00ed\u00f3\u00fa\u00f1\u00d1\u00aa\u00ba\u00bf\u2310\u00ac\u00bd\u00bc\u00a1\u00ab\u00bb\u2591\u2592\u2593\u2502\u2524\u2561\u2562\u2556\u2555\u2563\u2551\u2557\u255d\u255c\u255b\u2510\u2514\u2534\u252c\u251c\u2500\u253c\u255e\u255f\u255a\u2554\u2569\u2566\u2560\u2550\u256c\u2567\u2568\u2564\u2565\u2559\u2558\u2552\u2553\u256b\u256a\u2518\u250c\u2588\u2584\u258c\u2590\u2580\u03b1\u00df\u0393\u03c0\u03a3\u03c3\u00b5\u03c4\u03a6\u0398\u03a9\u03b4\u221e\u03c6\u03b5\u2229\u2261\u00b1\u2265\u2264\u2320\u2321\u00f7\u2248\u00b0\u2219\u00b7\u221a\u207f\u00b2\u25a0\u00a0";                                   // CP437 0x80-0xFF
   var DEC = new Array(256), ENC = {};
@@ -82,8 +84,14 @@
     var kh = ((keys && keys.offsetHeight) || 0) + ((app && app.offsetHeight) || 0);
     var w = window.innerWidth - 8, h = viewH() - 34 - kh;
     var byW = Math.floor(w / COLS / 0.5), byH = Math.floor(h / ROWS);
+    if (EMBED) {                                     // the page's width, and 25 lines fit in the window
+      w = wrapEl.clientWidth - 8;
+      h = Math.max(COLS === 80 ? 400 : 336, window.innerHeight - 110 - kh);
+      byW = Math.floor(w / COLS / 0.5); byH = Math.floor(h / ROWS);
+    }
     var s = Math.max(8, Math.min(byW, byH));
-    return s >= 16 ? Math.floor(s / 2) * 2 : s;       // even sizes keep the font crisp
+    // 16, 20, 24 ... keep the font crisp; 14, 18, 22, 26 leave lines between the rows
+    return s >= 16 ? Math.floor(s / 4) * 4 : s % 4 === 2 ? s - 1 : s;
   }
 
   function send(bytes) {
@@ -184,7 +192,7 @@
       on_retract: function () {},
       on_detect: function (detection) { startZmodem(detection); }
     });
-    ws.onopen = function () { connected = true; status('Connected'); term.focus(); };
+    ws.onopen = function () { connected = true; away(true); status('Connected'); term.focus(); };
     ws.onmessage = function (ev) {
       try { sentry.consume(new Uint8Array(ev.data)); }
       catch (e) {                                       // transfer went wrong - stop it cleanly
@@ -198,13 +206,25 @@
       }
     };
     ws.onclose = function () {
-      connected = false;
+      connected = false; away(false);
       if (zsession) { try { zsession.abort(); } catch (e) {} zsession = null; }
       status('Disconnected');
       showBox('<div class="box"><h3>Disconnected</h3><p>Thanks for calling ' + esc(BBS) + '.</p>' +
               '<button id="again">Connect again</button></div>');
       document.getElementById('again').onclick = connect;
     };
+  }
+
+  // Leaving the page hangs up, which doors don't like: the browser asks first,
+  // and the links of the page open beside the terminal while a call is on.
+  window.addEventListener('beforeunload', function (e) { if (connected) { e.preventDefault(); e.returnValue = ''; } });
+  function away(on) {
+    if (!EMBED) return;
+    document.querySelectorAll('a[href]').forEach(function (a) {
+      if (a.getAttribute('href')[0] === '#') return;
+      if (on && !a.target) { a.target = '_blank'; a.dataset.beside = '1'; }
+      if (!on && a.dataset.beside) { a.removeAttribute('target'); delete a.dataset.beside; }
+    });
   }
 
   function start() {
@@ -232,10 +252,10 @@
   }
 
   function fit() {
-    if (document.body.classList.contains('touch'))      // keep the key bar above the phone keyboard
+    if (!EMBED && document.body.classList.contains('touch'))      // keep the key bar above the phone keyboard
       document.body.style.height = viewH() + 'px';
     term.options.fontSize = fontSize();
-    window.scrollTo(0, 0);
+    if (!EMBED) window.scrollTo(0, 0);
   }
 
   // ---------------------------------------------------------------- touch key bar
@@ -303,7 +323,7 @@
       '',
       c('▀'.repeat(rule), '1;30'),
       '', '',
-      c(narrow ? 'Tap here to connect' : 'Press ENTER to connect', '1;37'),
+      c(narrow ? 'Tap here to connect' : EMBED ? 'Click here to connect' : 'Press ENTER to connect', '1;37'),
       '', ''
     ];
     if (narrow) {
@@ -313,8 +333,8 @@
     }
     term.write(lines.join('\r\n'));
     waiting = true;
-    status(COLS < 80 ? 'Tap to connect' : 'Press Enter to connect');
-    term.focus();
+    status(COLS < 80 ? 'Tap to connect' : EMBED ? 'Click to connect' : 'Press Enter to connect');
+    if (!EMBED) term.focus();
   }
 
   function wantConnect() {

@@ -33,8 +33,8 @@ trimS(std::string s)
    return i == std::string::npos ? "" : s.substr(i);
 }
 
-static bool
-good_address(const std::string& a)
+bool
+pbx_good_address(const std::string& a)
 {
    size_t at = a.find('@');
    if(at == std::string::npos || at == 0 || a.find('@', at + 1) != std::string::npos) return false;
@@ -132,7 +132,7 @@ pbx_validate_email(char *data)
    }
    std::string addr = trimS(pbx_mc_ask(S_EV_ASK_EMAIL, 60, cur.c_str()));
    if(addr.empty()) return;
-   if(!good_address(addr)) { io << S_MB_BAD_ADDRESS; return; }
+   if(!pbx_good_address(addr)) { io << S_MB_BAD_ADDRESS; return; }
    pbx_set_email(addr);
 
    std::random_device rd;

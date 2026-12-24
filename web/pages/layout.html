@@ -11,13 +11,14 @@
 <header>
   <a class="brand" href="/?home=1">{{bbs}}</a>
   <nav>
-    <a href="/terminal">Terminal</a>
-    {{#has_messages}}<a href="/messages">Messages</a> <a href="/mail">Mail</a>{{/has_messages}}
-    {{#has_files}}<a href="/files">Files</a>{{/has_files}}
-    {{#lists}}<a href="/callers">Callers</a>{{/lists}}
+    <a href="/?home=1"{{#at_home}} class="here"{{/at_home}}>Home</a>
+    {{#has_files}}<a href="/files"{{#at_files}} class="here"{{/at_files}}>Files</a>{{/has_files}}
+    {{#has_messages}}<a href="/messages"{{#at_messages}} class="here"{{/at_messages}}>Messages</a>
+    {{#user}}<a href="/mail"{{#at_mail}} class="here"{{/at_mail}}>Mail</a>{{/user}}{{/has_messages}}
+    <a href="/links"{{#at_links}} class="here"{{/at_links}}>Links &amp; tutorials</a>
   </nav>
   <div class="who">
-    {{#user}}<span>{{user}}</span>
+    {{#user}}<a href="/account"{{#at_account}} class="here"{{/at_account}} title="{{user}}">My account <span class="dim">{{user}}</span></a>
     <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{csrf}}"><button>Log out</button></form>{{/user}}
     {{^user}}<a class="button" href="/login">Log in</a>{{/user}}
   </div>

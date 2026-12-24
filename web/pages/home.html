@@ -1,9 +1,14 @@
-<section class="hero">
-  <h1>{{bbs}}</h1>
-  <p>Games, messages and files, as BBSes were meant to be.</p>
-  <p><a class="button big" href="/terminal">Connect now</a></p>
-</section>
+<div id="embed">{{>term}}</div>
 {{>news}}
+<section id="games">
+  <h2>Games</h2>
+  <div class="cards">
+  {{#games}}<a class="card" {{#url}}href="{{url}}"{{/url}}{{^url}}href="#embed"{{/url}}{{#outside}} target="_blank" rel="noopener"{{/outside}}>{{#picture}}<img src="{{picture}}" alt="">{{/picture}}<b>{{name}}</b><span>{{text}}</span></a>
+  {{/games}}
+  </div>
+  {{#lists}}{{#doors}}<p class="played"><span class="n">{{rank}}</span> {{door}} <span class="dim">played {{plays}} times</span></p>
+  {{/doors}}{{/lists}}
+</section>
 {{#lists}}
 {{#pictures}}<figure><img src="{{picture}}" alt="{{title}}"></figure>
 {{/pictures}}
@@ -19,11 +24,14 @@
   <h2>Last callers <span class="dim">{{calls_today}} today</span></h2>
   <table>{{#callers}}<tr><td>{{name}}</td><td class="dim">{{city}}</td><td class="n">{{date}} {{time}}</td></tr>{{/callers}}</table>
 </section>
-<section>
-  <h2>Most played doors</h2>
-  <table>{{#doors}}<tr><td class="n">{{rank}}</td><td>{{door}}</td><td class="n">{{plays}}</td></tr>{{/doors}}</table>
-  {{^doors}}<p class="dim">No plays counted yet.</p>{{/doors}}
-</section>
 </div>
 {{/pictures}}
+<p><a href="/callers">All callers and tops</a></p>
 {{/lists}}
+<section id="banners">
+  <h2>Other boards worth a call</h2>
+  <div class="banners">
+  {{#banners}}<a href="{{url}}"{{#outside}} target="_blank" rel="noopener"{{/outside}} title="{{text}}">{{#picture}}<img src="{{picture}}" alt="{{name}}">{{/picture}}{{^picture}}<b>{{name}}</b><span>{{text}}</span>{{/picture}}</a>
+  {{/banners}}
+  </div>
+</section>

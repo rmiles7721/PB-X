@@ -65,6 +65,7 @@ void pbx_validate_email(char *data);                 /* pbx_emailval.cpp: functi
 bool pbx_email_validated();
 void pbx_email_from_userx();
 void pbx_set_email(const std::string& a);
+bool pbx_good_address(const std::string& a);
 bool pbx_account_locked();                           /* says so; the call must end */
 int  pbx_wrong_password();                           /* 0 again, 1 locked, 2 new password by email */
 void pbx_right_password();
@@ -75,6 +76,7 @@ int  pbx_2fa_state();
 bool pbx_2fa_code_ok(const std::string& code);
 void pbx_2fa_login();                                /* after the password */
 void pbx_bbslink(char *data);                        /* pbx_doorlinks.cpp: function 86 */
+void pbx_rss(char *data);                            /* pbx_rss.cpp: function 99 */
 void pbx_msp(char *data);                            /* pbx_msp.cpp: function 93 */
 void pbx_mrc(char *data);                            /* pbx_mrc.cpp: function 92 */
 void pbx_doorparty(char *data);                      /* function 87 */

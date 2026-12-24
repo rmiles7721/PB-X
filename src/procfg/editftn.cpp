@@ -1480,6 +1480,42 @@ editQwkLinks(bool hub)
    }
 }
 
+/* [RSS Feed 1] ...: pbxrss, menu function 99, docs/RSS.md */
+static void
+editFeeds()
+{
+   static const Item it[] = {
+      { "On"                         , "Enabled"     , K_YES, 3, "Yes", NULL },
+      { "Name callers see"           , "Name"        , K_STR, 40, "", NULL },
+      { "Address(es) of the feed"    , "Url"         , K_STR, 80, "", NULL },
+      { "Items to keep"              , "Keep"        , K_STR, 3, "50", NULL },
+      { "Lowest level that sees it"  , "Level"       , K_STR, 5, "0", NULL },
+      { "On the web pages"           , "Web"         , K_YES, 3, "Yes", NULL },
+      { "Post new items in area (0=no)", "Area"      , K_STR, 5, "0", NULL },
+      { "Take out of titles (a|b)"   , "StripTitle"  , K_STR, 70, "", NULL },
+   };
+   for(;;)
+   {
+      Ini ini;
+      ini.load("PBX.INI");
+      const int N = 15;
+      char txt[N][60];
+      menu_item m[N + 1];
+      for(int i = 0; i < N; i++)
+      {
+         std::string sec = "RSS Feed " + std::to_string(i + 1), n = ini.get(sec, "Name");
+         snprintf(txt[i], sizeof txt[i], " %2d  %-36.36s ", i + 1, n.empty() ? "-" : n.c_str());
+         m[i] = { i < 9 ? word('1' + i) : word('A' + i - 9), 2, 1, txt[i] };
+      }
+      m[N] = { 0, 0, 0, NULL };
+      int k = pickMenu(m, "News feeds", 34, 6, 76, 22);
+      if(k < 1) return;
+      std::string sec = "RSS Feed " + std::to_string(k);
+      saved(ini, editItems(ini, sec, ("News feed " + std::to_string(k) + " (PBX.INI [" + sec + "])").c_str(), it, sizeof it / sizeof *it,
+                           "pbxrss fetches them (Schedule).  Menu function 99.  docs/RSS.md"));
+   }
+}
+
 static void
 edit_theme_picker()
 {
@@ -1728,9 +1764,10 @@ edit_pbx_menu()
             { 'H', 6, 6, "     QWK: hubs we call" },
             { 'N', 6, 6, "     QWK: boards calling us" },
             { 'I', 6, 6, "     Instant messages (MSP)" },
+            { 'R', 6, 6, "     News feeds (RSS)" },
             { 0, 0, 0, NULL }
          };
-         int k = pickMenu(nets, "Networks", 40, 12, 76, 20);
+         int k = pickMenu(nets, "Networks", 40, 12, 76, 21);
          if(k < 1) break;
          Ini ini;
          ini.load("PBX.INI");
@@ -1746,6 +1783,7 @@ edit_pbx_menu()
          }
          if(k == 5) editQwkLinks(true);
          if(k == 6) editQwkLinks(false);
+         if(k == 8) editFeeds();
          if(k == 3) saved(ini, editItems(ini, "MRC", "Multi Relay Chat (PBX.INI [MRC])", mrc, sizeof mrc / sizeof *mrc,
                                    "Menu function 92 (data = a room).  Restart pbxd after a change"));
          if(k == 2) saved(ini, editItems(ini, "DoorParty", "DoorParty (PBX.INI [DoorParty])", doorparty, sizeof doorparty / sizeof *doorparty,

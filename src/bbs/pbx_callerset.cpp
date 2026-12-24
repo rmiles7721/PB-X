@@ -90,6 +90,8 @@ word_of(const char *list, int n)
    return s.substr(a, b == std::string::npos ? b : b - a);
 }
 static std::string on_off(bool on) { return word_of(S_SETTING_ONOFF, on ? 0 : 1); }
+const char *pbx_caller_set_name(int which) { return which >= 0 && which < NSETS ? sets[which].arg : nullptr; }
+void pbx_caller_set_to(int which, bool on) { if(which >= 0 && which < NSETS) pbx_userx_set(sets[which].key, on ? "On" : "Off"); }
 std::string pbx_caller_set_text(int which) { return pbx_caller_set(which) ? "On" : "Off"; }
 
 /* ------------------------------------------------------- the signature */
@@ -134,6 +136,16 @@ sig_lines()
    st.load(syspath);
    int n = atoi(st.get("Callers", "SignatureLines", "5").c_str());
    return size_t(n < 1 ? 5 : n > 20 ? 20 : n);
+}
+
+std::vector<std::string> pbx_signature(size_t *most) { if(most) *most = sig_lines(); return read_text(sig_file(), sig_lines()); }
+bool
+pbx_set_signature(const std::vector<std::string>& v)
+{
+   FILE *f = fopen(sig_file().c_str(), "wb");
+   if(!f) return false;
+   for(size_t i = 0; i < v.size() && i < sig_lines(); i++) fprintf(f, "%.79s\r\n", v[i].c_str());
+   return fclose(f) == 0;
 }
 
 /* under a new message, above the tagline */

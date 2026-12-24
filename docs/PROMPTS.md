@@ -308,3 +308,14 @@ screen, month names, and what add-ons print (they have their own settings).
 | 764 | QWK_POSTED | function 98 upload |
 | 765 | MATRIX_ASK_NAME | matrix login, functions 95 and 96 |
 | 766 | MATRIX_ASK_USER_PASSWORD | matrix login, function 96 |
+| 767 | RSS_FEEDS_HEAD | news reader (function 99): over the list of feeds (no RSSFEEDS screen). |&1 = how many |
+| 768 | RSS_FEED | a feed: |&1 * = something new, |&2 name (filled to the width), |&3 items, |&4 date of the newest |
+| 769 | RSS_FEED_BAR | the same, the chosen one |
+| 770 | RSS_ITEMS_HEAD | over a feed's items (no RSSITEMS screen): |&1 feed, |&2 how many, |&3 when they were fetched |
+| 771 | RSS_ITEM | an item: |&1 * = new for this caller, |&2 date, |&3 title (filled to the width) |
+| 772 | RSS_ITEM_BAR | the same, the chosen one |
+| 773 | RSS_LIST_FOOT | bottom line of both lists |
+| 774 | RSS_READ_HEAD | over an item (no RSSREAD screen): |&1 title, |&2 feed, |&3 date, |&4 number, |&5 of |
+| 775 | RSS_READ_FOOT | bottom line of the item |
+| 776 | RSS_ASK_NUMBER | the lists without a lightbar |
+| 777 | RSS_EMPTY | nothing fetched yet, or no such feed (|&1) |
