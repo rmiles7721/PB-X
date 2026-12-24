@@ -57,7 +57,7 @@ say(const std::string& s)
    char ts[32];
    strftime(ts, sizeof ts, "%Y-%m-%d %H:%M:%S", localtime(&t));
    printf("%s\n", s.c_str());
-   pbx_dbg("%s", s.c_str());
+   pbx_logf(pbx_log_guess(s.c_str()), "%s", s.c_str());
    if(!g_log.empty())
       if(FILE *f = fopen(g_log.c_str(), "a")) { fprintf(f, "%s %s\n", ts, s.c_str()); fclose(f); }
 }
@@ -214,6 +214,7 @@ cmdDump(const std::vector<std::string>& files, bool verbose)
 int
 main(int argc, char **argv)
 {
+   pbx_log_args(argc, argv);                          /* PB-X: --log=<level> */
    std::string sysDir, sysDos, command;
    std::vector<std::string> args;
    for(int i = 1; i < argc; i++)
@@ -254,7 +255,7 @@ main(int argc, char **argv)
    if(sysDos.back() != '\\') sysDos += '\\';
    pbx_set_data_dir(sysDos.c_str());
    pbx_dbg_init(sysDos.c_str(), "PBXTOSS");
-   pbx_dbg("pbxtoss start: %s", command.c_str());
+   pbx_logf(PBXL_NORMAL, "pbxtoss start: %s", command.c_str());
 
    if(command == "repack" && args.size() == 2)       // test aid: read a packet and write it again
    {

@@ -28,6 +28,7 @@
  *
  * The exit code is ProBoard's errorlevel.
  */
+#include "pbx_dbglog.hpp"
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -103,6 +104,7 @@ extern bool pbx_petscii;                                    /* bbs/session.cpp *
 int
 main(int argc, char **argv)
 {
+   pbx_log_args(argc, argv);                          /* PB-X: --log=<level> */
    std::string sysDir, sysDos = "C:\\PB\\";
    long sock = -1;
    bool rloginCall = false;

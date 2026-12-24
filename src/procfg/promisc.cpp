@@ -48,7 +48,7 @@ enterPwd(IntT mode, Window& w, IntT x, IntT y, ChrT attr, AnyP data)
    {
       Window w(10,  5, 40, 7, setFBColor(hWhite, nMagenta));
       w.open();
-      w << " Password: ";
+      w << " New pw. : ";
 
       w.attrib(setFBColor(hYellow, nMagenta));
 
@@ -56,33 +56,22 @@ enterPwd(IntT mode, Window& w, IntT x, IntT y, ChrT attr, AnyP data)
 
       ChrT buffer[16];
 
-      if(user->passWord[0] == '\0')
-      {
-         buffer[0] = '\0';
+      // PB-X: a stored password can't be shown; empty = leave it as it is
+      buffer[0] = '\0';
 
-         w.scan(buffer, 15, 16);
+      w.scan(buffer, 15, 16);
+      tsw_cursoroff();
 
-         if(buffer[0])
-         {
-            strcpy(user->passWord , buffer);
-
-            user->passWordCRC = RaCrc(user->passWord);
-         }
-      }
-      else
-      {
-         strcpy(buffer, user->passWord);
-
-         w.scan(buffer, 15, 16);
-         tsw_cursoroff();
-
-         strcpy(user->passWord, buffer);
-
-         user->passWordCRC = RaCrc(user->passWord);
-      }
+      if(buffer[0])
+         user->setPassword(buffer);
    }
    else
    {
+      if(user->pwRounds)                        // PB-X: encrypted
+      {
+         w.direct(x,y,attr,"(encrypted)     ");
+      }
+      else
       if(user->passWord[0] == '\0')
       {
          w.direct(x,y,attr,String(cfg.pwdchar,16));

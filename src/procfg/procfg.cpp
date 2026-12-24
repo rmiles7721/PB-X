@@ -1,3 +1,5 @@
+#include "pbx_dbglog.hpp"
+#include "pbx_settings.hpp"
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -737,6 +739,7 @@ pbx_cfg_text_sync()
 int
 main(int argc,char *argv[])
 {
+   pbx_log_args(argc, argv);                          /* PB-X: --log=<level> */
    // PB-X: the DOS free-memory check (farcoreleft() < 200000) is gone
 
    // PB-X: DOS drive letters in ProBoard's files can be pointed at a
@@ -898,6 +901,10 @@ main(int argc,char *argv[])
    }
 
    pbx_set_data_dir(syspath);          // PB-X: <system>\DATA\ when it exists
+   { PbxSettings st; st.load(syspath); }  // PB-X: sets whether passwords are encrypted
+   pbx_dbg_init(syspath, "PBXCFG");
+   pbx_logf(PBXL_NORMAL, "pbxcfg start");
+   atexit([]{ pbx_logf(PBXL_NORMAL, "pbxcfg end"); });
 
    // PB-X: languages and menus have text copies (LANG\NAME\NAME.TXT,
    //       MENUS\NAME.MNU).  Bring them in step now (text edited since) and

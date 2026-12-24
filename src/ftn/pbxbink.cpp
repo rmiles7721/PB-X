@@ -283,6 +283,7 @@ run(const std::vector<std::string>& args)
 int
 main(int argc, char **argv)
 {
+   pbx_log_args(argc, argv);                          /* PB-X: --log=<level> */
    g_self = argv[0];
    std::string sysDir, sysDos, command;
    std::vector<std::string> args;
@@ -332,7 +333,7 @@ main(int argc, char **argv)
    if(sysDos.back() != '\\') sysDos += '\\';
    pbx_set_data_dir(sysDos.c_str());
    pbx_dbg_init(sysDos.c_str(), "PBXBINK");
-   pbx_dbg("pbxbink start: %s", command.c_str());
+   pbx_logf(PBXL_NORMAL, "pbxbink start: %s", command.c_str());
 
    FtnConfig c;
    if(!c.load(sysDos.c_str())) { for(auto& e : c.errors) fprintf(stderr, "pbxbink: %s\n", e.c_str()); return 2; }
@@ -420,7 +421,7 @@ main(int argc, char **argv)
       if(!log.empty())
       {
          printf("%s", log.c_str());
-         pbx_dbg("%s", log.c_str());
+         pbx_logf(pbx_log_guess(log.c_str()), "%s", log.c_str());
          if(FILE *f = fopen(c.logFile.c_str(), "at"))
          {
             char ts[32];

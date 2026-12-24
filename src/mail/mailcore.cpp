@@ -32,7 +32,7 @@ mail_log(const char *fmt, ...)
    strftime(ts, sizeof ts, "%Y-%m-%d %H:%M:%S", localtime(&t));
    printf("%s %s\n", ts, b);
    fflush(stdout);
-   pbx_dbg("%s", b);
+   pbx_logf(pbx_log_guess(b), "%s", b);
    if(!g_mail.logFile.empty())
       if(FILE *f = fopen(g_mail.logFile.c_str(), "a")) { fprintf(f, "%s %s\n", ts, b); fclose(f); }
 }
@@ -186,14 +186,14 @@ mail_find_user(const std::string& who0)
 bool
 mail_check_password(const std::string& user, const std::string& pw)
 {
-   std::lock_guard<std::mutex> g(g_pbLock);
    User u;
-   char nm[36];
-   snprintf(nm, sizeof nm, "%s", user.c_str());
-   if(!u.search(nm) || (u.uFlags & UFLAG_DELETED) || pw.empty()) return false;
-   char p[64];
-   snprintf(p, sizeof p, "%s", pw.c_str());
-   return u.passWord[0] ? !stricmp(u.passWord, p) : RaCrc(p) == u.passWordCRC;
+   {
+      std::lock_guard<std::mutex> g(g_pbLock);
+      char nm[36];
+      snprintf(nm, sizeof nm, "%s", user.c_str());
+      if(!u.search(nm) || (u.uFlags & UFLAG_DELETED) || pw.empty()) return false;
+   }
+   return u.checkPassword(pw.c_str());            /* takes a moment (PBKDF2): not under the lock */
 }
 
 /* ------------------------------------------------------------ area */

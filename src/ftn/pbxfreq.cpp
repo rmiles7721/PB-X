@@ -48,7 +48,7 @@ say(const char *fmt, ...)
    char ts[32];
    strftime(ts, sizeof ts, "%Y-%m-%d %H:%M:%S", localtime(&t));
    printf("%s\n", b);
-   pbx_dbg("%s", b);
+   pbx_logf(pbx_log_guess(b), "%s", b);
    if(!g_log.empty()) if(FILE *f = fopen(g_log.c_str(), "a")) { fprintf(f, "%s pbxfreq: %s\n", ts, b); fclose(f); }
 }
 
@@ -152,6 +152,7 @@ lookup(const std::string& pattern, int level, std::vector<Hit>& out, size_t max)
 int
 main(int argc, char **argv)
 {
+   pbx_log_args(argc, argv);                          /* PB-X: --log=<level> */
    std::string sysDir, sysDos, srif;
    for(int i = 1; i < argc; i++)
    {
@@ -172,7 +173,7 @@ main(int argc, char **argv)
    if(sysDos.back() != '\\') sysDos += '\\';
    pbx_set_data_dir(sysDos.c_str());
    pbx_dbg_init(sysDos.c_str(), "PBXFREQ");
-   pbx_dbg("pbxfreq start: %s", srif.c_str());
+   pbx_logf(PBXL_NORMAL, "pbxfreq start: %s", srif.c_str());
 
    FtnConfig c;
    if(!c.load(sysDos.c_str())) { for(auto& e : c.errors) fprintf(stderr, "pbxfreq: %s\n", e.c_str()); return 2; }

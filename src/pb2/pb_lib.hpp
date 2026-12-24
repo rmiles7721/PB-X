@@ -401,8 +401,28 @@ struct _User
    Date         tbKbPayback;
    uint16_t     fileGroup;
    uint16_t     msgGroup;
-   uint8_t      extra[390];
+   /* PB-X: kept in the free space at the end of the USERSPB.BBS record (so it
+      moves with the user when the file is packed or sorted).  Change these
+      with the functions below: write() only saves what they marked */
+   uint8_t      pwSalt[16];
+   uint8_t      pwHash[32];
+   uint32_t     pwRounds;          // 0: the password isn't encrypted (yet)
+   char         email[61];
+   uint8_t      pbxFlags;          // PBXU_xxx
+   uint8_t      failedLogins;      // wrong passwords since the last good login
+   uint8_t      pbxDirty;          // 1 password, 2 email, 4 flags, 8 failedLogins
+   bool         hasPassword    () const { return pwRounds || passWord[0] || passWordCRC; }
+   bool         checkPassword  ( const char *typed ) const;
+   void         setPassword    ( const char *newpw );
+   void         setEmail       ( const char *addr );
+   void         setPbxFlag     ( uint8_t flag , bool on );
+   void         setFailedLogins( int n );
+   uint8_t      extra[274];
 };
+const uint8_t PBXU_LOCKED   = 0x01;     // locked after too many wrong passwords, or by the sysop
+const uint8_t PBXU_VERIFIED = 0x02;     // the e-mail address was confirmed with a code
+long pbx_encrypt_all_passwords(const char *usersDir);   // readable passwords in the user files -> encrypted; how many
+extern bool pbx_encrypt_passwords;      // [Login] EncryptPasswords: write() never leaves a readable password
 struct _Config
 {
    char        shellmsg[81];

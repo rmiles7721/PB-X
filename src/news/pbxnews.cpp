@@ -110,7 +110,7 @@ say(const char *fmt, ...)
    va_end(ap);
    printf("%s\n", buf);
    fflush(stdout);
-   pbx_dbg("%s", buf);
+   pbx_logf(pbx_log_guess(buf), "%s", buf);
    if(g_log)
    {
       char t[32];
@@ -125,7 +125,7 @@ class QuietConsole : public PbxConsole
 {
 public:
    void out(const std::string&) override {}
-   void log(int level, const char *text) override { if(g_debug) printf("  [pb %d] %s\n", level, text); pbx_dbg("[pb %d] %s", level, text); }
+   void log(int level, const char *text) override { if(g_debug) printf("  [pb %d] %s\n", level, text); pbx_logf(PBXL_VERBOSE, "[pb %d] %s", level, text); }
 };
 
 /* ------------------------------------------------------------------ */
@@ -751,6 +751,7 @@ pbx_host_path_str(const std::string& dos)
 int
 main(int argc, char **argv)
 {
+   pbx_log_args(argc, argv);                          /* PB-X: --log=<level> */
    std::string sysDir, sysDos, command;
    std::vector<std::string> cmdArgs;
    bool ri = false, ui = false, re = false, ue = false;
@@ -806,7 +807,7 @@ main(int argc, char **argv)
    pbx_set_data_dir(sysDos.c_str());
    st.load(sysDos.c_str());
    pbx_dbg_init(sysDos.c_str(), "PBXNEWS");
-   pbx_dbg("pbxnews start");
+   pbx_logf(PBXL_NORMAL, "pbxnews start");
    NewsCfg nc = loadCfg(st);
 
    std::string data = pbx_data_dir() ? pbx_data_dir() : sysDir;

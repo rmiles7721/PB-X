@@ -32,6 +32,7 @@
  * Doors that need a 386, a DOS extender, graphics or their own serial
  * port code (no FOSSIL) need DOSBox-X instead (C:\PB\BATS\PBXNF.BAT).
  */
+#include "pbx_dbglog.hpp"
 #include "cpu86.h"
 #include "x86emu.h"
 #include <stdio.h>
@@ -93,10 +94,12 @@ static bool goneExpired(int factor = 1)
 
 static void logf(const char *fmt, ...)
 {
-   if(!g_log) return;
+   if(!g_log && !pbx_log_on(PBXL_DEBUG)) return;
+   char line[2048];
    va_list ap; va_start(ap, fmt);
-   vfprintf(g_log, fmt, ap); va_end(ap);
-   fputc('\n', g_log); fflush(g_log);
+   vsnprintf(line, sizeof line, fmt, ap); va_end(ap);
+   pbx_dbg("%s", line);
+   if(g_log) { fputs(line, g_log); fputc('\n', g_log); fflush(g_log); }
 }
 
 static void caller_out(const char *p, size_t n)
@@ -2288,6 +2291,7 @@ static int runProgram(const std::string& dos, const std::string& tail)
 
 int main(int argc, char **argv)
 {
+   pbx_log_args(argc, argv);                          /* PB-X: --log=<level> */
    std::string startDir, prog;
    std::vector<std::string> progArgs;
    for(int i = 1; i < argc; i++)
@@ -2336,6 +2340,8 @@ int main(int argc, char **argv)
    _setmode(_fileno(stdin), 0x8000);
 #endif
    if(g_verbose) g_log = fopen("PBXDOS.LOG", "a");
+   pbx_log_from_env("PBXDOS");
+   pbx_logf(PBXL_NORMAL, "pbxdos start: %s", prog.c_str());
    logf("--- pbxdos %s", prog.c_str());
 
    for(int i = 0; i < 26; i++) cwd[i] = "\\";

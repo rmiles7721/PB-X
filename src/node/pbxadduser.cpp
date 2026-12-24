@@ -11,6 +11,7 @@
  *
  * Part of PB-X (GPLv3).
  */
+#include "pbx_dbglog.hpp"
 #include "pb_lib.hpp"
 #include <cstdio>
 #include <cstring>
@@ -29,6 +30,8 @@ static void setDir(const char *d)
 
 int main(int argc, char **argv)
 {
+   pbx_log_args(argc, argv);                          /* PB-X: --log=<level> */
+   pbx_encrypt_passwords = true;
    if(argc == 5 && !strcmp(argv[1], "--level"))
    {
       setDir(argv[2]);

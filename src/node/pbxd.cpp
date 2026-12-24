@@ -30,6 +30,8 @@
 
 #include "connection.h"
 #include "pbx_dbglog.hpp"
+#include "pb_lib.hpp"
+#include <thread>
 #include "pbx_settings.hpp"
 #include "pbx_access.hpp"
 #include <map>
@@ -112,7 +114,7 @@ logLine(const char *fmt, ...)
    va_end(v);
 
    std::string line = std::string(t) + "  " + msg;
-   pbx_dbg("%s", msg);                                 /* PB-X: the debug log has every log line */
+   pbx_logf(pbx_log_guess(msg), "%s", msg);                                 /* PB-X: the debug log has every log line */
    if(screen)
    {
       logLines.push_back(line.substr(11));            /* the time is enough on screen */
@@ -1556,6 +1558,7 @@ mqttTick()
 int
 main(int argc, char **argv)
 {
+   pbx_log_args(argc, argv);                          /* PB-X: --log=<level> */
    int port = -1, count = -1, first = -1;      /* -1: from PBX.INI (or default) */
    bool quiet = false;
    bool useConsole = false;
@@ -1596,7 +1599,7 @@ main(int argc, char **argv)
    if(port  < 0) port  = settings.telnetPort;
    if(count < 0) count = settings.numNodes;
    if(first < 0) first = settings.firstNode;
-   pbx_dbg("pbxd start: system %s, telnet %s port %d, nodes %d-%d", sysDir.c_str(), telnetOn ? "on" : "off",
+   pbx_logf(PBXL_NORMAL, "pbxd start: system %s, telnet %s port %d, nodes %d-%d", sysDir.c_str(), telnetOn ? "on" : "off",
            port, first, first + count - 1);
 
    /* pbx and pbxcfg sit next to pbxd (its own full path: argv[0] may be
@@ -1625,6 +1628,22 @@ main(int argc, char **argv)
    cfgPath = dir + "pbxcfg";
    signal(SIGPIPE, SIG_IGN);
 #endif
+
+   /* PB-X: passwords still readable in the user files are encrypted now
+      ([Login] EncryptPasswords, on unless switched off) */
+   if(pbx_encrypt_passwords && !sysDir.empty())
+   {
+#ifndef _WIN32
+      pbx_map_dir("C:\\PB", sysDir.c_str());
+#endif
+      static _Config c;
+      File f;
+      if(f.open((char *)(sysDir + "CONFIG.PRO").c_str(), fmode_read) && f.read(&c, sizeof c) == int(sizeof c) && c.msgpath[0])
+         std::thread([]{
+            long n = pbx_encrypt_all_passwords(c.msgpath);
+            if(n) pbx_logf(PBXL_NORMAL, "%ld password(s) encrypted in the user files", n);
+         }).detach();
+   }
 
    for(int i = 0; i < count; i++) { Node n; n.number = first + i; nodes.push_back(n); }
 

@@ -8,6 +8,7 @@ void pbx_theme_picker();
 #include <dos.h>
 #include <tswin.hpp>
 #include "proboard.hpp"
+#include "pbx_dbglog.hpp"
 #include "pbx_prompt.hpp"
 #include "pbx_settings.hpp"
 #include "session.hpp"
@@ -169,9 +170,7 @@ int login()
                          user_recnr = int( user.record );
                          strcpy( username, user.name );
                          const char *pw = pwds[ k ]->c_str();
-                         rlogin_pw_ok = pw[ 0 ]  &&  ( user.passWord[ 0 ]
-                                          ?  ! stricmp( user.passWord, pw )
-                                          :  RaCrc( (char *) pw ) == user.passWordCRC );
+                         rlogin_pw_ok = pw[ 0 ]  &&  user.checkPassword( pw );
                          if ( ! rlogin_pw_ok  &&  pbx_session_console->rloginTrusted() )
                          {
                               rlogin_pw_ok = true;
@@ -480,6 +479,7 @@ int login()
 
      update_display();
 
+     pbx_log_field( "user", user.name );
      LOG( "User logged in: %s", user.name );
 
 
@@ -503,23 +503,25 @@ int login()
                         READMODE_PWD );
 
 
-               if ( user.passWord[ 0 ]  ==  '\0' )
+               if ( user.checkPassword( password ) )
                {
-                    if ( RaCrc( password )  ==  user.passWordCRC )
+                    pbx_typed_password = password;       // PB-X: for @<PASSWORD>@ in this call
+
+                    if ( ! user.pwRounds )               // PB-X: from before passwords were encrypted
                     {
-                         break;
+                         user.setPassword( password );
+                         pbx_debug_where = "login (password encrypted)";
+                         user.write( FALSE );
                     }
-               }
-               else
-               {
-                    if ( ! stricmp( user.passWord, password ) )
-                    {
-                         break;
-                    }
+
+                    break;
                }
 
 
-               LOG( "Wrong password: %s", password );
+               LOG( "Wrong password" );
+
+               if ( pbx_log_on( PBXL_DEBUG ) )            // PB-X: what was typed only at the debug level (sysop's choice)
+                    pbx_debug( "Wrong password, typed \"%s\"", password );
 
                io << "\n\n" 
                   << S_WRONG_PASSWORD;

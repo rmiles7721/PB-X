@@ -10,6 +10,7 @@
  * pbxcfg doesn't show are kept.  A setting left at its default isn't
  * written unless it was already in the file.  Both files hold passwords.
  */
+#include "pbx_dbglog.hpp"
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -289,6 +290,7 @@ editList(Ini& ini, const std::string& sec, const char *key, const char *title, i
 void
 saved(Ini& ini, bool changed)
 {
+   if(changed) pbx_logf(PBXL_NORMAL, "settings saved: %s", ini.path.c_str());
    if(changed && !ini.save())
    {
       tsw_showfooter((std::string("\x1Can't write ") + ini.path + "\x1   - press a key").c_str(), BAR_NORM, BAR_HIGH);
@@ -1389,6 +1391,49 @@ runAnsiEditor()
    if(rc == -1) tsw_beep();
 }
 
+/* PB-X Settings > Logging, passwords, programs */
+static void
+editSystem()
+{
+   static const char *lv[]   = { "Off", "Error", "Warning", "Normal", "Verbose", "Debug", NULL };
+   static const char *own[]  = { "(same)", "Off", "Error", "Warning", "Normal", "Verbose", "Debug", NULL };
+   static const char *fmt[]  = { "JSON", "Text", NULL };
+   static const Item logs[] = {
+      { "Level for every program"    , "Level"       , K_CHOICE, 0, "Normal", lv },
+      { "  pbx (the nodes)"          , "PBX"         , K_CHOICE, 0, "(same)", own },
+      { "  pbxd (monitor, servers)"  , "PBXD"        , K_CHOICE, 0, "(same)", own },
+      { "  pbxcfg"                   , "PBXCFG"      , K_CHOICE, 0, "(same)", own },
+      { "  pbxmail"                  , "PBXMAIL"     , K_CHOICE, 0, "(same)", own },
+      { "  pbxtoss"                  , "PBXTOSS"     , K_CHOICE, 0, "(same)", own },
+      { "  pbxbink"                  , "PBXBINK"     , K_CHOICE, 0, "(same)", own },
+      { "  pbxfreq"                  , "PBXFREQ"     , K_CHOICE, 0, "(same)", own },
+      { "  pbxnews"                  , "PBXNEWS"     , K_CHOICE, 0, "(same)", own },
+      { "Format"                     , "Format"      , K_CHOICE, 0, "JSON", fmt },
+      { "Folder"                     , "Folder"      , K_STR, 70, "LOGS", NULL },
+      { "Largest file (KB)"          , "MaxSizeKB"   , K_STR, 7 , "5120", NULL },
+      { "Full files kept"            , "Keep"        , K_STR, 3 , "5", NULL },
+   };
+   static const Item pw[] = {
+      { "Encrypt passwords"          , "EncryptPasswords", K_YES, 0, "Yes", NULL },
+   };
+   for(;;)
+   {
+      menu_item items[] = {
+         { 'L', 6, 6, "     Logging" },
+         { 'P', 6, 6, "     Passwords" },
+         { 0, 0, 0, NULL }
+      };
+      int c = pickMenu(items, "Logging, passwords, programs", 40, 12, 76, 15);
+      if(c < 1) break;
+      Ini ini;
+      ini.load("PBX.INI");
+      if(c == 1) saved(ini, editItems(ini, "Logging", "Logging (PBX.INI [Logging])", logs, sizeof logs / sizeof *logs,
+                                      "One run only:  <program> --log=debug     Normal ... Debug: more and more detail"));
+      if(c == 2) saved(ini, editItems(ini, "Login", "Passwords (PBX.INI [Login])", pw, sizeof pw / sizeof *pw,
+                                      "Encrypted: nobody can read them, only set new ones.  ProBoard 2.30 can't use them"));
+   }
+}
+
 /* Shift-F7: PB-X Settings - the general screen, and display codes / scripts */
 void
 edit_pbx_menu()
@@ -1473,7 +1518,7 @@ edit_pbx_menu()
    };
    static const Item doorparty[] = {
       { "User name"                  , "Username"    , K_STR, 40, "", NULL },
-      { "Password"                   , "Password"    , K_STR, 40, "", NULL },
+      { "Password"                   , "Password"    , K_PASS, 40, "", NULL },
       { "BBS tag"                    , "BbsTag"      , K_STR, 20, "", NULL },
       { "Server"                     , "Host"        , K_STR, 60, "dp.throwbackbbs.com", NULL },
       { "SSH port"                   , "SshPort"     , K_STR, 5 , "2022", NULL },
@@ -1506,8 +1551,8 @@ edit_pbx_menu()
          { 'I', 6, 6, "     Taglines" },
          { 'K', 6, 6, "     Message editor (spell check)" },
          { 'F', 6, 6, "     Two-factor login" },
-         { 'B', 6, 6, "     BBSLink (door network)" },
-         { 'Y', 6, 6, "     DoorParty (door network)" },
+         { 'B', 6, 6, "     Networks: BBSLink, DoorParty ..." },
+         { 'O', 6, 6, "     Logging, passwords, programs" },
          { 'V', 6, 6, "     Programs run every N minutes" },
          { 0, 0, 0, NULL }
       };
@@ -1521,13 +1566,21 @@ edit_pbx_menu()
          saved(ini, editList(ini, "Schedule", "Every", "Programs pbxd runs every N minutes (PBX.INI [Schedule] Every)", 12,
                              "<minutes> <command>, e.g.  60 pbxbink poll    (times of day: Events, Shift-F1)"));
       }
-      if(c == 18 || c == 19)
+      if(c == 19) editSystem();
+      if(c == 18) for(;;)
       {
+         menu_item nets[] = {
+            { 'B', 6, 6, "     BBSLink (doors)" },
+            { 'D', 6, 6, "     DoorParty (doors)" },
+            { 0, 0, 0, NULL }
+         };
+         int k = pickMenu(nets, "Networks", 40, 12, 76, 15);
+         if(k < 1) break;
          Ini ini;
          ini.load("PBX.INI");
-         if(c == 18) saved(ini, editItems(ini, "BBSLink", "BBSLink (PBX.INI [BBSLink])", bbslink, sizeof bbslink / sizeof *bbslink,
+         if(k == 1) saved(ini, editItems(ini, "BBSLink", "BBSLink (PBX.INI [BBSLink])", bbslink, sizeof bbslink / sizeof *bbslink,
                                           "Codes from bbslink.net.  Menu function 86, data = the door code (e.g. lord)"));
-         else saved(ini, editItems(ini, "DoorParty", "DoorParty (PBX.INI [DoorParty])", doorparty, sizeof doorparty / sizeof *doorparty,
+         if(k == 2) saved(ini, editItems(ini, "DoorParty", "DoorParty (PBX.INI [DoorParty])", doorparty, sizeof doorparty / sizeof *doorparty,
                                    "Account from DoorParty.  Menu function 87, data = door code (empty = their menu)"));
       }
       if(c == 17)

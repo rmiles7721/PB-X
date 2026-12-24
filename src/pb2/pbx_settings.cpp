@@ -8,6 +8,7 @@
 #include <cstring>
 #include <cctype>
 #include "pbx_settings.hpp"
+#include "pb_lib.hpp"
 #include "pbx_platform.h"
 
 static std::string
@@ -152,6 +153,7 @@ PbxSettings::load(const char *sysPath)
 #endif
    path = host;
    lines.clear();
+   pbx_encrypt_passwords = true;                /* [Login] EncryptPasswords, below */
 
    FILE *f = fopen(host, "rt");
    if(!f) return false;
@@ -178,6 +180,7 @@ PbxSettings::load(const char *sysPath)
    fclose(f);
 
    std::string v;
+   if(!(v = get("Login", "EncryptPasswords")).empty()) pbx_encrypt_passwords = yes(v);
    if(!(v = get("Telnet", "Enabled")).empty()) telnetEnabled = yes(v);
    if(!(v = get("Telnet", "Port")).empty())    telnetPort    = atoi(v.c_str());
    if(!(v = get("Telnet", "Charset")).empty())

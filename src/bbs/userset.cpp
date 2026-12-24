@@ -247,7 +247,10 @@ void password_change( char * )
      while( strcmpl( pass, user.passWord ) );
 
 
-     user.passWordCRC  =  RaCrc( user.passWord );
+     pbx_typed_password = user.passWord;
+     user.setPassword( pbx_typed_password.c_str() );         // PB-X: encrypted
+     pbx_debug_where = "password change";
+     user.write( FALSE );
 
 
      io << "\n\n" 
@@ -256,9 +259,7 @@ void password_change( char * )
         << S_PRESS_ENTER_TO_CONTINUE;
 
 
-     LOG( 1, 
-          "Password changed to '%s'", 
-          user.passWord );
+     LOG( 1, "Password changed" );
 }
 
 

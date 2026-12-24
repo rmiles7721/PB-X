@@ -17,6 +17,10 @@
  * ProBoard doesn't use (RemoteAccess-only bits, spare bytes) is kept as
  * it was in the file.
  */
+#include "mbedtls/pkcs5.h"
+#include "mbedtls/entropy.h"
+#include "mbedtls/md.h"
+#include <string>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -352,6 +356,20 @@ static void copy_date(Date& d, const uint8_t *raw)
 }
 static void store_date(uint8_t *raw, const Date& d) { memcpy(raw, &d, 3); }
 
+/* PB-X's own data at the end of the free space of a USERSPB.BBS record */
+#pragma pack(push, 1)
+struct PbxUserExt { char magic[4]; uint8_t salt[16], hash[32]; uint32_t rounds; char email[61]; uint8_t flags, failed; };
+#pragma pack(pop)
+static_assert(sizeof(PbxUserExt) == 119, "PB-X user data in USERSPB.BBS");
+static const uint32_t PBX_PW_ROUNDS = 200000;
+
+static void
+pbx_ext_get(const uint8_t *extra, PbxUserExt& x)
+{
+   memcpy(&x, extra + 398 - sizeof x, sizeof x);
+   if(memcmp(x.magic, "PBX1", 4)) memset(&x, 0, sizeof x);
+}
+
 void
 _User::fromRa(RA2_UsersBBS& ra_, RA2_UsersXiBBS&, RA2_UsersPbBBS& pb_)
 {
@@ -445,6 +463,17 @@ _User::fromRa(RA2_UsersBBS& ra_, RA2_UsersXiBBS&, RA2_UsersPbBBS& pb_)
    ripFont           = pb.ripFont;
    checkMail         = pb.checkMail;
    checkNewFiles     = pb.checkNewFiles;
+
+   PbxUserExt x;
+   pbx_ext_get(pb.extra, x);
+   memcpy(pwSalt, x.salt, sizeof pwSalt);
+   memcpy(pwHash, x.hash, sizeof pwHash);
+   pwRounds     = x.rounds;
+   memcpy(email, x.email, sizeof email);
+   email[sizeof email - 1] = 0;
+   pbxFlags     = x.flags;
+   failedLogins = x.failed;
+   pbxDirty     = 0;
 }
 
 void
@@ -552,7 +581,105 @@ _User::toRa(RA2_UsersBBS& ra_, RA2_UsersXiBBS&, RA2_UsersPbBBS& pb_)
    pb.ripFont           = ripFont;
    pb.checkMail         = checkMail;
    pb.checkNewFiles     = checkNewFiles;
+
+   if(pbxDirty)
+   {
+      PbxUserExt x;
+      pbx_ext_get(pb.extra, x);
+      if(pbxDirty & 1) { memcpy(x.salt, pwSalt, sizeof x.salt); memcpy(x.hash, pwHash, sizeof x.hash); x.rounds = pwRounds; }
+      if(pbxDirty & 2) memcpy(x.email, email, sizeof x.email);
+      if(pbxDirty & 4) x.flags  = pbxFlags;
+      if(pbxDirty & 8) x.failed = failedLogins;
+      memcpy(x.magic, "PBX1", 4);
+      memcpy(pb.extra + sizeof pb.extra - sizeof x, &x, sizeof x);
+   }
 }
+
+/* ------------------------------------------------------ passwords */
+/* PBKDF2-HMAC-SHA256 with a random salt for each user.  ProBoard never told
+   upper from lower case in passwords, so the upper-cased text is what counts:
+   everybody's password keeps working. */
+bool pbx_encrypt_passwords = false;
+
+static bool
+pw_derive(const char *pw, const uint8_t *salt, uint32_t rounds, uint8_t *out)
+{
+   std::string u = pw;
+   for(char& ch : u) ch = char(toupper((unsigned char)ch));
+   return mbedtls_pkcs5_pbkdf2_hmac_ext(MBEDTLS_MD_SHA256, (const unsigned char *)u.data(), u.size(), salt, 16, rounds, 32, out) == 0;
+}
+
+bool
+_User::checkPassword(const char *typed) const
+{
+   if(pwRounds)
+   {
+      uint8_t h[32], diff = 0;
+      if(!pw_derive(typed, pwSalt, pwRounds, h)) return false;
+      for(int i = 0; i < 32; i++) diff |= uint8_t(h[i] ^ pwHash[i]);
+      return diff == 0;
+   }
+   if(passWord[0]) return !stricmp(passWord, typed);
+   std::string t = typed;
+   return RaCrc((char *)t.c_str()) == passWordCRC;
+}
+
+void
+_User::setPassword(const char *newpw)
+{
+   std::string p = newpw;                       /* newpw may be this->passWord */
+   pbxDirty |= 1;
+   memset(passWord, 0, sizeof passWord);
+   if(pbx_encrypt_passwords && !p.empty())
+   {
+      mbedtls_entropy_context e;
+      mbedtls_entropy_init(&e);
+      uint8_t rnd[MBEDTLS_ENTROPY_BLOCK_SIZE];
+      bool ok = mbedtls_entropy_func(&e, rnd, sizeof rnd) == 0;
+      mbedtls_entropy_free(&e);
+      if(ok)
+      {
+         memcpy(pwSalt, rnd, sizeof pwSalt);
+         memcpy(&passWordCRC, rnd + 16, 4);      /* the old checksum gives a password away: random now */
+         if(!passWordCRC) passWordCRC = 1;
+         if(pw_derive(p.c_str(), pwSalt, PBX_PW_ROUNDS, pwHash)) { pwRounds = PBX_PW_ROUNDS; return; }
+      }
+   }
+   pwRounds = 0;
+   memset(pwSalt, 0, sizeof pwSalt);
+   memset(pwHash, 0, sizeof pwHash);
+   snprintf(passWord, sizeof passWord, "%.15s", p.c_str());
+   passWordCRC = RaCrc(passWord);
+}
+
+long
+pbx_encrypt_all_passwords(const char *usersDir)
+{
+   std::string d = usersDir;
+   if(!d.empty() && d.back() != '\\' && d.back() != '/') d += '\\';
+   _User::setDir((char *)d.c_str());
+   long n = _User::numUsers(), done = 0;
+   for(long r = 0; r < n && pbx_encrypt_passwords; r++)
+   {
+      _User u, now;
+      if(!u.read(r) || !u.passWord[0]) continue;
+      std::string plain = u.passWord;
+      u.setPassword(plain.c_str());                   /* takes a moment ... */
+      if(u.passWord[0] || !now.read(r) || plain != now.passWord) continue;   /* ... it may have changed meanwhile */
+      memcpy(now.pwSalt, u.pwSalt, sizeof now.pwSalt);
+      memcpy(now.pwHash, u.pwHash, sizeof now.pwHash);
+      now.pwRounds    = u.pwRounds;
+      now.passWordCRC = u.passWordCRC;
+      now.pbxDirty   |= 1;
+      memset(now.passWord, 0, sizeof now.passWord);
+      if(now.write(false)) done++;
+   }
+   return done;
+}
+
+void _User::setEmail(const char *a)            { char t[sizeof email]; snprintf(t, sizeof t, "%s", a); memset(email, 0, sizeof email); strcpy(email, t); pbxDirty |= 2; }
+void _User::setPbxFlag(uint8_t f, bool on)     { pbxFlags = uint8_t(on ? pbxFlags | f : pbxFlags & ~f); pbxDirty |= 4; }
+void _User::setFailedLogins(int n)             { failedLogins = uint8_t(n < 0 ? 0 : n > 255 ? 255 : n); pbxDirty |= 8; }
 
 _User::_User()
 {
@@ -615,6 +742,9 @@ _User::read(long recno)
 bool
 _User::write(bool append)
 {
+   if(passWord[0] && pbx_encrypt_passwords)     /* PB-X: a new password (or one from before): never written readable */
+      setPassword(passWord);
+
    if(append)
       record = int32_t(numUsers());
 

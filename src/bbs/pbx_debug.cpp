@@ -6,67 +6,56 @@
 #include <string>
 #include "proboard.hpp"
 #include "pbx_settings.hpp"
+#include "pbx_dbglog.hpp"
+#include "session.hpp"
 #include "pbx_platform.h"
 #include <cstring>
 #include <strings.h>
 
-static FILE *dbg_file  = nullptr;
-static bool  dbg_tried = false;
+// PB-X: the node's log: LOGS\PBX<node>.json ([Logging], docs/LOGGING.md) and
+// the older plain debug log ([Debug] Log = <file>, ".<node>" added)
+static void
+start_log()
+{
+   static bool tried = false;
+   if(tried || !syspath[0]) return;
+   tried = true;
+   std::string n = std::to_string(node_number);
+   pbx_dbg_init(syspath, ("PBX" + n).c_str(), n.c_str());
+   pbx_log_field("node", n.c_str());
+   if(pbx_session_console) pbx_log_field("address", pbx_session_console->peerAddress().c_str());
+   pbx_log_env();                                 /* pbxdos and other programs of ours a door runs */
+}
 
 bool
 pbx_debug_on()
 {
-   if(!dbg_tried)
-   {
-      dbg_tried = true;
-      PbxSettings st;
-      st.load(syspath);
-      std::string f = st.get("Debug", "Log");
-      if(!f.empty())
-      {
-         char host[1024];
-         pbx_host_path((f + "." + std::to_string(node_number)).c_str(), host, sizeof host);
-         dbg_file = fopen(host, "a");
-      }
-   }
-   return dbg_file != nullptr;
+   start_log();
+   return pbx_dbg_on();
 }
 
 void
 pbx_debug(const char *fmt, ...)
 {
    if(!pbx_debug_on()) return;
-   time_t t = time(nullptr);
-   char ts[32];
-   strftime(ts, sizeof ts, "%Y-%m-%d %H:%M:%S", localtime(&t));
-   fprintf(dbg_file, "%s ", ts);
    char line[4096];
    va_list a;
    va_start(a, fmt);
    vsnprintf(line, sizeof line, fmt, a);
    va_end(a);
-   /* never a password: "pass=xxx", "pass:xxx", "password=xxx" -> "pass=***" */
-   std::string tx = line;
-   std::string u = tx;
-   for(char& c : u) c = char(toupper((unsigned char)c));
-   for(size_t p = u.find("PASS"); p != std::string::npos; p = u.find("PASS", p + 4))
-   {
-      size_t q = p + 4;
-      if(u.compare(q, 4, "WORD") == 0) q += 4;
-      if(q < u.size() && (u[q] == '=' || u[q] == ':'))
-      {
-         size_t e = q + 1;
-         while(e < tx.size() && tx[e] != ' ' && tx[e] != '"' && tx[e] != '\'') e++;
-         tx.replace(q + 1, e - q - 1, "***");
-         u.replace(q + 1, e - q - 1, "***");
-      }
-   }
-   fputs(tx.c_str(), dbg_file);
-   fputc('\n', dbg_file);
-   fflush(dbg_file);
+   pbx_dbg("%s", line);
+}
+
+/* a PROBOARD.LOG line; ProBoard's levels: 0 and 1 always worth it, 2 and 3 detail */
+void
+pbx_log_line(int pbLevel, const char *text)
+{
+   start_log();
+   pbx_logf(pbLevel >= 2 ? PBXL_VERBOSE : pbx_log_guess(text), "%s", text);
 }
 
 // every write of a user record (pb_lib _User::write)
+std::string pbx_typed_password;
 const char *pbx_debug_where = "";     // set by callers that write the user
 
 static void

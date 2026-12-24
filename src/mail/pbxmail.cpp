@@ -57,6 +57,7 @@ onSignal(int)
 int
 main(int argc, char **argv)
 {
+   pbx_log_args(argc, argv);                          /* PB-X: --log=<level> */
    std::string sysDir, sysDos, command;
    for(int i = 1; i < argc; i++)
    {
@@ -85,7 +86,7 @@ main(int argc, char **argv)
    PbxSettings st;
    st.load(sysDos.c_str());
    pbx_dbg_init(sysDos.c_str(), "PBXMAIL");
-   pbx_dbg("pbxmail start: system %s, command \"%s\"", sysDir.c_str(), command.c_str());
+   pbx_logf(PBXL_NORMAL, "pbxmail start: system %s, command \"%s\"", sysDir.c_str(), command.c_str());
    std::string data = pbx_data_dir() ? pbx_data_dir() : sysDir;
    if(data.back() != '/' && data.back() != '\\') data += SEP;
    std::string err;

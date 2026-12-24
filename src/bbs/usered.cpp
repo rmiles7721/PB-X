@@ -26,7 +26,7 @@ void usereditor( char * )
                    { std::to_string( cur_user ),
                      rec.uFlags & UFLAG_DELETED ? (char *) S_UE_DELETED : "",
                      rec.uFlags & UFLAG_NOKILL  ? (char *) S_UE_NOKILL  : "",
-                     rec.name, rec.city, rec.passWord,
+                     rec.name, rec.city, rec.hasPassword() ? "********" : "",
                      std::to_string( rec.level ), (char *) loglevels[ rec.logLevel ], std::to_string( rec.timesCalled ),
                      (char *) form( "%02d-%s-%04d at %02d:%02d:%02d",
                                     rec.lastDate[ 0 ], months_short[ rec.lastDate[ 1 ] ], rec.lastDate[ 2 ] + 1900,

@@ -1,6 +1,7 @@
 #ifndef PROBOARD_HPP
 #define PROBOARD_HPP
 
+#include <string>
 #include <tslib.hpp>
 #include <time.h>
 
@@ -431,6 +432,9 @@ extern word upload_needed;
 extern int  node_number;
 bool pbx_debug_on();                       // PB-X: PBX.INI [Debug] Log
 void pbx_debug(const char *fmt, ...);
+extern std::string pbx_typed_password;     // what this caller logged in with (memory only)
+extern const char *pbx_debug_where;
+void pbx_log_line(int pbLevel, const char *text);
 extern const char *pbx_debug_where;
 #include <string>
 extern std::string pbx_host_sysdir;        // PB-X: system directory (host path)

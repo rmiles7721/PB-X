@@ -194,7 +194,7 @@ varvalue_raw(char *s,int len)
        case 20: sprintf(ts,"%*s",len,cfg.sysopname);
                 tmp = ts;
                 break;
-       case 21: sprintf(ts,"%*s",len,user.passWord);
+       case 21: snprintf(ts,sizeof ts,"%*s",len,pbx_typed_password.c_str());
                 tmp = ts;
                 break;
        case 22: sprintf(ts,"%*s",len,cfg.nodelistdir);

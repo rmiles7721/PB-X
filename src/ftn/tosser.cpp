@@ -192,8 +192,7 @@ struct Tosser
       va_start(a, fmt);
       vsnprintf(b, sizeof b, fmt, a);
       va_end(a);
-      pbx_dbg("%s", b);
-      log(b);
+      log(b);                     /* pbxtoss logs it */
    }
 
    void bad(const FtnMsg& m, const std::string& why)

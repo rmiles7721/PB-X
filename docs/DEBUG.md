@@ -1,5 +1,7 @@
 # PB-X debug log
 
+See [LOGGING.md](LOGGING.md) for the log levels of every program; this is what the `Debug` level adds.
+
 Turn it on in `DATA\PBX.INI`:
 
 ```
@@ -35,7 +37,7 @@ Take the `Log` line out (or put `;` in front of it) to turn it off.
 No password is written:
 - login commands (AUTH, PASS, LOGIN, AUTHINFO) are cut to the command word;
 - answers to a login challenge (SMTP/POP3 `334`, IMAP `+`) aren't logged;
-- PROBOARD.LOG's "Wrong password" line is copied without the password;
+- a wrong password is only logged when `[Logging]` is at `Debug` (LOGGING.md);
 - `pass=` / `pass:` / `password=` values are replaced by `***`;
 - binkd `PWD` lines are cut;
 - the rlogin user fields (one of them can be a password) are never logged.

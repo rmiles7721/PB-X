@@ -6,6 +6,7 @@
  *   pbxtext sync <pb dir>     every language (LANG\NAME\NAME.TXT) and every
  *                             menu folder they name: the newer file wins
  */
+#include "pbx_dbglog.hpp"
 #include <stdio.h>
 #include <string.h>
 #include <string>
@@ -17,6 +18,7 @@
 
 int main(int argc, char **argv)
 {
+   pbx_log_args(argc, argv);                          /* PB-X: --log=<level> */
    if(argc < 3) { fprintf(stderr, "usage: see the top of pbxtext.cpp (lang2txt txt2lang menu2txt txt2menu sync)\n"); return 1; }
    std::string cmd = argv[1], err;
    bool ok = true;
@@ -29,6 +31,8 @@ int main(int argc, char **argv)
       std::string dir = argv[2];
       if(dir.back() != '/' && dir.back() != '\\') dir += '/';
       pbx_set_data_dir(dir.c_str());
+      pbx_dbg_init(dir.c_str(), "PBXTEXT");
+      pbx_logf(PBXL_NORMAL, "pbxtext start: sync %s", dir.c_str());
       int langs = 0, menus = 0;
       std::vector<std::string> errs;
       pbx_text_sync_all(dir.c_str(), langs, menus, errs);
