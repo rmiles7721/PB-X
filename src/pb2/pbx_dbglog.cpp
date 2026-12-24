@@ -34,6 +34,12 @@ static int         g_level = PBXL_OFF, g_arg = -1;
 static bool        g_json = true, g_ready = false;
 static long        g_max = 5120 * 1024L;
 static int         g_keep = 5;
+/* not handed on to doors and other programs started from here */
+#ifdef _WIN32
+static const char *LOGMODE = "abN";
+#else
+static const char *LOGMODE = "abe";
+#endif
 static std::mutex  g_lock;
 static std::vector<std::pair<std::string, std::string>> g_fields;
 static const char *names[] = { "off", "error", "warning", "normal", "verbose", "debug" };
@@ -72,7 +78,7 @@ pbx_log_args(int& argc, char **argv)
 static void
 open_log()
 {
-   g_file = fopen(g_path.c_str(), "ab");
+   g_file = fopen(g_path.c_str(), LOGMODE);
 }
 
 static void

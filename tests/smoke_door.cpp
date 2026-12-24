@@ -90,7 +90,7 @@ main(int argc, char **argv)
    /* the door: shows its drop file, reads a key, ends with errorlevel 3 */
    std::string door = dir + "/door.sh";
    FILE *f = fopen(door.c_str(), "w");
-   fprintf(f, "#!/bin/sh\n"
+   fprintf(f, "#!/bin/bash\n"
               "echo \"door here, drop files in $1\"\n"
               "tr -d '\\r' < \"${1}DOOR32.SYS\" | head -7 | tail -2\n"
               "printf 'Type a key:'\n"
@@ -136,7 +136,7 @@ main(int argc, char **argv)
    console.sock = sv[0];
    std::string door32 = dir + "/door32.sh";
    f = fopen(door32.c_str(), "w");
-   fprintf(f, "#!/bin/sh\n"
+   fprintf(f, "#!/bin/bash\n"
               "h=$(sed -n 2p \"${1}DOOR32.SYS\" | tr -d '\\r')\n"
               "t=$(sed -n 1p \"${1}DOOR32.SYS\" | tr -d '\\r')\n"
               "echo \"socket door, type $t\" >&$h\n"
@@ -155,7 +155,7 @@ main(int argc, char **argv)
    pbx_drop_template = "X:\\TEMP#";
    std::string kdoor = dir + "/kdoor.sh";
    f = fopen(kdoor.c_str(), "w");
-   fprintf(f, "#!/bin/sh\n"
+   fprintf(f, "#!/bin/bash\n"
               "[ -f \"%s/TEMP1/DOOR32.SYS\" ] && echo \"handle door on $2\" >&$2\n"
               "exit 0\n", dir.c_str());
    fclose(f);
