@@ -249,9 +249,16 @@ static uint16_t freeAfter(uint16_t seg)
    return uint16_t(end - seg);
 }
 
-static int allocBlock(uint16_t paras, uint16_t owner, uint16_t& seg, uint16_t& largest)
+/* INT 21h AH=58h: 0 = first fit, 1 = best fit, 2 = last fit (the top of
+   memory).  Borland's 386 start-up code finds the end of its heap by asking
+   for one paragraph with last fit (Lord of the Forest: without it the heap
+   had no room at all, and running out of memory called itself for ever). */
+static uint16_t allocStrategy = 0;
+
+static int allocBlock(uint16_t paras, uint16_t owner, uint16_t& seg, uint16_t& largest, int fit = 0)
 {
-   /* first fit between blocks; each block has a 1-paragraph MCB before it */
+   /* each block has a 1-paragraph MCB before it */
+   uint32_t bestAt = 0, bestRoom = 0;
    std::vector<Block> v = blocks;
    std::sort(v.begin(), v.end(), [](const Block& a, const Block& b) { return a.seg < b.seg; });
    uint16_t at = heapStart;
@@ -262,18 +269,24 @@ static int allocBlock(uint16_t paras, uint16_t owner, uint16_t& seg, uint16_t& l
       if(end > uint32_t(at) + 1)
       {
          uint32_t room = end - at - 1;
-         if(room >= paras)
+         if(room >= paras && (!bestAt || fit == 2 || (fit == 1 && room < bestRoom)))
          {
-            seg = uint16_t(at + 1);
-            blocks.push_back({ seg, paras, owner });
-            /* a DOS-looking MCB */
-            uint32_t m = linear(uint16_t(seg - 1), 0);
-            wb(m, 'M'); ww(m + 1, owner); ww(m + 3, paras);
-            return 0;
+            bestAt = uint32_t(at) + 1;
+            bestRoom = room;
+            if(fit == 0) break;
          }
          if(room > largest) largest = uint16_t(room);
       }
       if(i < v.size()) at = uint16_t(v[i].seg + v[i].size);
+   }
+   if(bestAt)
+   {
+      seg = uint16_t(fit == 2 ? bestAt + bestRoom - paras : bestAt);
+      blocks.push_back({ seg, paras, owner });
+      /* a DOS-looking MCB */
+      uint32_t m = linear(uint16_t(seg - 1), 0);
+      wb(m, 'M'); ww(m + 1, owner); ww(m + 3, paras);
+      return 0;
    }
    return 8;
 }
@@ -1331,7 +1344,7 @@ static bool int21()
       {
          uint16_t seg, largest;
          uint16_t want = cpu.r[C::BX];
-         if(allocBlock(want, curPSP, seg, largest)) { logf("alloc %04X paras failed, largest %04X", want, largest); cpu.r[C::BX] = largest; dosErr(8); return true; }
+         if(allocBlock(want, curPSP, seg, largest, (allocStrategy & 0x3F) > 2 ? 0 : allocStrategy & 0x3F)) { logf("alloc %04X paras failed, largest %04X", want, largest); cpu.r[C::BX] = largest; dosErr(8); return true; }
          logf("alloc %04X paras -> %04X", want, seg);
          AX() = seg; return true;
       }
@@ -1462,7 +1475,10 @@ static bool int21()
          }
          return true;
       }
-      case 0x58: AX() = 0; return true;
+      case 0x58:
+         if(AL() == 1) allocStrategy = cpu.r[C::BX];
+         AX() = AL() == 0 ? allocStrategy : 0;               /* no upper memory: 02h/03h say "not linked" */
+         return true;
       case 0x59: AX() = 0; cpu.r[C::BX] = 0; return true;
       case 0x5A:
       {

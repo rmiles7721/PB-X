@@ -197,7 +197,30 @@ callerGone()
    if(k == 0) return true;
    if(k < 0) return errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR;
 #endif
-   return false;                       /* keys waiting for the door */
+   /* keys are waiting that the door hasn't read: the end of the connection is
+      behind them, so ask the system (Sherlock 3 was still loading when the
+      caller typed something and left; it then ran on for ever) */
+#ifdef _WIN32
+   {
+      DWORD version = 0, got = 0;
+      union { int state; char room[512]; } info;           /* TCP_INFO_v0: the state is its first field */
+      memset(&info, 0, sizeof info);
+      if(WSAIoctl(s, 0xD8000027 /* SIO_TCP_INFO, Windows 10 1703 */, &version, sizeof version, &info, sizeof info, &got, NULL, NULL) == 0 && got >= 4)
+         return info.state != 4;                           /* TCPSTATE_ESTABLISHED */
+      typedef struct { SOCKET fd; SHORT events, revents; } PollFd;
+      typedef int (WSAAPI *PollFn)(PollFd *, ULONG, INT);
+      static PollFn wsaPoll = (PollFn)(void *)GetProcAddress(GetModuleHandleA("ws2_32.dll"), "WSAPoll");
+      PollFd p = { s, 0x0100 /* POLLRDNORM */, 0 };
+      return wsaPoll && wsaPoll(&p, 1, 0) > 0 && (p.revents & 3) != 0;   /* POLLERR | POLLHUP */
+   }
+#else
+#  ifdef POLLRDHUP
+   struct pollfd p = { int(s), POLLRDHUP, 0 };
+   return poll(&p, 1, 0) > 0 && (p.revents & (POLLRDHUP | POLLHUP | POLLERR));
+#  else
+   return false;
+#  endif
+#endif
 }
 
 static void
