@@ -73,3 +73,24 @@ Windows 7 needs update KB3140245 for TLS 1.2, which Telegram requires.
 
 Test: `tests/addon/run_tgrelay_test.sh` (ctest `smoke_tgrelay`) runs it
 against `tests/addon/mock_telegram.py`, a pretend Bot API.
+
+## WEATHER - the weather bar and screen (src/addons/weather)
+
+pbxd fetches the weather from [Open-Meteo](https://open-meteo.com) (no account,
+no key) and writes display files: a one-line bar for a menu, a full screen for 80
+columns, and one for 40. When the weather can't be fetched, the old files stay.
+
+1. Copy `WEATHER.DLL`, `WEATHER.SET` and the folder `WEATHER` to `ADDONS`.
+2. pbxcfg, Add-ons: load `WEATHER`, open its settings, and set the town and its
+   latitude and longitude.
+3. In `ADDONS\WEATHER\WEATHER.INI`, make one `[Screen N]` for each display file:
+   `File` (from the system folder, or a whole path), `Template`, `Language`,
+   `Palette`; for a bar also `Row`, `Col` and `Width`.
+4. Restart pbxd. Show the files from a menu as any other (function 5).
+
+Everything callers see can be edited: layout in the `.TPL` files, words in the
+`.LNG` files (English, Spanish, German), colours in the `[Palette ...]` sections.
+Menu function 60 with data `WEATHER` fetches at once.
+
+Test: `tests/addon/run_weather_test.py` (ctest `weather`), against a pretend
+Open-Meteo.

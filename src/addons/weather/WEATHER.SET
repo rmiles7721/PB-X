@@ -1,0 +1,9 @@
+; Settings screen in pbxcfg, Add-ons (WEATHER)
+File=ADDONS\WEATHER\WEATHER.INI
+Section=Weather
+Item = Name;Town (as shown);text;
+Item = Lat;Latitude;text;
+Item = Lon;Longitude;text;
+Item = Units;Units (F or C);F,C;F
+Item = Clock;Clock;12,24;12
+Item = Minutes;Fetch every (minutes);number;30

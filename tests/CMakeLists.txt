@@ -148,3 +148,8 @@ if(UNIX)
   add_test(NAME dkim COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/run_dkim_test.py $<TARGET_FILE:dkim_sign> ${PBX_TEST_DIR}/dkim)
   set_tests_properties(dkim PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
 endif()
+
+if(UNIX)
+  add_test(NAME weather COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/addon/run_weather_test.py $<TARGET_FILE:weather> ${CMAKE_SOURCE_DIR}/src/addons/weather ${PBX_TEST_DIR}/weather)
+  set_tests_properties(weather PROPERTIES TIMEOUT 60)
+endif()

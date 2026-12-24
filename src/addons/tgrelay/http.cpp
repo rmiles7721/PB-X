@@ -91,7 +91,7 @@ http_post(const std::string& url, const std::string& body, int timeoutSec,
    if(!WinHttpCrackUrl(wurl.c_str(), 0, 0, &uc)) { err = lastError("WinHttpCrackUrl"); return false; }
    bool tls = uc.nScheme == INTERNET_SCHEME_HTTPS;
 
-   HINTERNET ses = WinHttpOpen(L"PB-X Telegram add-on", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+   HINTERNET ses = WinHttpOpen(L"PB-X add-on", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
                                WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
    if(!ses) { err = lastError("WinHttpOpen"); return false; }
    /* Telegram wants TLS 1.2+; Windows 7 only offers it when asked */
@@ -112,7 +112,7 @@ http_post(const std::string& url, const std::string& body, int timeoutSec,
 
    bool ok = false;
    HINTERNET con = WinHttpConnect(ses, host, uc.nPort, 0);
-   HINTERNET req = con ? WinHttpOpenRequest(con, L"POST", path, NULL, WINHTTP_NO_REFERER,
+   HINTERNET req = con ? WinHttpOpenRequest(con, body.empty() ? L"GET" : L"POST", path, NULL, WINHTTP_NO_REFERER,
                                             WINHTTP_DEFAULT_ACCEPT_TYPES, tls ? WINHTTP_FLAG_SECURE : 0) : NULL;
    const wchar_t *hdr = L"Content-Type: application/x-www-form-urlencoded\r\n";
    if(!con) err = lastError("WinHttpConnect");
@@ -215,7 +215,7 @@ http_post(const std::string& url, const std::string& body, int timeoutSec,
    };
    std::string conf = "url = " + q(url) + "\n" +
                       "header = \"Content-Type: application/x-www-form-urlencoded\"\n" +
-                      "data-binary = " + q(body) + "\n";
+                      (body.empty() ? std::string() : "data-binary = " + q(body) + "\n");      /* nothing to send: GET */
    const char *pp = conf.data(); size_t left = conf.size();
    while(left) { ssize_t w = write(in[1], pp, left); if(w <= 0) break; pp += w; left -= w; }
    close(in[1]);
