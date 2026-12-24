@@ -106,6 +106,14 @@ def main():
     try:
         with open(state, encoding='utf-8') as f: session = json.load(f).get('session')
     except (OSError, ValueError): session = None
+    def stamp():
+        try: return os.path.getmtime(here('CHAT/bridge-heartbeat.txt'))
+        except OSError: return 0
+    t = stamp()
+    if abs(time.time() - t) < 30:                             # another one, or this one a moment ago?
+        for _ in range(13):
+            time.sleep(1)
+            if stamp() != t: log('not started: another bridge is running already'); return
     c = cfg()
     log('started.  Claude Code: %s%s' % (c['claude'], '' if os.path.isfile(c['claude']) else '  NOT FOUND'))
     import threading

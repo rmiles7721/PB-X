@@ -1291,7 +1291,12 @@ stopServices()
 static void
 startServices(const PbxSettings& st)
 {
-   for(const std::string& cmdIn : st.getAll("Services", "Run"))
+   std::vector<std::string> run = st.getAll("Services", "Run");
+   {
+      std::string on = st.get("AI Bridge", "Enabled", "No");      /* off unless the sysop uses Claude */
+      if(!on.empty() && strchr("YyTt1", on[0])) run.push_back(st.get("AI Bridge", "Program", "python CLAUDE\\pbxclaude.py"));
+   }
+   for(const std::string& cmdIn : run)
    {
       std::string cmd = cmdIn;
       if(cmd.empty()) continue;

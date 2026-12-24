@@ -2114,12 +2114,24 @@ edit_events()
          { 'A', 6, 6, "     After mail arrives (FidoNet)" },
          { 'S', 6, 6, "     Sending posted mail (FidoNet)" },
          { 'K', 6, 6, "     Programs kept running" },
+         { 'C', 6, 6, "     Claude bridge (AI chats)" },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, "Events (run by pbxd)", 40, 12, 77, 18);
+      int c = pickMenu(items, "Events (run by pbxd)", 40, 12, 77, 19);
       if(c < 1) return;
       if(c == 1) { edit_events_at(); commit_settings(); continue; }
       Ini ini;
+      if(c == 6)
+      {
+         static const Item br[] = {
+            { "Start it with pbxd" , "Enabled" , K_YES, 0, "No", NULL },
+            { "Program"            , "Program" , K_STR, 79, "python CLAUDE\\pbxclaude.py", NULL },
+         };
+         ini.load("PBX.INI");
+         saved(ini, editItems(ini, "AI Bridge", "Claude bridge (PBX.INI [AI Bridge])", br, 2,
+                              "For AI chats of the kind Claude, docs/AI.md.  Works after pbxd is restarted"));
+         continue;
+      }
       if(c == 2 || c == 5)
       {
          ini.load("PBX.INI");
