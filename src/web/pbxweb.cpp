@@ -14,6 +14,7 @@
  */
 #define Use_MsgBase
 #define Use_LinkedList
+#include "pbx_desc.hpp"
 #include "pbx_dbglog.hpp"
 #include <algorithm>
 #include <atomic>
@@ -963,7 +964,7 @@ static std::vector<Entry> fileList(FileArea& fa)
       if(!(c0 == '"' || (c0 > ' ' && !strchr("-+|!;*", c0))))
       {
          size_t nb = l.find_first_not_of(" \t");
-         if(last && nb != S::npos && strchr("+|!", l[nb])) { S t = l.substr(nb + 1); if(!t.empty() && t[0] == ' ') t.erase(0, 1); out.back().more.push_back(t); }
+         if(last && nb != S::npos && strchr("+|!", l[nb])) { S t = l.substr(nb + 1); if(!t.empty() && t[0] == ' ') t.erase(0, 1); out.back().more.push_back(pbx_desc_plain(t)); }
          else last = false;
          continue;
       }
@@ -973,7 +974,7 @@ static std::vector<Entry> fileList(FileArea& fa)
       else { p = l.find_first_of(" \t"); x.name = l.substr(0, p); if(p == S::npos) p = l.size(); }
       S t = bbs_trim(l.substr(p));
       if(!t.empty() && t[0] == '[') { size_t k = t.find(']'); if(k != S::npos && k < 8) t = bbs_trim(t.substr(k + 1)); }   /* the download counter */
-      x.desc = t;
+      x.desc = pbx_desc_plain(t);
       out.push_back(x);
       last = true;
    }

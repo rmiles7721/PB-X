@@ -50,3 +50,12 @@ ClamAV on Windows: install it, run `freshclam` once, and in `clamd.conf` set
 `StreamMaxLength`; those count as not scanned.
 
 Test: `tests/smoke_upload.cpp`.
+
+## Colours in descriptions
+
+A FILE_ID.DIZ can have ANSI (colours, and the cursor movements that place its
+text) and the codes `|00` to `|23`.  PB-X draws it, keeps the result in the
+file list with `|` codes, and shows it in colour in the file lists.  Lines that
+are already in a list with ANSI colours show in colour too.  No other code or
+escape sequence of a description is ever carried out.  Callers without ANSI,
+the web pages and the file search get the plain text.

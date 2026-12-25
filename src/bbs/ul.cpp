@@ -9,6 +9,7 @@
 #include <ctype.h>
 #include <string>
 #include <vector>
+#include "pbx_desc.hpp"
 #include "proboard.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_prompt.hpp"
@@ -497,12 +498,12 @@ process_uploads(protocol& p , char *dir , LinkedList<String>& uploads , bool pvt
             if(!diz.empty())
             {
                pbx_say((char *)S_UL_DIZ_HEAD, { (char *)uploads.get() });
-               for(const std::string& l : diz) pbx_say((char *)S_UL_DIZ_LINE, { l });
+               for(const std::string& l : diz) pbx_say((char *)S_UL_DIZ_LINE, { ansi_mode ? pbx_desc_show(l, 79)[0] + "\x1b[0m" : pbx_desc_plain(l) });
                pbx_say((char *)S_UL_DIZ_ASK, {});
                if(io.ask(1))
                {
                   File tf(FileName(uploadpath,"FILES.BBS"),fmode_write | fmode_append | fmode_text | fmode_copen);
-                  tf << form("%-12s %s\n",(char *)uploads.get(),diz[0].c_str());
+                  tf << form("%-12s ",(char *)uploads.get()) << diz[0].c_str() << '\n';
                   for(size_t i = 1; i < diz.size(); i++) tf << '+' << diz[i].c_str() << '\n';
                   if(cfg.addUploaderName)
                      tf << '+' << "[Uploader: " << user.name << "]\n";

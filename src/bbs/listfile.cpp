@@ -11,6 +11,7 @@
 #include <vector>
 #include <map>
 #include <algorithm>
+#include "pbx_desc.hpp"
 #include "proboard.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_upload.hpp"
@@ -459,7 +460,7 @@ keyword_search(char *data)
          {
             std::string all;
             for(const std::string& l : rec) all += (all.empty() ? "" : " ") + (all.empty() ? l : l.substr(l.find_first_not_of(" \t+!;|") == std::string::npos ? l.size() : l.find_first_not_of(" \t+!;|")));
-            if(query.match(all))
+            if(query.match(pbx_desc_plain(all)))
             {
                if(linefeed) { io << '\n'; if(linecounter()) interrupted = TRUE; }
                linefeed = FALSE;
@@ -1356,6 +1357,50 @@ bool near displayline( char     *line,
      if ( stopped ) 
      {
           return FALSE;
+     }
+
+
+     // PB-X: a description with colours (ANSI, |00 to |23): only those are
+     // sent, and they don't count for the width
+     if ( pbx_desc_coloured( (char *) str ) )
+     {
+          std::vector<std::string> part;
+
+          if ( ansi_mode )
+               part  =  pbx_desc_show( (char *) str, 79 - left_margin );
+          else
+          {
+               std::string t = pbx_desc_plain( (char *) str );
+               size_t w = size_t( 79 - left_margin );
+               for ( size_t i = 0;  i == 0 || i < t.size();  i += w )
+                    part.push_back( t.substr( i, w ) );
+          }
+
+          for ( size_t i = 0;  i < part.size();  i++ )
+          {
+               if ( i )
+                    io  <<  wrapcolor  <<  String( ' ', left_margin );
+
+               if ( ansi_mode )
+                    part[ i ] += "\x1b[0m";
+
+               for ( char c : part[ i ] ) io << c;
+
+               io << '\n';
+
+               if ( cur_tag >= 0 )
+               {
+                    tag_line[ cur_tag ] += part[ i ] + "\n";
+                    cur_tag = -1;
+               }
+
+               if ( linecounter()  ||  stopped )
+                    return FALSE;
+          }
+
+          io.flush();
+
+          return TRUE;
      }
 
 

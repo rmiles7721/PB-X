@@ -12,6 +12,7 @@
 #include <vector>
 #include <algorithm>
 #include <cstring>
+#include "pbx_desc.hpp"
 #include "proboard.hpp"
 #include "pbx_prompt.hpp"
 #include "pbx_codes.hpp"
@@ -53,11 +54,16 @@ void fill(Row& r, FileArea& fa)
    r.date = size > 0 && d.ok() ? (char *)d.format(date_formats_long[user.dateFormat]) : "        ";
 }
 
-std::string plain(const std::string& s)             /* a description: no control characters */
+std::string plain(const std::string& s) { return pbx_desc_plain(s); }
+
+/* a description line in its colours, wrapped */
+void show_desc(const std::string& s)
 {
-   std::string o;
-   for(char c : s) if((unsigned char)c >= 32) o += c;
-   return o;
+   for(const std::string& l : pbx_desc_show(s, size_t(std::max(20, pbx_mc_cols() - 1))))
+   {
+      pbx_mc_raw(l + "\x1b[0m");
+      io << "\r\n";
+   }
 }
 }
 
@@ -84,7 +90,7 @@ pbx_file_list(int area)
             continue;
          }
          while(*l == ' ' || *l == '\t') l++;
-         if((*l == '+' || *l == '|') && !v.empty()) v.back().more.push_back(plain(l + 1));
+         if((*l == '+' || *l == '|') && !v.empty()) v.back().more.push_back(l + 1);
       }
       tf.close();
    }
@@ -164,9 +170,9 @@ pbx_file_list(int area)
             pbx_mc_cls();
             pbx_say((char *)S_FL_LINE, { " ", r.name, r.size, r.date, "" });
             io << "\r\n\r\n\x1b[0m";
-            pbx_mc_raw(plain(r.desc)); io << "\r\n";
+            show_desc(r.desc);
             linecounter(4);
-            for(auto& l : r.more) { pbx_mc_raw(l); io << "\r\n"; if(linecounter()) break; }
+            for(auto& l : r.more) { show_desc(l); if(linecounter()) break; }
             io << "\r\n" << S_PRESS_ENTER_TO_CONTINUE;
             again = true;
          }

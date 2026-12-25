@@ -13,6 +13,7 @@
  * Copyright (C) 2026 PB-X contributors.  GPL 3.
  */
 #define Use_LinkedList
+#include "pbx_desc.hpp"
 #include "proboard.hpp"
 #include "pbx_net.hpp"
 #include "pbx_platform.h"
@@ -132,34 +133,6 @@ pbx_virus_scan(const char *dosFile, S& virus)
 }
 
 /* ------------------------------------------------------- description */
-static std::vector<S>
-cleanLines(const S& t, size_t maxLines, size_t width)
-{
-   std::vector<S> v;
-   S l;
-   auto end = [&]() {
-      while(!l.empty() && l.back() == ' ') l.pop_back();
-      if(!(l.empty() && (v.empty() || v.back().empty()))) v.push_back(l.substr(0, width));
-      l.clear();
-   };
-   for(size_t i = 0; i < t.size() && v.size() < maxLines; i++)
-   {
-      unsigned char c = (unsigned char)t[i];
-      if(c == 26 || !c) break;
-      if(c == 27)                                            /* an ANSI code: left out */
-      {
-         if(i + 1 < t.size() && t[i + 1] == '[') { i += 2; while(i < t.size() && !isalpha((unsigned char)t[i])) i++; }
-         continue;
-      }
-      if(c == '\n') end();
-      else if(c == '\t') l += ' ';
-      else if(c >= 32 && c != 127) l += char(c);
-   }
-   if(!l.empty() && v.size() < maxLines) end();
-   while(!v.empty() && v.back().empty()) v.pop_back();
-   return v;
-}
-
 std::vector<S>
 pbx_file_description(const char *dosFile)
 {
@@ -222,7 +195,7 @@ pbx_file_description(const char *dosFile)
          }
       }
    }
-   return cleanLines(text, max, 60);
+   return pbx_desc_lines(text, max, 60);
 }
 
 /* ------------------------------------------------------------- tags */
