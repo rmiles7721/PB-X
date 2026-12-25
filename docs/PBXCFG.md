@@ -16,7 +16,8 @@ setting. The list is made from the menus themselves, so new settings are in it.
 
 Marking, inserting, moving and sorting the areas themselves work in the whole
 list by number. A deleted area leaves an empty record when others follow it, so
-the numbers of the other areas stay the same; the next new area uses it. When
+the numbers of the other areas stay the same. Alt-A (Add) offers the first free
+number, and areas made for new echoes take it too; Enter on `<end>` and Ins don't. When
 numbers do change (insert, move, sort), AREAS.BBS, FILEECHO.BBS, the netmail,
 bad and dupes areas of FTN.INI and the email area of PBX.INI are changed too.
 Menus with an area number in their data are not.

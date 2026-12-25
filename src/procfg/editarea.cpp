@@ -451,6 +451,8 @@ edit_areas(int fa)
                case KEY_ALTA:
                   {
                      int newareanum = num_areas+1;
+                     for(int i = 1; i <= num_areas; i++)           // PB-X: the first number that is free
+                        if(area->read(i) && !(fa ? ((FileArea *)area)->name[0] : ((MsgArea *)area)->name[0])) { newareanum = i; break; }
 
                      Window w( 10,
                                5,
