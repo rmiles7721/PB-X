@@ -15,26 +15,35 @@ make; the last screen of the install says which.
 
 | Name | Package | Kind | What it does | Needs |
 |---|---|---|---|---|
-| ANTIBOT | [SSBOT11.ZIP](SSBOT11.ZIP) | PEX | Bot check before login | `BotCheck = ANTIBOT` under `[Login]` in PBX.INI |
+| ANTIBOT | [SSBTPB11.ZIP](SSBTPB11.ZIP) | PEX | Bot check before login | `BotCheck = ANTIBOT` under `[Login]` in PBX.INI |
 | BBSGUIDE | [SSTBBG10.ZIP](SSTBBG10.ZIP) | DLL | Telnet BBS Guide browser | a list, `DATA\TBG.BBI` (Mystic format; not included) |
 | DOORLIST | [SSDLST10.ZIP](SSDLST10.ZIP) | PEX | Lightbar door list |  |
 | DOORSTAT | [SSDCNT10.ZIP](SSDCNT10.ZIP) | DLL | Door play counter |  |
+| ELSIEKB | [SSELKB10.ZIP](SSELKB10.ZIP) | Python | AI chat door that knows your board | an AI service; see its .DOC |
 | FONTVIEW | [SSFONT10.ZIP](SSFONT10.ZIP) | DLL | TheDraw font gallery |  |
 | FSCAN | [SSFSCN10.ZIP](SSFSCN10.ZIP) | PEX | New file scan settings |  |
+| GATEKEEP | [SSGATE11.ZIP](SSGATE11.ZIP) | PEX | Bot check with random letters | `BotCheck = GATEKEEP` under `[Login]` in PBX.INI |
 | ILC | [SSILC10.ZIP](SSILC10.ZIP) | JavaScript | InterBBS last callers | an InterBBS last callers echo |
+| LASTCALL | [SSLCPB12.ZIP](SSLCPB12.ZIP) | PEX | Last callers |  |
+| LOGINMSG | [SSLOGM10.ZIP](SSLOGM10.ZIP) | DLL | Tells who logged on, not for invisible callers |  |
 | MAGIC8 | [SS8BAL10.ZIP](SS8BAL10.ZIP) | DLL | Magic 8 Ball |  |
+| NEWFANN | [SSNFAN20.ZIP](SSNFAN20.ZIP) | Python | New files announcer |  |
 | NEWS | [SSNWPB12.ZIP](SSNWPB12.ZIP) | PEX | News board |  |
-| NEWUSERS | [SSNEWU10.ZIP](SSNEWU10.ZIP) | DLL | New users list |  |
+| NEWUSERS | [SSNEWU11.ZIP](SSNEWU11.ZIP) | DLL | New users list |  |
 | NODELIST | [SSNDLS10.ZIP](SSNDLS10.ZIP) | DLL | Node list browser | node lists in the NODELIST folder |
-| ONELINER | [SSLINE11.ZIP](SSLINE11.ZIP) | PEX | One-liner wall |  |
+| NODES | [SSNDPB11.ZIP](SSNDPB11.ZIP) | PEX | Who's online |  |
+| ONELINER | [SSLIPB12.ZIP](SSLIPB12.ZIP) | PEX | One-liner wall |  |
 | PBXZ | [SSZMPB10.ZIP](SSZMPB10.ZIP) | door | Z-machine games, with Zork I | `PBXZ.EXE`, which comes with PB-X |
+| RCSAFK | [SSAFK11.ZIP](SSAFK11.ZIP) | DLL | Idle timer with away screens |  |
 | RNDPRMPT | [SSRPPB10.ZIP](SSRPPB10.ZIP) | DLL | Random menu prompts |  |
 | SATTRACK | [SSSATT10.ZIP](SSSATT10.ZIP) | DLL + Python | Satellite tracker | Python with `ephem` and `pillow` |
-| TDIH | [SSTDIH10.ZIP](SSTDIH10.ZIP) | DLL | This day in history |  |
+| SSJSONDB | [SSJSDB10.ZIP](SSJSDB10.ZIP) | Python | Score database for Synchronet JavaScript doors |  |
+| SYSTOOLS | [SSSYST10.ZIP](SSSYST10.ZIP) | Python | Sysop shell, file editor, bridge control | level 255 menu items |
+| TDIH | [SSTDIH11.ZIP](SSTDIH11.ZIP) | DLL | This day in history |  |
 | TGRELAY | [SSTGPB10.ZIP](SSTGPB10.ZIP) | DLL | Telegram relay and logon posts | a Telegram bot |
 | TIMEZONE | [SSTZON10.ZIP](SSTZON10.ZIP) | DLL | World times |  |
-| TOPCALL | [SSTOPC11.ZIP](SSTOPC11.ZIP) | DLL | Top users screen |  |
-| WEATHER | [SSWEPB11.ZIP](SSWEPB10.ZIP) | DLL | Weather bar and forecast |  |
+| TOPCALL | [SSTOPC12.ZIP](SSTOPC12.ZIP) | DLL | Top users screen |  |
+| WEATHER | [SSWEPB11.ZIP](SSWEPB11.ZIP) | DLL | Weather bar and forecast |  |
 
 The DLLs are for Windows.  PEX and JavaScript packages work on Linux too.
 

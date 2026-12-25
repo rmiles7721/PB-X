@@ -8,22 +8,20 @@ def dl(n, data='', art='', extra=''):
     f = [x + ' = DATA' for x in data.split()] + [x + ' = TXTFILES' for x in art.split()] + ['SSADDON.JS = JS/MODS']
     return f + [x for x in extra.split('|') if x], ['Menu item: function 60, data %s' % n]
 D = {  # zip: (files, notes), one line about it
- 'SSNEWU10': ((['NEWUSERS.INI = PBX.INI'], ['Menu item: function 60, data NEWUSERS']), 'NEWUSERS - new users list'),
  'SSRPPB10': ((['RNDPRMPT.INI = DATA', 'PROMPT1.ANS = TXTFILES', 'PROMPT2.ANS = TXTFILES'], ['How to use it in a menu: RNDPRMPT.DOC in the zip']), 'RNDPRMPT - random menu prompts'),
- 'SSTDIH10': ((['TDIH.INI = PBX.INI', 'TODAY/* = DATA/TDIH'], ['Menu item: function 60, data TDIH']), 'TDIH - this day in history'),
- 'SSTOPC11': (dl('TOPCALL', '', 'RCSTOPUS.ANS RCSTOP~1.ANS', 'TOPCALL.INI = PBX.INI'), 'TOPCALL - top users screen'),
- 'SSBOT11': ((['ANTIBOT.INI = DATA', 'BOTHDR.ANS = TXTFILES', 'BOTHDR.ASC = TXTFILES', 'PE_BOT.ANS = TXTFILES'], ['In DATA\\PBX.INI under [Login]:  BotCheck = ANTIBOT']), 'ANTIBOT - bot check before login (PEX)'),
  'SSDLST10': ((['DOORLIST.DAT = DATA', 'DOORLIST.INI = TXTFILES', 'DLGAMES.ANS = TXTFILES', 'DLCATS.ANS = TXTFILES'], ['Put your doors in DATA\\DOORLIST.DAT', 'Menu item: function 60, data DOORLIST']), 'DOORLIST - lightbar door list (PEX)'),
  'SSFSCN10': (([], ['Menu items: function 60, data FSCAN DATE, FSCAN AREAS, FSCAN SCAN']), 'FSCAN - new file scan settings (PEX)'),
- 'SSLINE11': ((['ONELINER.ANS = TXTFILES', 'ONELINER.INI = TXTFILES'], ['Menu item: function 60, data ONELINER']), 'ONELINER - one-liner wall (PEX)'),
  'SSILC10': ((['ILC/* = JS/MODS/ILC'], ['Set "address" and "area" in JS\\mods\\ilc\\ilc.ini', 'Menu items: function 81, data ilc/ilc.js send  and  ilc/ilc.js']), 'ILC - InterBBS last callers (JavaScript)'),
 }
 # these come with their own PBXADDON.INI and are copied as they are
 M = {'SS8BAL10': 'MAGIC8 - Magic 8 Ball', 'SSDCNT10': 'DOORSTAT - door play counter', 'SSFONT10': 'FONTVIEW - TheDraw font gallery',
  'SSNDLS10': 'NODELIST - node list browser', 'SSSATT10': 'SATTRACK - satellite tracker (Python)', 'SSTBBG10': 'BBSGUIDE - Telnet BBS Guide browser',
  'SSTZON10': 'TIMEZONE - world times', 'SSAFK11': 'RCSAFK - idle timer with away screens', 'SSLOGM10': 'LOGINMSG - tells who logged on, not for invisible callers',
- 'SSJSDB10': 'SSJSONDB - score database for Synchronet JavaScript doors (Python)', 'SSNFAN20': 'NEWFANN - new files announcer (Python)', 'SSGATE10': 'GATEKEEP - bot check with random letters (PEX)',
- 'SSWEPB11': 'WEATHER - weather bar and forecast', 'SSTGPB10': 'TGRELAY - Telegram relay and logon posts', 'SSNWPB12': 'NEWS - news board (PEX)', 'SSZMPB10': 'PBXZ - Z-machine games, with Zork I'}
+ 'SSJSDB10': 'SSJSONDB - score database for Synchronet JavaScript doors (Python)', 'SSNFAN20': 'NEWFANN - new files announcer (Python)', 'SSGATE11': 'GATEKEEP - bot check with random letters (PEX)',
+ 'SSWEPB11': 'WEATHER - weather bar and forecast', 'SSTGPB10': 'TGRELAY - Telegram relay and logon posts', 'SSNWPB12': 'NEWS - news board (PEX)', 'SSZMPB10': 'PBXZ - Z-machine games, with Zork I',
+ 'SSBTPB11': 'ANTIBOT - bot check before login (PEX)', 'SSLIPB12': 'ONELINER - one-liner wall (PEX)', 'SSNEWU11': 'NEWUSERS - new users list',
+ 'SSTDIH11': 'TDIH - this day in history', 'SSTOPC12': 'TOPCALL - top users screen', 'SSNDPB11': "NODES - who's online (PEX)",
+ 'SSLCPB12': 'LASTCALL - last callers (PEX)', 'SSSYST10': 'SYSTOOLS - sysop tools (Python)', 'SSELKB10': 'ELSIEKB - AI chat door (Python)'}
 crlf = lambda d: d.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
 out = R + '/addons'; os.makedirs(out, exist_ok=True)
 for n, ((files, notes), text) in D.items():

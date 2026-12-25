@@ -1,25 +1,29 @@
-SSBOT11.ZIP   ANTIBOT - bot check before login (PEX)
+SSBTPB11.ZIP  ANTIBOT - bot check before login (PEX)
 SSTBBG10.ZIP  BBSGUIDE - Telnet BBS Guide browser
 SSDLST10.ZIP  DOORLIST - lightbar door list (PEX)
 SSDCNT10.ZIP  DOORSTAT - door play counter
+SSELKB10.ZIP  ELSIEKB - AI chat door (Python)
 SSFONT10.ZIP  FONTVIEW - TheDraw font gallery
 SSFSCN10.ZIP  FSCAN - new file scan settings (PEX)
-SSGATE10.ZIP  GATEKEEP - bot check with random letters (PEX)
+SSGATE11.ZIP  GATEKEEP - bot check with random letters (PEX)
 SSILC10.ZIP   ILC - InterBBS last callers (JavaScript)
+SSLCPB12.ZIP  LASTCALL - last callers (PEX)
 SSLOGM10.ZIP  LOGINMSG - tells who logged on, not for invisible callers
 SS8BAL10.ZIP  MAGIC8 - Magic 8 Ball
 SSNFAN20.ZIP  NEWFANN - new files announcer (Python)
 SSNWPB12.ZIP  NEWS - news board (PEX)
-SSNEWU10.ZIP  NEWUSERS - new users list
+SSNEWU11.ZIP  NEWUSERS - new users list
 SSNDLS10.ZIP  NODELIST - node list browser
-SSLINE11.ZIP  ONELINER - one-liner wall (PEX)
+SSNDPB11.ZIP  NODES - who's online (PEX)
+SSLIPB12.ZIP  ONELINER - one-liner wall (PEX)
 SSZMPB10.ZIP  PBXZ - Z-machine games, with Zork I
 SSAFK11.ZIP   RCSAFK - idle timer with away screens
 SSRPPB10.ZIP  RNDPRMPT - random menu prompts
 SSSATT10.ZIP  SATTRACK - satellite tracker (Python)
 SSJSDB10.ZIP  SSJSONDB - score database for Synchronet JavaScript doors (Python)
-SSTDIH10.ZIP  TDIH - this day in history
+SSSYST10.ZIP  SYSTOOLS - sysop tools (Python)
+SSTDIH11.ZIP  TDIH - this day in history
 SSTGPB10.ZIP  TGRELAY - Telegram relay and logon posts
 SSTZON10.ZIP  TIMEZONE - world times
-SSTOPC11.ZIP  TOPCALL - top users screen
+SSTOPC12.ZIP  TOPCALL - top users screen
 SSWEPB11.ZIP  WEATHER - weather bar and forecast
