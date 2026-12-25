@@ -53,7 +53,7 @@ int main(int argc, char **argv)
    ini("");
    auto v = pbx_file_description("C:\\PB\\T.ZIP");
    for(auto& l : v) printf("[%s]\n", l.c_str());
-   CHECK(v.size() == 3 && v[0] == "Cool Game 1.0" && v[1].empty() && v[2] == "Line two and more");
+   CHECK(v.size() == 3 && v[0] == "|12Cool Game 1.0" && v[1].empty() && v[2] == "|12Line two and more");
    v = pbx_file_description("C:\\PB\\R.ZIP"); CHECK(v.size() == 1 && v[0] == "Read me first");
    mz_zip_add_mem_to_archive_file_in_place("l.zip", "file_id.diz", rd, strlen(rd), 0, 0, 6);
    CHECK(pbx_file_description("C:\\PB\\L.ZIP").size() == 1);
