@@ -310,8 +310,8 @@ void pbx_mc_area_index()
          };
          if(k == MK_UP) step(-1);
          else if(k == MK_DOWN) step(1);
-         else if(k == MK_PGUP) { for(int i = 0; i < height; i++) step(-1); }
-         else if(k == MK_PGDN) { for(int i = 0; i < height; i++) step(1); }
+         else if(k == MK_PGUP || k == MK_LEFT) { for(int i = 0; i < height; i++) step(-1); if(top > 0) { top = std::max(0, top - height); redraw = true; } }
+         else if(k == MK_PGDN || k == MK_RIGHT) { for(int i = 0; i < height; i++) step(1); const int last = std::max(0, int(rows.size()) - height); if(top < last) { top = std::min(last, top + height); redraw = true; } }
          else if(k == MK_HOME) { sel = 0; if(!rows.empty() && !rows[0].area) step(1); }
          else if(k == MK_END) { sel = int(rows.size()) - 1; if(sel >= 0 && !rows[size_t(sel)].area) step(-1); }
          else if(k == 'q' || k == 'Q' || k == MK_ESC) { pbx_mc_cls(); return; }
@@ -344,7 +344,7 @@ void pbx_mc_area_index()
             redraw = true;
          }
          else if(ku == 'N') { for(size_t i = size_t(sel) + 1; i < rows.size(); i++) if(rows[i].area && rows[i].fresh) { sel = int(i); break; } }
-         else if((k == 13 || k == MK_RIGHT) && sel < int(rows.size()) && rows[size_t(sel)].area)
+         else if(k == 13 && sel < int(rows.size()) && rows[size_t(sel)].area)
          {
             user.msgArea = uint16_t(rows[size_t(sel)].area);
             if(!enterList) { pbx_mc_cls(); return; }
