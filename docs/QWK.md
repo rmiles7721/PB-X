@@ -30,14 +30,16 @@ The first run for an area sends nothing old.
     [QWK Node 1]                     a board that calls us
     ID        = FRIEND
     Directory = C:\PB\QWKNET\FRIEND  we leave MYBBS.QWK here and take MYBBS.REP
+    Password  =                      for its login on our FTP server
     Area      = 20 2001
 
 `g` after the numbers also passes on messages that came from another kind of
 network (FidoNet, Usenet).  Without it only messages written here and messages
 from other QWK links go out.
 
-PB-X has no FTP server of its own: for boards that call us, any FTP server
-whose login for that board opens in `Directory` will do.
+Boards that call us can use PB-X's own FTP server (FTP.md): `Password = ...` in
+the board's section, and it logs in with its ID and that password.  It sees only
+its `Directory`.  Any other FTP server whose login opens there will do too.
 
 ## DOVE-Net
 Ask for an account as its instructions say, enter VERT as a hub and give each

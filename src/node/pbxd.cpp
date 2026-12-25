@@ -1200,20 +1200,34 @@ watchServices()
    }
 }
 
-/* PB-X: pbxweb makes the web pages: started here, started again if it ends */
+/* PB-X: pbxweb makes the web pages, pbxftp is the FTP server: started here,
+   started again when they end */
 #ifdef _WIN32
-static HANDLE g_webProc = NULL;
+typedef HANDLE Proc;
 #else
-static pid_t  g_webProc = 0;
+typedef pid_t  Proc;
 #endif
-static time_t g_webStart = 0;
-static int    g_webTries = 0;
+struct Helper
+{
+   const char *prog;                            /* pbxweb, pbxftp */
+   const char *what;                            /* web, ftp: for the log */
+   bool        on;
+   Proc        proc;
+   time_t      start;
+   int         tries;
+   long        lastEnd;                         /* the exit code that was logged last */
+};
+static Helper g_webHelper = { "pbxweb", "web", false, 0, 0, 0, 0 };
+static Helper g_ftpHelper = { "pbxftp", "ftp", false, 0, 0, 0, 0 };
 
 static void
-webBackendStart()
+helperStart(Helper& h)
 {
    std::string exe = pbxPath.substr(0, pbxPath.find_last_of("/\\") + 1);
-   g_webStart = time(nullptr);
+   std::vector<std::string> args = { "-D" + sysDirArg() };
+   const bool web = &h == &g_webHelper;
+   if(web) args.push_back("-P" + std::to_string(g_webPort));
+   h.start = time(nullptr);
 #ifdef _WIN32
    if(!g_serviceJob)
    {
@@ -1226,68 +1240,80 @@ webBackendStart()
          SetInformationJobObject(g_serviceJob, JobObjectExtendedLimitInformation, &li, sizeof li);
       }
    }
-   std::string line = quoteArgs({ exe + "pbxweb.exe", "-D" + sysDirArg(), "-P" + std::to_string(g_webPort) });
+   args.insert(args.begin(), exe + h.prog + ".exe");
+   std::string line = quoteArgs(args);
    STARTUPINFOA si; PROCESS_INFORMATION pi;
    memset(&si, 0, sizeof si); si.cb = sizeof si;
-   SetEnvironmentVariableA("PBXWEB_KEY", g_webKey.c_str());          /* only for pbxweb, not for nodes and doors */
+   if(web) SetEnvironmentVariableA("PBXWEB_KEY", g_webKey.c_str());          /* only for pbxweb, not for nodes and doors */
    BOOL ok = CreateProcessA(NULL, &line[0], NULL, NULL, FALSE, CREATE_NO_WINDOW | CREATE_SUSPENDED, NULL, sysDir.empty() ? NULL : sysDir.c_str(), &si, &pi);
-   SetEnvironmentVariableA("PBXWEB_KEY", NULL);
-   if(!ok) { logLine("web: can't start %spbxweb.exe", exe.c_str()); return; }
+   if(web) SetEnvironmentVariableA("PBXWEB_KEY", NULL);
+   if(!ok) { if(!h.tries || h.lastEnd != -2) logLine("%s: can't start %s%s.exe", h.what, exe.c_str(), h.prog); h.lastEnd = -2; return; }
    if(g_serviceJob) AssignProcessToJobObject(g_serviceJob, pi.hProcess);
    ResumeThread(pi.hThread);
    CloseHandle(pi.hThread);
-   g_webProc = pi.hProcess;
+   h.proc = pi.hProcess;
 #else
-   std::string d = "-D" + sysDirArg(), p = "-P" + std::to_string(g_webPort);
-   std::string prog = exe + "pbxweb";
-   if(access(prog.c_str(), X_OK)) prog = exe + "../web/pbxweb";          /* a build folder */
+   std::string prog = exe + h.prog;
+   if(access(prog.c_str(), X_OK)) prog = exe + "../web/" + h.prog;       /* a build folder */
    pid_t pid = fork();
    if(pid == 0)
    {
-      setenv("PBXWEB_KEY", g_webKey.c_str(), 1);
+      if(web) setenv("PBXWEB_KEY", g_webKey.c_str(), 1);
       int nul = open("/dev/null", O_RDWR);
       if(nul >= 0) { dup2(nul, 0); dup2(nul, 1); dup2(nul, 2); }
-      execl(prog.c_str(), prog.c_str(), d.c_str(), p.c_str(), (char *)NULL);
+      execl(prog.c_str(), prog.c_str(), args[0].c_str(), args.size() > 1 ? args[1].c_str() : (char *)NULL, (char *)NULL);
       _exit(127);
    }
-   if(pid > 0) g_webProc = pid;
+   if(pid > 0) h.proc = pid;
 #endif
 }
 
 static void
-webBackendCheck()
+helperCheck(Helper& h)
 {
-   if(!g_webPort) return;
-   if(g_webProc)
+   if(!h.on) return;
+   if(h.proc)
    {
       long rc = 0;
 #ifdef _WIN32
-      if(WaitForSingleObject(g_webProc, 0) != WAIT_OBJECT_0) { if(time(nullptr) - g_webStart > 60) g_webTries = 0; return; }
+      if(WaitForSingleObject(h.proc, 0) != WAIT_OBJECT_0) { if(time(nullptr) - h.start > 60) { h.tries = 0; h.lastEnd = 0; } return; }
       DWORD code = 0;
-      GetExitCodeProcess(g_webProc, &code);
+      GetExitCodeProcess(h.proc, &code);
       rc = long(code);
-      CloseHandle(g_webProc); g_webProc = NULL;
+      CloseHandle(h.proc);
 #else
       int st = 0;
-      if(waitpid(g_webProc, &st, WNOHANG) != g_webProc) { if(time(nullptr) - g_webStart > 60) g_webTries = 0; return; }
+      if(waitpid(h.proc, &st, WNOHANG) != h.proc) { if(time(nullptr) - h.start > 60) { h.tries = 0; h.lastEnd = 0; } return; }
       rc = WIFEXITED(st) ? WEXITSTATUS(st) : -1;
-      g_webProc = 0;
 #endif
-      logLine("web: pbxweb ended (exit code %ld), it is started again", rc);
+      h.proc = 0;
+      if(rc != h.lastEnd || !h.tries)                        /* the same trouble is logged once */
+         logLine("%s: %s ended (exit code %ld%s), it is started again", h.what, h.prog, rc,
+                 &h != &g_ftpHelper ? "" : rc == 3 ? ": its port is in use" : rc == 4 ? ": RequireTLS without a certificate" : "");
+      h.lastEnd = rc;
    }
-   if(time(nullptr) - g_webStart < std::min(60, 2 << std::min(g_webTries, 5))) return;
-   g_webTries++;
-   webBackendStart();
+   if(time(nullptr) - h.start < std::min(60, 2 << std::min(h.tries, 5))) return;
+   h.tries++;
+   helperStart(h);
+}
+
+static void
+helperStop(Helper& h)
+{
+   h.on = false;
+#ifdef _WIN32
+   if(h.proc) { TerminateProcess(h.proc, 0); CloseHandle(h.proc); }
+#else
+   if(h.proc) kill(h.proc, SIGTERM);
+#endif
+   h.proc = 0;
 }
 
 static void
 stopServices()
 {
-#ifdef _WIN32
-   if(g_webProc) { TerminateProcess(g_webProc, 0); CloseHandle(g_webProc); g_webProc = NULL; }
-#else
-   if(g_webProc) { kill(g_webProc, SIGTERM); g_webProc = 0; }
-#endif
+   helperStop(g_webHelper);
+   helperStop(g_ftpHelper);
    g_webPort = 0;
 #ifdef _WIN32
    for(HANDLE h : g_services) { TerminateProcess(h, 0); CloseHandle(h); }   /* the job stops their programs */
@@ -2019,9 +2045,16 @@ main(int argc, char **argv)
             if(!sec_tls_ready()) logLine("web: https works as soon as there is a certificate (docs/SECURE.md)");
          }
          else if(yes("LoginNeedsTLS", true)) logLine("web: without https nobody can log in on the web pages (LoginNeedsTLS)");
-         webBackendStart();
+         g_webHelper.on = true;
+         helperStart(g_webHelper);
       }
       if(hp > 0) add("http", hp);
+      if(on("FTP"))
+      {
+         g_ftpHelper.on = true;
+         helperStart(g_ftpHelper);
+         logLine("ftp: pbxftp on port %s (docs/FTP.md, LOGS\\FTP.LOG)", settings.get("FTP", "Port", "21").c_str());
+      }
       if(on("SSH"))
       {
          std::string hk = settings.get("SSH", "HostKey");
@@ -2195,7 +2228,8 @@ main(int argc, char **argv)
       reapBinkp();
       startReady();
       watchServices();
-      webBackendCheck();
+      helperCheck(g_webHelper);
+      helperCheck(g_ftpHelper);
       webTick();
       for(const std::string& l : sec_take_log()) logLine("%s", l.c_str());
       checkCertificate();

@@ -27,6 +27,7 @@
 #include "pbx_platform.h"
 #include "pbx_msgc.hpp"
 #include "pbx_callerset.hpp"
+#include "pbx_qwkpacket.hpp"
 #include "miniz.h"
 
 typedef std::string S;
@@ -45,8 +46,8 @@ static void say(const char *fmt, unsigned long n) { LOG(1, (char *)fmt, n); }
 #define QWK_CP437(x) (x)
 #include "../qwk/qwkpack.hpp"
 
-static S
-bbs_id()
+S
+pbx_qwk_id()
 {
    S s;
    for(char c : S(cfg.QWKid)) if(isalnum((unsigned char)c)) s += char(toupper((unsigned char)c));
@@ -88,19 +89,20 @@ to_caller(const S& to)
    return !stricmp(to.c_str(), user.name) || (user.alias[0] && !stricmp(to.c_str(), user.alias));
 }
 
-static void
-qwk_download()
+/* the new messages of `user` as the packet zip (a host path); 1 made, 0 nothing
+   new, -1 it can't be made.  each: called for every area that has some */
+int
+pbx_qwk_make(const S& zip, PbxQwkMade& made, const std::function<void(const S&, long)>& each)
 {
-   S dos, host;
-   work_dir(dos, host);
+   made = PbxQwkMade();
    bool qwke = pbx_caller_set(PBX_SET_QWKE);
-   S id = bbs_id(), dat = pad("Produced by Qmail...Copyright (c) 1987 by Sparkware.  All rights reserved.", 128);
+   S id = pbx_qwk_id(), dat = pad("Produced by Qmail...Copyright (c) 1987 by Sparkware.  All rights reserved.", 128);
    S personal, areas, ext;
    std::map<int, S> ndx;
-   std::map<int, long> upto;
-   long total = 0, mine = 0, maxAll = user.qwkMaxMsgs ? user.qwkMaxMsgs : 5000, maxArea = user.qwkMaxMsgsPerArea ? user.qwkMaxMsgsPerArea : 1000;
+   std::map<int, long>& upto = made.upto;
+   long &total = made.total, &mine = made.mine;
+   long maxAll = user.qwkMaxMsgs ? user.qwkMaxMsgs : 5000, maxArea = user.qwkMaxMsgsPerArea ? user.qwkMaxMsgsPerArea : 1000;
    int nareas = 0;
-   io << "\r\n";
    for(int a = 1; a <= MsgArea::highAreaNum(); a++)
    {
       MsgArea ma;
@@ -130,9 +132,9 @@ qwk_download()
          upto[a] = n;
       }
       if(here < maxArea && total < maxAll && high > last && upto.count(a)) upto[a] = high;
-      if(here) { pbx_say((char *)S_QWK_SCAN, { nm, std::to_string(here) }); io.flush(); }
+      if(here && each) each(nm, here);
    }
-   if(!total) { io << S_QWK_NOTHING << S_PRESS_ENTER_TO_CONTINUE; return; }
+   if(!total) return 0;
 
    time_t t = time(nullptr);
    char d[40];
@@ -141,7 +143,7 @@ qwk_download()
    for(char& c : up) c = char(toupper((unsigned char)c));
    S control = trim(cfg.bbsname) + "\r\n" + trim(cfg.location) + "\r\n000-000-0000\r\n" + trim(cfg.sysopname) + ", Sysop\r\n00000," + id + "\r\n" + d +
                "\r\n" + up + "\r\n\r\n0\r\n" + std::to_string(total) + "\r\n" + std::to_string(nareas - 1) + "\r\n" + areas + "HELLO\r\nNEWS\r\nGOODBYE\r\n";
-   S zip = host + id + ".QWK";
+   remove(zip.c_str());
    bool ok = true;
    auto add = [&](const S& name, const S& data) {
       if(ok) ok = mz_zip_add_mem_to_archive_file_in_place(zip.c_str(), name.c_str(), data.data(), data.size(), nullptr, 0, 6) != 0;
@@ -152,14 +154,33 @@ qwk_download()
    if(!personal.empty()) add("PERSONAL.NDX", personal);
    add("DOOR.ID", "DOOR = PB-X\r\nVERSION = " PBX_VERSION "\r\nSYSTEM = PB-X\r\nMIXEDCASE = YES\r\n");
    if(qwke) add("TOREADER.EXT", "ALIAS " + S(user.alias) + "\r\n" + ext);
-   if(!ok) { LOG("QWK: can't make %s", zip.c_str()); return; }
-
-   pbx_say((char *)S_QWK_READY, { std::to_string(total), std::to_string(mine), id + ".QWK" });
+   if(!ok) { LOG("QWK: can't make %s", zip.c_str()); return -1; }
    LOG(1, "QWK packet: %ld messages%s", total, qwke ? " (QWKE)" : "");
+   return 1;
+}
+
+/* the packet arrived: its messages count as read */
+void
+pbx_qwk_mark(const PbxQwkMade& made)
+{
+   for(auto& x : made.upto) { MsgArea ma; if(ma.read(x.first) && ma.lastRead(user_recnr) < x.second) ma.setLastRead(user_recnr, x.second); }
+}
+
+static void
+qwk_download()
+{
+   S dos, host, id = pbx_qwk_id();
+   work_dir(dos, host);
+   S zip = host + id + ".QWK";
+   PbxQwkMade made;
+   io << "\r\n";
+   int r = pbx_qwk_make(zip, made, [](const S& nm, long here) { pbx_say((char *)S_QWK_SCAN, { nm, std::to_string(here) }); io.flush(); });
+   if(!r) { io << S_QWK_NOTHING << S_PRESS_ENTER_TO_CONTINUE; return; }
+   if(r < 0) return;
+   pbx_say((char *)S_QWK_READY, { std::to_string(made.total), std::to_string(made.mine), id + ".QWK" });
    download((char *)("/F=" + dos + id + ".QWK /T /I /N /D").c_str());
    io << S_QWK_SET_READ;
-   if(io.ask(1))
-      for(auto& x : upto) { MsgArea ma; if(ma.read(x.first) && ma.lastRead(user_recnr) < x.second) ma.setLastRead(user_recnr, x.second); }
+   if(io.ask(1)) pbx_qwk_mark(made);
    unlink((char *)zip.c_str());
 }
 
@@ -188,42 +209,46 @@ post(const QMsg& q)
    return true;
 }
 
+/* a reply packet (a host path): 1 taken, 0 not a packet, -1 for another board */
+int
+pbx_qwk_take(const S& file, long& posted, long& refused)
+{
+   mz_zip_archive z;
+   memset(&z, 0, sizeof z);
+   if(!mz_zip_reader_init_file(&z, file.c_str(), 0)) return 0;
+   S dat, headers;
+   for(unsigned i = 0; i < mz_zip_reader_get_num_files(&z); i++)
+   {
+      mz_zip_archive_file_stat st;
+      if(!mz_zip_reader_file_stat(&z, i, &st) || st.m_is_directory || st.m_uncomp_size > 20000000) continue;
+      S f = lower(st.m_filename);
+      size_t dot = f.rfind('.');
+      bool msg = dot != S::npos && f.substr(dot) == ".msg", hd = f == "headers.dat";
+      if(!msg && !hd) continue;
+      size_t len = 0;
+      if(void *p = mz_zip_reader_extract_to_heap(&z, i, &len, 0)) { (msg ? dat : headers).assign((char *)p, len); mz_free(p); }
+   }
+   mz_zip_reader_end(&z);
+   if(dat.size() < 256) return 0;
+   if(stricmp(trim(field(dat, 0, 8)).c_str(), pbx_qwk_id().c_str())) { LOG(1, "QWK: %s is a reply packet for another board", file.c_str()); return -1; }
+   for(const QMsg& q : unpack(dat, headers, true)) (post(q) ? posted : refused)++;
+   LOG(1, "QWK replies: %ld posted, %ld refused", posted, refused);
+   return 1;
+}
+
 static void
 qwk_upload()
 {
-   S dos, host, id = bbs_id();
+   S dos, host, id = pbx_qwk_id();
    work_dir(dos, host);
    upload((char *)(dos + " /D /N").c_str());
    std::vector<S> got;
    { DirScan d((char *)(dos + "*.*").c_str()); for(; int(d); d++) got.push_back((char *)d.name()); }
    long posted = 0, refused = 0;
    bool any = false;
-   for(auto& n : got)
-   {
-      mz_zip_archive z;
-      memset(&z, 0, sizeof z);
-      if(!mz_zip_reader_init_file(&z, (host + n).c_str(), 0)) continue;
-      S dat, headers;
-      for(unsigned i = 0; i < mz_zip_reader_get_num_files(&z); i++)
-      {
-         mz_zip_archive_file_stat st;
-         if(!mz_zip_reader_file_stat(&z, i, &st) || st.m_is_directory || st.m_uncomp_size > 20000000) continue;
-         S f = lower(st.m_filename);
-         size_t dot = f.rfind('.');
-         bool msg = dot != S::npos && f.substr(dot) == ".msg", hd = f == "headers.dat";
-         if(!msg && !hd) continue;
-         size_t len = 0;
-         if(void *p = mz_zip_reader_extract_to_heap(&z, i, &len, 0)) { (msg ? dat : headers).assign((char *)p, len); mz_free(p); }
-      }
-      mz_zip_reader_end(&z);
-      if(dat.size() < 256) continue;
-      if(stricmp(trim(field(dat, 0, 8)).c_str(), id.c_str())) { LOG(1, "QWK: %s is a reply packet for another board", n.c_str()); continue; }
-      any = true;
-      for(const QMsg& q : unpack(dat, headers, true)) (post(q) ? posted : refused)++;
-   }
+   for(auto& n : got) if(pbx_qwk_take(host + n, posted, refused) > 0) any = true;
    for(auto& n : got) unlink((char *)(host + n).c_str());
    if(!any) { pbx_say((char *)S_QWK_NO_REP, { id }); return; }
-   LOG(1, "QWK replies: %ld posted, %ld refused", posted, refused);
    pbx_say((char *)S_QWK_POSTED, { std::to_string(posted), std::to_string(refused) });
 }
 

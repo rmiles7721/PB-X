@@ -48,6 +48,8 @@ public:
    bool readBytes(size_t n, std::string& out);
    /* everything until the other side closes (an FTP data connection) */
    bool readAll(std::string& out);
+   /* what there is, 1..n bytes; 0 = the other side closed it, -1 = error */
+   int readSome(char *p, int n);
    void setTimeout(int sec) { timeout = sec; }
    /* something to read within ms? (buffered or on the socket) */
    bool readable(int ms);

@@ -385,6 +385,23 @@ NetConn::readAll(std::string& out)
    }
 }
 
+int
+NetConn::readSome(char *p, int n)
+{
+   if(bufPos < buf.size())
+   {
+      int k = int(std::min(size_t(n), buf.size() - bufPos));
+      memcpy(p, buf.data() + bufPos, size_t(k));
+      bufPos += size_t(k);
+      if(bufPos == buf.size()) { buf.clear(); bufPos = 0; }
+      return k;
+   }
+   if(sock < 0) return -1;
+   int r = recvSome(p, n);
+   if(r == -2) err = "timed out waiting for the other side";
+   return r < 0 ? -1 : r;
+}
+
 bool
 NetConn::readBytes(size_t n, std::string& out)
 {

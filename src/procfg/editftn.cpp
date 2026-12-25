@@ -1744,6 +1744,7 @@ editQwkLinks(bool hub)
       { "Its packet name (ID)"       , "ID"          , K_STR, 8, "", NULL },
       { "Its name"                   , "Name"        , K_STR, 40, "", NULL },
       { "Folder for its packets"     , "Directory"   , K_STR, 70, "", NULL },
+      { "Its password for our FTP server", "Password", K_PASS, 40, "", NULL },
       { "Tagline"                    , "Tagline"     , K_STR, 70, "", NULL },
    };
    for(;;)
@@ -1765,7 +1766,7 @@ editQwkLinks(bool hub)
       std::string sec = std::string(hub ? "QWK Hub " : "QWK Node ") + std::to_string(k);
       std::string t = sec + " (PBX.INI [" + sec + "])";
       bool ch = hub ? editItems(ini, sec, t.c_str(), hubIt, sizeof hubIt / sizeof *hubIt, "FTP address or folder.  The areas come next")
-                    : editItems(ini, sec, t.c_str(), nodeIt, sizeof nodeIt / sizeof *nodeIt, "Its FTP login must see this folder.  The areas come next");
+                    : editItems(ini, sec, t.c_str(), nodeIt, sizeof nodeIt / sizeof *nodeIt, "Its login on our FTP server: the ID and this password.  Areas come next");
       if(!ini.get(sec, "ID").empty())
          ch = editList(ini, sec.c_str(), "Area", "Message areas", 40,
                        "<our area> <conference there>[ g]  e.g. 12 2001  (g: pass other networks on)") || ch;
@@ -2089,6 +2090,22 @@ edit_pbx_menu()
       { "This board's packet name"   , "BBSID"       , K_STR, 8, "", NULL },
       { "Tagline"                    , "Tagline"     , K_STR, 70, "", NULL },
    };
+   static const Item ftpd[] = {
+      { "FTP server on"              , "Enabled"     , K_YES, 3, "No", NULL },
+      { "Port"                       , "Port"        , K_STR, 5, "21", NULL },
+      { "Passive ports"              , "PassivePorts", K_STR, 13, "60000-60100", NULL },
+      { "Our address outside (passive)", "PassiveAddress", K_STR, 60, "", NULL },
+      { "Only with TLS"              , "RequireTLS"  , K_YES, 3, "No", NULL },
+      { "Callers from level"         , "Level"       , K_STR, 5, "0", NULL },
+      { "Connections, all together"  , "MaxCalls"    , K_STR, 4, "20", NULL },
+      { "Connections from one address", "PerAddress" , K_STR, 3, "3", NULL },
+      { "Hang up after minutes idle" , "IdleMinutes" , K_STR, 3, "5", NULL },
+      { "QWK packets"                , "QWK"         , K_YES, 3, "Yes", NULL },
+      { "Uploads"                    , "Uploads"     , K_YES, 3, "Yes", NULL },
+      { "... from level"             , "UploadLevel" , K_STR, 5, "0", NULL },
+      { "... in file area (0 = upload folder)", "UploadArea", K_STR, 5, "0", NULL },
+      { "... largest file (MB)"      , "MaxUploadMB" , K_STR, 6, "50", NULL },
+   };
    static const Item doorparty[] = {
       { "User name"                  , "Username"    , K_STR, 40, "", NULL },
       { "Password"                   , "Password"    , K_PASS, 40, "", NULL },
@@ -2125,7 +2142,7 @@ edit_pbx_menu()
          { 'I', 6, 6, "     Taglines" },
          { 'K', 6, 6, "     Message editor (spell check)" },
          { 'F', 6, 6, "     Login, matrix, callers' settings" },
-         { 'B', 6, 6, "     Networks: BBSLink, DoorParty ..." },
+         { 'B', 6, 6, "     Networks: DoorParty, QWK, FTP .." },
          { 'O', 6, 6, "     Logging, passwords, programs" },
          { 'V', 6, 6, "     Web server (pages, terminal)" },
          { 'X', 6, 6, "     AI chats (Elsie, Claude ...)" },
@@ -2164,9 +2181,10 @@ edit_pbx_menu()
             { 'I', 6, 6, "     Instant messages (MSP)" },
             { 'R', 6, 6, "     News feeds (RSS)" },
             { 'P', 6, 6, "     Messages to post (ads)" },
+            { 'F', 6, 6, "     FTP server" },
             { 0, 0, 0, NULL }
          };
-         int k = pickMenu(nets, "Networks", 40, 12, 76, 22);
+         int k = pickMenu(nets, "Networks", 40, 11, 76, 22);
          if(k < 1) break;
          Ini ini;
          ini.load("PBX.INI");
@@ -2180,6 +2198,8 @@ edit_pbx_menu()
             ch = editList(ini, "MSP", "BBS", "Boards callers can write to", 40, "<name>;<host>   e.g.  Vertrauen;vert.synchro.net") || ch;
             saved(ini, ch);
          }
+         if(k == 10) saved(ini, editItems(ini, "FTP", "FTP server (PBX.INI [FTP])", ftpd, sizeof ftpd / sizeof *ftpd,
+                                   "Restart pbxd after a change.  The port and passive ports must reach this PC"));
          if(k == 5) editQwkLinks(true);
          if(k == 6) editQwkLinks(false);
          if(k == 8) editFeeds();

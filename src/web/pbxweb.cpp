@@ -44,6 +44,7 @@
 #include "pbx_hold.hpp"
 #include "pbx_callerset.hpp"
 #include "bbsdata.hpp"
+#include "bbsfiles.hpp"
 #include "ansiscreen.hpp"
 #include "template.hpp"
 #include "webos.hpp"
@@ -251,47 +252,11 @@ static void redirect(Resp& r, const S& to) { r.code = 303; r.extra += "Location:
 /* the visitor's account                                               */
 /* ------------------------------------------------------------------ */
 
-static S pwMark(User& u)                 /* changes with the password: other sessions end */
-{
-   S s((const char *)u.pwHash, sizeof u.pwHash);
-   s += std::to_string(u.passWordCRC);
-   unsigned long long h = 1469598103934665603ULL;
-   for(unsigned char c : s) h = (h ^ c) * 1099511628211ULL;
-   return std::to_string(h);
-}
 
-static bool mayLogin(User& u) { return u.name[0] && !(u.uFlags & (UFLAG_DELETED | UFLAG_GUEST | UFLAG_LOCALONLY)) && u.level > 0 && !(u.pbxFlags & PBXU_LOCKED) && u.level >= g.level; }
 
 /* g_bbs held: `user` becomes this visitor (nobody: level 0, no flags) */
-static bool become(Session *se)
-{
-   User none;
-   user = none;
-   user_recnr = -1;
-   if(!se || se->needCode) return false;
-   User u;
-   if(!u.read(se->record) || !same(u.name, se->user) || !mayLogin(u) || pwMark(u) != se->pwMark) return false;
-   user = u;
-   user_recnr = se->record;
-   /* an account that ran out has its lower level here too */
-   if(user.expDate[0] && user.expDate - Date(TODAY) <= 0 && user.expLevel < user.level)
-   {
-      user.level = user.expLevel;
-      for(int f = 1; f <= 32; f++) { if(user.expFlagsOn.getflag(f)) user.aFlags.setflag(f); if(user.expFlagsOff.getflag(f)) user.aFlags.clearflag(f); }
-   }
-   if(!(user.lastDate == Date(TODAY))) user.kbToday = 0;
-   adjust_limits();
-   return true;
-}
+static bool become(Session *se) { return se && !se->needCode ? become(se->record, se->user, se->pwMark, g.level) : become(-1, "", "", 0); }
 
-static int age()
-{
-   Date b = user.birthDate, t(TODAY);
-   if(!b[0] || !b[1]) return 0;
-   int a = t.year() - b.year();
-   if(t[1] < b[1] || (t[1] == b[1] && t[0] < b[0])) a--;
-   return a;
-}
 
 /* wrong logins from one address: after 10 in 15 minutes it waits */
 static std::map<S, std::vector<time_t>> g_fails;
@@ -353,7 +318,7 @@ static void login(const Req& q, Resp& r, Session *se)
    bool ok = false;
    if(found) ok = u.checkPassword(pw.c_str());         /* slow on purpose: not under the lock */
    else { User x; x.setPassword("nobody"); }            /* the same time when there's no such user */
-   if(ok && !mayLogin(u)) { wlog("%s: %s may not log in here (level, locked or local only)", q.peer.c_str(), u.name); message(r, 403, text("NoWebAccess"), nullptr); return; }
+   if(ok && !mayLogin(u, g.level)) { wlog("%s: %s may not log in here (level, locked or local only)", q.peer.c_str(), u.name); message(r, 403, text("NoWebAccess"), nullptr); return; }
    if(!ok)
    {
       failed(q.peer, r);
@@ -594,7 +559,7 @@ static void signUpPage(const Req& q, Resp& r, Session *se)
          {
             { std::lock_guard<std::mutex> l(g_sessMx); g_signed[q.peer].push_back(time(nullptr)); if(g_signed.size() > 5000) g_signed.clear(); }
             wlog("%s: new user %s", q.peer.c_str(), u.name);
-            if(!mayLogin(u)) { message(r, 200, text("SignedUpWait"), nullptr); return; }
+            if(!mayLogin(u, g.level)) { message(r, 200, text("SignedUpWait"), nullptr); return; }
             startSession(q, r, u, false);
             redirect(r, "/account?done=Welcome");
             return;
@@ -955,58 +920,9 @@ static void postPage(const Req& q, Resp& r, Session *se, int area)
 
 static bool mayUpload() { return g.uploads && user_recnr >= 0 && user.level >= g.uploadLevel; }
 
-struct Entry { S name, desc; std::vector<S> more; };
 
-static std::vector<Entry> fileList(FileArea& fa)
-{
-   std::vector<Entry> out;
-   S d;
-   bbs_read_file(bbs_host(fa.listpath), d);
-   size_t i = 0;
-   bool last = false;
-   while(i < d.size())
-   {
-      size_t e = d.find('\n', i); if(e == S::npos) e = d.size();
-      S l = d.substr(i, e - i);
-      i = e + 1;
-      if(!l.empty() && l.back() == '\r') l.pop_back();
-      if(l.empty()) { last = false; continue; }
-      unsigned char c0 = (unsigned char)l[0];
-      if(!(c0 == '"' || (c0 > ' ' && !strchr("-+|!;*", c0))))
-      {
-         size_t nb = l.find_first_not_of(" \t");
-         if(last && nb != S::npos && strchr("+|!", l[nb])) { S t = l.substr(nb + 1); if(!t.empty() && t[0] == ' ') t.erase(0, 1); out.back().more.push_back(pbx_desc_plain(t)); }
-         else last = false;
-         continue;
-      }
-      Entry x;
-      size_t p;
-      if(c0 == '"') { p = l.find('"', 1); x.name = l.substr(1, p == S::npos ? S::npos : p - 1); p = p == S::npos ? l.size() : p + 1; }
-      else { p = l.find_first_of(" \t"); x.name = l.substr(0, p); if(p == S::npos) p = l.size(); }
-      S t = bbs_trim(l.substr(p));
-      if(!t.empty() && t[0] == '[') { size_t k = t.find(']'); if(k != S::npos && k < 8) t = bbs_trim(t.substr(k + 1)); }   /* the download counter */
-      x.desc = pbx_desc_plain(t);
-      out.push_back(x);
-      last = true;
-   }
-   return out;
-}
 
-static bool canGet(FileArea& fa) { return check_access(fa.level, fa.flags, fa.flagsNot) && (!fa.minAge || age() >= fa.minAge); }
 
-/* the file on disk: only a plain name, only in the area's own folder */
-static S filePath(FileArea& fa, const S& name, long long& size, time_t& when)
-{
-   if(name.empty() || name.find_first_of("/\\:*?\"<>|") != S::npos || name == "." || name == "..") return "";
-   S dir = fa.filepath;
-   if(dir.empty()) return "";
-   if(dir.back() != '\\') dir += '\\';
-   S p = bbs_host(dir + name);
-   struct stat st;
-   if(stat(p.c_str(), &st) || (st.st_mode & S_IFMT) != S_IFREG) return "";
-   size = st.st_size; when = st.st_mtime;
-   return p;
-}
 
 static S sizeText(long long n)
 {
@@ -1121,33 +1037,10 @@ static void downloadFile(const Req& q, Resp& r, Session *se, int area, const S& 
    long long size = 0; time_t when;
    for(const Entry& e : fileList(fa)) if(!strcasecmp(e.name.c_str(), name.c_str())) { name = e.name; path = filePath(fa, e.name, size, when); break; }
    if(path.empty()) { message(r, 404, text("NoSuchFile"), se); return; }
-   char fn[256]; snprintf(fn, sizeof fn, "%s", name.c_str());
-   bool ignore = (user.uFlags & UFLAG_IGNORE) != 0, freeFile = fa.free || is_freefile(fn);
-   long kb = long((size + 1023) / 1024);
-   /* the web's own count of today, for callers who weren't on the BBS today */
-   char today[16]; { time_t t = time(nullptr); strftime(today, sizeof today, "%Y%m%d", localtime(&t)); }
-   long webKb = 0;
-   { S w = pbx_userx_get("WebKB", ""); if(w.compare(0, 8, today) == 0 && w.size() > 9) webKb = atol(w.c_str() + 9); }
-   if(!ignore && !cfg.downloadHours.enabled()) { message(r, 403, text("NotNow"), se); return; }
-   if(!ignore && !freeFile)
-   {
-      if(user.kbToday + webKb + kb > long(download_limit)) { message(r, 403, text("DailyLimit"), se); return; }
-      if(upload_needed > 0) { message(r, 403, text("UploadFirst"), se); return; }
-   }
+   if(const char *no = downloadRefused(fa, name, size)) { message(r, 403, text(no), se); return; }
    if(q.method == "HEAD") { r.file = path; r.fileSize = size; r.fileName = U(name); return; }
-   if(!ignore)
-   {
-      User u;
-      if(u.read(user_recnr) && same(u.name, se->user))
-      {
-         u.numDownloads++;
-         if(!freeFile) u.kbDownloaded += uint32_t(kb);
-         u.write(FALSE);
-      }
-      if(!freeFile) pbx_userx_set("WebKB", S(today) + " " + std::to_string(webKb + kb));
-   }
-   { File f; f.open(FileName(syspath, "DOWNLOAD.LOG"), fmode_write | fmode_append | fmode_copen | fmode_text); f.printf("%05d %s\n", area, (char *)(S(fa.filepath) + name).c_str()); f.close(); }
-   wlog("%s: %s downloads %s (area %d, %ld KB)", q.peer.c_str(), user.name, name.c_str(), area, kb);
+   bookDownload(fa, area, name, size);
+   wlog("%s: %s downloads %s (area %d, %ld KB)", q.peer.c_str(), user.name, name.c_str(), area, long((size + 1023) / 1024));
    r.file = path; r.fileSize = size; r.fileName = U(name);
 }
 
@@ -1155,103 +1048,28 @@ static void downloadFile(const Req& q, Resp& r, Session *se, int area, const S& 
 /* uploads: the same checks as on the BBS (ul.cpp, docs/UPLOADS.md)    */
 /* ------------------------------------------------------------------ */
 
-/* where uploads go: [Web] UploadArea, else the upload folder of pbxcfg.  g_bbs held */
-static bool uploadPlace(S& dir, S& list, S& name)
-{
-   FileArea fa;
-   if(g.uploadArea > 0)
-   {
-      if(!fa.read(g.uploadArea) || !fa.filepath[0]) return false;
-      dir = fa.filepath; list = fa.listpath; name = bbs_trim(fa.name);
-   }
-   else { dir = cfg.uploadpath; name = ""; }
-   if(dir.empty()) return false;
-   if(dir.back() != '\\') dir += '\\';
-   if(list.empty()) list = dir + "FILES.BBS";
-   return true;
-}
 
-static S uploadName(const S& utf8)
-{
-   S n = utf8_to_cp437_web(utf8);
-   size_t c = n.find_last_of("/\\:");
-   if(c != S::npos) n.erase(0, c + 1);
-   n = pbx_safe_name(bbs_trim(n));
-   while(!n.empty() && !isalnum((unsigned char)n[0]) && n[0] != '_') n[0] = '_';           /* + - ; start other lines in FILES.BBS */
-   size_t dot = n.rfind('.');
-   S ext = dot == S::npos || n.size() - dot > 12 ? S() : n.substr(dot), base = n.substr(0, n.size() - ext.size());
-   if(base.size() + ext.size() > 60) base.resize(60 - ext.size());
-   static const char *const dev[] = { "con", "prn", "aux", "nul", "com", "lpt", nullptr };     /* names Windows keeps for itself */
-   S first = lower(base.substr(0, base.find('.')));
-   for(int i = 0; dev[i]; i++) if(first == dev[i] || (i > 3 && first.size() == 4 && first.compare(0, 3, dev[i]) == 0 && isdigit((unsigned char)first[3]))) { base = "_" + base; break; }
-   return base + ext;
-}
 
-/* 0 clean, 1 refused (what: the virus, or "" when the sysop's scanner said no), -1 can't be scanned.  Without g_bbs: this takes a while */
-static int scanUpload(const S& host, const S& dos, S& what)
-{
-   static std::mutex one;
-   std::lock_guard<std::mutex> l(one);
-   int v = pbx_virus_scan(dos.c_str(), what);
-   if(v || !cfg.virScanCommand[0]) return v;
-   S cmd = cfg.virScanCommand;
-   while(!cmd.empty() && cmd[0] == '*' && cmd.size() > 2) cmd.erase(0, 2);                 /* *N *Q ...: for a node's screen */
-   for(size_t p; (p = cmd.find("@<FILE>@")) != S::npos;) cmd.replace(p, 8, host);
-   S sem = cfg.virScanSemaphore[0] ? bbs_host(cfg.virScanSemaphore) : S();
-#ifdef _WIN32
-   int rc = system(("\"" + cmd + "\" >nul 2>nul <nul").c_str());
-#else
-   int rc = system((cmd + " >/dev/null 2>&1 </dev/null").c_str());
-#endif
-   struct stat st;
-   bool bad = cfg.virScanType ? !sem.empty() && !stat(sem.c_str(), &st) : rc != 0;
-   if(cfg.virScanType && bad) remove(sem.c_str());
-   return bad ? 1 : 0;
-}
 
-static bool moveFile(const S& from, const S& to)
-{
-   if(!rename(from.c_str(), to.c_str())) return true;
-   FILE *a = fopen(from.c_str(), "rb"), *b = a ? fopen(to.c_str(), "wb") : nullptr;         /* another drive */
-   bool ok = b != nullptr;
-   char buf[65536]; size_t n;
-   while(ok && (n = fread(buf, 1, sizeof buf, a)) > 0) ok = fwrite(buf, 1, n, b) == n;
-   if(a) fclose(a);
-   if(b && fclose(b)) ok = false;
-   if(ok) remove(from.c_str()); else if(b) remove(to.c_str());
-   return ok;
-}
 
 static void uploadPage(const Req& q, Resp& r, Session *se, int scan, const S& virus)
 {
    S dir, list, area, err, done;
-   if(!mayUpload() || !uploadPlace(dir, list, area)) { message(r, 403, text("NoUploads"), se); return; }
+   if(!mayUpload() || !uploadPlace(g.uploadArea, dir, list, area)) { message(r, 403, text("NoUploads"), se); return; }
    if(q.method == "POST")
    {
-      S name = uploadName(q.upName), to = dir + name;
-      struct stat st;
+      S name = uploadName(q.upName);
       std::vector<S> desc;
-      PbxHoldCfg hold = pbx_hold_cfg();
-      bool held = false;
+      int stored = 0;
       if(q.upTooBig) err = text("UploadTooBig");
       else if(q.upTemp.empty() || !q.upSize) err = text("NoFileGiven");
       else if(dos_getdiskfreespace(toupper(dir[0]) - 'A' + 1) < 1024L * cfg.uploadspace) err = text("DiskFull");
-      else if(!stat(bbs_host(to).c_str(), &st) || lower(name) == "files.bbs" || (cfg.checkdupes && file_in_index(FileName(name.c_str())))) err = text("UploadDupe");
+      else if(uploadDupe(dir, name)) err = text("UploadDupe");
       else if(scan)
       {
          LOG(1, "Upload (web) %s by %s refused%s%s", name.c_str(), user.name, virus.empty() ? "" : ": ", virus.c_str());
          wlog("%s: %s uploads %s: refused %s", q.peer.c_str(), user.name, name.c_str(), virus.c_str());
-         FileArea bad;
-         PbxHoldCfg hold = pbx_hold_cfg();
-         PbxHeld h;
-         h.name = name; h.dir = dir; h.list = list; h.user = user.name; h.failed = scan < 0 ? "not scanned" : virus.empty() ? "upload scanner" : virus;
-         if(hold.on && cfg.virScanFailedAction != VIRSCAN_ACTION_DELETE && pbx_hold_add(h, q.upTemp)) ;
-         else if(cfg.virScanFailedAction == VIRSCAN_ACTION_MOVE && cfg.virScanFailedArea > 0 && bad.read(cfg.virScanFailedArea) && bad.filepath[0])
-         {
-            S bd = bad.filepath; if(bd.back() != '\\') bd += '\\';
-            if(moveFile(q.upTemp, bbs_host(bd + name)))
-               if(FILE *f = fopen(bbs_host(bad.listpath).c_str(), "ab")) { fprintf(f, "%-12s <FAILED> Uploaded by %s\r\n", name.c_str(), user.name); fclose(f); }
-         }
+         uploadRefused(q.upTemp, dir, list, name, scan < 0 ? "not scanned" : virus);
          err = text(scan < 0 ? "NotScanned" : "UploadInfected");
       }
       else
@@ -1270,43 +1088,12 @@ static void uploadPage(const Req& q, Resp& r, Session *se, int scan, const S& vi
             if(!rename(q.upTemp.c_str(), bbs_host(named).c_str())) { desc = pbx_file_description(named.c_str()); rename(bbs_host(named).c_str(), q.upTemp.c_str()); }
          }
          if(desc.empty()) err = text("NoDescription");
-         else if(!(held = hold.on && user.level < hold.level) && !moveFile(q.upTemp, bbs_host(to))) err = text("Failed");
+         else if(!(stored = uploadStore(q.upTemp, dir, list, name, desc, pbx_tags(utf8_to_cp437_web(q.arg("tags")).substr(0, 60)), q.upSize, "web"))) err = text("Failed");
       }
       if(err.empty())
       {
-         S tags = pbx_tags(utf8_to_cp437_web(q.arg("tags")).substr(0, 60));
-         if(held)                                                        /* waits for approval */
-         {
-            PbxHeld h;
-            h.name = name; h.dir = dir; h.list = list; h.user = user.name; h.desc = desc;
-            if(cfg.addUploaderName) h.desc.push_back(S("[Uploader: ") + user.name + "]");
-            if(!tags.empty()) h.desc.push_back(tags);
-            if(!pbx_hold_add(h, q.upTemp)) err = text("Failed");
-         }
-         else if(FILE *f = fopen(bbs_host(list).c_str(), "ab"))
-         {
-            fprintf(f, "%-12s %s\r\n", name.c_str(), desc[0].c_str());
-            for(size_t i = 1; i < desc.size(); i++) fprintf(f, "+%s\r\n", desc[i].c_str());
-            if(cfg.addUploaderName) fprintf(f, "+[Uploader: %s]\r\n", user.name);
-            if(!tags.empty()) fprintf(f, "+%s\r\n", tags.c_str());
-            fclose(f);
-         }
-      }
-      if(err.empty())
-      {
-         User u;
-         if(u.read(user_recnr) && same(u.name, se->user)) { u.numUploads++; u.kbUploaded += uint32_t(q.upSize / 1024); u.write(FALSE); }
-         {
-            File ul;
-            Date date(TODAY);
-            Time t(NOW);
-            ul.open(FileName(syspath, "UPLOAD.LOG"), fmode_text | fmode_append | fmode_write | fmode_copen);
-            ul.printf("%02d-%s-%02d %02d:%02d:%02d Upload of %-13s by %s\n", date[0], pbx_log_month(date[1]), date[2] % 100, t[0], t[1], t[2], (char *)name.c_str(), user.name);
-            ul.close();
-         }
-         LOG(1, "Upload-web %s", name.c_str());
          wlog("%s: %s uploads %s (%lld bytes)", q.peer.c_str(), user.name, name.c_str(), q.upSize);
-         redirect(r, S("/files/upload?") + (held ? "held=" : "done=") + urlEncode(U(name)));
+         redirect(r, S("/files/upload?") + (stored == 2 ? "held=" : "done=") + urlEncode(U(name)));
          return;
       }
    }
