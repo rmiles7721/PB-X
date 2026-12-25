@@ -135,6 +135,12 @@ try:
     check(up('big.zip', b'x' * 1100000, 'd')[0] == 400 and not os.path.exists(B + '/F1/big.zip'), 'too big')
     check(up('con.txt', b'x', 'd')[0] == 303 and os.path.exists(B + '/F1/_con.txt'), 'a device name')
     check(up('n.zip', b'x', 'd', key='bad')[0] == 403 and up('n.zip', b'x', 'd', first=False)[0] == 403, 'upload without the form key')
+    ini = open(B + '/PBX.INI').read(); open(B + '/PBX.INI', 'w').write(ini + 'Approval = Yes\n')      # [Uploads]
+    st, t, h = up('wait.zip', b'xyz', 'Please look')
+    check(st == 303 and 'held=wait.zip' in h['Location'] and 'looked at first' in req('GET', h['Location'])[1], 'told that it waits')
+    check(not os.path.exists(B + '/F1/wait.zip') and b'wait.zip' not in open(B + '/F1/FILES.BBS', 'rb').read(), 'not in the area')
+    check(open(B + '/UPLOADS/HOLD/000001/wait.zip', 'rb').read() == b'xyz' and 'Desc=Please look' in open(B + '/UPLOADS/HOLD/000001/HOLD.INF').read(), 'waiting')
+    open(B + '/PBX.INI', 'w').write(ini)
     cookies.clear()
     check(not os.path.exists(B + '/F1/n.zip') and not [x for x in os.listdir(B + '/WEB/TMP') if x.startswith('up')], 'nothing left over')
 finally:

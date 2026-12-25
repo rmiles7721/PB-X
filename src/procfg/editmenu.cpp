@@ -441,7 +441,8 @@ char *menufunctions[]=
           "97 - Matrix login: log in",
           "98 - QWK mail packets",
           "99 - News reader (RSS)",
-          "100 - AI chat"           // PB-X: menu.cpp (docs/DOORLIST.md)
+          "100 - AI chat",
+          "101 - Approve uploads"   // PB-X: pbx_hold (docs/UPLOADS.md)
           };
 
 static void simulate();

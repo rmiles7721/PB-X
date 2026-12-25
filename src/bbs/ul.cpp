@@ -14,6 +14,8 @@
 #include "pbx_msgc.hpp"
 #include "pbx_prompt.hpp"
 #include "pbx_upload.hpp"
+#include "pbx_hold.hpp"
+#include <map>
 
 static void MoveFailedFile(FileName full_fn);
 
@@ -237,6 +239,31 @@ process_uploads(protocol& p , char *dir , LinkedList<String>& uploads , bool pvt
    int  total_files = 0;
    String uploadpath(dir);
 
+   /* PB-X: new files wait for approval ([Uploads] Approval), but not mail
+      attachments and packets (/D /N) and not from who may approve them */
+   PbxHoldCfg hold = pbx_hold_cfg();
+   hold.on = hold.on && !pvt && !(no_log && !ask_desc);
+   bool holdThis = hold.on && user.level < hold.level;
+   std::map<std::string, PbxHeld> held;
+   auto keep = [&](const char *name, const std::string& why)
+   {
+      PbxHeld h;
+      h.name = name;
+      h.dir = (char *)uploadpath;
+      if(h.dir.empty() || h.dir[h.dir.size() - 1] != '\\') h.dir += '\\';
+      h.list = h.dir + "FILES.BBS";
+      h.user = user.name;
+      h.failed = why;
+      char hp[1024];
+      pbx_host_path((h.dir + name).c_str(), hp, sizeof hp);
+#ifndef _WIN32
+      pbx_resolve_case(hp, sizeof hp);
+#endif
+      if(!pbx_hold_add(h, hp)) return false;
+      if(why.empty()) held[name] = h;
+      return true;
+   };
+
    bool dupes_found = FALSE;
 
    if(!quiet_dl)
@@ -344,7 +371,8 @@ process_uploads(protocol& p , char *dir , LinkedList<String>& uploads , bool pvt
       else
          pbx_say((char *)S_UL_NOSCAN, { (char *)uploads.get() });
 
-      if(cfg.virScanFailedAction == VIRSCAN_ACTION_MOVE && cfg.virScanFailedArea > 0)
+      if(hold.on && cfg.virScanFailedAction != VIRSCAN_ACTION_DELETE && keep((char *)uploads.get(), v > 0 ? virus : std::string("not scanned"))) ;
+      else if(cfg.virScanFailedAction == VIRSCAN_ACTION_MOVE && cfg.virScanFailedArea > 0)
          MoveFailedFile(curfile);
       else
          unlink(curfile);
@@ -376,12 +404,13 @@ process_uploads(protocol& p , char *dir , LinkedList<String>& uploads , bool pvt
          {
             LOG(1,"File '%s' rejected by upload scanner",(char *)curfile);
 
-            if(cfg.virScanFailedAction == VIRSCAN_ACTION_DELETE)
+            if(hold.on && cfg.virScanFailedAction != VIRSCAN_ACTION_DELETE && keep((char *)uploads.get(), "upload scanner")) ;
+            else if(cfg.virScanFailedAction == VIRSCAN_ACTION_DELETE)
             {
                unlink(curfile);
             }
 
-            if(cfg.virScanFailedAction == VIRSCAN_ACTION_MOVE)
+            else if(cfg.virScanFailedAction == VIRSCAN_ACTION_MOVE)
             {
                MoveFailedFile(curfile);
             }
@@ -417,6 +446,16 @@ process_uploads(protocol& p , char *dir , LinkedList<String>& uploads , bool pvt
    }
 
 
+   if(holdThis)                                              // PB-X: out of the folder before a question is asked
+      for(uploads.rewind() ; !uploads.eol(); )
+      {
+         std::string n = (char *)uploads.get();
+         if(keep(n.c_str(), "")) { uploads++; continue; }
+         total_files--;                                       /* never in sight without approval */
+         unlink(FileName(uploadpath, uploads.get()));
+         uploads.remove();
+      }
+
    if(total_files)
    {
       if(!pvt)
@@ -436,7 +475,11 @@ process_uploads(protocol& p , char *dir , LinkedList<String>& uploads , bool pvt
       return;
    }
 
-   if(!ask_desc) return;
+   if(!ask_desc)
+   {
+      if(!quiet_dl) for(auto& h : held) pbx_say((char *)S_UL_HELD, { h.first });
+      return;
+   }
 
    if(dupes_found && !quiet_dl) showansascrip("DUPESFND");
 
@@ -489,12 +532,24 @@ process_uploads(protocol& p , char *dir , LinkedList<String>& uploads , bool pvt
       }
       else
       {
-         FileName fbbs;
          char descr[41];
+         auto hf = held.find((char *)uploads.get());            // PB-X: waits for approval
+         std::vector<std::string> lines;
+         auto done = [&](const char *list)
+         {
+            if(cfg.addUploaderName) lines.push_back(std::string("[Uploader: ") + user.name + "]");
+            std::string t = pbx_tags(pbx_mc_ask((char *)S_UL_ASK_TAGS, 60, ""));
+            if(!t.empty()) lines.push_back(t);
+            if(hf == held.end()) { pbx_list_append((char *)FileName(uploadpath, list), (char *)uploads.get(), lines); return; }
+            hf->second.desc = lines;
+            hf->second.list = (char *)FileName(uploadpath, list);
+            pbx_hold_save(hf->second);
+            pbx_say((char *)S_UL_HELD, { hf->first });
+         };
 
          // PB-X: the description that came with the file
          {
-            std::vector<std::string> diz = pbx_file_description(FileName(uploadpath,uploads.get()));
+            std::vector<std::string> diz = pbx_file_description(hf == held.end() ? (char *)FileName(uploadpath,uploads.get()) : hf->second.dos().c_str());
             if(!diz.empty())
             {
                pbx_say((char *)S_UL_DIZ_HEAD, { (char *)uploads.get() });
@@ -502,13 +557,8 @@ process_uploads(protocol& p , char *dir , LinkedList<String>& uploads , bool pvt
                pbx_say((char *)S_UL_DIZ_ASK, {});
                if(io.ask(1))
                {
-                  File tf(FileName(uploadpath,"FILES.BBS"),fmode_write | fmode_append | fmode_text | fmode_copen);
-                  tf << form("%-12s ",(char *)uploads.get()) << diz[0].c_str() << '\n';
-                  for(size_t i = 1; i < diz.size(); i++) tf << '+' << diz[i].c_str() << '\n';
-                  if(cfg.addUploaderName)
-                     tf << '+' << "[Uploader: " << user.name << "]\n";
-                  std::string t = pbx_tags(pbx_mc_ask((char *)S_UL_ASK_TAGS, 60, ""));
-                  if(!t.empty()) tf << '+' << t.c_str() << '\n';
+                  lines = diz;
+                  done("FILES.BBS");
                   continue;
                }
             }
@@ -519,25 +569,16 @@ process_uploads(protocol& p , char *dir , LinkedList<String>& uploads , bool pvt
          io.clearinput();
          io.read(descr,40);
 
-         if(descr[0]!='/')
-            fbbs(uploadpath,"FILES.BBS");
-         else
-            fbbs(uploadpath,"FILES.PVT");
-
-         File tf(fbbs,fmode_write | fmode_append | fmode_text | fmode_copen);
-         tf << form("%-12s %s\n",(char *)uploads.get(),((descr[0]=='/') ? (&descr[1]) : descr));
+         const char *list = descr[0]=='/' ? "FILES.PVT" : "FILES.BBS";
+         lines.push_back((descr[0]=='/') ? (&descr[1]) : descr);
          while(descr[0])
          {
             io << '\n' << S_ENTER_DESCRIPTION_LINE_X;
             io.read(descr,40);
-            if(descr[0]) tf << '+' << ((descr[0]=='/') ? (&descr[1]) : descr) << '\n';
+            if(descr[0]) lines.push_back((descr[0]=='/') ? (&descr[1]) : descr);
          }
 
-         if(cfg.addUploaderName)
-            tf << '+' << "[Uploader: " << user.name << "]\n";    // PB-X: was ']\\n' in single quotes: a number
-
-         std::string t = pbx_tags(pbx_mc_ask((char *)S_UL_ASK_TAGS, 60, ""));
-         if(!t.empty()) tf << '+' << t.c_str() << '\n';
+         done(list);
       }
    }
 

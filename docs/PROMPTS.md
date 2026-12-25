@@ -333,3 +333,19 @@ screen, month names, and what add-ons print (they have their own settings).
 | 789 | AI_EARLIER | function 100: Claude: an answer that came after Esc |
 | 790 | AI_NEW | function 100: after /new |
 | 791 | AI_LIMIT | function 100: MaxMessages reached |
+| 792 | UL_HELD | an upload that waits for approval: \|&1 = the file |
+| 793 | APP_LEVEL | function 101: level too low |
+| 794 | APP_COUNT | function 101 with `check`: \|&1 = how many (nothing is shown when there are none) |
+| 795 | APP_NONE | function 101: nothing (left) to do |
+| 796 | APP_FILE | function 101: \|&1 number, \|&2 of how many, \|&3 file, \|&4 KB, \|&5 caller, \|&6 date, \|&7 area |
+| 797 | APP_FAILED | function 101: under it when a scanner refused the file: \|&1 = why |
+| 798 | APP_KEYS | function 101: keys, in this order: approve, delete, other area, new description, what is in it, download, next, previous, quit |
+| 799 | APP_ASK_FAILED | function 101 |
+| 800 | APP_ASK_DELETE | function 101: \|&1 = the file |
+| 801 | APP_ASK_AREA | function 101 |
+| 802 | APP_NO_AREA | function 101 |
+| 803 | APP_ASK_DESC | function 101: asked for each line |
+| 804 | APP_THERE | function 101: \|&1 = the file, \|&2 = the folder |
+| 805 | APP_CANT | function 101: the same |
+| 806 | APP_GONE | function 101: \|&1 = the file |
+| 807 | APP_NO_VIEW | function 101 |

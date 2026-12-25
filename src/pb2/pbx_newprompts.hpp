@@ -420,9 +420,25 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 789, "AI_EARLIER", 7, 15, 0, 0, "", "|13An answer from earlier:|CR|07" },
    { 790, "AI_NEW", 7, 15, 0, 0, "", "|07Started over.|CR|CR" },
    { 791, "AI_LIMIT", 7, 15, 0, 0, "", "|07That was the last message for this visit.|CR" },
+   { 792, "UL_HELD", 7, 15, 0, 0, "", "|CR|10|&1: thank you!  |07New files are looked at first.|CR|07Yours will be in the list after that.|CR" },
+   { 793, "APP_LEVEL", 7, 15, 0, 0, "", "|CR|12Approving uploads is for callers with a higher security level.|CR" },
+   { 794, "APP_COUNT", 7, 15, 0, 0, "", "|CR|14Uploads waiting for approval: |15|&1|CR" },
+   { 795, "APP_NONE", 7, 15, 0, 0, "", "|CR|07No uploads are waiting.|CR" },
+   { 796, "APP_FILE", 7, 15, 0, 0, "", "|15Upload |&1 of |&2|CR|08|$D79Ä|CR|07File: |15|&3 |07(|&4 KB)|CR|07From: |15|&5|07, |&6|CR|07Goes to: |15|&7|CR" },
+   { 797, "APP_FAILED", 7, 15, 0, 0, "", "|12Failed the scan: |15|&1|CR" },
+   { 798, "APP_KEYS", 7, 15, 15, 1, "ADMEVGNPQ", "|CR|15A|07pprove |15D|07elete |15M|07ove |15E|07dit text |15V|07iew |15G|07et |15N|07ext |15P|07revious |15Q|07uit: " },
+   { 799, "APP_ASK_FAILED", 7, 15, 15, 1, "YN", "|CR|12This file failed the scan (|&1).  |07Approve it anyway? " },
+   { 800, "APP_ASK_DELETE", 7, 15, 15, 1, "YN", "|CR|07Delete |15|&1|07? " },
+   { 801, "APP_ASK_AREA", 7, 15, 15, 1, "", "|CR|07Number of the file area |08(Enter = as it is)|07: |15" },
+   { 802, "APP_NO_AREA", 7, 15, 0, 0, "", "|CR|12There is no file area |&1.|CR" },
+   { 803, "APP_ASK_DESC", 7, 15, 15, 1, "", "|07Description |08(empty line = done)|07: |15" },
+   { 804, "APP_THERE", 7, 15, 0, 0, "", "|CR|12|&1 is already in |&2.|CR" },
+   { 805, "APP_CANT", 7, 15, 0, 0, "", "|CR|12|&1 can't be put in |&2.|CR" },
+   { 806, "APP_GONE", 7, 15, 0, 0, "", "|CR|07Somebody else already did |&1.|CR" },
+   { 807, "APP_NO_VIEW", 7, 15, 0, 0, "", "|CR|07This is not an archive PB-X can look into.|CR" },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 792;                  /* 0 .. 791: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 808;                  /* 0 .. 807: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

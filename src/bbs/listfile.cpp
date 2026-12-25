@@ -38,6 +38,48 @@ static int last_tag = 0;
 static std::string tag_line[MAX_TAGS];   // PB-X: each tagged file's line as shown, to show again after V
 static int cur_tag = -1;                 // the file displayline() is showing
 
+/* PB-X: a coloured description wider than the room next to the file's name
+   (45) starts at the left instead, or its picture breaks.  desc_wide = the
+   widest line of the description lines that follow, 0 = no colours in them */
+static int desc_wide = 0;                // for the next file line
+static int desc_left = -1;               // where the lines after it start, -1 = as always
+
+static void
+desc_look(const std::vector<std::string>& more)
+{
+   size_t w = 0;
+   bool colour = false;
+   for(const std::string& l0 : more)
+   {
+      size_t a = l0.find_first_not_of(" \t");
+      if(a == std::string::npos || !strchr("+|", l0[a])) break;
+      std::string l = l0.substr(a + 1);
+      while(!l.empty() && strchr(" \t\r\n", l.back())) l.pop_back();
+      if(pbx_desc_coloured(l)) colour = true;
+      w = std::max(w, pbx_desc_plain(l).size());
+   }
+   desc_wide = colour ? int(w) : 0;
+}
+
+static void
+desc_look(File& f, const char *line)      // the lines after a file line; the place in the file stays
+{
+   desc_wide = 0;
+   if(!*line || !(strchr(valid, toupper((unsigned char)*line)) || *line == '"' || *line == '!')) return;
+   long at = f.pos();
+   std::vector<std::string> v;
+   char b[500];
+   while(v.size() < 100 && f.readLine(b, 499))
+   {
+      const char *p = b;
+      while(*p == ' ' || *p == '\t') p++;
+      if(!*p || !strchr("+|", *p)) break;
+      v.push_back(b);
+   }
+   f.seek(at);
+   desc_look(v);
+}
+
 char tag_chars[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890*#$!@%+=&?|></\~^";
 
 static bool eol = FALSE;
@@ -300,6 +342,7 @@ list_files(char *data)
    while(tf.readLine(line,499))
    {
       strip_linefeed(line);
+      desc_look(tf, line);
 
       if(!displayline(line,fa))
       {
@@ -468,6 +511,7 @@ keyword_search(char *data)
                {
                   char out[500];                         /* not in "line": the next file's name is still in it */
                   strcpy(out, rec[i].c_str());
+                  if(!i) desc_look(std::vector<std::string>(rec.begin() + 1, rec.end()));
                   if(!displayline(out,fa)) interrupted = TRUE;
                }
             }
@@ -726,6 +770,7 @@ void new_files( char *data )
                          linefeed = FALSE;
                     
                     
+                         desc_look( tf, line );
                          if ( ! displayline( line, fa ) )
                          {
                               interrupted = TRUE;
@@ -760,6 +805,7 @@ void new_files( char *data )
                          linefeed = FALSE;
 
                     
+                         desc_look( tf, line );
                          if ( ! displayline( line, fa ) )
                          {
                               interrupted = TRUE;
@@ -901,6 +947,7 @@ filename_search(char *data)
             }
             linefeed = FALSE;
 
+            desc_look(tf, line);
             if(!displayline(line,fa))
             {
                interrupted = TRUE;
@@ -926,6 +973,7 @@ filename_search(char *data)
 
                linefeed = FALSE;
 
+               desc_look(tf, line);
                if(!displayline(line,fa))
                {
                   interrupted = TRUE;
@@ -1268,6 +1316,20 @@ bool near displayline( char     *line,
           left_margin  =  34  -  5 * cfg.hideFileCounter;
 
           str = desc;
+
+          desc_left = -1;                                // PB-X
+          if ( desc_wide )
+          {
+               int w = std::max( desc_wide, int( pbx_desc_plain( (char *) desc ).size() ) );
+               if ( w > 79 - left_margin  &&  w <= 77 )
+               {
+                    left_margin = desc_left = 1;
+                    io << '\n' << ' ';
+                    if ( cur_tag >= 0 ) { tag_line[ cur_tag ] += "\n"; cur_tag = -1; }
+                    if ( linecounter()  ||  stopped ) return FALSE;
+               }
+          }
+          desc_wide = 0;
      }
      else
      {
@@ -1297,7 +1359,7 @@ bool near displayline( char     *line,
                     }
 
 
-                    left_margin  =  34  -  5 * cfg.hideFileCounter;
+                    left_margin  =  desc_left >= 0 ? desc_left : 34  -  5 * cfg.hideFileCounter;
                     wrapcolor    =  fullcolor_string( cfg.listColorDesc );
 
                     io.fullcolor( cfg.listColorDesc );

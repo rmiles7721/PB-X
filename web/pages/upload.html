@@ -2,6 +2,7 @@
 <h1>Upload a file{{#area_name}} <span class="dim">{{area_name}}</span>{{/area_name}}</h1>
 {{#error}}<p class="error">{{error}}</p>{{/error}}
 {{#done_file}}<p class="done">{{done_file}} is here. Thank you!</p>{{/done_file}}
+{{#held_file}}<p class="done">{{held_file}} has arrived. Thank you! New files are looked at first; yours will be in the list after that.</p>{{/held_file}}
 <form class="box wide" id="upload" method="post" action="/files/upload" enctype="multipart/form-data" data-most="{{most_bytes}}" data-big="{{too_big}}" data-broken="{{no_answer}}">
   <input type="hidden" name="csrf" value="{{csrf}}">
   <label>File <span class="dim">up to {{most}}</span> <input name="file" type="file" required></label>

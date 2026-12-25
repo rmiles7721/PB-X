@@ -744,7 +744,10 @@ LCL void sysTransferHelp(IntT i)
       "Virus scan of every upload (another scanner: the command above)",
       "Where ClamAV's clamd listens - address:port",
       "ClamAV not running: Keep the upload unscanned, or Reject it",
-      "RAR, 7Z...: command that prints it, e.g. 7z e -so %s file_id.diz"
+      "RAR, 7Z...: command that prints it, e.g. 7z e -so %s file_id.diz",
+      "New uploads wait until somebody approves them (menu function 101)?",
+      "Who may approve uploads.  Their own uploads don't wait",
+      "Who also sees, there, the files that failed a virus scan"
    };
 
    tsw_showfooter(txt[i], BAR_COLOR);
@@ -765,8 +768,8 @@ LCL void editTransfer()
    char *virScanActions[] = { "None" , "Move" , "Delete" , NULL };
    static char *scanners[] = { "ClamAV" , "None" , NULL };
    static char *noScanner[] = { "Keep" , "Reject" , NULL };
-   static byte scanner, without, descr;
-   static int16_t descrLines;
+   static byte scanner, without, descr, approval;
+   static int16_t descrLines, approveLevel, failedLevel;
    static char clam[61], unpack[81];
 
    LCL Field frm[]=
@@ -789,7 +792,10 @@ LCL void editTransfer()
       { FRM_CHOICE      ,&scanner               ,scanners   ,0          ,0          ,7       ,7       ,26   ,17    },
       { FRM_STRING      ,clam                   ,0          ,0          ,0          ,60      ,30      ,26   ,18    },
       { FRM_CHOICE      ,&without               ,noScanner  ,0          ,0          ,7       ,7       ,26   ,19    },
-      { FRM_STRING      ,unpack                 ,0          ,0          ,0          ,80      ,30      ,26   ,20    }
+      { FRM_STRING      ,unpack                 ,0          ,0          ,0          ,80      ,30      ,26   ,20    },
+      { FRM_YESNO       ,&approval              ,0          ,0          ,0          ,3       ,3       ,56   ,11    },
+      { FRM_INT         ,&approveLevel          ,0          ,0          ,0          ,5       ,5       ,56   ,12    },
+      { FRM_INT         ,&failedLevel           ,0          ,0          ,0          ,5       ,5       ,56   ,13    }
    };
    Extra ex;
    ex.yes("Uploads", "Description", descr, true);
@@ -798,6 +804,9 @@ LCL void editTransfer()
    ex.text("Uploads", "ClamAV", clam, sizeof clam, "127.0.0.1:3310");
    ex.choice("Uploads", "WithoutScanner", noScanner, without, "Keep");
    ex.text("Uploads", "Unpack", unpack, sizeof unpack, "");
+   ex.yes("Uploads", "Approval", approval, false);
+   ex.num("Uploads", "ApproveLevel", approveLevel, 100);
+   ex.num("Uploads", "FailedLevel", failedLevel, 255);
 
    FormWindow w( 9, 
                  2, 
@@ -823,9 +832,9 @@ LCL void editTransfer()
         "      Kill dupe uploads:          Lines used of it:\n"
         " Ignore file extensions:\n\n"
         " Upload scanner command:\n"
-        "      ÃÄÄÄÄÄÄÄÄÄÄ> type:\n"
-        "      ÃÄÄÄÄÄ> semaphore:\n"
-        "      ÃÄÄÄÄÄÄÄÄ> action:\n"
+        "      ÃÄÄÄÄÄÄÄÄÄÄ> type:              Approve uploads:\n"
+        "      ÃÄÄÄÄÄ> semaphore:              from this level:\n"
+        "      ÃÄÄÄÄÄÄÄÄ> action:              see failed from:\n"
         "      ÀÄ> bad file area:\n\n"
         " Add uploader's name to FILES.BBS:\n"
         "      Scan uploads with:\n"
@@ -834,7 +843,7 @@ LCL void editTransfer()
         " Unpack other archives:";
 
    w.define( frm, 
-             17, 
+             20, 
              0x31, 
              0x4E, 
              NULL, 

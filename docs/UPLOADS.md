@@ -16,6 +16,31 @@
 5. **Tags.** The caller can add words; they are kept as `#tag` in the
    description.
 
+## Approving uploads (menu function 101)
+
+With `Approval = Yes` a new file is not in any list, and can't be downloaded,
+until somebody with `ApproveLevel` or more has looked at it.  It waits in
+`UPLOADS\HOLD\<number>`, outside the file areas, so no other part of PB-X
+(web pages, file search, file requests, FTP) can find it either.  The caller
+is told so.  Uploads of callers with `ApproveLevel` don't wait; attachments of
+mail and QWK packets don't either.  It counts for uploads on the web pages too.
+
+Menu function 101 goes through the waiting files: **A**pprove (it goes in its
+area and list), **D**elete, **M**ove (another file area), **E**dit the text,
+**V**iew what is in the archive, **G**et (download it), **N**ext, **P**revious,
+**Q**uit.  With data `check` it only says how many are waiting, and nothing
+when there are none: good for a login menu.
+
+A file that failed the virus scan is kept there too, unless "action" is
+Delete.  Only callers with `FailedLevel` see it.
+
+```
+[Uploads]
+Approval     = No
+ApproveLevel = 100
+FailedLevel  = 255
+```
+
 ## File search (menu function 35)
 
 The search looks in the file name and the whole description.
@@ -54,7 +79,10 @@ Test: `tests/smoke_upload.cpp`.
 ## Colours in descriptions
 
 A FILE_ID.DIZ can have ANSI (colours, and the cursor movements that place its
-text) and the codes `|00` to `|23`.  PB-X draws it, keeps the result in the
+text), the codes `|00` to `|23` and PCBoard's `@X` codes.  A picture without line
+ends is wrapped at the width in its SAUCE record, empty columns on its left go
+when it is wider than fits, and in the classic list one wider than 45 starts at
+the left of the next line.  PB-X draws it, keeps the result in the
 file list with `|` codes, and shows it in colour in the file lists.  Lines that
 are already in a list with ANSI colours show in colour too.  No other code or
 escape sequence of a description is ever carried out.  Callers without ANSI,

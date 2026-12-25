@@ -41,6 +41,7 @@
 #include "pbx_settings.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_upload.hpp"
+#include "pbx_hold.hpp"
 #include "pbx_callerset.hpp"
 #include "bbsdata.hpp"
 #include "ansiscreen.hpp"
@@ -1230,6 +1231,8 @@ static void uploadPage(const Req& q, Resp& r, Session *se, int scan, const S& vi
       S name = uploadName(q.upName), to = dir + name;
       struct stat st;
       std::vector<S> desc;
+      PbxHoldCfg hold = pbx_hold_cfg();
+      bool held = false;
       if(q.upTooBig) err = text("UploadTooBig");
       else if(q.upTemp.empty() || !q.upSize) err = text("NoFileGiven");
       else if(dos_getdiskfreespace(toupper(dir[0]) - 'A' + 1) < 1024L * cfg.uploadspace) err = text("DiskFull");
@@ -1239,7 +1242,11 @@ static void uploadPage(const Req& q, Resp& r, Session *se, int scan, const S& vi
          LOG(1, "Upload (web) %s by %s refused%s%s", name.c_str(), user.name, virus.empty() ? "" : ": ", virus.c_str());
          wlog("%s: %s uploads %s: refused %s", q.peer.c_str(), user.name, name.c_str(), virus.c_str());
          FileArea bad;
-         if(cfg.virScanFailedAction == VIRSCAN_ACTION_MOVE && cfg.virScanFailedArea > 0 && bad.read(cfg.virScanFailedArea) && bad.filepath[0])
+         PbxHoldCfg hold = pbx_hold_cfg();
+         PbxHeld h;
+         h.name = name; h.dir = dir; h.list = list; h.user = user.name; h.failed = scan < 0 ? "not scanned" : virus.empty() ? "upload scanner" : virus;
+         if(hold.on && cfg.virScanFailedAction != VIRSCAN_ACTION_DELETE && pbx_hold_add(h, q.upTemp)) ;
+         else if(cfg.virScanFailedAction == VIRSCAN_ACTION_MOVE && cfg.virScanFailedArea > 0 && bad.read(cfg.virScanFailedArea) && bad.filepath[0])
          {
             S bd = bad.filepath; if(bd.back() != '\\') bd += '\\';
             if(moveFile(q.upTemp, bbs_host(bd + name)))
@@ -1263,12 +1270,20 @@ static void uploadPage(const Req& q, Resp& r, Session *se, int scan, const S& vi
             if(!rename(q.upTemp.c_str(), bbs_host(named).c_str())) { desc = pbx_file_description(named.c_str()); rename(bbs_host(named).c_str(), q.upTemp.c_str()); }
          }
          if(desc.empty()) err = text("NoDescription");
-         else if(!moveFile(q.upTemp, bbs_host(to))) err = text("Failed");
+         else if(!(held = hold.on && user.level < hold.level) && !moveFile(q.upTemp, bbs_host(to))) err = text("Failed");
       }
       if(err.empty())
       {
          S tags = pbx_tags(utf8_to_cp437_web(q.arg("tags")).substr(0, 60));
-         if(FILE *f = fopen(bbs_host(list).c_str(), "ab"))
+         if(held)                                                        /* waits for approval */
+         {
+            PbxHeld h;
+            h.name = name; h.dir = dir; h.list = list; h.user = user.name; h.desc = desc;
+            if(cfg.addUploaderName) h.desc.push_back(S("[Uploader: ") + user.name + "]");
+            if(!tags.empty()) h.desc.push_back(tags);
+            if(!pbx_hold_add(h, q.upTemp)) err = text("Failed");
+         }
+         else if(FILE *f = fopen(bbs_host(list).c_str(), "ab"))
          {
             fprintf(f, "%-12s %s\r\n", name.c_str(), desc[0].c_str());
             for(size_t i = 1; i < desc.size(); i++) fprintf(f, "+%s\r\n", desc[i].c_str());
@@ -1276,6 +1291,9 @@ static void uploadPage(const Req& q, Resp& r, Session *se, int scan, const S& vi
             if(!tags.empty()) fprintf(f, "+%s\r\n", tags.c_str());
             fclose(f);
          }
+      }
+      if(err.empty())
+      {
          User u;
          if(u.read(user_recnr) && same(u.name, se->user)) { u.numUploads++; u.kbUploaded += uint32_t(q.upSize / 1024); u.write(FALSE); }
          {
@@ -1288,13 +1306,14 @@ static void uploadPage(const Req& q, Resp& r, Session *se, int scan, const S& vi
          }
          LOG(1, "Upload-web %s", name.c_str());
          wlog("%s: %s uploads %s (%lld bytes)", q.peer.c_str(), user.name, name.c_str(), q.upSize);
-         redirect(r, "/files/upload?done=" + urlEncode(U(name)));
+         redirect(r, S("/files/upload?") + (held ? "held=" : "done=") + urlEncode(U(name)));
          return;
       }
    }
    Vars v;
    v["error"] = err;
    v["done_file"] = q.method == "POST" ? S() : q.arg("done").substr(0, 80);
+   v["held_file"] = q.method == "POST" ? S() : q.arg("held").substr(0, 80);
    v["area_name"] = U(area);
    v["description"] = q.arg("description"); v["tags"] = q.arg("tags");
    v["most"] = sizeText(g.uploadMost); v["most_bytes"] = std::to_string(g.uploadMost); v["too_big"] = text("UploadTooBig"); v["no_answer"] = text("UploadBroken");

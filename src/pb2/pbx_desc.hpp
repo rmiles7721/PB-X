@@ -1,8 +1,9 @@
 /*
  * pbx_desc.hpp - colours in file descriptions (FILE_ID.DIZ)
  *
- * A description may have ANSI (as drawn: cursor movement too) and the pipe
- * colour codes |00 to |23.  In the file lists it is kept with pipe codes.
+ * A description may have ANSI (as drawn: cursor movement too), the pipe
+ * colour codes |00 to |23 and PCBoard's @X codes.  A picture without line ends
+ * has its width in the SAUCE record.  In the file lists it is kept with pipe codes.
  * It is a stranger's text: only colours ever reach the caller, no other
  * display code and no other escape sequence.
  */
@@ -136,14 +137,24 @@ pbx_desc_show(const std::string& s, size_t width)
 /* a FILE_ID.DIZ as drawn -> lines with pipe codes, at most width characters
    and maxLines lines; no empty lines at the ends, one at a time between */
 inline std::vector<std::string>
-pbx_desc_lines(const std::string& t, size_t maxLines, size_t width)
+pbx_desc_lines(const std::string& t0, size_t maxLines, size_t width)
 {
+   std::string t = t0;
    struct Cell { char c = ' '; PbxDescColour a; };
    std::vector<std::vector<Cell>> scr;
    PbxDescColour col;
    size_t x = 0, y = 0, sx = 0, sy = 0;
    const size_t W = 160, H = 400;
+   size_t wrap = W, sa = t.rfind("SAUCE00");
+   if(sa != std::string::npos && sa + 98 <= t.size())
+   {
+      size_t n = (unsigned char)t[sa + 96] + 256 * (unsigned char)t[sa + 97];
+      if((unsigned char)t[sa + 94] == 1 && n >= 20 && n < W) wrap = n;          /* 1 = a text file, n = its width */
+      t.resize(sa);
+   }
+   auto hex = [](char h) { return h >= '0' && h <= '9' ? h - '0' : h >= 'A' && h <= 'F' ? h - 'A' + 10 : h >= 'a' && h <= 'f' ? h - 'a' + 10 : -1; };
    auto put = [&](char c) {
+      if(x >= wrap) { x = 0; y++; }
       if(x >= W || y >= H) return;
       if(scr.size() <= y) scr.resize(y + 1);
       if(scr[y].size() <= x) scr[y].resize(x + 1);
@@ -179,12 +190,30 @@ pbx_desc_lines(const std::string& t, size_t maxLines, size_t width)
          continue;
       }
       if((p = pbx_desc_pipe(t, i)) >= 0) { col.pipe(p); i += 3; continue; }
+      if(c == '@' && i + 3 < t.size() && (t[i + 1] == 'X' || t[i + 1] == 'x') && hex(t[i + 2]) >= 0 && hex(t[i + 3]) >= 0)
+      {
+         col.bg = hex(t[i + 2]) & 7; col.fg = hex(t[i + 3]);
+         i += 4;
+         continue;
+      }
       i++;
       if(c == '\n') { y++; x = 0; }
       else if(c == '\r') x = 0;
       else if(c == '\t') put(' ');
       else if(c >= 32 && c != 127) put(char(c));
    }
+   /* wider than fits: without the empty columns all lines have on the left */
+   size_t wide = 0, left = W;
+   for(auto& row : scr)
+   {
+      size_t n = row.size(), k = 0;
+      while(n && row[n - 1].c == ' ' && !row[n - 1].a.bg) n--;
+      while(k < n && row[k].c == ' ' && !row[k].a.bg) k++;
+      if(n > wide) wide = n;
+      if(n && k < left) left = k;
+   }
+   if(wide > width && left && left < W)
+      for(auto& row : scr) row.erase(row.begin(), row.begin() + long(left < row.size() ? left : row.size()));
    std::vector<std::string> v;
    for(auto& row : scr)
    {

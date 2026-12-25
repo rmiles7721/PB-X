@@ -11,6 +11,8 @@
 #include "pbx_platform.h"
 #include "pbx_upload.hpp"
 #include "miniz.h"
+#include "pbx_desc.hpp"
+#include "pbx_hold.hpp"
 static int bad;
 #define CHECK(x) do { if(!(x)) { printf("FAIL %d: %s\n", __LINE__, #x); bad++; } } while(0)
 class Quiet : public PbxConsole { public: void out(const std::string&) override {} void log(int, const char *t) override { printf("  [log] %s\n", t); } };
@@ -72,6 +74,35 @@ int main(int argc, char **argv)
    CHECK(k.match("a big game #ansi")); CHECK(!k.match("big game #ansi demo")); CHECK(!k.match("big game #ansis")); CHECK(!k.match("big x game #ansi"));
    { FILE *f = fopen("gone.txt", "w"); fclose(f); }
    CHECK(unlink("C:\\PB\\GONE.TXT") == 0); CHECK(access("gone.txt", 0) != 0);
+   /* pictures without line ends: the width of the SAUCE record; @X codes; empty columns on the left */
+   {
+      std::string sa = "SAUCE00" + std::string(121, '\0'); sa[94] = 1; sa[96] = 40;
+      auto d = pbx_desc_lines(std::string(40, 'a') + std::string(40, 'b') + "cc\x1a" + sa, 99, 60);
+      CHECK(d.size() == 3 && d[0] == std::string(40, 'a') && d[1] == std::string(40, 'b') && d[2] == "cc");
+      d = pbx_desc_lines("@X0CRed @X1Fblue", 99, 60); CHECK(d.size() == 1 && d[0] == "|12Red |17|15blue");
+      d = pbx_desc_lines(std::string(15, ' ') + std::string(50, 'x') + "\r\n" + std::string(17, ' ') + "y", 99, 60);
+      CHECK(d.size() == 2 && d[0] == std::string(50, 'x') && pbx_desc_plain(d[1]) == "  y");
+   }
+   /* uploads that wait */
+   {
+      system("rm -rf UPLOADS AREA; mkdir AREA");
+      ini("[Uploads]\nApproval = Yes\nApproveLevel = 90\n");
+      PbxHoldCfg c = pbx_hold_cfg(); CHECK(c.on && c.level == 90 && c.failedLevel == 255);
+      auto put = [](const char *n, const char *why) {
+         FILE *f = fopen("up.tmp", "w"); fputs("data", f); fclose(f);
+         PbxHeld h; h.name = n; h.dir = "C:\\PB\\AREA\\"; h.list = h.dir + "FILES.BBS"; h.user = "Joe"; h.failed = why; h.desc = { "|12One", "Two" };
+         return pbx_hold_add(h, "up.tmp") ? h.id : 0; };
+      CHECK(put("NEW.ZIP", "") == 1); CHECK(put("BAD.ZIP", "Eicar") == 2); CHECK(put("NEW.ZIP", "") == 3); CHECK(access("up.tmp", 0) != 0);
+      CHECK(pbx_hold_all(false).size() == 2); auto w = pbx_hold_all(true); CHECK(w.size() == 3 && w[1].failed == "Eicar" && w[0].size == 4 && w[0].desc.size() == 2 && w[0].desc[0] == "|12One");
+      std::string why;
+      CHECK(access("AREA/NEW.ZIP", 0) != 0 && access("AREA/FILES.BBS", 0) != 0);
+      CHECK(pbx_hold_approve(w[0], why)); CHECK(access("AREA/NEW.ZIP", 0) == 0);
+      CHECK(!pbx_hold_approve(w[2], why) && why == "there");
+      CHECK(pbx_hold_remove(w[1])); CHECK(pbx_hold_all(true).size() == 1);
+      char b[200] = ""; FILE *f = fopen("AREA/FILES.BBS", "r"); if(f) { b[fread(b, 1, sizeof b - 1, f)] = 0; fclose(f); }
+      std::string l; for(char *p = b; *p; p++) if(*p != '\r') l += *p;
+      CHECK(l == "NEW.ZIP      |12One\n+Two\n");
+   }
    printf(bad ? "smoke_upload: %d FAILED\n" : "smoke_upload: PASSED\n", bad);
    return bad != 0;
 }
