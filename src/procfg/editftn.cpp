@@ -1385,31 +1385,12 @@ editNews()
 }  // namespace
 
 
-/* PB-X: the ANSI editor (pbxdraw) next to this program, started on the
-   local console with PBX.INI [Draw] ArtDir / FontDir */
-static std::string
-drawProgram()
-{
-   char me[1024] = "";
-#ifdef _WIN32
-   DWORD n = GetModuleFileNameA(NULL, me, sizeof me);
-   if(n == 0 || n >= sizeof me) me[0] = 0;
-#else
-   ssize_t n = readlink("/proc/self/exe", me, sizeof me - 1);
-   me[n > 0 ? n : 0] = 0;
-#endif
-   std::string d = me;
-   size_t cut = d.find_last_of("/\\");
-   d = cut == std::string::npos ? std::string() : d.substr(0, cut + 1);
-#ifdef _WIN32
-   return d + "pbxdraw.exe";
-#else
-   return d + "pbxdraw";
-#endif
-}
+/* PB-X: the ANSI editor (src/pbxdraw) on pbxcfg's own screen: its window, or
+   the caller's terminal.  file: a host path, or "" for a new picture. */
+extern "C" int pbxdraw_main(int argc, char **argv);
 
-static void
-runAnsiEditor()
+void
+runAnsiEditor(const std::string& file)
 {
    Ini ini;
    ini.load("PBX.INI");
@@ -1418,17 +1399,16 @@ runAnsiEditor()
    if(art.empty()) art = cfg.txtpath;
    if(!art.empty()) { pbx_host_path(art.c_str(), host, sizeof host); art = host; }
    if(!fonts.empty()) { pbx_host_path(fonts.c_str(), host, sizeof host); fonts = host; }
-   std::string cmd = "\"" + drawProgram() + "\"";
-   if(!art.empty())   cmd += " -d \"" + art + "\"";
-   if(!fonts.empty()) cmd += " -t \"" + fonts + "\"";
-#ifdef _WIN32
-   cmd = "\"" + cmd + "\"";          /* cmd.exe /C takes the outer quotes off */
-#endif
-   extern bool pbx_cfg_remote;
-   if(!pbx_cfg_remote) tsw_console_close();
-   int rc = system(cmd.c_str());
-   if(!pbx_cfg_remote) tsw_console_open(); else tsw_remote_open();
-   if(rc == -1) tsw_beep();
+   std::vector<std::string> a = { "pbxdraw", "-d", art, "-t", fonts };
+   if(!file.empty()) a.push_back(file);
+   std::vector<char *> v;
+   for(std::string& s : a) v.push_back(&s[0]);
+   v.push_back(NULL);
+   SaveBuffer under;
+   under.copy(1, 1, tsw_hsize, tsw_vsize);
+   CursorState cs(TRUE);
+   pbxdraw_main(int(a.size()), v.data());
+   under.paste(1, 1);
 }
 
 /* PB-X Settings > Logging, passwords, programs */
@@ -2006,7 +1986,7 @@ edit_pbx_menu()
          saved(ini, editItems(ini, "Draw", "ANSI editor (PBX.INI [Draw])", draw, sizeof draw / sizeof *draw,
                               "Pictures folder blank = the text files folder.  Online: menu function 80"));
       }
-      if(c == 7) runAnsiEditor();
+      if(c == 7) runAnsiEditor("");
       if(c == 8)
       {
          Ini ini;

@@ -27,6 +27,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ansi-esc.h"
 #include "edit-buffer.h"
 
 struct ans_ctx {
@@ -89,19 +90,29 @@ static void sgr(struct ans_ctx *c, const char *p)
 
 void ans_read(FILE *in, struct edit_buffer *buf)
 {
+	struct ans_options o = { false, ANS_ANSI, true, 0 };
+	ans_read_as(in, buf, &o);
+}
+
+/* found->clear and ->type: what the file looks like */
+void ans_read_as(FILE *in, struct edit_buffer *buf, struct ans_options *found)
+{
+	bool pipes = false, escs = false;
+	int back[2], nback = 0;
+#define NEXT() (nback ? back[--nback] : fgetc(in))
 	struct ans_ctx c = { 0, 0, 0, 0, 0, 0, 7, 0 };
 	int ch;
 
-	while ((ch = fgetc(in)) != EOF && ch != 26) {
+	while ((ch = NEXT()) != EOF && ch != 26) {
 		if (ch == 27) {
-			if ((ch = fgetc(in)) != '[') {
+			if ((ch = NEXT()) != '[') {
 				if (ch == EOF || ch == 26)
 					break;
 				continue;               /* not CSI: drop it */
 			}
 			char p[64];
 			int n = 0;
-			while ((ch = fgetc(in)) != EOF && (isdigit(ch) || ch == ';' || ch == '?' || ch == '='))
+			while ((ch = NEXT()) != EOF && (isdigit(ch) || ch == ';' || ch == '?' || ch == '='))
 				if (n < 63)
 					p[n++] = (char)ch;
 			p[n] = 0;
@@ -124,11 +135,12 @@ void ans_read(FILE *in, struct edit_buffer *buf)
 			case 'u': c.line = c.saved_line; c.col = c.saved_col; break;
 			case 'J':
 				if (k > 0 && v[0] == 2) {
+					found->clear = true;
 					edit_buffer_clear(buf);
 					c.line = c.col = 0;
 				}
 				break;
-			case 'm': sgr(&c, q); break;
+			case 'm': sgr(&c, q); escs = true; break;
 			default: break;                 /* K, h, l, n, t ...: nothing to draw */
 			}
 			continue;
@@ -137,22 +149,67 @@ void ans_read(FILE *in, struct edit_buffer *buf)
 		if (ch == 13) { c.col = 0; continue; }
 		if (ch == 9)  { do put(buf, &c, ' '); while (c.col % 8); continue; }
 		if (ch == 12) { edit_buffer_clear(buf); c.line = c.col = 0; continue; }
+		if (ch == '|') {                        /* |00-|31 colours, |CL */
+			int a = NEXT(), b = a == EOF ? EOF : NEXT();
+			if (a >= '0' && a <= '3' && b >= '0' && b <= '9' && (a - '0') * 10 + b - '0' < 32) {
+				int v = (a - '0') * 10 + b - '0';
+				if (v < 16) { c.fg = v & 7; c.bold = v > 7; }
+				else        { c.bg = v & 7; c.blink = v > 23; }
+				pipes = true;
+				continue;
+			}
+			if (a == 'C' && b == 'L') {
+				edit_buffer_clear(buf);
+				c.line = c.col = 0;
+				found->clear = pipes = true;
+				continue;
+			}
+			back[0] = b; back[1] = a; nback = 2;    /* just a | : read on after it */
+		}
 		put(buf, &c, ch);
 	}
+	if (pipes && !escs)
+		found->type = ANS_PIPE;
 }
 
-static void write_attr(FILE *out, int attr)
-{
-	static const int ansi[8] = { 0, 4, 2, 6, 1, 5, 3, 7 };   /* DOS -> ANSI order */
-	fprintf(out, "\x1B[0;%s%s3%d;4%dm",
-		(attr & 0x08) ? "1;" : "", (attr & 0x80) ? "5;" : "",
-		ansi[attr & 7], ansi[(attr >> 4) & 7]);
-}
+#undef NEXT
 
 void ans_write(FILE *out, struct edit_buffer *buf)
 {
-	unsigned long x, y;
-	for (y = 0; y < buf->max_height; y++) {
+	struct ans_options o = { false, ANS_ANSI, true, 0 };
+	ans_write_as(out, buf, &o);
+}
+
+/* text into the line; a line of ANSI that gets too long is broken: the cursor
+   goes back up to where it was */
+static int emit(FILE *out, const char *s, int used, int limit, unsigned long col)
+{
+	int n = (int)strlen(s);
+	if (limit && used + n + 1 > limit) {
+		used = fprintf(out, "\r\n\x1B[A") - 2;
+		if (col)
+			used += fprintf(out, "\x1B[%luC", col);
+	}
+	fputs(s, out);
+	return used + n;
+}
+
+void ans_write_as(FILE *out, struct edit_buffer *buf, const struct ans_options *how)
+{
+	unsigned long x, y, end = buf->max_height;
+	/* blank lines at the end stay out */
+	while (end > 0) {
+		for (x = 0; x < buf->width && edit_buffer_get(buf, x, end - 1) == 0x0720; x++)
+			;
+		if (x < buf->width)
+			break;
+		end--;
+	}
+	bool ansi = how->type == ANS_ANSI, pipe = how->type == ANS_PIPE;
+	if (how->clear)
+		fputs(ansi ? "\x1B[0m\x1B[2J\x1B[H" : pipe ? "|CL" : "", out);
+	int used = how->clear && ansi ? 11 : 0, pfg = -1, pbg = -1;
+	for (y = 0; y < end; y++) {
 		/* leave off blank cells (grey on black spaces) at the end of a line */
 		unsigned long w = buf->width;
 		while (w > 0 && edit_buffer_get(buf, w - 1, y) == 0x0720)
@@ -161,16 +218,35 @@ void ans_write(FILE *out, struct edit_buffer *buf)
 		for (x = 0; x < w; x++) {
 			int cell = edit_buffer_get(buf, x, y);
 			int attr = (cell >> 8) & 0xFF;
-			if (attr != prev)
-				write_attr(out, attr);
+			char s[40] = "";
+			if (ansi && attr != prev) {
+				static const int col[8] = { 0, 4, 2, 6, 1, 5, 3, 7 };   /* DOS -> ANSI order */
+				snprintf(s, sizeof s, "\x1B[0;%s%s3%d;4%dm", (attr & 0x08) ? "1;" : "", (attr & 0x80) ? "5;" : "",
+				         col[attr & 7], col[(attr >> 4) & 7]);
+			}
+			if (pipe) {
+				if ((attr & 15) != pfg)
+					sprintf(s, "|%02d", pfg = attr & 15);
+				if ((attr >> 4) != pbg)
+					sprintf(s + strlen(s), "|%02d", 16 + (pbg = attr >> 4));
+			}
 			prev = attr;
 			int ch = cell & 0xFF;
 			/* characters that move the cursor would spoil the picture */
 			if (ch == 0 || ch == 7 || ch == 8 || ch == 9 || ch == 10 ||
 			    ch == 12 || ch == 13 || ch == 26 || ch == 27)
 				ch = ' ';
-			fputc(ch, out);
+			size_t l = strlen(s);
+			s[l] = (char)ch;
+			s[l + 1] = 0;
+			used = emit(out, s, used, ansi ? how->line : 0, x);
 		}
-		fputs("\x1B[0m\r\n", out);
+		if (ansi)
+			fputs("\x1B[0m", out);
+		if (pipe && w && pbg > 0)
+			fprintf(out, "|%02d", 16 + (pbg = 0));  /* the rest of the line stays black */
+		if (y + 1 < end || how->crlf)
+			fputs("\r\n", out);
+		used = 0;
 	}
 }

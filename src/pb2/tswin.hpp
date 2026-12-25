@@ -590,6 +590,7 @@ bool hit();
 void clear();
 char choice(const char *s);
 bool ask();
+void (*helpnow())() { return help; }     /* PB-X */
 void helpfunc(void(*helpfunc)())
 {
 help = helpfunc;
@@ -611,6 +612,7 @@ extern KeyBoard KB;
 extern bool (*pbx_local_key_ready)();
 extern KEY  (*pbx_local_key_get)();
 extern void (*tsw_refresh)();            /* show the screen */
+extern bool tsw_ice;                     /* attribute bit 7 = bright background (the ANSI editor) */
 extern bool tsw_keys_block;              /* KB.get() waits for a key */
 extern int  tsw_cursor_x, tsw_cursor_y;  /* where the cursor is shown */
 void pbx_screen_row(int y, char *text, ATTR *attrs);

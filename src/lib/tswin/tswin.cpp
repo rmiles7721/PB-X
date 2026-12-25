@@ -631,6 +631,7 @@ bool (*pbx_local_key_ready)() = NULL;
 KEY  (*pbx_local_key_get)()   = NULL;
 void (*tsw_refresh)()         = NULL;
 bool tsw_keys_block           = FALSE;
+bool tsw_ice                  = false;
 
 KeyBoard::KeyBoard() : last(0), pushed(0), help(NULL) {}
 

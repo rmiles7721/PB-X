@@ -54,30 +54,36 @@
 #include "tdf.h"
 #include "term.h"
 
-#define PBXDRAW_VERSION "1.0"
+#define PBXDRAW_VERSION "1.1"
 
-static unsigned char highascii_sets[15][11] = {
-	{ 218, 191, 192, 217, 196, 179, 195, 180, 193, 194, 197 }, /* single */
-	{ 201, 187, 200, 188, 205, 186, 204, 185, 202, 203, 206 }, /* double horizontal */
-	{ 214, 183, 211, 189, 196, 186, 199, 182, 208, 210, 215 }, /* double vertical */
-	{ 213, 184, 212, 190, 205, 179, 198, 181, 207, 209, 216 }, /* double horizontal */
-	{ 176, 177, 178, 219, 220, 223, 221, 222,  22, 254,  32 }, /* solid blocks */
-	{ 197, 206, 215, 216,   1,   2,   3,   4,   5,   6,  32 },
-	{  16,  17,  18,  19,  21,  23,  25,  29,  30,  31,  32 },
-	{  28, 168, 127, 128, 129, 130, 131, 132, 133, 134,  32 },
-	{ 135, 136, 137, 138, 139, 140, 141, 142, 143, 144,  32 },
-	{ 145, 146, 147, 148, 149, 150, 151, 152, 153, 154,  32 },
-	{ 155, 156, 157, 158, 159, 160, 161, 162, 163, 164,  32 },
-	{ 165, 166, 167, 169, 170, 171, 172, 173, 174, 175,  32 },
-	{ 224, 225, 226, 227, 228, 229, 230, 231, 232, 233,  32 },
-	{ 234, 235, 236, 237, 238, 239, 240, 241, 242, 243,  32 },
-	{ 244, 245, 246, 247, 248, 249, 250, 251, 252, 253,  32 }
+/* the character sets of Mystic's ANSI editor, a to m */
+#define SETS 13
+static const unsigned char highascii_sets[SETS][10] = {
+	{ 218, 191, 192, 217, 196, 179, 195, 180, 193, 194 },
+	{ 201, 187, 200, 188, 205, 186, 204, 185, 202, 203 },
+	{ 213, 184, 212, 190, 205, 179, 198, 181, 207, 209 },
+	{ 214, 183, 211, 189, 196, 186, 199, 182, 208, 210 },
+	{ 197, 206, 216, 215, 232, 233, 155, 156, 153, 239 },
+	{ 176, 177, 178, 219, 223, 220, 221, 222, 254, 250 },
+	{ 174, 175, 242, 243, 169, 170, 253, 246, 171, 172 },
+	{ 227, 241, 244, 245, 234, 157, 228, 248, 251, 252 },
+	{ 224, 225, 226, 229, 230, 231, 235, 236, 237, 238 },
+	{ 128, 135, 165, 164, 152, 159, 247, 249, 173, 168 },
+	{ 131, 132, 133, 160, 166, 134, 142, 143, 145, 146 },
+	{ 136, 137, 138, 130, 144, 140, 139, 141, 161, 158 },
+	{ 147, 148, 149, 162, 167, 150, 129, 151, 163, 154 }
 };
 
-static int  selected_set = 4;
+static int  selected_set = 5;
 static int  fg = 7, bg = 0;               /* bg 8-15 = blink/ice */
 static bool changed = false;
 static bool insert_mode = false;
+static bool glyph_keys = false;           /* the number keys draw too */
+static struct ans_options save_as;        /* how the file is written */
+/* lines cut with ^K, for ^U */
+static unsigned int *cut_buf = NULL;
+static int  cut_lines = 0;
+static bool cut_more = false;             /* the last key was ^K too: add to them */
 static char artdir[1024] = "";
 static char fontdir[1024] = "";
 static char message[128] = "";
@@ -185,51 +191,118 @@ static void free_list(char **v, int n)
 
 /* ---- drawing ---- */
 
-static void draw(struct edit_buffer *buf)
+static int  sel_x = -1, sel_y = -1;       /* a block starts here (^B) */
+static struct { int w, h; unsigned int *cell; } ghost;   /* a block that is being put down */
+
+static bool in_block(long x, long y)
 {
-	for (int y = 0; y < view_h; y++)
+	if (sel_x < 0)
+		return false;
+	long ex = left + cx, ey = top + cy;
+	return x >= (sel_x < ex ? sel_x : ex) && x <= (sel_x > ex ? sel_x : ex) &&
+	       y >= (sel_y < ey ? sel_y : ey) && y <= (sel_y > ey ? sel_y : ey);
+}
+
+static long last_line(struct edit_buffer *buf)
+{
+	for (long y = (long)buf->height - 1; y >= 0; y--)
+		for (unsigned long x = 0; x < buf->width; x++)
+			if (edit_buffer_get(buf, x, y) != 0x0720)
+				return y;
+	return -1;
+}
+
+static void draw_glyph_bar(int y, int x)
+{
+	for (int i = 0; i < 10; i++) {
+		term_puts(y, x, 0x70, i == 0 && !glyph_keys ? "F1" : i == 0 ? " 1" : i == 9 ? " 0" : (char[]){ ' ', (char)('1' + i), 0 });
+		term_put(y, x + 2, 0x7F00 | highascii_sets[selected_set][i]);
+		x += 3;
+	}
+}
+
+static void draw_picture(struct edit_buffer *buf, const char *status)
+{
+	long end = last_line(buf) + 1;
+	if ((long)(top + cy) >= end)
+		end = top + cy + 1;
+	for (int y = 0; y < view_h; y++) {
 		for (int x = 0; x < term_cols(); x++) {
 			unsigned long by = top + y, bx = left + x;
 			int cell = 0x0720;
-			if (x < view_w && by < buf->height && bx < buf->width)
+			if (x < view_w && by < buf->height && bx < buf->width) {
 				cell = edit_buffer_get(buf, bx, by);
-			else if (x >= view_w)
+				if (ghost.cell && x >= cx && x < cx + ghost.w && y >= cy && y < cy + ghost.h)
+					cell = ghost.cell[(y - cy) * ghost.w + x - cx];
+				if (in_block(bx, by))
+					cell = 0x5F00 | (cell & 0xFF);
+			} else if (x >= view_w)
 				cell = 0x08B0;              /* past the picture's right edge */
-			term_put(y, x, cell);
+			term_put(y + 1, x, cell);
 		}
-
-	/* status line */
-	int sy = term_rows() - 1;
-	term_fill(sy, 0, term_cols(), 0x1720);
+		if ((long)(top + y) == end)
+			term_puts(y + 1, (view_w < 80 ? view_w : 80) / 2 - 4, 0x08, "(EOF)");
+	}
+	/* the status line is at the top, as in Mystic */
+	term_fill(0, 0, term_cols(), 0x0720);
 	char s[200];
-	snprintf(s, sizeof s, "%3lu,%-4lu", left + cx + 1, top + cy + 1);
-	term_puts(sy, 0, 0x1F, s);
-	term_puts(sy, 9, attr_now(), " Colour ");
-	if (font_mode) {
-		snprintf(s, sizeof s, " Font: %-12.12s", font_label);
-		term_puts(sy, 18, 0x1E, s);
-		if (font.type == TDF_OUTLINE) {
-			snprintf(s, sizeof s, "Outline %2d", font_style + 1);
-			term_puts(sy, 37, 0x1E, s);
+	if (message[0]) {
+		term_fill(0, 0, term_cols(), 0x4F20);
+		term_puts(0, 1, 0x4F, message);
+		message[0] = 0;
+	} else if (status) {
+		int x = (term_cols() - (int)strlen(status)) / 2;
+		for (const char *p = status; *p; p++) {
+			static bool hi;
+			if (*p == '[') { hi = true; term_put(0, x++, 0x0E00 | '['); continue; }
+			if (*p == ']') { hi = false; }
+			term_put(0, x++, (hi ? 0x0F00 : 0x0E00) | (unsigned char)*p);
 		}
 	} else {
-		int x = 18;
-		for (int i = 0; i < 10; i++) {
-			snprintf(s, sizeof s, "%d=", (i + 1) % 10);
-			term_puts(sy, x, 0x17, s);
-			term_put(sy, x + 2, 0x1F00 | highascii_sets[selected_set][i]);
-			x += 4;
-		}
+		term_puts(0, 0, 0x08, "[X:     Y:     ]      [   ] [      ]    <  /    >");
+		snprintf(s, sizeof s, "%lu", left + cx + 1);
+		term_puts(0, 1, 0x0F, "X"); term_puts(0, 3, 0x07, s);
+		snprintf(s, sizeof s, "%lu", top + cy + 1);
+		term_puts(0, 8, 0x0F, "Y"); term_puts(0, 10, 0x07, s);
+		if (changed)
+			term_put(0, 14, 0x0E2A);
+		term_puts(0, 17, attr_now(), "ATTR");
+		term_puts(0, 23, 0x07, insert_mode ? "INS" : "OVR");
+		term_puts(0, 29, 0x07, font_mode ? "FONT  " : glyph_keys ? "GLYPHS" : "NORMAL");
+		term_puts(0, 41, 0x07, "^Z");
+		term_puts(0, 44, 0x0F, "Help");
+		if (font_mode) {
+			snprintf(s, sizeof s, "%.27s", font_label);
+			term_puts(0, 52, 0x0E, s);
+		} else
+			draw_glyph_bar(0, 50);
 	}
-	snprintf(s, sizeof s, "%s%s Alt-H help", insert_mode ? "INS " : "", changed ? "*" : " ");
-	term_puts(sy, term_cols() - (int)strlen(s) - 1, 0x1B, s);
-	if (message[0]) {
-		term_fill(sy, 0, term_cols(), 0x4F20);
-		term_puts(sy, 1, 0x4F, message);
-		message[0] = 0;
-	}
-	term_cursor(cy, cx);
+}
+
+static void draw_status(struct edit_buffer *buf, const char *status)
+{
+	draw_picture(buf, status);
+	term_cursor(cy + 1, cx);
 	term_flush();
+}
+
+static void draw(struct edit_buffer *buf) { draw_status(buf, NULL); }
+
+/* a double box with a title */
+static void box(int y0, int x0, int h, int w, const char *title)
+{
+	for (int y = 0; y < h; y++) {
+		term_fill(y0 + y, x0, w, 0x0720);
+		term_put(y0 + y, x0, 0x08BA);
+		term_put(y0 + y, x0 + w - 1, 0x08BA);
+	}
+	term_fill(y0, x0, w, 0x08CD);
+	term_fill(y0 + h - 1, x0, w, 0x08CD);
+	term_put(y0, x0, 0x08C9);
+	term_put(y0, x0 + w - 1, 0x08BB);
+	term_put(y0 + h - 1, x0, 0x08C8);
+	term_put(y0 + h - 1, x0 + w - 1, 0x08BC);
+	term_puts(y0, x0 + (w - (int)strlen(title)) / 2, 0x5F, title);
 }
 
 /* one-line question on the status line; returns false on Esc/hang-up */
@@ -237,7 +310,7 @@ static bool ask(const char *prompt, char *ans, int max)
 {
 	int len = (int)strlen(ans);
 	for (;;) {
-		int sy = term_rows() - 1;
+		int sy = 0;
 		term_fill(sy, 0, term_cols(), 0x1F20);
 		term_puts(sy, 1, 0x1E, prompt);
 		int x = 2 + (int)strlen(prompt);
@@ -263,7 +336,7 @@ static bool ask(const char *prompt, char *ans, int max)
 
 static int ask_key(const char *prompt)
 {
-	int sy = term_rows() - 1;
+	int sy = 0;
 	term_fill(sy, 0, term_cols(), 0x1F20);
 	term_puts(sy, 1, 0x1E, prompt);
 	term_cursor(sy, 2 + (int)strlen(prompt));
@@ -530,16 +603,9 @@ static void cmd_colour(void)
 		bg = k;
 }
 
-static bool save_file(struct edit_buffer *buf, bool ask_name)
+/* the file, as save_as says */
+static bool write_file(struct edit_buffer *buf, const char *path)
 {
-	char name[1024];
-	snprintf(name, sizeof name, "%s", buf->filepath ? buf->filepath : "");
-	if (ask_name || !name[0]) {
-		if (!ask("Save as:", name, sizeof name) || !name[0])
-			return false;
-	}
-	char path[1100];
-	path_join(path, sizeof path, artdir, name);
 	/* keep the old one as name~ (New Draw did this) */
 	FILE *old = fopen(path, "rb");
 	if (old) {
@@ -556,16 +622,123 @@ static bool save_file(struct edit_buffer *buf, bool ask_name)
 	}
 	FILE *out = fopen(path, "wb");
 	if (!out) {
-		snprintf(message, sizeof message, "Can't write %s", path);
+		snprintf(message, sizeof message, "Cannot save file (%.90s)", path);
 		return false;
 	}
-	ans_write(out, buf);
-	fclose(out);
+	ans_write_as(out, buf, &save_as);
+	bool ok = !ferror(out);
+	if (fclose(out) != 0)
+		ok = false;
+	if (!ok) {
+		snprintf(message, sizeof message, "Cannot save file (%.90s)", path);
+		return false;
+	}
 	free(buf->filepath);
 	buf->filepath = strdup(path);
 	changed = false;
-	snprintf(message, sizeof message, "Saved %s", path);
+	snprintf(message, sizeof message, "File saved: %.100s", path);
 	return true;
+}
+
+static bool file_there(const char *path)
+{
+	FILE *f = fopen(path, "rb");
+	if (f)
+		fclose(f);
+	return f != NULL;
+}
+
+/* the "Save File" box */
+static bool save_file(struct edit_buffer *buf)
+{
+	static const char *types[] = { "ASCII", "ANSI", "Pipe Code" };
+	static const char *labels[] = { "File Name", "Clear Screen", "File Type", "CRLF at EOF", "Line Length", "Save", "Abort Save" };
+	char name[1024];
+	size_t al = strlen(artdir);
+	snprintf(name, sizeof name, "%s", buf->filepath ? buf->filepath : "");
+	/* a picture of the art folder: only its name */
+	if (al && !strncmp(name, artdir, al)) {
+		size_t k = al;
+		while (name[k] == '/' || name[k] == '\\')
+			k++;
+		if (k > al || artdir[al - 1] == '/' || artdir[al - 1] == '\\')
+			memmove(name, name + k, strlen(name + k) + 1);
+	}
+	int sel = 0, len = (int)strlen(name);
+	if (len)
+		sel = 5;
+	for (;;) {
+		int w = 72, h = 12, y0 = (term_rows() - h) / 2, x0 = (term_cols() - w) / 2, room = w - 23;
+		draw_picture(buf, NULL);
+		box(y0, x0, h, w, " Save File ");
+		int curx = 0, cury = 0;
+		for (int i = 0; i < 7; i++) {
+			int y = i < 5 ? y0 + 2 + i : y0 + 8, x = i < 5 ? x0 + 17 - (int)strlen(labels[i]) : i == 5 ? x0 + 3 : x0 + 10;
+			term_puts(y, x - 1, i == sel ? 0x5F : 0x07, " ");
+			term_puts(y, x, i == sel ? 0x5F : 0x07, labels[i]);
+			term_puts(y, x + (int)strlen(labels[i]), i == sel ? 0x5F : 0x07, " ");
+			if (i == sel) { cury = y; curx = x; }
+			if (i > 4)
+				continue;
+			term_put(y, x0 + 18, 0x08B3);
+			char v[40] = "";
+			const char *show = v;
+			switch (i) {
+			case 0: show = len > room ? name + len - room : name; break;
+			case 1: show = save_as.clear ? "Yes" : "No"; break;
+			case 2: show = types[save_as.type]; break;
+			case 3: show = save_as.crlf ? "Yes" : "No"; break;
+			case 4: if (save_as.line) snprintf(v, sizeof v, "%d", save_as.line); else show = "0 (no limit)"; break;
+			}
+			term_puts(y, x0 + 20, 0x0F, show);
+			if (i == sel && i == 0) curx = x0 + 20 + (int)strlen(show);
+		}
+		term_puts(y0 + 10, x0 + 3, 0x08, sel == 0 ? "Type the name" : sel == 4 ? "Type a number: ANSI lines aren't longer than this" :
+		          sel < 5 ? "Space changes it" : "Enter");
+		term_cursor(cury, curx);
+		term_flush();
+		int k = term_getkey();
+		if (k == KEY_HANGUP || k == KEY_ESC)
+			return false;
+		if (k == KEY_UP)   { sel = (sel + 6) % 7; continue; }
+		if (k == KEY_DOWN || k == 9) { sel = (sel + 1) % 7; continue; }
+		if (sel == 0) {
+			if (k == 13) sel = 1;
+			else if (k == KEY_BACKSPACE) { if (len) name[--len] = 0; }
+			else if (k >= 32 && k < 256 && len < (int)sizeof name - 1) { name[len++] = (char)k; name[len] = 0; }
+			continue;
+		}
+		if (sel == 4) {
+			if (k >= '0' && k <= '9') { if (save_as.line < 1000) save_as.line = save_as.line * 10 + k - '0'; continue; }
+			if (k == KEY_BACKSPACE) { save_as.line /= 10; continue; }
+			if (k == 13) sel = 5;
+		}
+		else if (sel < 4 && (k == ' ' || k == 13 || k == KEY_LEFT || k == KEY_RIGHT)) {
+			if (sel == 1) save_as.clear = !save_as.clear;
+			if (sel == 2) save_as.type = (save_as.type + (k == KEY_LEFT ? 2 : 1)) % 3;
+			if (sel == 3) save_as.crlf = !save_as.crlf;
+			continue;
+		}
+		else if (sel >= 5 && (k == KEY_LEFT || k == KEY_RIGHT)) { sel = 11 - sel; continue; }
+		else if (sel == 6 && k == 13)
+			return false;
+		if (k == 's' || k == 'S' || (sel == 5 && k == 13)) {
+			while (len && name[len - 1] == ' ')
+				name[--len] = 0;
+			if (!len) { snprintf(message, sizeof message, "Invalid file name"); sel = 0; continue; }
+			if (save_as.line && save_as.line < 40)
+				save_as.line = 40;
+			char path[2100];
+			path_join(path, sizeof path, artdir, name);
+			if (file_there(path) && (!buf->filepath || strcmp(path, buf->filepath))) {
+				int a = ask_key("File exists. Overwrite? (Y/N)");
+				if (a != 'y' && a != 'Y')
+					continue;
+			}
+			if (write_file(buf, path))
+				return true;
+		}
+	}
 }
 
 static bool load_path(struct edit_buffer *buf, const char *path)
@@ -574,10 +747,11 @@ static bool load_path(struct edit_buffer *buf, const char *path)
 	if (!in)
 		return false;
 	edit_buffer_clear(buf);
+	save_as = (struct ans_options){ false, ANS_ANSI, true, 0 };
 	if (bin_file_check(path))
 		bin_file_read(in, buf, buf->width);
 	else
-		ans_read(in, buf);
+		ans_read_as(in, buf, &save_as);
 	fclose(in);
 	free(buf->filepath);
 	buf->filepath = strdup(path);
@@ -625,20 +799,20 @@ static void cmd_help(void)
 	static const char *lines[] = {
 		"PB-X ANSI editor " PBXDRAW_VERSION " - based on New Draw by Pekka Enberg (GPL)",
 		"",
-		"Arrows, Home, End, PgUp, PgDn  move     Enter  next line",
-		"Backspace  erase left       Del  delete     Ins  insert on/off",
-		"F1-F10     draw the characters shown on the status line",
-		"Alt-F1..Alt-F10 (or Alt-1..Alt-0)  choose a character set",
-		"Alt-Up/Down  background colour   Alt-Left/Right  foreground",
-		"Alt-C      choose colours by number (0-F)",
-		"Alt-F      TheDraw font: pick one, then type; Esc stops",
-		"Alt-O      outline style (outline fonts)",
-		"Alt-N      next character set",
-		"Alt-L      load a picture     Alt-S  save     Alt-A  save as",
-		"Alt-E      clear the picture",
-		"Alt-X      quit",
+		"ESC or ^Z  draw menu: colours, characters, open, save, quit",
+		"F1-F10     draw the characters at the top right (also 1-0 when # Keys is Glyphs)",
+		"^B         block: copy/move, fill, center",
+		"^K / ^U    cut the line / paste the lines that were cut",
+		"^Y         delete the line           ^V or Ins   insert / overwrite",
+		"^X         exit                      Tab         four to the right",
 		"",
-		"Alt = press Esc, then the key, if your terminal has no Alt.",
+		"Arrows, Home, End, PgUp, PgDn  move, or  ^E ^S ^D up left right,",
+		"                                         ^F ^G home end, ^R ^C page up down",
+		"Backspace  erase left                Del         delete",
+		"",
+		"Also:  Alt-F TheDraw font   Alt-O outline style   Alt-N next characters",
+		"       Alt-arrows colours   Alt-C colours by number   Alt-U colour under the cursor",
+		"       Alt-L open   Alt-S save   Alt-E clear the picture   Alt-X exit",
 		"",
 		"Press any key.",
 	};
@@ -646,11 +820,274 @@ static void cmd_help(void)
 	for (int y = 0; y < term_rows(); y++)
 		term_fill(y, 0, term_cols(), 0x0720);
 	for (int i = 0; i < n && i < term_rows(); i++)
-		term_puts(i + 1, 2, i == 0 ? 0x0F : 0x07, lines[i]);
+		term_puts(i + 1, 1, i == 0 ? 0x0F : 0x07, lines[i]);
 	term_cursor(n + 1, 2);
 	term_flush();
 	term_getkey();
 	term_invalidate();
+}
+
+/* ---- lines ---- */
+
+static void insert_line(struct edit_buffer *buf, unsigned long y)
+{
+	for (unsigned long i = buf->height - 1; i > y; i--)
+		for (unsigned long x = 0; x < buf->width; x++)
+			edit_buffer_put(buf, x, i, edit_buffer_get(buf, x, i - 1));
+	for (unsigned long x = 0; x < buf->width; x++)
+		edit_buffer_put(buf, x, y, 0x0720);
+	changed = true;
+}
+
+static void delete_line(struct edit_buffer *buf, unsigned long y)
+{
+	for (; y + 1 < buf->height; y++)
+		for (unsigned long x = 0; x < buf->width; x++)
+			edit_buffer_put(buf, x, y, edit_buffer_get(buf, x, y + 1));
+	for (unsigned long x = 0; x < buf->width; x++)
+		edit_buffer_put(buf, x, y, 0x0720);
+	changed = true;
+}
+
+static void cut_line(struct edit_buffer *buf)
+{
+	if (!cut_more)
+		cut_lines = 0;
+	unsigned int *n = realloc(cut_buf, (cut_lines + 1) * buf->width * sizeof *n);
+	if (!n)
+		return;
+	cut_buf = n;
+	for (unsigned long x = 0; x < buf->width; x++)
+		cut_buf[cut_lines * buf->width + x] = edit_buffer_get(buf, x, top + cy);
+	cut_lines++;
+	delete_line(buf, top + cy);
+}
+
+static void paste_lines(struct edit_buffer *buf)
+{
+	for (int i = cut_lines - 1; i >= 0; i--) {
+		insert_line(buf, top + cy);
+		for (unsigned long x = 0; x < buf->width; x++)
+			edit_buffer_put(buf, x, top + cy, cut_buf[i * buf->width + x]);
+	}
+}
+
+/* arrows and the like; false: another key */
+static bool move_key(struct edit_buffer *buf, int k)
+{
+	switch (k) {
+	case KEY_UP:    case 5:  move_up(buf); break;
+	case KEY_DOWN:           move_down(buf); break;
+	case KEY_LEFT:  case 19: move_left(buf); break;
+	case KEY_RIGHT: case 4:  move_right(buf); break;
+	case KEY_HOME:  case 6:  go_to(buf, 0, top + cy); break;
+	case KEY_END:   case 7: {
+		long x = (long)buf->width - 1;
+		while (x > 0 && edit_buffer_get(buf, x - 1, top + cy) == 0x0720)
+			x--;
+		go_to(buf, x, top + cy);
+		break;
+	}
+	case KEY_PPAGE: case 18: go_to(buf, left + cx, (long)(top + cy) - view_h); break;
+	case KEY_NPAGE: case 3:  go_to(buf, left + cx, (long)(top + cy) + view_h); break;
+	default: return false;
+	}
+	return true;
+}
+
+static int glyph_key(int k)
+{
+	if (k >= KEY_F(1) && k <= KEY_F(10))
+		return k - KEY_F(1);
+	if (glyph_keys && k >= '1' && k <= '9')
+		return k - '1';
+	if (glyph_keys && k == '0')
+		return 9;
+	return -1;
+}
+
+/* ---- block (^B) ---- */
+
+static void cmd_block(struct edit_buffer *buf)
+{
+	sel_x = (int)(left + cx);
+	sel_y = (int)(top + cy);
+	int k;
+	for (;;) {
+		draw_status(buf, "Select block with arrows keys: [ENTER] when done, [ESCAPE] to abort");
+		k = term_getkey();
+		if (k == 13)
+			break;
+		if (k == KEY_ESC || k == KEY_HANGUP) {
+			sel_x = -1;
+			return;
+		}
+		move_key(buf, k);
+	}
+	long ex = left + cx, ey = top + cy;
+	long x0 = sel_x < ex ? sel_x : ex, x1 = sel_x > ex ? sel_x : ex;
+	long y0 = sel_y < ey ? sel_y : ey, y1 = sel_y > ey ? sel_y : ey;
+	int w = (int)(x1 - x0 + 1), h = (int)(y1 - y0 + 1);
+	draw_status(buf, "Block operation: [C]opy, [M]ove, [F]ill, ce[N]ter, [Q]uit?");
+	do k = term_getkey(); while (k != KEY_HANGUP && k != KEY_ESC && (k > 255 || !strchr("cCmMfFnNqQ", k)));
+	if (k == KEY_HANGUP || k == KEY_ESC)
+		k = 'Q';
+	k = toupper(k);
+	if (k == 'F') {
+		draw_status(buf, "Fill with: [C]haracter, [A]ttribute, [B]oth, [Q]uit?");
+		do k = term_getkey(); while (k != KEY_HANGUP && k != KEY_ESC && (k > 255 || !strchr("cCaAbBqQ", k)));
+		int how = k == KEY_HANGUP || k == KEY_ESC ? 'Q' : toupper(k), ch = -1;
+		if (how == 'C' || how == 'B') {
+			draw_status(buf, "Enter fill character (F1-F10 too), or [ESCAPE] to abort:");
+			for (;;) {
+				k = term_getkey();
+				if (k == KEY_HANGUP || k == KEY_ESC) { how = 'Q'; break; }
+				int g = glyph_key(k);
+				if (g >= 0) { ch = highascii_sets[selected_set][g]; break; }
+				if (k >= 32 && k < 256) { ch = k; break; }
+			}
+		}
+		if (how != 'Q')
+			for (long y = y0; y <= y1; y++)
+				for (long x = x0; x <= x1; x++) {
+					int c = edit_buffer_get(buf, x, y);
+					put_cell(buf, x, y, CHAR_ATTR_TO_INT(how == 'C' ? c >> 8 : attr_now(), how == 'A' ? c : ch));
+				}
+	} else if (k == 'N') {
+		/* the text of every line in the middle of the block */
+		int *line = malloc(w * sizeof *line);
+		for (long y = y0; line && y <= y1; y++) {
+			int a = w, b = -1;
+			for (int i = 0; i < w; i++) {
+				line[i] = edit_buffer_get(buf, x0 + i, y);
+				if ((line[i] & 0xFF) != ' ' && (line[i] & 0xFF) != 0) { if (i < a) a = i; b = i; }
+			}
+			if (b < 0)
+				continue;
+			int to = (w - (b - a + 1)) / 2;
+			for (int i = 0; i < w; i++)
+				put_cell(buf, x0 + i, y, i >= to && i - to <= b - a ? line[a + i - to] : 0x0720);
+		}
+		free(line);
+	} else if (k == 'C' || k == 'M') {
+		ghost.cell = malloc((size_t)w * h * sizeof *ghost.cell);
+		if (ghost.cell) {
+			ghost.w = w; ghost.h = h;
+			for (int y = 0; y < h; y++)
+				for (int x = 0; x < w; x++) {
+					ghost.cell[y * w + x] = edit_buffer_get(buf, x0 + x, y0 + y);
+					if (k == 'M')
+						put_cell(buf, x0 + x, y0 + y, 0x0720);
+				}
+			bool move = k == 'M';
+			long fx = x0, fy = y0;
+			sel_x = -1;
+			go_to(buf, x0, y0);
+			for (;;) {
+				draw_status(buf, move ? "Move the block with the arrow keys: [ENTER] puts it down, [ESCAPE] puts it back"
+				                      : "Move the copy with the arrow keys: [ENTER] puts it down, [ESCAPE] when done");
+				k = term_getkey();
+				bool back = k == KEY_ESC || k == KEY_HANGUP;
+				if (k == 13 || (back && move)) {
+					long px = back ? fx : (long)(left + cx), py = back ? fy : (long)(top + cy);
+					for (int y = 0; y < h; y++)
+						for (int x = 0; x < w; x++)
+							put_cell(buf, px + x, py + y, ghost.cell[y * w + x]);
+				}
+				if (back || (move && k == 13))
+					break;
+				move_key(buf, k);
+			}
+			free(ghost.cell);
+			ghost.cell = NULL;
+		}
+	}
+	sel_x = -1;
+}
+
+/* ---- the draw menu (ESC, ^Z) ---- */
+
+/* true: leave the editor */
+static bool leave(struct edit_buffer *buf)
+{
+	if (!changed)
+		return true;
+	int k = ask_key("Save changes? (Y/N, Esc = keep drawing)");
+	if (k == 'n' || k == 'N' || k == KEY_HANGUP)
+		return true;
+	return (k == 'y' || k == 'Y') && save_file(buf);
+}
+
+static void clear_picture(struct edit_buffer *buf)
+{
+	int k = ask_key("Clear the whole picture? (Y/N)");
+	if (k == 'y' || k == 'Y') {
+		edit_buffer_clear(buf);
+		go_to(buf, 0, 0);
+		changed = true;
+	}
+}
+
+static bool draw_menu(struct edit_buffer *buf)
+{
+	int row = 0;                            /* 0 foreground, 1 background */
+	for (;;) {
+		int w = 62, h = 15, x0 = (term_cols() - w) / 2;
+		int y0 = cy + 1 > term_rows() / 2 ? 1 : term_rows() - h;     /* the cursor's line stays in view */
+		if (y0 < 1) y0 = 1;
+		char s[80];
+		draw_picture(buf, NULL);
+		box(y0, x0, h, w, " Draw Menu (ESC/Close) ");
+		for (int b = 0; b < 2; b++) {
+			int y = y0 + 2 + b * 3;
+			term_puts(y, x0 + 9, 0x07, b ? "Background" : "Foreground");
+			if (b == row) term_puts(y, x0 + 4, 0x0F, ">>");
+			for (int i = 0; i < 16; i++)
+				term_put(y + 1, x0 + 6 + i, i == 0 ? 0x08B0 : (i << 8) | 219);
+			term_put(y + 2, x0 + 6 + (b ? bg : fg), 0x0F5E);
+		}
+		snprintf(s, sizeof s, "FG:%02d            BG:%02d", fg, bg);
+		term_puts(y0 + 9, x0 + 3, 0x07, s);
+		term_puts(y0 + 9, x0 + 10, attr_now(), "  color  ");
+		for (int i = 0; i < SETS; i++) {
+			int y = y0 + 2 + i / 2, x = x0 + 29 + (i % 2) * 17, a = i == selected_set ? 0x0F : 0x08;
+			snprintf(s, sizeof s, "%c.", (i == selected_set ? 'A' : 'a') + i);
+			term_puts(y, x, a, s);
+			for (int j = 0; j < 10; j++)
+				term_put(y, x + 3 + j, (a << 8) | highascii_sets[i][j]);
+		}
+		static const struct { int y, x; char k; const char *t; } it[] = {
+			{ 10, 29, 'O', "Open File" }, { 10, 46, '#', "Keys" }, { 11, 29, 'S', "Save File" }, { 11, 46, 'Q', "Quit Drawing" },
+			{ 12, 29, 'T', "TheDraw Font" }, { 12, 46, '?', "Help (keys)" }, { 12, 3, 'W', "Wipe the picture" } };
+		for (size_t i = 0; i < sizeof it / sizeof *it; i++) {
+			term_put(y0 + it[i].y, x0 + it[i].x, 0x0F00 | it[i].k);
+			term_puts(y0 + it[i].y, x0 + it[i].x + 2, 0x07, it[i].t);
+		}
+		term_puts(y0 + 10, x0 + 53, 0x0F, glyph_keys ? "Glyphs" : "Normal");
+		term_cursor(y0 + 2 + row * 3, x0 + 6);
+		term_flush();
+		int k = term_getkey();
+		int *c = row ? &bg : &fg;
+		if (k > 0x1000)                    /* ESC and a key, fast: Alt to term.c */
+			k &= 0xFF;
+		switch (k) {
+		case KEY_HANGUP: return true;
+		case KEY_ESC: case 13: case 26: return false;
+		case KEY_UP: case KEY_DOWN: case 9: row = !row; break;
+		case KEY_LEFT:  *c = (*c + 15) & 15; break;
+		case KEY_RIGHT: *c = (*c + 1) & 15; break;
+		case '#': glyph_keys = !glyph_keys; break;
+		case 'o': case 'O': cmd_load(buf); return false;
+		case 's': case 'S': save_file(buf); return false;
+		case 't': case 'T': cmd_font(buf); return false;
+		case 'w': case 'W': clear_picture(buf); return false;
+		case '?': cmd_help(); break;
+		case 'q': case 'Q': if (leave(buf)) return true; break;
+		default:
+			if (k > 0 && k < 256 && tolower(k) >= 'a' && tolower(k) < 'a' + SETS)
+				selected_set = tolower(k) - 'a';
+		}
+	}
 }
 
 /* ---- main loop ---- */
@@ -669,11 +1106,14 @@ static int set_from_key(int k)
 
 static void edit_loop(struct edit_buffer *buf)
 {
+	int before = 0;
 	for (;;) {
 		draw(buf);
 		int k = term_getkey();
 		if (k == KEY_HANGUP)
 			return;
+		cut_more = before == 11;
+		before = k;
 
 		int s = set_from_key(k);
 		if (s >= 0) {
@@ -695,58 +1135,61 @@ static void edit_loop(struct edit_buffer *buf)
 				continue;
 			}
 		}
+		if (move_key(buf, k))
+			continue;
 
 		switch (k) {
-		case KEY_UP:    move_up(buf); break;
-		case KEY_DOWN:  move_down(buf); break;
-		case KEY_LEFT:  move_left(buf); break;
-		case KEY_RIGHT: move_right(buf); break;
-		case KEY_HOME:  go_to(buf, 0, top + cy); break;
-		case KEY_END:   go_to(buf, buf->width - 1, top + cy); break;
-		case KEY_PPAGE: go_to(buf, left + cx, (long)(top + cy) - view_h); break;
-		case KEY_NPAGE: go_to(buf, left + cx, (long)(top + cy) + view_h); break;
 		case 13:        go_to(buf, 0, (long)(top + cy) + 1); break;
+		case 9:         go_to(buf, left + cx + 4 - (left + cx) % 4, top + cy); break;
 		case KEY_BACKSPACE:
 			if (left + cx > 0) {
 				move_left(buf);
-				put_cell(buf, left + cx, top + cy, CHAR_ATTR_TO_INT(attr_now(), ' '));
+				if (insert_mode)
+					delete_char(buf);
+				else
+					put_cell(buf, left + cx, top + cy, 0x0720);
 			}
 			break;
 		case KEY_DC:    delete_char(buf); break;
-		case KEY_IC:    insert_mode = !insert_mode; break;
+		case KEY_IC: case 22: insert_mode = !insert_mode; break;
+		case 2:         cmd_block(buf); break;
+		case 11:        cut_line(buf); break;
+		case 21:        paste_lines(buf); break;
+		case 25:        delete_line(buf, top + cy); break;
+		case KEY_ESC: case 26: case 1: case 15:
+			if (draw_menu(buf))
+				return;
+			break;
+		case 24: case KEY_META('x'): case KEY_META('X'):
+			if (leave(buf))
+				return;
+			break;
 		case KEY_META(KEY_UP):    bg = (bg + 1) & 15; break;
 		case KEY_META(KEY_DOWN):  bg = (bg + 15) & 15; break;
 		case KEY_META(KEY_RIGHT): fg = (fg + 1) & 15; break;
 		case KEY_META(KEY_LEFT):  fg = (fg + 15) & 15; break;
+		case KEY_META('u'): case KEY_META('U'): {
+			int a = edit_buffer_get(buf, left + cx, top + cy) >> 8;
+			fg = a & 15; bg = (a >> 4) & 15;
+			break;
+		}
 		case KEY_META('c'): case KEY_META('C'): cmd_colour(); break;
-		case KEY_META('n'): case KEY_META('N'): selected_set = (selected_set + 1) % 15; break;
+		case KEY_META('n'): case KEY_META('N'): selected_set = (selected_set + 1) % SETS; break;
 		case KEY_META('f'): case KEY_META('F'): cmd_font(buf); break;
 		case KEY_META('o'): case KEY_META('O'): cmd_outline(); break;
 		case KEY_META('h'): case KEY_META('H'): cmd_help(); break;
 		case KEY_META('l'): case KEY_META('L'): cmd_load(buf); break;
-		case KEY_META('s'): case KEY_META('S'): save_file(buf, false); break;
-		case KEY_META('a'): case KEY_META('A'): save_file(buf, true); break;
-		case KEY_META('e'): case KEY_META('E'):
-			if (ask_key("Clear the whole picture? (Y/N)") == 'y') {
-				edit_buffer_clear(buf);
-				changed = true;
-			}
-			break;
-		case KEY_META('x'): case KEY_META('X'):
-			if (!changed)
-				return;
-			k = ask_key("The picture has changed.  Save it first? (Y/N, Esc = keep editing)");
-			if (k == 'n' || k == 'N' || k == KEY_HANGUP)
-				return;
-			if ((k == 'y' || k == 'Y') && save_file(buf, false))
-				return;
-			break;
-		default:
-			if (k >= KEY_F(1) && k <= KEY_F(10))
-				type_char(buf, highascii_sets[selected_set][k - KEY_F(1)]);
+		case KEY_META('s'): case KEY_META('S'):
+		case KEY_META('a'): case KEY_META('A'): save_file(buf); break;
+		case KEY_META('e'): case KEY_META('E'): clear_picture(buf); break;
+		default: {
+			int g = glyph_key(k);
+			if (g >= 0)
+				type_char(buf, highascii_sets[selected_set][g]);
 			else if (k >= 32 && k < 256)
 				type_char(buf, k);
 			break;
+		}
 		}
 	}
 }
@@ -758,8 +1201,15 @@ static void usage(const char *me)
 	       "          [-d artdir] [-t fontdir] [file]\n", PBXDRAW_VERSION, me);
 }
 
-int main(int argc, char *argv[])
+/* pbxcfg has the editor built in and calls this; pbxdraw is the same as a
+   program of its own */
+int pbxdraw_main(int argc, char *argv[])
 {
+	changed = insert_mode = font_mode = false;
+	cx = cy = 0;
+	top = left = 0;
+	message[0] = 0;
+	save_as = (struct ans_options){ true, ANS_ANSI, true, 0 };
 	int cols = 0, rows = 0;
 	unsigned long width = 80, lines = 1000;
 	int utf8 = -1;
@@ -816,6 +1266,14 @@ int main(int argc, char *argv[])
 	term_restore();
 	if (font_loaded)
 		tdf_free(&font);
+	font_loaded = false;
+	free(cut_buf);
+	cut_buf = NULL;
+	cut_lines = 0;
 	edit_buffer_release(buf);
 	return 0;
 }
+
+#ifndef PBXDRAW_LIB
+int main(int argc, char *argv[]) { return pbxdraw_main(argc, argv); }
+#endif

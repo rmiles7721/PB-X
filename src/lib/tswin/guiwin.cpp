@@ -137,7 +137,7 @@ void paint(HDC dc, int cw, int ch)
       {
          int x0 = x * gw / cols, x1 = (x + 1) * gw / cols;
          unsigned c = cells[y][x] & 0xFF, a = cells[y][x] >> 8;
-         COLORREF fg = pal[a & 15], bg = pal[(a >> 4) & 7];
+         COLORREF fg = pal[a & 15], bg = pal[(a >> 4) & (tsw_ice ? 15 : 7)];
          RECT r = { x0, y0, x1, y1 };
          HBRUSH b = CreateSolidBrush(bg);
          FillRect(mem, &r, b);

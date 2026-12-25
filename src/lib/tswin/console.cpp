@@ -118,6 +118,7 @@ refresh()
          {
             o += "\x1b[0;";
             if(a & 0x08) o += "1;";
+            if(tsw_ice && (a & 0x80)) o += "5;";
             o += "3" + std::to_string(pc2ansi[a & 7]) + ";4" + std::to_string(pc2ansi[(a >> 4) & 7]) + "m";
             lastA = a;
          }
