@@ -102,6 +102,11 @@ static std::vector<Service>     services;
 static std::string              pbxPath, cfgPath, sysDir;
 static std::vector<std::string> pbxArgs;
 static std::deque<std::string>  logLines;
+/* PB-X: Tab goes to the log and back; there the arrows, PgUp and so on scroll */
+static const size_t             LOG_KEEP = 2000;
+static bool                     logFocus = false;
+static int                      logAt    = -1;     /* first line on the screen; -1 = the newest lines */
+static int                      logRows  = 10;     /* lines of it on the screen (draw) */
 static bool                     screen  = false;
 static int                      selected = 0;
 static bool                     dirty   = true;
@@ -126,7 +131,7 @@ logLine(const char *fmt, ...)
    if(screen)
    {
       logLines.push_back(line.substr(11));            /* the time is enough on screen */
-      while(logLines.size() > 200) logLines.pop_front();
+      while(logLines.size() > LOG_KEEP) { logLines.pop_front(); if(logAt > 0) logAt--; }   /* what is read stays put */
       dirty = true;
    }
    else
@@ -533,7 +538,7 @@ draw()
                                  : std::string(" off")) + "   ";
    char calls[48];
    snprintf(calls, sizeof calls, "Calls since start: %ld", callsToday);
-   put(2, 2, A_TEXT, svc);
+   put(2, 2, A_TEXT, svc, W - (int)strlen(calls) - 4);
    put(W - (int)strlen(calls), 2, A_DIM, calls);
 
    /* node table */
@@ -567,16 +572,24 @@ draw()
    /* log */
    int logTop = top + std::min(rows, maxRows) + 1;
    tsw_fillrect(1, logTop, W, logTop, (char)0xC4, A_BOX);
-   put(3, logTop, A_BOX, " Log ");
-   int logRows = H - 1 - logTop;
-   int startLine = int(logLines.size()) - logRows;
-   if(startLine < 0) startLine = 0;
+   logRows = std::max(1, H - 1 - logTop);
+   const int newest = std::max(0, int(logLines.size()) - logRows);
+   if(logAt >= newest) logAt = -1;                         /* at the end: follow it again */
+   int startLine = logAt < 0 ? newest : logAt;
+   {
+      std::string t = " Log ";
+      if(logFocus)
+         t += " " + std::to_string(logLines.empty() ? 0 : startLine + 1) + "-" + std::to_string(std::min(startLine + logRows, int(logLines.size()))) +
+              " of " + std::to_string(logLines.size()) + " ";
+      put(3, logTop, logFocus ? A_SEL : A_BOX, t);
+   }
    for(int i = 0; i < logRows && startLine + i < (int)logLines.size(); i++)
       put(2, logTop + 1 + i, A_LOG, logLines[startLine + i], W - 2);
 
    /* keys */
    tsw_fillrect(1, H, W, H, ' ', A_HEAD);
-   put(1, H, A_HEAD, " \x18\x19 Select   L Local logon   K Kick off   C Configure   R Restart   Q Quit");
+   put(1, H, A_HEAD, logFocus ? " \x18\x19 PgUp PgDn  Scroll   Home Oldest   End Newest   Tab Back to the nodes"
+                              : " \x18\x19 Select  Tab Log  L Local logon  K Kick off  C Configure  R Restart  Q Quit");
    (void)A_KEY;
 
    if(tsw_refresh) tsw_refresh();
@@ -612,6 +625,28 @@ handleKey(KEY k)
 {
    dirty = true;
    int count = int(nodes.size());
+   if(k == KEY_TAB || k == KEY_STAB || (logFocus && k == KEY_ESC)) { logFocus = !logFocus; logAt = -1; return true; }
+   if(logFocus)
+   {
+      const int newest = std::max(0, int(logLines.size()) - logRows);
+      int at = logAt < 0 ? newest : logAt;
+      switch(k)
+      {
+         case KEY_UP:   at--;                         break;
+         case KEY_DN:   at++;                         break;
+         case KEY_PGUP: at -= std::max(1, logRows - 1); break;
+         case KEY_PGDN: at += std::max(1, logRows - 1); break;
+         case KEY_HOME: at = 0;                       break;
+         case KEY_END:  at = newest;                  break;
+         default:       at = -2;                      break;     /* L, K, C, R, Q as always */
+      }
+      if(at != -2 || k == KEY_UP || k == KEY_PGUP)
+      {
+         at = std::max(0, at);
+         logAt = at >= newest ? -1 : at;
+         return true;
+      }
+   }
    switch(k)
    {
       case KEY_UP:   if(selected > 0) selected--;          return true;
