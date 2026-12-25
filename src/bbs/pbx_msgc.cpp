@@ -88,6 +88,9 @@ int pbx_mc_key()
       case 'D': return MK_LEFT;
       case 'H': return MK_HOME;
       case 'F': case 'K': return MK_END;
+      case 'V': return MK_PGUP;          /* SyncTERM and the programs that send its keys */
+      case 'U': return MK_PGDN;
+      case '@': return MK_INS;
       case '~':
          switch(atoi(p.c_str()))
          {
@@ -379,13 +382,25 @@ struct Center
             int old = sel;
             if(k == MK_UP) sel--;
             else if(k == MK_DOWN) sel++;
-            else if(k == MK_PGUP) sel -= rows;
-            else if(k == MK_PGDN) sel += rows;
+            /* as Mystic's index: Left / Right turn the page too, and Ctrl-C / Ctrl-R */
+            else if(k == MK_PGUP || k == MK_LEFT || k == 3)
+            {
+               sel -= rows;
+               if(top > 0) { top = std::max(0, top - rows); redraw = true; }
+            }
+            else if(k == MK_PGDN || k == MK_RIGHT || k == 18)
+            {
+               sel += rows;
+               const int last = std::max(0, int(nums.size()) - rows);
+               if(top < last) { top = std::min(last, top + rows); redraw = true; }
+            }
             else if(k == MK_HOME) sel = 0;
             else if(k == MK_END) sel = int(nums.size()) - 1;
-            else if(k == 13 || k == MK_RIGHT)
+            else if(k == 13)
             {
+               atEnd = false;
                int r = reader(sel);
+               if(atEnd) return scanning ? R_NEXTAREA : R_QUIT;     /* read to the end: not the list again */
                if(r == R_QUIT) return R_QUIT;
                if(r == R_NEXTAREA) return R_NEXTAREA;
                sel = std::max(0, std::min(lastPos, int(nums.size()) - 1));
@@ -612,6 +627,7 @@ struct Center
                   nums.erase(nums.begin() + pos);
                   io << S_MC_DELETED;
                   if(single) { lastDeleted = true; return R_LIST; }
+                  if(!scanning && !nums.empty() && pos >= int(nums.size())) { lastPos = int(nums.size()) - 1; return R_LIST; }     /* the last one: that isn't reading to the end */
                }
                break;
             }
@@ -622,7 +638,11 @@ struct Center
                pbx_mc_goto(1, pbx_mc_rows());
                int to = pickArea(move ? S_MC_MOVE_AREA : S_MC_FORWARD_AREA);
                if(to > 0) pbx_mc_copy(m, to, move);
-               if(to > 0 && move) nums.erase(nums.begin() + pos);
+               if(to > 0 && move)
+               {
+                  nums.erase(nums.begin() + pos);
+                  if(!scanning && !nums.empty() && pos >= int(nums.size())) { lastPos = int(nums.size()) - 1; return R_LIST; }
+               }
                break;
             }
             if(K('X') && !ma.sysopAccess())

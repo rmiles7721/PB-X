@@ -357,6 +357,9 @@ int getKey(int timeoutMs)
       case 'D': return 0x1D;               /* KEY_LEFT  */
       case 'H': return 0x02;               /* KEY_HOME  */
       case 'F': case 'K': return 0x05;     /* KEY_END   */
+      case 'V': return 0x10;               /* SyncTERM's own: page up, page down, insert */
+      case 'U': return 0x0E;
+      case '@': return 0x16;
       case '~':
          switch(atoi(p.c_str()))
          {
