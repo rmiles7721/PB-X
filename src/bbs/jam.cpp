@@ -76,7 +76,7 @@ JamMsg2Message(JamHeader *jam,JamExtHeader *xjam,Message *msg)
    msg->id   = msg->num;
 
    msg->prev = jam->replyTo;
-   msg->next = jam->reply1St;
+   msg->next = jam->reply1St ? jam->reply1St : jam->replyNext;     /* PB-X: no answer: the next answer to the same message */
 
    msg->attr = 0;
 
@@ -134,7 +134,7 @@ Message2JamMsg(JamHeader *jam,JamExtHeader *xjam,Message *msg)
    jam->messageNumber = msg->num;
 
    jam->replyTo  = msg->prev;
-   jam->reply1St = msg->next;
+   if(jam->reply1St || dword(msg->next) != jam->replyNext) jam->reply1St = msg->next;
 
    jam->attribute = 0;
 
@@ -704,6 +704,8 @@ JamMsgBase::appendMsg(Message& msg)
    msg.id  = msg.num;
 
    Message2JamMsg(&j_hdr,&j_ext_hdr,&msg);
+
+   j_hdr.dateProcessed = PbDate2JamDate( Date(TODAY) , Time(NOW) );     /* PB-X: when it came here (pbxmaint) */
 
    strcpy(j_ext_hdr.pid,PID_STRING_JAM);
    for(auto& k : kludges)

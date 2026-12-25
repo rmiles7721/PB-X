@@ -188,6 +188,7 @@ if(UNIX)
 endif()
 
 # pbxpost (ads) and the new files announcer
+add_test(NAME maint COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/post/run_maint_test.py $<TARGET_FILE:pbxmaint> $<TARGET_FILE:smoke_news> ${PBX_TEST_DIR}/maint)
 add_test(NAME post COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/post/run_post_test.py $<TARGET_FILE:pbxpost> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/tools/scripts/newfann.py ${PBX_TEST_DIR}/post)
 
 # pclink: Claude's desktop app works on another computer

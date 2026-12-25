@@ -2429,10 +2429,28 @@ edit_events()
          { 'K', 6, 6, "     Programs kept running" },
          { 'C', 6, 6, "     Claude bridge (AI chats)" },
          { 'N', 6, 6, "     Nightly: remove deleted users" },
+         { 'W', 6, 6, "     Weekly: messages and file lists" },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, "Events (run by pbxd)", 40, 12, 77, 20);
+      int c = pickMenu(items, "Events (run by pbxd)", 40, 12, 78, 21);
       if(c < 1) return;
+      if(c == 8)
+      {
+         static const char *days[] = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", NULL };
+         static const Item weekly[] = {
+            { "Clean up every week"              , "Weekly"       , K_YES, 0, "No", NULL },
+            { "Day"                              , "WeeklyDay"    , K_CHOICE, 0, "Monday", days },
+            { "At (hh:mm)"                       , "WeeklyTime"   , K_STR, 5, "04:00", NULL },
+            { "Remove old messages (area limits)", "PurgeMessages", K_YES, 0, "Yes", NULL },
+            { "Pack the JAM message bases"       , "PackMessages" , K_YES, 0, "Yes", NULL },
+            { "Link replies"                     , "LinkMessages" , K_YES, 0, "Yes", NULL },
+            { "Take missing files off the lists" , "MissingFiles" , K_YES, 0, "Yes", NULL },
+         };
+         Ini m;
+         m.load("PBX.INI");
+         saved(m, editItems(m, "Maintenance", "Weekly clean-up (PBX.INI [Maintenance])", weekly, 7, "The limits are set in each message area.  pbxmaint weekly; restart pbxd"));
+         continue;
+      }
       if(c == 7)
       {
          static const Item nightly[] = {

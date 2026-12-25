@@ -45,6 +45,33 @@ void pbx_map_dir(const char *dosDir, const char *hostDir)
     dir_maps++;
 }
 
+/* PBX_MAP = C:\\BBS\\FILES=Q:\\files|... : pbxd's -M options, for the programs it starts */
+static void maps_from_env(void)
+{
+    static int done;
+    const char *e;
+    char *b, *p, *q;
+    if (done)
+        return;
+    done = 1;
+    e = getenv("PBX_MAP");
+    if (!e || !*e || !(b = strdup(e)))
+        return;
+    for (p = b; p && *p; p = q) {
+        char *eq;
+        q = strchr(p, '|');
+        if (q) *q++ = '\0';
+        eq = strchr(p, '=');
+        if (!eq) continue;
+        *eq++ = '\0';
+        if (strlen(p) > 2)
+            pbx_map_dir(p, eq);
+        else if (*p)
+            pbx_map_drive(*p, eq);
+    }
+    free(b);
+}
+
 /* the longest directory map that 'in' starts with (whole path parts) */
 static int find_dir_map(const char *in)
 {
@@ -254,6 +281,7 @@ char *pbx_host_path(const char *in, char *out, size_t size)
     if (!size)
         return out;
 
+    maps_from_env();
     if (in && dir_maps) {
         int m = find_dir_map(in);
         if (m >= 0) {

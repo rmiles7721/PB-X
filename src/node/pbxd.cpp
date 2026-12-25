@@ -1584,6 +1584,13 @@ checkSendMail()
    if(!schedRunning(g_send) && g_send.again) { g_send.again = false; schedStart(g_send, "send"); }
 }
 
+/* [Maintenance] Nightly = Yes: pbxmaint users, once a day at Time */
+static Scheduled g_nightly;
+static int g_nightlyAt = -1;                               /* minutes since midnight */
+/* [Maintenance] Weekly = Yes: pbxmaint weekly, on WeeklyDay at WeeklyTime */
+static Scheduled g_weekly;
+static int g_weeklyAt = -1, g_weeklyDay = 0;               /* 0 = Monday */
+
 /* the programs started here: see whether they ended (for the log) */
 static void
 checkPrograms()
@@ -1591,12 +1598,10 @@ checkPrograms()
    for(auto& s : g_sched) schedRunning(s);
    for(auto& e : g_eventRuns) schedRunning(e.second);
    schedRunning(g_afterMail);
+   schedRunning(g_nightly);
+   schedRunning(g_weekly);
    checkSendMail();
 }
-
-/* [Maintenance] Nightly = Yes: pbxmaint users, once a day at Time */
-static Scheduled g_nightly;
-static int g_nightlyAt = -1;                               /* minutes since midnight */
 
 static void
 loadSchedule(const PbxSettings& st)
@@ -1613,6 +1618,22 @@ loadSchedule(const PbxSettings& st)
          g_nightly.cmd = "pbxmaint users";
 #endif
          logLine("schedule: nightly at %02d:%02d: pbxmaint users", h, m);
+      }
+      on = st.get("Maintenance", "Weekly", "No"); t = st.get("Maintenance", "WeeklyTime", "04:00");
+      h = m = -1;
+      if(!on.empty() && strchr("YyTt1", on[0]) && sscanf(t.c_str(), "%d:%d", &h, &m) == 2 && h >= 0 && h < 24 && m >= 0 && m < 60)
+      {
+         static const char *days[] = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" };
+         std::string d = st.get("Maintenance", "WeeklyDay", "Monday");
+         g_weeklyDay = 0;
+         for(int i = 0; i < 7; i++) if(d.size() >= 2 && toupper((unsigned char)d[0]) == days[i][0] && tolower((unsigned char)d[1]) == days[i][1]) g_weeklyDay = i;
+         g_weeklyAt = h * 60 + m;
+#ifdef _WIN32
+         g_weekly.cmd = "\"" + sysDir + "pbxmaint.exe\" weekly";
+#else
+         g_weekly.cmd = "pbxmaint weekly";
+#endif
+         logLine("schedule: every %s at %02d:%02d: pbxmaint weekly", days[g_weeklyDay], h, m);
       }
    }
    for(std::string line : st.getAll("Schedule", "Every"))
@@ -1662,6 +1683,11 @@ checkSchedule()
    {
       struct tm t = *localtime(&now);
       if(t.tm_hour * 60 + t.tm_min == g_nightlyAt) schedStart(g_nightly, "nightly");
+   }
+   if(g_weeklyAt >= 0)
+   {
+      struct tm t = *localtime(&now);
+      if((t.tm_wday + 6) % 7 == g_weeklyDay && t.tm_hour * 60 + t.tm_min == g_weeklyAt) schedStart(g_weekly, "weekly");
    }
 
    /* EVENTS.PRO (in DATA\ when there is one) */
@@ -1826,6 +1852,17 @@ main(int argc, char **argv)
          if(a.size() > 2 && (a[0] == '-' || a[0] == '/') && toupper((unsigned char)a[1]) == 'D')
             sysDir = a.substr(2);
       }
+   }
+   /* the nodes get -M... as it is; the other programs started here find it in PBX_MAP */
+   {
+      std::string maps;
+      for(const std::string& a : pbxArgs)
+         if(a.size() > 4 && a[0] == '-' && a[1] == 'M' && a.find('=') != std::string::npos) maps += (maps.empty() ? "" : "|") + a.substr(2);
+#ifdef _WIN32
+      if(!maps.empty()) SetEnvironmentVariableA("PBX_MAP", maps.c_str());
+#else
+      if(!maps.empty()) setenv("PBX_MAP", maps.c_str(), 1);
+#endif
    }
    if(sysDir.empty() && getenv("PROBOARD")) sysDir = getenv("PROBOARD");
    if(sysDir.empty())                                  /* PB-X: the current folder */
