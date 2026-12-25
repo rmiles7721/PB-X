@@ -1624,6 +1624,36 @@ runAnsiEditor(const std::string& file)
    under.paste(1, 1);
 }
 
+/* the certificate's empty fields: what is there already (the pair and the
+   script that ssacme.py uses) */
+static bool
+fillCertificate(Ini& ini)
+{
+   auto there = [](const std::string& dos) {
+      char h[1024];
+      pbx_host_path(dos.c_str(), h, sizeof h);
+      FILE *f = fopen(h, "rb");
+      if(f) fclose(f);
+      return f != NULL;
+   };
+   const char *C = "Certificate";
+   std::string sys = (char *)syspath, dir = ini.get(C, "Folder");
+   std::string up = sys;                                    /* syspath may be the DATA folder */
+   if(up.size() > 5 && same(up.substr(up.size() - 5), "DATA\\")) up.resize(up.size() - 5);
+   if(dir.empty()) dir = up + "DATA\\CERTS";
+   if(dir.back() != '\\') dir += '\\';
+   bool done = false;
+   auto fill = [&](const char *k, const std::string& v) { if(ini.get(C, k).empty() && there(v)) { ini.set(C, k, v); done = true; } };
+   if(ini.get(C, "CertFile").empty() && ini.get(C, "KeyFile").empty() && ini.get("Email", "CertFile").empty() &&
+      there(dir + "fullchain.pem") && there(dir + "domain.key"))
+   {
+      fill("CertFile", dir + "fullchain.pem");
+      fill("KeyFile", dir + "domain.key");
+   }
+   fill("AcmeScript", up + "ssacme.py");
+   return done;
+}
+
 /* PB-X Settings > Logging, passwords, programs */
 static void
 editSystem()
@@ -2218,9 +2248,10 @@ edit_pbx_menu()
                                     "Uses the certificate below (or the mail server's).  pbxd restart needed");
          if(c == 11) ch = editItems(ini, "WebSocket", "WebSocket (PBX.INI [WebSocket])", wsItems, sizeof wsItems / sizeof *wsItems,
                                     "For web terminals (fTelnet, xterm.js).  pbxd restart needed");
+         bool filled = c == 12 && fillCertificate(ini);
          if(c == 12) ch = editItems(ini, "Certificate", "Certificate (PBX.INI [Certificate])", certItems, sizeof certItems / sizeof *certItems,
                                     "Blank files: the mail server's.  Domain + port 80: ssacme.py renews it");
-         saved(ini, ch);
+         saved(ini, ch || filled);
       }
       if(c == 13)
       {

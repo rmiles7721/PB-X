@@ -23,6 +23,12 @@
 #include <thread>
 #include <chrono>
 #include <sys/stat.h>
+#include <fcntl.h>
+#ifdef _WIN32
+#include <io.h>
+#else
+#include <unistd.h>
+#endif
 #include "mbedtls/md5.h"
 #include "mbedtls/sha1.h"
 #include "mbedtls/sha256.h"
@@ -453,8 +459,16 @@ GFN(g_file_mutex)
       if(!maxAge || time(nullptr) - st.st_mtime < maxAge) return JS_FALSE;
       remove(p.c_str());
    }
-   FILE *f = fopen(p.c_str(), "wbx");
-   if(!f) return JS_FALSE;
+   /* only one of two scripts at the same moment gets it (msvcrt has no "x") */
+   int fd = open(p.c_str(), O_CREAT | O_EXCL | O_WRONLY
+#ifdef _WIN32
+                 | O_BINARY, _S_IREAD | _S_IWRITE);
+#else
+                 , 0644);
+#endif
+   if(fd < 0) return JS_FALSE;
+   FILE *f = fdopen(fd, "wb");
+   if(!f) { close(fd); return JS_FALSE; }
    std::string t = argc > 1 ? jsStr(ctx, argv[1]) : "PB-X";
    fputs(t.c_str(), f);
    fclose(f);

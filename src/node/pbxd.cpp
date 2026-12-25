@@ -738,6 +738,9 @@ static std::string dataDirOr()
    return dd ? std::string(dd) : sysDir;
 }
 
+static bool fileThere(const std::string& p) { FILE *f = fopen(p.c_str(), "rb"); if(f) fclose(f); return f != nullptr; }
+static std::string certFolder(const PbxSettings& st);
+
 static void certFiles(const PbxSettings& st, std::string& cert, std::string& key)
 {
    cert = st.get("Certificate", "CertFile");
@@ -746,6 +749,12 @@ static void certFiles(const PbxSettings& st, std::string& cert, std::string& key
    if(key.empty())  key  = st.get("Email", "KeyFile");
    cert = hostPathOf(cert);
    key  = hostPathOf(key);
+   if(cert.empty() && key.empty())
+   {
+      /* none named: the pair in the certificate folder, where ssacme.py puts it */
+      std::string d = certFolder(st);
+      if(fileThere(d + "fullchain.pem") && fileThere(d + "domain.key")) { cert = d + "fullchain.pem"; key = d + "domain.key"; }
+   }
 }
 
 static std::string certFolder(const PbxSettings& st)

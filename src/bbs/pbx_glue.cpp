@@ -19,6 +19,7 @@
 #include "desqview.hpp"
 #include "session.hpp"
 #include "pbx_lang.hpp"
+#include "pbx_msgc.hpp"
 
 int (*pbx_run_pex)(const char *pexFile, int argc, char *argv[]) = NULL;
 
@@ -119,7 +120,10 @@ run_sdkfile(char *data)
       for(int k = i + 1; k < npara; k++) { a += ' '; a += (char *)param[k]; }
       pbx_debug("PEX %s start (args:%s)", (char *)pexfullname, a.c_str());
    }
+   word oldWidth = user.screenWidth, width = word(pbx_mc_cols());   /* PB-X: the PEX sees how wide the screen is now */
+   user.screenWidth = width;
    int retval = (*pbx_run_pex)(pexfullname, npara - i, argv);
+   if(user.screenWidth == width) user.screenWidth = oldWidth;
    if(pbx_debug_on())
       pbx_debug("PEX %s end: result %d, returnvalue %d", (char *)pexfullname, retval, int(returnvalue));
 

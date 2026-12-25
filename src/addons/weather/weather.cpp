@@ -398,6 +398,16 @@ static S native(S p)
    return p;
 }
 
+/* the text without its ANSI sequences */
+static S plain(const S& t)
+{
+   S o;
+   for(size_t i = 0; i < t.size(); i++)
+      if(t[i] == 27 && i + 1 < t.size() && t[i + 1] == '[') { i += 2; while(i < t.size() && !(t[i] >= '@' && t[i] <= '~')) i++; }
+      else o += t[i];
+   return o;
+}
+
 /* fetch and write everything; "" or what went wrong */
 static int g_minutes = 30;
 static S update(HttpCancel *cancel)
@@ -433,7 +443,13 @@ static S update(HttpCancel *cancel)
       for(const S& l : split(words, '\n')) if(!trim(l).empty() && trim(l)[0] != ';') keyValue(l, r.lng);
       r.h24 = val(r.lng, "clock", val(w, "clock", "12")) == "24";
       S bar;
-      if(writeFile(native(val(s.second, "file")), render(r, s.second, tpl, bar))) n++;
+      S name = native(val(s.second, "file")), text = render(r, s.second, tpl, bar);
+      if(writeFile(name, text))
+      {
+         n++;
+         /* 40 columns: without ANSI too, for a Commodore and plain terminals */
+         if(name.size() > 8 && low(name.substr(name.size() - 8)) == ".c40.ans") writeFile(name.substr(0, name.size() - 4) + ".ASC", plain(text));
+      }
       else bad += " [" + s.first + "] can't write " + val(s.second, "file");
    }
    if(!bad.empty()) return std::to_string(n) + " file(s) written;" + bad;
@@ -474,5 +490,5 @@ static void PBX_ADDON_CALL stop()
 }
 static int PBX_ADDON_CALL run(const char *) { S e = update(NULL); if(!e.empty()) say(e); return e.empty() ? 0 : 1; }
 
-static const PbxAddon g_addon = { PBX_ADDON_API, sizeof(PbxAddon), "WEATHER", "1.0", "Weather bar and weather screen (Open-Meteo)", load, NULL, start, stop, NULL, run };
+static const PbxAddon g_addon = { PBX_ADDON_API, sizeof(PbxAddon), "WEATHER", "1.1", "Weather bar and weather screen (Open-Meteo)", load, NULL, start, stop, NULL, run };
 extern "C" PBX_ADDON_EXPORT const PbxAddon * PBX_ADDON_CALL pbx_addon_entry(void) { return &g_addon; }

@@ -34,7 +34,7 @@ make; the last screen of the install says which.
 | TGRELAY | [SSTGPB10.ZIP](SSTGPB10.ZIP) | DLL | Telegram relay and logon posts | a Telegram bot |
 | TIMEZONE | [SSTZON10.ZIP](SSTZON10.ZIP) | DLL | World times |  |
 | TOPCALL | [SSTOPC11.ZIP](SSTOPC11.ZIP) | DLL | Top users screen |  |
-| WEATHER | [SSWEPB10.ZIP](SSWEPB10.ZIP) | DLL | Weather bar and forecast |  |
+| WEATHER | [SSWEPB11.ZIP](SSWEPB10.ZIP) | DLL | Weather bar and forecast |  |
 
 The DLLs are for Windows.  PEX and JavaScript packages work on Linux too.
 

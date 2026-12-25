@@ -25,10 +25,7 @@ replymsg(Message& orgmsg)
    ma = *msg.msgArea;
 
    if(ma.flags == 3)
-   {
-      if(user.alias[0] == '\0') strcpy(user.alias,user.name);
-      strcpy(msg.from,user.alias);
-   }
+      strcpy(msg.from,user.alias[0] ? user.alias : user.name);     // PB-X: no handle: the name
    else
       if(ma.flags && (ma.flags!=2 || user.alias[0]))
       {

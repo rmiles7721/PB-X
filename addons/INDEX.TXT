@@ -22,4 +22,4 @@ SSTDIH10.ZIP  TDIH - this day in history
 SSTGPB10.ZIP  TGRELAY - Telegram relay and logon posts
 SSTZON10.ZIP  TIMEZONE - world times
 SSTOPC11.ZIP  TOPCALL - top users screen
-SSWEPB10.ZIP  WEATHER - weather bar and forecast
+SSWEPB11.ZIP  WEATHER - weather bar and forecast

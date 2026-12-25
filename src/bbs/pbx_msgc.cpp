@@ -889,7 +889,8 @@ static void doRead(int area)
 void pbx_mc_help(const char *name)
 {
    pbx_paused = false;
-   pbx_mc_screen(name);
+   if(pbx_petscii && pbx_mc_cols() < 80) { pbx_mc_cls(); showansasc((char *)name, NULL); }     /* a help screen isn't a template: it may be longer */
+   else pbx_mc_screen(name);
    if(!pbx_paused) pbx_mc_key();
 }
 

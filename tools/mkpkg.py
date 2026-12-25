@@ -25,7 +25,7 @@ A = R + '/src/addons/'
 f = base('WEATHER'); f.update(exe('WEATHER.DLL')); f['WEATHER.SET'] = rd(A + 'weather/WEATHER.SET')
 for x in os.listdir(A + 'weather/WEATHER'): f['WEATHER/' + x] = rd(A + 'weather/WEATHER/' + x)
 src = {'SRC/' + os.path.basename(x): rd(x) for x in (A + 'weather/weather.cpp', A + 'tgrelay/http.cpp', A + 'tgrelay/http.hpp', A + 'tgrelay/minijson.hpp', R + '/src/addon/pbx_addon.h')}
-f.update(src); f['SRC/BUILD.TXT'] = b'The files as in github.com/rmiles7721/PB-X, where the build files are.\r\n'; pack('SSWEPB10', f)
+f.update(src); f['SRC/BUILD.TXT'] = b'The files as in github.com/rmiles7721/PB-X, where the build files are.\r\n'; pack('SSWEPB11', f)
 f = base('TGRELAY'); f.update(exe('TGRELAY.DLL')); f['TGRELAY.SET'] = rd(A + 'tgrelay/TGRELAY.SET'); del src['SRC/weather.cpp']; f.update(src); f['SRC/tgrelay.cpp'] = rd(A + 'tgrelay/tgrelay.cpp')
 f['SRC/BUILD.TXT'] = b'The files as in github.com/rmiles7721/PB-X, where the build files are.\r\n'; pack('SSTGPB10', f)
 if ext:

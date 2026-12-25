@@ -58,7 +58,7 @@ if(!check_access(ma.writeLevel,ma.writeFlags,ma.writeFlagsNot) && !ma.sysopAcces
 
 strcpy(msg.from,user.name);
 
-if(ma.flags == 3)
+if(ma.flags == 3 && user.alias[0])                    // PB-X: no handle: the name, not nothing
    strcpy(msg.from,user.alias);
 else
    if(ma.flags && (ma.flags!=2 || user.alias[0]))

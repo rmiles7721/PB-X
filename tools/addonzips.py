@@ -23,7 +23,7 @@ M = {'SS8BAL10': 'MAGIC8 - Magic 8 Ball', 'SSDCNT10': 'DOORSTAT - door play coun
  'SSNDLS10': 'NODELIST - node list browser', 'SSSATT10': 'SATTRACK - satellite tracker (Python)', 'SSTBBG10': 'BBSGUIDE - Telnet BBS Guide browser',
  'SSTZON10': 'TIMEZONE - world times', 'SSAFK11': 'RCSAFK - idle timer with away screens', 'SSLOGM10': 'LOGINMSG - tells who logged on, not for invisible callers',
  'SSJSDB10': 'SSJSONDB - score database for Synchronet JavaScript doors (Python)', 'SSNFAN20': 'NEWFANN - new files announcer (Python)', 'SSGATE10': 'GATEKEEP - bot check with random letters (PEX)',
- 'SSWEPB10': 'WEATHER - weather bar and forecast', 'SSTGPB10': 'TGRELAY - Telegram relay and logon posts', 'SSNWPB12': 'NEWS - news board (PEX)', 'SSZMPB10': 'PBXZ - Z-machine games, with Zork I'}
+ 'SSWEPB11': 'WEATHER - weather bar and forecast', 'SSTGPB10': 'TGRELAY - Telegram relay and logon posts', 'SSNWPB12': 'NEWS - news board (PEX)', 'SSZMPB10': 'PBXZ - Z-machine games, with Zork I'}
 crlf = lambda d: d.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
 out = R + '/addons'; os.makedirs(out, exist_ok=True)
 for n, ((files, notes), text) in D.items():
