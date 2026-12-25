@@ -34,6 +34,7 @@
 #include "thprocfg.hpp"
 #include "pbx_settings.hpp"
 #include "template.hpp"
+#include "pbx_valtpl.hpp"
 
 /*--] External variables [-------------------------------------------------*/
 
@@ -1173,22 +1174,10 @@ void editUser(char *sysPath, int argc, char *argv[])
 
                               strcpy(user.comment,tpl->comment);
 
-                              if(tpl->secLevel   != 0)      user.level          = tpl->secLevel ;
-                              if(tpl->expLevel   != 0)      user.expLevel       = tpl->expLevel ;
-                              if(tpl->tbTime     != 0)      user.tbTimeBalance += tpl->tbTime   ;
-                              if(tpl->tbKbyte    != 0)      user.tbKbBalance   += tpl->tbTime   ;
-                              if(tpl->netCredit  != 0)      user.credit        += tpl->netCredit;
-                              if(tpl->logLevel   <= 3)      user.logLevel       = tpl->logLevel ;
-                              if(tpl->hidden     == FALSE)  user.uFlags        &= ~UFLAG_HIDDEN ;
-                              if(tpl->hidden     == TRUE )  user.uFlags        |=  UFLAG_HIDDEN ;
-                              if(tpl->noTops     == FALSE)  user.uFlags        &= ~UFLAG_NOTOPS ;
-                              if(tpl->noTops     == TRUE )  user.uFlags        |=  UFLAG_NOTOPS ;
-                              if(tpl->atten      == FALSE)  user.uFlags        &= ~UFLAG_ATTEN  ;
-                              if(tpl->atten      == TRUE )  user.uFlags        |=  UFLAG_ATTEN  ;
-                              if(tpl->noKill     == FALSE)  user.uFlags        &= ~UFLAG_NOKILL ;
-                              if(tpl->noKill     == TRUE )  user.uFlags        |=  UFLAG_NOKILL ;
-                              if(tpl->ignDld     == FALSE)  user.uFlags        &= ~UFLAG_IGNORE ;
-                              if(tpl->ignDld     == TRUE )  user.uFlags        |=  UFLAG_IGNORE ;
+                              static_assert(sizeof(pbx_valtpl) == sizeof(template_data), "TEMPLATE.PB");
+                              pbx_valtpl vt;
+                              memcpy(&vt, static_cast<template_data *>(tpl), sizeof vt);
+                              pbx_valtpl_apply(user, vt);
 
                               if(tpl->subscribe != 0)
                               {
@@ -1226,13 +1215,6 @@ void editUser(char *sysPath, int argc, char *argv[])
                                  }
                               }
 
-                              user.expFlagsOn  = tpl->expFlagsOn;
-                              user.expFlagsOff = tpl->expFlagsOff;
-
-                              PbFlags flg(user.aFlags);
-                              flg.set  (tpl->valFlagsOn );
-                              flg.reset(tpl->valFlagsOff);
-                              user.aFlags = flg;
 
                               /* ----------------------------------------------------------------
                               if(strlen(tpl->valMsg) != 0)

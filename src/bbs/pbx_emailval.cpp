@@ -10,6 +10,7 @@
  * Prompts 474-481 (Mystic 547-552 and two of PB-X's own).
  */
 #include "proboard.hpp"
+#include "pbx_valtpl.hpp"
 #include "pbx_prompt.hpp"
 #include "pbx_platform.h"
 #include "pbx_msgc.hpp"
@@ -118,6 +119,43 @@ queue_code(const std::string& to, const std::string& code, const char *subject, 
    return true;
 }
 
+/* the caller confirmed the address: the template for it (pbxcfg, Validate
+   Template Editor, "Email confirmed"), else the level of the menu function.
+   A caller who has a higher level already keeps what he has. */
+static void
+validated(int level)
+{
+   File f;
+   pbx_valtpl t;
+   bool have = false;
+   if(f.open(FileName(syspath, "TEMPLATE.PB")))
+   {
+      while(!have && f.read(&t, sizeof t) == int(sizeof t)) have = t.desc[0] && !t.deleted && t.onEmail == 1;
+      f.close();
+   }
+   int to = have && t.secLevel ? t.secLevel : level;
+   if(to <= 0 || user.level >= to) return;
+   if(have)
+   {
+      t.secLevel = uint16_t(to);
+      pbx_valtpl_apply(user, t);
+      if(t.comment[0]) { t.comment[sizeof t.comment - 1] = 0; snprintf(user.comment, sizeof user.comment, "%s", t.comment); }
+      if(t.subscribe)
+      {
+         Date d(TODAY);
+         d += t.subscribe;
+         user.expDate = d;
+      }
+      t.desc[sizeof t.desc - 1] = 0;
+      LOG(1, "E-mail validated: template \"%s\", level %d", t.desc, to);
+   }
+   else
+   {
+      user.level = uint16_t(to);
+      LOG(1, "E-mail validated: level raised to %d", to);
+   }
+}
+
 void
 pbx_validate_email(char *data)
 {
@@ -125,7 +163,7 @@ pbx_validate_email(char *data)
    std::string cur = user.email;
    if(pbx_email_validated())
    {
-      if(level > 0 && user.level < level) user.level = uint16_t(level);
+      validated(level);
       pbx_mc_info({ cur });
       io << S_EV_ALREADY;
       return;
@@ -150,8 +188,8 @@ pbx_validate_email(char *data)
       if(in == code)
       {
          set_verified(user, true);
-         if(level > 0 && user.level < level) { user.level = uint16_t(level); LOG(1, "E-mail validated: level raised to %d", level); }
-         else LOG(1, "E-mail validated");
+         LOG(1, "E-mail validated");
+         validated(level);
          io << S_EV_OK;
          return;
       }

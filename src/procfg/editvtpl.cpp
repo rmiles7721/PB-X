@@ -345,9 +345,7 @@ LCL void helpFunction(IntT helpNo)
       "The expiration level for this template.",
       "Deposit an amount of time in the user's time bank account.",
       "Deposit an amount of kbytes in the user's time bank account.",
-      "The netmail credit a user can use.",
-
-      "Name of the file containing the validation text (for TheUser).",
+      "Yes: callers who confirm their email address get this template",
 
       "Flags to turn on when validating a user.",
       "Flags to turn off when validating a user.",
@@ -355,11 +353,11 @@ LCL void helpFunction(IntT helpNo)
       "Flags to turn off when a user's level is expired.",
       "Comment to place in a user's record.",
       "The new log level for the user after validation.",
-      "",
-      "",
-      "",
-      "",
-      "",
+      "Hidden: other callers don't find this user.  Ignore: leave it as it is",
+      "NoTops: stays out of the top lists.  Ignore: leave it as it is",
+      "Attention: a tune plays on the BBS computer at log-on",
+      "NoKill: is never removed by a clean-up",
+      "IgnoreDL: no download hours, waiting time or download limits",
       "Template marked for deletion?",
    };
 
@@ -434,8 +432,7 @@ void editTemplate(ChrP sysPath)
       {  FRM_UNSIGNED   ,&tpl->expLevel   ,0          ,0             ,0       ,5       ,6       ,19   ,6    },    // expiration level
       {  FRM_UNSIGNED   ,&tpl->tbTime     ,0          ,0             ,0       ,5       ,6       ,19   ,8    },    // timebank time
       {  FRM_UNSIGNED   ,&tpl->tbKbyte    ,0          ,0             ,0       ,5       ,6       ,19   ,9    },    // timebank kbyte
-      {  FRM_UNSIGNED   ,&tpl->netCredit  ,0          ,0             ,0       ,5       ,6       ,19   ,10   },    // netmail credit
-      {  FRM_STRING     , tpl->valMsg     ,0          ,0             ,0       ,8       ,9       ,19   ,11   },    // validate message
+      {  FRM_CHOICE     ,&tpl->onEmail    ,YesNo      ,0             ,0       ,6       ,6       ,19   ,11   },    // PB-X: email confirmed
       {  FRM_FUNCTION   ,&tpl->valFlagsOn ,0          ,flag_select   ,0       ,26      ,26      ,19   ,13   },    // flags on
       {  FRM_FUNCTION   ,&tpl->valFlagsOff,0          ,flag_select   ,0       ,26      ,26      ,19   ,14   },    // flags off
       {  FRM_FUNCTION   ,&tpl->expFlagsOn ,0          ,flag_select   ,0       ,26      ,26      ,19   ,15   },    // flags on
@@ -472,8 +469,8 @@ void editTemplate(ChrP sysPath)
          "                                             Attention:\n"
          "  Time bank time:                               NoKill:\n"
          "    Time bank KB:                             IgnoreDL:\n"
-         "  Netmail credit:\n"
-         "    Validate Msg:                              Deleted:\n"
+         "\n"
+         " Email confirmed:                              Deleted:\n"
          "\n"
          "  Val. Flags  ON:\n"
          "  Val. Flags OFF:\n"
@@ -500,7 +497,7 @@ void editTemplate(ChrP sysPath)
    };
 
    w.define( frm, 
-             20, 
+             19, 
              0x1B,
              0x4E,
              hotkeys, helpFunction);

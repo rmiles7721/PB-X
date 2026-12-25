@@ -45,7 +45,8 @@ struct template_data
    FlgT     noKill;
    FlgT     ignDld;
    FlgT     deleted;                   // is this template deleted ?
-   ChrT     reserved [99];             // reserved for the future
+   FlgT     onEmail;                   // PB-X: for callers who confirm their email address
+   ChrT     reserved [98];             // reserved for the future
    PbFlags  valFlagsOn;                // access flags to switch on  (validated)
    PbFlags  valFlagsOff;               // access flags to switch off (validated)
    PbFlags  expFlagsOn;                // access flags to switch on  (expired)

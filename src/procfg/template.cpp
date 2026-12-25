@@ -98,6 +98,8 @@ ShrtT TemplateIO::recLen()
 void TemplateIO::clear()
 {
    memset(static_cast<template_data *>(this), 0, recLen());   // PB-X: "this" also holds File: clearing it crashed
+   hidden = noTops = atten = noKill = ignDld = 2;             // PB-X: a new template leaves these as they are
+   logLevel = 4;
 }
 
 /*

@@ -7,4 +7,6 @@
 3. Asks for the code (477), three tries. Right: 478, the address is marked validated, and a caller below `[level]` is raised to it. Wrong: 479.
 4. A caller whose saved address is already validated gets 481 (and the level, if they're still below it).
 
+What the caller gets is set in pbxcfg, Validate Template Editor: the template with **Email confirmed: Yes** gives its level, flags (on and off), expiration, time bank and log level. Without such a template only the `[level]` of the menu function counts. A caller who already has that level or a higher one keeps what they have.
+
 The address and its validated state are in `DATA\USERX\<user record + 1>.INI` (`Email`, `EmailValidated`). Prompts 474-479 are Mystic's 547-552.
