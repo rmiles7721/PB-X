@@ -34,8 +34,13 @@
 #define Uses_PbUsersIdx
 #define Uses_PbUsersPb
 #define Uses_PbUsersBbs
+#include <filesystem>
+#include <string>
 #include "thprocfg.hpp"
 #include "template.hpp"
+
+std::string browse_file(const char *title, const std::string& start);   /* filebrowse.cpp */
+static void tellPvt(const char *s) { ChrP h[] = { (ChrP)"", (ChrP)s, (ChrP)"", NULL }; showHelp(h, (char *)"Personal File", TRUE); }
 
 struct FileEntry
    {
@@ -265,6 +270,7 @@ void editPvtFile()
       KEY pickkeys[]=
       {
          KEY_ALTL ,                          // list
+         KEY_F2   ,                          // PB-X: browse the disk
          NULL
       };
 
@@ -304,7 +310,7 @@ void editPvtFile()
 
       for(;;)
       {
-         tsw_showfooter("[\001ALT-L\001] Show file- or userlist", BAR_NORM, BAR_HIGH );
+         tsw_showfooter("\001<Alt-L>\001 Files already there, or users   \001<F2>\001 Browse for a file", BAR_NORM, BAR_HIGH );
 
          tsw_cursoron();
          ShrtT choice = w.process();
@@ -315,6 +321,31 @@ void editPvtFile()
          {
             switch(w.scanHotKey)
             {
+               case KEY_F2:                  // PB-X
+               {
+                  static std::string last;
+                  std::string p = browse_file("File", last.empty() ? std::string(cfg.pvtuploadpath) : last);
+                  if(p.empty()) continue;
+                  size_t s = p.rfind('\\');
+                  std::string dir = p.substr(0, s + 1), name = p.substr(s + 1);
+                  last = dir;
+                  std::string pvt = cfg.pvtuploadpath;
+                  if(!pvt.empty() && pvt.back() != '\\') pvt += '\\';
+                  if(!strcasecmp(dir.c_str(), pvt.c_str())) p = name;
+                  else if(askYesNo("Copy it to the personal files folder?") == TRUE)
+                  {
+                     char from[1024], to[1024];
+                     pbx_host_path((char *)p.c_str(), from, sizeof from);
+                     pbx_host_path((char *)(pvt + name).c_str(), to, sizeof to);
+                     std::error_code ec; { char dirh[1024]; pbx_host_path((char *)pvt.c_str(), dirh, sizeof dirh); if(!pvt.empty()) std::filesystem::create_directories(dirh, ec); ec.clear(); }
+                     std::filesystem::copy_file(from, to, ec);      // never over a file that is there
+                     if(ec) { tellPvt(ec == std::errc::file_exists ? "The personal files folder already has a file with this name." : "The file could not be copied."); continue; }
+                     p = name;
+                  }
+                  if(p.size() >= sizeof pvtfiles[recno].fname) { tellPvt("The path is too long."); continue; }
+                  strcpy(pvtfiles[recno].fname, p.c_str());
+                  continue;
+               }
                case KEY_ALTL:
                {
                   User user;

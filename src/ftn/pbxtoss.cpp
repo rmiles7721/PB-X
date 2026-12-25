@@ -29,6 +29,7 @@
 #include "tosser.hpp"
 #include "scanner.hpp"
 #include "tic.hpp"
+#include "nodelists.hpp"
 #include "proboard.hpp"
 #include "session.hpp"
 #include <cstdarg>
@@ -99,6 +100,7 @@ cmdToss(FtnConfig& c, const std::string& sysDos, bool doToss, bool doScan, bool 
       FtnOutbound out(c);
       out.log = say;
       if(doToss) s = ftn_toss(c, out, say);
+      if(s.tics) ftn_nodelists(c, say);              // a new nodelist may have come in
       if(doScan) sc = ftn_scan(c, out, scanAll, say);
       out.flush();
    }
@@ -233,7 +235,7 @@ main(int argc, char **argv)
       else if(a == "-h" || a == "-?" || a == "/?")
       {
          printf("pbxtoss %s - PB-X FidoNet tosser/scanner\n"
-                "usage: pbxtoss [-D<dir>] config | toss | scan [-all] | all | hatch <TAG> <file> [desc] [-r old] | dump [-v] <pkt>...\n"
+                "usage: pbxtoss [-D<dir>] config | toss | scan [-all] | all | nodelists | hatch <TAG> <file> [desc] [-r old] | dump [-v] <pkt>...\n"
                 "settings: DATA\\FTN.INI, AREAS.BBS, AKA.PRO; see docs/FTN.md\n", REVISION);
          return 0;
       }
@@ -289,6 +291,22 @@ main(int argc, char **argv)
    if(command == "toss") return cmdToss(cfg, sysDos, true, false, false);
    if(command == "scan") return cmdToss(cfg, sysDos, false, true, all);
    if(command == "all")  return cmdToss(cfg, sysDos, true, true, all);
+   if(command == "nodelists")
+   {
+      g_log = cfg.logFile;
+      for(const std::string& d : { cfg.workDir, cfg.temp }) ftn_mkdirs(d);
+      if(!busy(cfg, true)) { say("pbxtoss is already running (" + cfg.workDir + "/PBXTOSS.bsy)"); return 3; }
+      static QuietConsole console;
+      pbx_session_console = &console;
+      strcpy(syspath, sysDos.c_str());
+      readconfig();
+      pbx_own_msgtmp();
+      pbx_session_start(sysDos.c_str());
+      int n = ftn_nodelists(cfg, say);
+      if(n >= 0) say("nodelists: " + std::to_string(n) + " new");
+      busy(cfg, false);
+      return n < 0 ? 1 : 0;
+   }
    if(command == "hatch" && args.size() >= 2)
    {
       std::string desc, rep;

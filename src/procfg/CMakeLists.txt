@@ -5,7 +5,8 @@ add_executable(procfg
   procfg.cpp editaka.cpp editlim.cpp editmac.cpp editmenu.cpp editarea.cpp
   listedit.cpp editprot.cpp editsys.cpp edituser.cpp events.cpp editpvt.cpp
   language.cpp sel_lang.cpp extsel.cpp flags.cpp promisc.cpp editvtpl.cpp
-  template.cpp editgrp.cpp editlcol.cpp editnode.cpp area.cpp misc.cpp editpbx.cpp editftn.cpp)
+  template.cpp editgrp.cpp editlcol.cpp editnode.cpp area.cpp misc.cpp editpbx.cpp editftn.cpp
+  filebrowse.cpp)
 target_include_directories(procfg PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(procfg PRIVATE tswin_console tswin pb2 tslib addonget)
 target_compile_options(procfg PRIVATE -w)

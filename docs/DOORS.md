@@ -87,8 +87,8 @@ it in the node's folder with the other drop files, and:
 * sets `SBBSNODE` to that folder: this is how the door finds it;
 * keeps `NODE.DAB` and `USER\NAME.DAT` in `DATA\SBBS`: the doors see who else
   is playing there;
-* gives every caller door credits, 10,000,000 bytes to begin with (PBX.INI [JS]
-  `DoorCredits`, pbxcfg), and keeps what the door says was won or lost
+* gives every caller door credits, 10,000,000 bytes to begin with, and keeps
+  what the door says was won or lost
   (`MODUSER.DAT`). They are used for nothing else.
 
 A Windows door gets the caller's socket, so its item has `*J`. It must start in

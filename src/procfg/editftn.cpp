@@ -594,6 +594,7 @@ editFtn()
       { "Work folder"                , "WorkDir"    , K_STR, 70, "FTN", NULL },
       { "Log"                        , "Log"        , K_STR, 70, "FTN\\PBXFTN.LOG", NULL },
       { "Nodelists folder"           , "Nodelists"  , K_STR, 70, "", NULL },
+      { "New nodelists also from"    , "NodelistFrom", K_STR, 200, "", NULL },
       { "Netmail area #"             , "NetmailArea", K_STR, 5 , "0", NULL },
       { "Bad mail area # (empty=none)","BadArea"    , K_STR, 5 , "", NULL },
       { "Dupes area # (empty=none)"  , "DupeArea"   , K_STR, 5 , "", NULL },

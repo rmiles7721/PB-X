@@ -273,10 +273,19 @@ belong to Mystic's node).
 Copy the nodelists as they are (NODELIST.359, FSXNET.359 ...) into the nodelist
 folder (pbxcfg, Options, Paths) or the folder of `[FTN] Nodelists`; both are
 read. **They don't have to be compiled.** Of each name the newest file counts;
-packed ones (.Z59) are not read. PB-X uses them when a caller writes netmail:
+packed ones (.Z59) are not read as they are. PB-X uses them when a caller writes netmail:
 to look an address up, and for the lists behind `?`, `1:?` and `1:3634/?`.
 An address that isn't in a nodelist is accepted when it is a link in FTN.INI,
 or when there is no nodelist for its zone and a link takes mail for that zone.
+
+`pbxtoss nodelists` keeps that folder up to date: it looks for new nodelists,
+plain or zipped (.Z59), in the file areas of the file echoes, in the inbound
+and in the folders of `[FTN] NodelistFrom` (`;` between them; pbxcfg "New
+nodelists also from"), copies the newest one of each name into the nodelist
+folder and removes the older ones of that name there. A NODEDIFF isn't used.
+pbxtoss does this by itself after file echoes came in; make an event for it
+(for example once a day, `C:\PB\pbxtoss.exe nodelists`) when the lists reach
+those folders another way.
 
 ## New areas from a link
 
