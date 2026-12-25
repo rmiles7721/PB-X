@@ -625,49 +625,57 @@ ShrtT pickUser(ShrtT curRecNo)
 
 LCL void helpFunction(IntT helpNo)
 {
-   // ----------------------------------------------------------------------
-   // Philippe, het is de bedoeling dat hier uitleg per veld in de
-   // userfiche komt. Omdat jouw engels veel beter is, denk ik dat jij dat
-   // best doet. Hou aub wel mijn source een beetje in ere he...
-   // ----------------------------------------------------------------------
-
-   ChrP txt[]=
+   static const char *const txt[] =
    {
-      "",
-      "",
-      "Press [ENTER] to edit/view password",
-      "",
-      "", "",
-      "", "",
-      "", "",
-      "", "",
-      "", "",
-      "", "",
-      "", "",
-      "", "",
-      "", "",
-      "", "",
-      "", "",
-      "", "",
-      "", "",
-      "", "",
-      "", "",
-      "", "",
-      "", "",
-      "", "",
-      "", "",
-      "", "",
-      "", "",
-      "", "",
-      "", "",
-      "", "",
-      "", "",
+      "Real name.  F1: all keys of this screen",
+      "Handle: shown instead of the name where an area uses handles",
+      "Enter: change the password",
+      "City",
+      "State or province",
+      "Country",
+      "Address, line 1",
+      "Address, line 2",
+      "Address, line 3",
+      "New mail for this user goes to this user instead",
+      "Security level: 25 = verified caller, 255 = sysop on this kind of set-up",
+      "Enter: access flags A-Z and 1-6",
+      "From this date the user gets the level and flags below.  Blank: never",
+      "The level from the expiry date on",
+      "Flags switched on at the expiry date",
+      "Flags switched off at the expiry date",
+      "Your own note about this user; the user doesn't see it",
+      "Voice phone",
+      "Data phone",
+      "Locked after too many wrong passwords.  No = let the user in again",
+      "Birth date",
+      "Sex",
+      "How this user sees dates",
+      "Lines on the user's screen",
+      "Default protocol for transfers (its key)",
+      "Theme / language",
+      "How much of this user goes in the log",
+      "Terminal: TTY, ANSI ...",
+      "The email address below has been confirmed",
+      "Deleted: can't log in.  The nightly clean-up may remove the user",
+      "More: stops with a More prompt when the screen is full",
+      "ClrScr: PB-X clears the screen between pages",
+      "HotKeys: menu keys work without Enter",
+      "IBM: the terminal shows line and block characters",
+      "FsEd: writes messages with the full-screen editor",
+      "NoKill: is never removed by a clean-up, whatever the date",
+      "IgnoreDL: no download hours or waiting time, no download limits",
+      "Atten: a tune plays on the BBS computer at log-on",
+      "InTops: may be in the top lists",
+      "Hidden: other callers don't find this user in lists or when writing",
+      "Guest: many people use this account; it keeps no settings",
+      "FreeChat: for programs that ask for it; PB-X itself doesn't use it",
+      "LocOnly: can log in only at the BBS computer itself",
+      "RIP: the terminal shows RIP graphics",
+      "Internet email address",
    };
 
-   if(strlen(txt[helpNo]) != 0)
+   if(helpNo >= 0 && helpNo < int(sizeof txt / sizeof *txt))
       tsw_showfooter(txt[helpNo], BAR_COLOR);
-   else
-      tsw_showfooter("Press \001F1\x1 to see help screen", BAR_NORM, BAR_HIGH);
 }
 
 /*
@@ -783,7 +791,7 @@ void editUser(char *sysPath, int argc, char *argv[])
       { FRM_STRING      , user.language         ,0          ,0          ,FRM_UPPER  ,8       ,9       ,60   ,9    },
       { FRM_CHOICE      ,&user.logLevel         ,logLevels  ,0          ,0          ,10      ,10      ,60   ,10   },
       { FRM_CHOICE      ,0                      ,terminals  ,0          ,0          ,6       ,6       ,60   ,11   },
-      { FRM_LONG        ,&user.credit           ,0          ,0          ,0          ,7       ,8       ,60   ,12   },
+      { FRM_YESNO       ,&uVerified             ,0          ,0          ,0          ,3       ,3       ,60   ,12   },
       { FRM_YESNO       ,0                      ,0          ,0          ,0          ,3       ,3       ,11   ,20   },
       { FRM_YESNO       ,0                      ,0          ,0          ,0          ,3       ,3       ,11   ,21   },
       { FRM_YESNO       ,0                      ,0          ,0          ,0          ,3       ,3       ,11   ,22   },
@@ -799,8 +807,7 @@ void editUser(char *sysPath, int argc, char *argv[])
       { FRM_YESNO       ,0                      ,0          ,0          ,0          ,3       ,3       ,73   ,20   },
       { FRM_YESNO       ,0                      ,0          ,0          ,0          ,3       ,3       ,73   ,21   },
       { FRM_YESNO       ,0                      ,0          ,0          ,0          ,3       ,3       ,73   ,22   },
-      { FRM_STRING      , uEmail                ,0          ,0          ,0          ,60      ,60      ,14   ,17   },
-      { FRM_YESNO       ,&uVerified             ,0          ,0          ,0          ,3       ,3       ,60   ,13   }
+      { FRM_STRING      , uEmail                ,0          ,0          ,0          ,60      ,60      ,14   ,17   }
    };
 
    FormWindow w( 1,  
@@ -827,8 +834,8 @@ void editUser(char *sysPath, int argc, char *argv[])
          "  Address 3:                                     Language: \n"
          "  ForwardTo:                                    Log Level: \n"
          "      Level:                                     Terminal: \n"
-         "      Flags:                                   NetmCredit: \n"
-         "  Exp. Date:                                     Verified: \n"
+         "      Flags:                                     Verified: \n"
+         "  Exp. Date:\n"
          " Exp. Level:                                   First Call: \n"
          "  ExFlagsOn:                                   Last  Call: \n"
          " ExFlagsOff:\n"
@@ -861,7 +868,7 @@ void editUser(char *sysPath, int argc, char *argv[])
    };
 
    w.define( frm, 
-             46, 
+             45, 
              0x71,
              0x1E,
              hotkeys, 

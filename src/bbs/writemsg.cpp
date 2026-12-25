@@ -230,13 +230,6 @@ if(ma.msgKind==MSG_NET)
 
        if(io.ask(1))
          {
-         if(user.credit<cost)
-           {
-           io << "\n\n" << S_NOT_ENOUGH_NETMAIL_CREDIT(form("%d",user.credit))
-              << "\n\n" << S_PRESS_ENTER_TO_CONTINUE;
-
-           return;
-           }
          msg.destZone = ne.zone;
          msg.destNet  = ne.net;
          msg.destNode = ne.node;

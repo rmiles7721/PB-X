@@ -634,7 +634,7 @@ pbx_node_dir_native()
    read the list of nodes (NODE.DAB) and of user names (user\NAME.DAT): PB-X
    keeps both in DATA\SBBS.  A door finds XTRN.DAT by SBBSNODE=.  What it
    writes about the caller's credits (MODUSER.DAT) is added afterwards: PB-X
-   keeps door credits per caller, PBX.INI [JS] DoorCredits to begin with. */
+   keeps door credits per caller, 10,000,000 to begin with, so nobody runs out. */
 static std::string sbbs_dir()
 {
    std::string d = pbx_data_dir() ? pbx_data_dir() : syspath;
@@ -702,7 +702,7 @@ static void xtrndat(const std::string& dir, const Caller& c)
    st.load(syspath);
    std::string id = st.get("JS", "QwkId", "PBX");
    std::string credits = pbx_userx_get("DoorCredits", "");
-   if(credits.empty()) credits = st.get("JS", "DoorCredits", "10000000");
+   if(credits.empty()) credits = "10000000";
    std::string base = native(sbbs_dir()), node = native(dir);
    {
       char p[1024];
@@ -752,7 +752,7 @@ static void xtrndat_done(const std::string& dir)
          PbxSettings st;
          st.load(syspath);
          std::string had = pbx_userx_get("DoorCredits", "");
-         if(had.empty()) had = st.get("JS", "DoorCredits", "10000000");
+         if(had.empty()) had = "10000000";
          long now = std::max(0L, atol(had.c_str()) + change);
          pbx_userx_set("DoorCredits", std::to_string(now));
          LOG(2, "Door credits: %ld, now %ld", change, now);
