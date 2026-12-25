@@ -1,6 +1,6 @@
 # pbxcfg - what PB-X added to ProBoard's configuration program
 
-## Search for a setting (Ctrl-F8, or the last item of the main menu)
+## Search for a setting (Shift-F8, or the last item of the main menu)
 
 Type one or more words (`port`, `ssh port`, `nokill`). With more than one
 result pick one from the list; pbxcfg goes to that menu, with the cursor on the
