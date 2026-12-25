@@ -30,6 +30,7 @@
 #include "scanner.hpp"
 #include "tic.hpp"
 #include "nodelists.hpp"
+#include "netmailtool.hpp"
 #include "proboard.hpp"
 #include "session.hpp"
 #include <cstdarg>
@@ -291,6 +292,16 @@ main(int argc, char **argv)
    if(command == "toss") return cmdToss(cfg, sysDos, true, false, false);
    if(command == "scan") return cmdToss(cfg, sysDos, false, true, all);
    if(command == "all")  return cmdToss(cfg, sysDos, true, true, all);
+   if(command == "netmail")                          // for pbxcfg
+   {
+      static QuietConsole console;
+      pbx_session_console = &console;
+      strcpy(syspath, sysDos.c_str());
+      readconfig();
+      pbx_own_msgtmp();
+      pbx_session_start(sysDos.c_str());
+      return ftn_netmail_tool(cfg, args);
+   }
    if(command == "nodelists")
    {
       g_log = cfg.logFile;

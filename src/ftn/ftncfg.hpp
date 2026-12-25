@@ -34,6 +34,7 @@ struct FtnLink
    FtnAddr     aka;                  // our address towards this link (0 = by zone/domain)
    std::string host;                 // binkp host[:port]; empty = we never call (filebox / they call)
    std::string sessionPw, pktPw, areafixPw, ticPw;
+   std::string areaMgr;              // the area manager's name there (AreaFix)
    int         md5 = MD5_YES;
    std::string packer = "ZIP";       // ZIP or NONE (bare .PKT)
    int         fileBox = FB_NONE;

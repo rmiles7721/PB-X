@@ -385,6 +385,7 @@ FtnConfig::load(const char *sp)
       l.sessionPw = ini.get(sec, "SessionPassword");
       l.pktPw     = ini.get(sec, "PacketPassword");
       l.areafixPw = ini.get(sec, "AreaFixPassword");
+      l.areaMgr   = ini.get(sec, "AreaManager");
       l.ticPw     = ini.get(sec, "TicPassword");
       if(l.pktPw.size() > 8) { errors.push_back("[" + sec + "] PacketPassword is longer than 8 (FTS-0001)"); l.pktPw.resize(8); }
       std::string m = upper(ini.get(sec, "CramMD5", "Yes"));

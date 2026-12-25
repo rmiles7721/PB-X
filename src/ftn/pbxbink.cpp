@@ -30,6 +30,7 @@
 #include <string>
 #include <vector>
 #include <thread>
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <unistd.h>
@@ -105,10 +106,23 @@ dropOldConfigs(const FtnConfig& c)
 }
 
 /* a link that our calls need a binkd run of its own for (binkd's timeout and block size are global) */
+/* our address for this link must be shown first (no [FTN] PrimaryAka, no Hide
+   AKAs, and it isn't the first of AKA.PRO): a run with its own config */
+static const FtnConfig *g_cfg = nullptr;
+static bool
+ownFirst(const FtnLink& l)
+{
+   if(!g_cfg || l.hideAkas || g_cfg->akas.size() < 2) return false;
+   FtnAddr p;
+   std::string s = g_cfg->ini.get("FTN", "PrimaryAka");
+   if(!s.empty() && p.parse(s) && p.valid()) return false;
+   return !(g_cfg->akaFor(l.addr) == g_cfg->akas[0]);
+}
+
 static bool
 ownRun(const FtnLink& l)
 {
-   return l.session == SES_BINKP && (l.timeoutSec > 0 || l.blockSize > 0);
+   return l.session == SES_BINKP && (l.timeoutSec > 0 || l.blockSize > 0 || ownFirst(l));
 }
 
 /* p: the file; only: a config for calling just this link (its timeout / block size);
@@ -134,7 +148,20 @@ writeConfig(const FtnConfig& c, std::string& err, std::string p = "", const FtnL
    for(auto& d : c.domainZone)
       fprintf(f, "domain %s %s %d\n", d.first.c_str(), q(c.outbound + SEP + d.first).c_str(), d.second);
    std::string addrs;
-   for(const FtnAddr& a : c.akas)
+   /* first the primary address ([FTN] PrimaryAka); without one, the address
+      the link we call knows us by */
+   FtnAddr prime;
+   std::string pa = c.ini.get("FTN", "PrimaryAka");
+   if(!pa.empty() && prime.parse(pa) && prime.domain.empty()) prime.domain = c.domainFor(prime.zone);
+   if(!prime.valid() && only) prime = c.akaFor(only->addr);
+   std::vector<FtnAddr> order = c.akas;
+   for(size_t i = 1; i < order.size(); i++)
+      if(prime.valid() && order[i].zone == prime.zone && order[i].net == prime.net && order[i].node == prime.node && order[i].point == prime.point)
+      {
+         std::rotate(order.begin(), order.begin() + i, order.begin() + i + 1);
+         break;
+      }
+   for(const FtnAddr& a : order)
    {
       FtnAddr x = a;
       if(x.domain.empty()) x.domain = c.domainFor(x.zone);
@@ -337,6 +364,7 @@ main(int argc, char **argv)
 
    FtnConfig c;
    if(!c.load(sysDos.c_str())) { for(auto& e : c.errors) fprintf(stderr, "pbxbink: %s\n", e.c_str()); return 2; }
+   g_cfg = &c;
    std::string err;
    g_binkdLog = c.workDir + SEP + "BINKD.LOG";
    /* answer: pbxd wrote the settings when it started (and every pbxbink

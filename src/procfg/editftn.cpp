@@ -35,6 +35,7 @@
 #include "pbx_newscfg.hpp"
 #define Use_DynamicArrayFile
 #include "area.hpp"
+#include "netmail.hpp"
 
 /* ------------------------------------------------- a line-keeping INI */
 
@@ -176,6 +177,20 @@ struct Ini
             if(!dup) v.push_back(l.sec);
          }
       return v;
+   }
+   /* section a and the one after it (b) change places */
+   void swapSections(const std::string& a, const std::string& b)
+   {
+      std::vector<L> la, lb, r;
+      for(const L& l : lines) { if(same(l.sec, a)) la.push_back(l); if(same(l.sec, b)) lb.push_back(l); }
+      bool da = false, db = false;
+      for(const L& l : lines)
+      {
+         if(same(l.sec, a)) { if(!da) r.insert(r.end(), lb.begin(), lb.end()); da = true; }
+         else if(same(l.sec, b)) { if(!db) r.insert(r.end(), la.begin(), la.end()); db = true; }
+         else r.push_back(l);
+      }
+      lines.swap(r);
    }
    void removeSection(const std::string& s)
    {
@@ -472,6 +487,7 @@ editLink(Ini& ini, const std::string& sec)
       { "Session password"           , "SessionPassword", K_STR, 40, "", NULL },
       { "Packet password (8)"        , "PacketPassword" , K_STR, 8 , "", NULL },
       { "AreaFix password"           , "AreaFixPassword", K_STR, 40, "", NULL },
+      { "Area manager's name there"  , "AreaManager"    , K_STR, 35, "AreaFix", NULL },
       { "TIC password"               , "TicPassword"    , K_STR, 40, "", NULL },
       { "CRAM-MD5"                   , "CramMD5"        , K_CHOICE, 0, "Yes", md5s },
       { "Packer"                     , "Packer"         , K_CHOICE, 0, "ZIP", packers },
@@ -523,61 +539,244 @@ editLink(Ini& ini, const std::string& sec)
    }
 }
 
+/* a small box that asks for one line; Enter = that; "" = Esc or nothing */
+static std::string
+askLine(const char *title, const char *label, const char *hint, const std::string& def, int len = 60)
+{
+   char v[256];
+   snprintf(v, sizeof v, "%s", def.c_str());
+   int lw = int(strlen(label));
+   Field f[1];
+   memset((void *)f, 0, sizeof f);
+   f[0].type = FRM_STRING; f[0].value = v; f[0].len = len; f[0].width = 56 - lw; f[0].x = lw + 6; f[0].y = 2;
+   FormWindow w(8, 10, 72, 13, 0x3F, SHADOW | BRACKETS, CHISEL_BORDER, 0x3B, NULL, 0x31);
+   KEY keys[] = { KEY_ENT, 0 };
+   w.define(f, 1, 0x3E, 0x4E, keys);
+   w.open();
+   w.attrib(0x3F);
+   w.title(title, 0x3E);
+   w << "\n  " << label << ":";
+   tsw_showfooter(hint, BAR_NORM, BAR_HIGH);
+   tsw_cursoron();
+   int r = w.process();
+   tsw_cursoroff();
+   return r == ED_HOT ? trimS(v) : std::string();
+}
+
+/* the address of a new link -> its section, "" = none */
+static std::string
+newLinkSection(Ini& ini)
+{
+   std::string a = askLine("New link", "Address", "The link's address with its domain, e.g. 7777:1/0@sstest", "", 40);
+   if(a.empty()) return "";
+   std::string sec = "Link " + a;
+   if(ini.sectionEnd(sec) >= 0) { tsw_beep(); return ""; }
+   return sec;
+}
+
+static void
+setLinkAddress(Ini& ini, const std::string& sec)
+{
+   std::string a = sec.substr(5);
+   size_t at = a.find('@');
+   ini.set(sec, "Address", at == std::string::npos ? a : a.substr(0, at));
+   if(at != std::string::npos || !ini.get(sec, "Domain").empty()) ini.set(sec, "Domain", at == std::string::npos ? "" : a.substr(at + 1));
+}
+
 void
 editLinks(Ini& ini)
 {
-   KEY hot[] = { KEY_INS, KEY_DEL, 0 };
+   static std::vector<Ini::L> clip;                     /* Alt-C */
+   KEY hot[] = { KEY_INS, KEY_DEL, KEY_ALTC, KEY_CTLP, KEY_ALTU, KEY_ALTD, 0 };
+   int at = 0;
    for(;;)
    {
       g_links = ini.sections("Link ");
       g_linkNames.clear();
       for(auto& s : g_links) g_linkNames.push_back(ini.get(s, "Name"));
-      SelectWindow sw(int(g_links.size()), 0x70, linkLine, 0, NULL, hot);
+      int n = int(g_links.size());
+      SelectWindow sw(n, 0x70, linkLine, 0, NULL, hot);
       sw.open(10, 5, 72, 20, 0x5F, SHADOW | BRACKETS, CHISEL_BORDER, 0x5D, NULL, 0x51);
       sw.title("Links (FTN.INI [Link ...])", 0x5E);
-      tsw_showfooter("\x1<Ins>\x1 - Add link     \x1<Del>\x1 - Remove link     \x1<Enter>\x1 - Edit", BAR_NORM, BAR_HIGH);
+      if(at >= n) at = n - 1;
+      if(at < 0) at = 0;
+      sw.current = at;
+      tsw_showfooter("\x1<Ins>\x1 Add \x1<Del>\x1 Del \x1<Enter>\x1 Edit \x1<AltC>\x1 Copy \x1<CtrlP>\x1 Paste \x1<AltU>\x1/\x1<AltD>\x1 Move", BAR_NORM, BAR_HIGH);
       int c = sw.process();
+      at = sw.current;
+      bool on = at >= 0 && at < n;
       if(c == SL_ESC) break;
-      if(c == SL_HOTKEY && sw.hotkey == KEY_INS)
+      if(c == SL_HOTKEY)
       {
-         char addr[41] = "";
-         Field f[1];
-         memset((void *)f, 0, sizeof f);
-         f[0].type = FRM_STRING; f[0].value = addr; f[0].len = 40; f[0].width = 30; f[0].x = 12; f[0].y = 2;
-         FormWindow w(15, 10, 65, 13, 0x3F, SHADOW | BRACKETS, CHISEL_BORDER, 0x3B, NULL, 0x31);
-         w.define(f, 1, 0x3E, 0x4E);
-         w.open();
-         w.attrib(0x3F);
-         w.title("New link", 0x3E);
-         w << "\n  Address  :";
-         tsw_showfooter("The link's address with its domain, e.g. 7777:1/0@sstest", BAR_NORM, BAR_HIGH);
-         tsw_cursoron();
-         w.process();
-         tsw_cursoroff();
-         std::string a = trimS(addr);
-         if(a.empty()) continue;
-         std::string sec = "Link " + a;
-         ini.addSection(sec);
-         size_t at = a.find('@');
-         ini.set(sec, "Address", at == std::string::npos ? a : a.substr(0, at));
-         if(at != std::string::npos) ini.set(sec, "Domain", a.substr(at + 1));
-         ini.set(sec, "Name", "");
-         saved(ini, true);
-         editLink(ini, sec);
-         continue;
-      }
-      if(c == SL_HOTKEY && sw.hotkey == KEY_DEL)
-      {
-         if(sw.current >= 0 && sw.current < (int)g_links.size() &&
-            ask_confirm((char *)("Remove " + g_links[sw.current] + "?").c_str()))
+         switch(sw.hotkey)
          {
-            ini.removeSection(g_links[sw.current]);
-            saved(ini, true);
+            case KEY_INS:
+            {
+               std::string sec = newLinkSection(ini);
+               if(sec.empty()) break;
+               ini.addSection(sec);
+               setLinkAddress(ini, sec);
+               ini.set(sec, "Name", "");
+               saved(ini, true);
+               editLink(ini, sec);
+               at = n;
+               break;
+            }
+            case KEY_DEL:
+               if(on && ask_confirm((char *)("Remove " + g_links[at] + "?").c_str()))
+               {
+                  ini.removeSection(g_links[at]);
+                  saved(ini, true);
+               }
+               break;
+            case KEY_ALTC:
+               if(!on) break;
+               clip.clear();
+               for(const Ini::L& l : ini.lines) if(same(l.sec, g_links[at])) clip.push_back(l);
+               tsw_showfooter(("Copied: " + g_links[at] + " - Ctrl-P makes a link like it.  Press a key").c_str(), BAR_COLOR);
+               KB.get();
+               break;
+            case KEY_CTLP:
+            {
+               if(clip.empty()) { tsw_beep(); break; }
+               std::string sec = newLinkSection(ini);
+               if(sec.empty()) break;
+               ini.addSection(sec);
+               for(Ini::L l : clip) if(!l.key.empty()) { l.sec = sec; ini.lines.push_back(l); }
+               setLinkAddress(ini, sec);
+               saved(ini, true);
+               editLink(ini, sec);
+               at = n;
+               break;
+            }
+            case KEY_ALTU: if(on && at > 0)     { ini.swapSections(g_links[at - 1], g_links[at]); at--; saved(ini, true); } break;
+            case KEY_ALTD: if(on && at < n - 1) { ini.swapSections(g_links[at], g_links[at + 1]); at++; saved(ini, true); } break;
          }
          continue;
       }
-      if(c >= 0 && c < (int)g_links.size()) editLink(ini, g_links[c]);
+      if(c >= 0 && c < n) editLink(ini, g_links[c]);
    }
+}
+
+/* ---- domains: "Domain = <name> <zones...>" as two fields ---- */
+
+static std::vector<std::string> g_domains;
+
+static void
+splitDomain(const std::string& s, std::string& name, std::string& zones)
+{
+   size_t a = s.find_first_of(" \t");
+   name = trimS(s.substr(0, a));
+   zones = a == std::string::npos ? "" : trimS(s.substr(a));
+}
+
+static void
+domainLine(int i, int x, int y)
+{
+   std::string n, z;
+   splitDomain(g_domains[i], n, z);
+   char b[80];
+   snprintf(b, sizeof b, "%-14.14s  %-40.40s", n.c_str(), z.c_str());
+   tsw_maputs(x + 1, y, 0x5F, b);
+}
+
+/* false = Esc without a change */
+static bool
+domainForm(std::string& line)
+{
+   std::string n, z;
+   splitDomain(line, n, z);
+   char name[9], zones[121];
+   snprintf(name, sizeof name, "%s", n.c_str());
+   snprintf(zones, sizeof zones, "%s", z.c_str());
+   Field f[2];
+   memset((void *)f, 0, sizeof f);
+   f[0].type = f[1].type = FRM_STRING;
+   f[0].value = name;  f[0].len = 8;   f[0].width = 9;  f[0].x = 14; f[0].y = 2;
+   f[1].value = zones; f[1].len = 120; f[1].width = 44; f[1].x = 14; f[1].y = 3;
+   static void (*help)(int) = [](int i) {
+      tsw_showfooter(i == 0 ? "The network's name, 8 letters at most, e.g. fidonet" : "Its zone or zones with spaces between them, e.g. 1 2 3 4", BAR_COLOR);
+   };
+   FormWindow w(9, 9, 71, 13, 0x3F, SHADOW | BRACKETS, CHISEL_BORDER, 0x3B, NULL, 0x31);
+   w.define(f, 2, 0x3E, 0x4E, NULL, help);
+   w.open();
+   w.attrib(0x3F);
+   w.title("Domain", 0x3E);
+   w << "\n  Domain   :\n  Zone(s)  :";
+   tsw_cursoron();
+   for(;;)
+   {
+      w.process();
+      n = trimS(name); z.clear();
+      for(const char *p = zones; *p; p++) z += *p == ',' ? ' ' : *p;
+      z = trimS(z);
+      if(n.empty() && z.empty()) break;
+      if(!n.empty() && n.find_first_of(" \t") == std::string::npos && !z.empty() && z.find_first_not_of("0123456789 ") == std::string::npos) break;
+      tsw_showfooter("A domain needs a name without spaces, and numbers as zones - press a key", BAR_COLOR);
+      tsw_beep();
+      KB.get();
+   }
+   tsw_cursoroff();
+   std::string nv = n.empty() ? "" : n + " " + z;
+   std::string on, oz;
+   splitDomain(line, on, oz);
+   if(on == n && oz == z) return false;
+   line = nv;
+   return true;
+}
+
+static bool
+editDomains(Ini& ini)
+{
+   g_domains = ini.getAll("Domains", "Domain");
+   std::vector<std::string> old = g_domains;
+   KEY hot[] = { KEY_INS, KEY_DEL, KEY_ALTU, KEY_ALTD, 0 };
+   int at = 0;
+   for(;;)
+   {
+      int n = int(g_domains.size());
+      SelectWindow sw(n, 0x70, domainLine, 0, NULL, hot);
+      sw.open(10, 6, 71, 19, 0x5F, SHADOW | BRACKETS, CHISEL_BORDER, 0x5D, NULL, 0x51);
+      sw.title("Domain          Zone(s)", 0x5E);
+      if(at >= n) at = n - 1;
+      if(at < 0) at = 0;
+      sw.current = at;
+      tsw_showfooter("\x1<Ins>\x1 Add \x1<Del>\x1 Remove \x1<Enter>\x1 Edit \x1<AltU>\x1/\x1<AltD>\x1 Move", BAR_NORM, BAR_HIGH);
+      int c = sw.process();
+      at = sw.current;
+      if(c == SL_ESC) break;
+      bool on = at >= 0 && at < n;
+      if(c == SL_HOTKEY)
+      {
+         if(sw.hotkey == KEY_INS) { std::string s; if(domainForm(s) && !s.empty()) { g_domains.push_back(s); at = n; } }
+         if(sw.hotkey == KEY_DEL && on && ask_confirm((char *)("Remove " + g_domains[at] + "?").c_str())) g_domains.erase(g_domains.begin() + at);
+         if(sw.hotkey == KEY_ALTU && on && at > 0)     { std::swap(g_domains[at], g_domains[at - 1]); at--; }
+         if(sw.hotkey == KEY_ALTD && on && at < n - 1) { std::swap(g_domains[at], g_domains[at + 1]); at++; }
+         continue;
+      }
+      if(c >= 0 && c < n && domainForm(g_domains[c]) && g_domains[c].empty()) g_domains.erase(g_domains.begin() + c);
+   }
+   if(g_domains == old) return false;
+   ini.setAll("Domains", "Domain", g_domains);
+   return true;
+}
+
+/* [FTN] PrimaryAka: the address other systems see first */
+static bool
+editPrimaryAka(Ini& ini)
+{
+   std::vector<std::string> v = { "(automatic)" };
+   for(int i = 0; i < num_aka; i++)
+   {
+      char b[64];
+      snprintf(b, sizeof b, akas[i].point ? "%d:%d/%d.%d" : "%d:%d/%d", akas[i].zone, akas[i].net, akas[i].node, akas[i].point);
+      v.push_back(b);
+   }
+   std::vector<const char *> ch;
+   for(auto& s : v) ch.push_back(s.c_str());
+   ch.push_back(NULL);
+   Item it[] = { { "Primary address (AKA)", "PrimaryAka", K_CHOICE, 0, "(automatic)", ch.data() } };
+   return editItems(ini, "FTN", "Primary address", it, 1, "Shown first to a link without Hide AKAs.  Automatic: the one for that link");
 }
 
 void
@@ -641,10 +840,12 @@ editFtn()
          { 'F', 6, 6, "     File requests" },
          { 'A', 6, 6, "     Magic file request names" },
          { 'N', 6, 6, "     New areas from links" },
+         { 'T', 6, 6, "     Netmail: read, write, reply" },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, "FidoNet (FTN.INI)", 36, 10, 76, 18);
+      int c = pickMenu(items, "FidoNet (FTN.INI)", 36, 10, 76, 19);
       if(c < 1) break;
+      if(c == 8) { netmail_menu(); continue; }
       Ini ini;
       if(!ini.load("FTN.INI"))
       {
@@ -656,8 +857,20 @@ editFtn()
       switch(c)
       {
          case 1: ch = editItems(ini, "FTN", "FidoNet - general", general, sizeof general / sizeof *general, foot); break;
-         case 2: ch = editList(ini, "Domains", "Domain", "FidoNet - domains", 10,
-                               "<domain> <zones...>, e.g.  fidonet 1 2 3 4 5 6   or   sstest 7777"); break;
+         case 2:
+         {
+            menu_item dom[] = {
+               { 'D', 6, 6, "     Domains and their zones" },
+               { 'P', 6, 6, "     Primary address (AKA)" },
+               { 'A', 6, 6, "     Our addresses (AKAs)" },
+               { 0, 0, 0, NULL }
+            };
+            int k = pickMenu(dom, "Domains (zones)", 38, 13, 74, 17);
+            if(k == 1) ch = editDomains(ini);
+            if(k == 2) ch = editPrimaryAka(ini);
+            if(k == 3) edit_akas();
+            break;
+         }
          case 3: editLinks(ini); break;
          case 4: ch = editItems(ini, "Mailer", "FidoNet - mailer (binkd)", mailer, sizeof mailer / sizeof *mailer,
                                 "Times: seconds, or with m / h.  pbxbink writes DATA\\BINKD.CFG from these"); break;
