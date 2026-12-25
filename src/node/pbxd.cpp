@@ -1923,10 +1923,7 @@ main(int argc, char **argv)
       const bool webOn = on("Web");
       const int  webTls = webOn ? atoi(settings.get("Web", "TLSPort", "443").c_str()) : 0;
       bool wantTls = on("TelnetTLS") || (on("WebSocket") && atoi(settings.get("WebSocket", "TLSPort", "0").c_str()) > 0) || webTls > 0;
-      if(cert.empty() && key.empty() && !settings.get("Certificate", "Domain").empty())
-      {                                   /* fetched by pbxd itself: they are in the certificate folder */
-         cert = certFolder(settings) + "fullchain.pem"; key = certFolder(settings) + "domain.key";
-      }
+      if(cert.empty() && key.empty()) certFiles(settings, cert, key);        /* the pair in the certificate folder */
       std::string why;
       if(wantTls)
       {
