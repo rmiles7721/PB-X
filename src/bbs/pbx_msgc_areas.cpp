@@ -27,6 +27,7 @@
 #include <cctype>
 #include <algorithm>
 #include "proboard.hpp"
+#include "pbx_areaorder.hpp"
 #include "pbx_lang.hpp"
 #include "pbx_codes.hpp"
 #include "pbx_msgc.hpp"
@@ -231,8 +232,13 @@ void pbx_mc_area_index()
          r.group = ma.allGroups ? 0 : ma.groups[0];
          byGroup[divs ? r.group : 0].push_back(r);
       }
-      for(auto& g : byGroup)
+      std::vector<int> order = pbx_groups_by_name(false);      /* the groups by name; the areas of every group last */
+      for(auto& g : byGroup) if(std::find(order.begin(), order.end(), g.first) == order.end()) order.push_back(g.first);
+      for(int gn : order)
       {
+         auto it = byGroup.find(gn);
+         if(it == byGroup.end()) continue;
+         auto& g = *it;
          auto& v = g.second;
          if(sortName) std::stable_sort(v.begin(), v.end(), [](const AreaRow& a, const AreaRow& b) { return strcmpl((char *)a.name.c_str(), (char *)b.name.c_str()) < 0; });
          if(newTop) std::stable_sort(v.begin(), v.end(), [](const AreaRow& a, const AreaRow& b) { return (a.fresh > 0) > (b.fresh > 0); });

@@ -612,6 +612,25 @@ extern KeyBoard KB;
 extern bool (*pbx_local_key_ready)();
 extern KEY  (*pbx_local_key_get)();
 extern void (*tsw_refresh)();            /* show the screen */
+/* PB-X: walking through the menus without a person (pbxcfg's search).
+   Harvest: the menus on the way are answered from path; the one after it
+   (or a form) is written down, and everything else gets Esc.  Replay: goes
+   the path and starts the form on that field, then the sysop goes on. */
+struct TswFound { std::string label; int item; };          /* menu: 1.. ; form: field 0.. */
+struct TswWalk
+{
+   int  mode = 0;                       /* 0 off, 1 harvest, 2 replay */
+   std::vector<int> path;
+   size_t at = 0;
+   bool done = false, isForm = false;
+   std::string title, last;
+   std::vector<TswFound> found;
+   int  field = -1;
+   int  calls = 0;
+};
+extern TswWalk tsw_walk;
+struct TswWalkStop {};                  /* thrown when a screen keeps asking (it wants something valid first) */
+void tsw_walk_tick();
 extern bool tsw_ice;                     /* attribute bit 7 = bright background (the ANSI editor) */
 extern bool tsw_keys_block;              /* KB.get() waits for a key */
 extern int  tsw_cursor_x, tsw_cursor_y;  /* where the cursor is shown */

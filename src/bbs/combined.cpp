@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include "proboard.hpp"
 #include "pbx_prompt.hpp"
+#include "pbx_areaorder.hpp"
 
 void
 combined_select(char *data)
@@ -33,11 +34,11 @@ combined_select(char *data)
       int count = 0;   // PB-X: was declared in for()
 
 
-      for(int i=1;i<=MsgArea::highAreaNum() && i<=1000;i++)
+      for(int i : pbx_msgareas_by_name())
       {
          String checked = ' ';
 
-         if(!ma.read(i))
+         if(i > 1000 || !ma.read(i))
             continue;
 
          if(!check_access(ma.readLevel,ma.readFlags,ma.readFlagsNot) && !ma.sysopAccess())

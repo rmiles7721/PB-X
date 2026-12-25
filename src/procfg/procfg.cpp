@@ -765,6 +765,69 @@ commit_begin()
    for(int i = 0; i < 5; i++) g_disk[i] = now_bytes(i);
 }
 
+/* PB-X: the main menu; also used by the search (search.cpp) */
+static menu_item mainmenu[]=
+   {
+      { KEY_F1    ,  3, 4, "  F1 - Options"                    },
+      { KEY_F2    ,  3, 4, "  F2 - Protocol Configuration"     },
+      { KEY_F3    ,  3, 4, "  F3 - Message Areas"              },
+      { KEY_F4    ,  3, 4, "  F4 - Message Area Groups"        },
+      { KEY_F5    ,  3, 4, "  F5 - File Areas"                 },
+      { KEY_F6    ,  3, 4, "  F6 - File Area Groups"           },
+      { KEY_F7    ,  3, 4, "  F7 - Time/Download Limits"       },
+      { KEY_F8    ,  3, 4, "  F8 - User Editor"                },
+      { KEY_F9    ,  3, 4, "  F9 - Theme Options"              },
+      { KEY_F10   ,  2, 4, " F10 - Sysop Macros"               },
+      { KEY_SF1   ,  2, 4, " F1 - Events"                     },
+      { KEY_SF2   ,  2, 4, " F2 - Personal Files"             },
+      { KEY_SF3   ,  2, 4, " F3 - Validate Template Editor"   },
+      { KEY_SF4   ,  2, 4, " F4 - PB-X Settings"              },
+      { KEY_SF5   ,  2, 4, " F5 - Internet & FidoNet"         },
+      { KEY_SF6   ,  2, 4, " F6 - Add-ons (DLLs)"             },
+      { KEY_SF7   ,  2, 4, " F7 - About PB-X"                 },
+      { KEY_SF8   ,  2, 4, " F8 - Search for a setting"     },
+      { 0         ,  0, 0, NULL                                  }
+   };
+static int    g_argc;
+static char **g_argv;
+void search_settings();
+
+const char *
+main_label(int choice)
+{
+   if(choice < 1 || choice > 17) return NULL;
+   const char *s = strstr(mainmenu[choice - 1].s, "- ");
+   return s ? s + 2 : mainmenu[choice - 1].s;
+}
+
+void
+main_choice(int choice)
+{
+   switch(choice)
+   {
+      case 1:  editSysParam   (                          ); break;
+      case 2:  edit_protocol  (                          ); break;
+      case 3:  edit_areas     ( 0                        ); break;
+      case 4:  edit_mgroups   (                          ); break;
+      case 5:  edit_areas     ( 1                        ); break;
+      case 6:  edit_fgroups   (                          ); break;
+      case 7:  edit_limits    (                          ); break;
+      case 8:  editUser       ( syspath, g_argc-2,&g_argv[2] ); break;
+      case 9:  if(g_argc > 2 && !strnicmp(g_argv[1], "ME", 2)) menu_editor(g_argc-2,&g_argv[2]);
+               else edit_themes(); break;                             // PB-X: menus, prompts, picker
+      case 10: edit_macros    (                          ); break;
+      case 11: edit_events    (                          ); break;
+      case 12: editPvtFile    (                          ); break;
+      case 13: editTemplate   ( syspath                  ); break;
+      case 14: edit_pbx_menu  (                          ); break;   // PB-X
+      case 15: edit_internet_settings(                   ); break;   // PB-X: News, Email, FidoNet
+      case 16: edit_addons    (                          ); break;   // PB-X
+      case 17: showAbout      (                          ); break;
+   }
+}
+
+
+
 void
 commit_settings()
 {
@@ -806,6 +869,8 @@ commit_settings()
 int
 main(int argc,char *argv[])
 {
+   g_argc = argc;
+   g_argv = argv;
    pbx_log_args(argc, argv);                          /* PB-X: --log=<level> */
    // PB-X: the DOS free-memory check (farcoreleft() < 200000) is gone
 
@@ -881,27 +946,7 @@ main(int argc,char *argv[])
       KEY_SF1, KEY_SF2, KEY_SF3, KEY_SF4, KEY_SF5, KEY_SF6
    };
 
-   menu_item mainmenu[]=
-   {
-      { KEY_F1    ,  3, 4, "  F1 - Options"                    },
-      { KEY_F2    ,  3, 4, "  F2 - Protocol Configuration"     },
-      { KEY_F3    ,  3, 4, "  F3 - Message Areas"              },
-      { KEY_F4    ,  3, 4, "  F4 - Message Area Groups"        },
-      { KEY_F5    ,  3, 4, "  F5 - File Areas"                 },
-      { KEY_F6    ,  3, 4, "  F6 - File Area Groups"           },
-      { KEY_F7    ,  3, 4, "  F7 - Time/Download Limits"       },
-      { KEY_F8    ,  3, 4, "  F8 - User Editor"                },
-      { KEY_F9    ,  3, 4, "  F9 - Theme Options"              },
-      { KEY_F10   ,  2, 4, " F10 - Sysop Macros"               },
-      { KEY_SF1   ,  2, 4, " F1 - Events"                     },
-      { KEY_SF2   ,  2, 4, " F2 - Personal Files"             },
-      { KEY_SF3   ,  2, 4, " F3 - Validate Template Editor"   },
-      { KEY_SF4   ,  2, 4, " F4 - PB-X Settings"              },
-      { KEY_SF5   ,  2, 4, " F5 - Internet & FidoNet"         },
-      { KEY_SF6   ,  2, 4, " F6 - Add-ons (DLLs)"             },
-      { KEY_SF7   ,  2, 4, " F7 - About PB-X"                 },
-      { 0         ,  0, 0, NULL                                  }
-   };
+
 
    ScreenRestore restore(1);
 
@@ -980,7 +1025,7 @@ main(int argc,char *argv[])
    menu.open( 23,
               3,                  // PB-X: was 5 (two more items)
               58,
-              21,
+              22,
               0x70,
               SHADOW | EXPLODE | NOSAVE,
               CHISEL_BORDER,
@@ -1140,27 +1185,7 @@ main(int argc,char *argv[])
       if(choice<1)
          break;
 
-      switch(choice)
-      {
-         case 1:  editSysParam   (                          ); break;
-         case 2:  edit_protocol  (                          ); break;
-         case 3:  edit_areas     ( 0                        ); break;
-         case 4:  edit_mgroups   (                          ); break;
-         case 5:  edit_areas     ( 1                        ); break;
-         case 6:  edit_fgroups   (                          ); break;
-         case 7:  edit_limits    (                          ); break;
-         case 8:  editUser       ( syspath, argc-2,&argv[2] ); break;
-         case 9:  if(argc > 2 && !strnicmp(argv[1], "ME", 2)) menu_editor(argc-2,&argv[2]);
-                  else edit_themes(); break;                             // PB-X: menus, prompts, picker
-         case 10: edit_macros    (                          ); break;
-         case 11: edit_events    (                          ); break;
-         case 12: editPvtFile    (                          ); break;
-         case 13: editTemplate   ( syspath                  ); break;
-         case 14: edit_pbx_menu  (                          ); break;   // PB-X
-         case 15: edit_internet_settings(                   ); break;   // PB-X: News, Email, FidoNet
-         case 16: edit_addons    (                          ); break;   // PB-X
-         case 17: showAbout      (                          ); break;
-      }
+      if(choice == 18) search_settings(); else main_choice(choice);
 
       commit_settings();                 // PB-X 12-24: saved when a screen is left, not at the very end
 

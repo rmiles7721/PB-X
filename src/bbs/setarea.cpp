@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include "proboard.hpp"
 #include "pbx_prompt.hpp"
+#include "pbx_areaorder.hpp"
 void pbx_msggroup_screen();
 
 void select_filegroup(char *);
@@ -102,7 +103,7 @@ set_msgarea(char *data)
       if(pbx_debug_on())
          pbx_debug("msg area list: data \"%s\" areas %d columns %d", data ? data : "", MsgArea::highAreaNum(), columns);
 
-      for(int i=1;i<=MsgArea::highAreaNum();i++)
+      for(int i : pbx_msgareas_by_name())
       {
          String newmail = " ";
 
@@ -241,7 +242,7 @@ for(bool shown=FALSE;;shown=TRUE)
 
    int count = 0;   // PB-X: was declared in for()
 
-   for(int i=1;i<=FileArea::highAreaNum();i++)
+   for(int i : pbx_fileareas_by_name())
      {
       if(!arealist[i] || !fa.read(i)) continue;
 
@@ -301,8 +302,9 @@ select_filegroup(char *)
 
    int count = 0;   // PB-X: was declared in for()
 
-   for(int i=1;;i++)
+   for(int i : pbx_groups_by_name(true))
    {
+      f.seek(long(i-1) * sizeof(group));
       if(f.read(&group,sizeof(group)) != sizeof(group))
          break;
 
@@ -367,8 +369,9 @@ select_msggroup(char *)
 
    int count = 0;   // PB-X: was declared in for()
 
-   for(int i=1;;i++)
+   for(int i : pbx_groups_by_name(false))
    {
+      f.seek(long(i-1) * sizeof(group));
       if(f.read(&group,sizeof(group)) != sizeof(group))
          break;
 

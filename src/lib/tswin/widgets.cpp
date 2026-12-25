@@ -437,6 +437,35 @@ int
 FormWindow::process()
 {
    if(!f || numFields <= 0) return ED_ESC;
+   if(tsw_walk.mode == 1)                 /* PB-X: the search writes down what the fields are called */
+   {
+      TswWalk& w = tsw_walk;
+      tsw_walk_tick();
+      if(w.done || w.at < w.path.size()) { w.done = true; return ED_ESC; }
+      w.done = w.isForm = true;
+      for(int i = 0; i < numFields; i++)
+      {
+         std::string s;
+         if(viewRows && size_t(i) < labels.size()) s = labels[size_t(i)];
+         else
+            for(int x = minX + f[i].x - 2; x >= minX; x--)
+            {
+               char c = char(tsw_cells(minY + f[i].y - 1)[x - 1] & 0xFF);
+               if((unsigned char)c > 0x7E || ((unsigned char)c < 32 && c)) break;
+               if((c == ' ' || !c) && s.size() > 1 && s[0] == ' ' && s.find_first_not_of(" :") != std::string::npos) break;
+               s.insert(s.begin(), c ? c : ' ');
+            }
+         while(!s.empty() && strchr(" :.", s.back())) s.pop_back();
+         while(!s.empty() && s[0] == ' ') s.erase(0, 1);
+         w.found.push_back({ s, i });
+      }
+      return ED_ESC;
+   }
+   if(tsw_walk.mode == 2)
+   {
+      if(tsw_walk.field >= 0 && tsw_walk.field < numFields) cur_field = tsw_walk.field;
+      tsw_walk.mode = 0;
+   }
    if(cur_field < 0 || cur_field >= numFields) cur_field = 0;
 
    if(viewRows) layout();
@@ -529,6 +558,8 @@ SelectWindow::process()
 {
    int rows = maxY - minY + 1;
    CursorState cs(FALSE);
+   if(tsw_walk.mode == 1) { tsw_walk_tick(); tsw_walk.done = true; return SL_ESC; }
+   tsw_walk.mode = 0;
 
    for(;;)
    {
@@ -641,6 +672,32 @@ PopMenu::process()
    static std::map<std::string, int> last;
    std::string key = std::to_string(num_entries);
    for(int i = 0; i < num_entries; i++) { key += '|'; if(items[i].s) key += items[i].s; }
+   if(tsw_walk.mode)
+   {
+      TswWalk& w = tsw_walk;
+      if(w.mode == 1) tsw_walk_tick();
+      if(!w.done && w.at < w.path.size() && w.path[w.at] >= 1 && w.path[w.at] <= num_entries)
+      {
+         w.last = key;
+         int c = w.path[w.at++];
+         if(w.mode == 2 && w.at == w.path.size() && w.field < 0) w.mode = 0;      /* the menu's own screen opens now */
+         return c;
+      }
+      if(w.mode == 1)
+      {
+         if(!w.done && w.at == w.path.size() && key != w.last)
+            for(int i = 0; i < num_entries; i++)
+            {
+               std::string s = items[i].s ? items[i].s : "";
+               while(!s.empty() && s.back() == ' ') s.pop_back();
+               while(!s.empty() && s[0] == ' ') s.erase(0, 1);
+               if(!s.empty()) w.found.push_back({ s, i + 1 });
+            }
+         w.done = true;
+         return 0;
+      }
+      w.mode = 0;
+   }
    if(current == 0)
    {
       auto it = last.find(key);

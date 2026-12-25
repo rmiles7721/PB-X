@@ -631,6 +631,8 @@ bool (*pbx_local_key_ready)() = NULL;
 KEY  (*pbx_local_key_get)()   = NULL;
 void (*tsw_refresh)()         = NULL;
 bool tsw_keys_block           = FALSE;
+TswWalk tsw_walk;
+void tsw_walk_tick() { if(++tsw_walk.calls > 60) throw TswWalkStop(); }
 bool tsw_ice                  = false;
 
 KeyBoard::KeyBoard() : last(0), pushed(0), help(NULL) {}
@@ -647,6 +649,7 @@ void (*tsw_key_log)(const char *where, unsigned key, unsigned shift) = nullptr;
 
 KEY KeyBoard::get()
 {
+   if(tsw_walk.mode == 1) { tsw_walk_tick(); pushed = 0; return last = KEY_ESC; }
    if(pushed) { last = pushed; pushed = 0; return last; }
    if(tsw_refresh) tsw_refresh();
    if(tsw_keys_block && pbx_local_key_get)

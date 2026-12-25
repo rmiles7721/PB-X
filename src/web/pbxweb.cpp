@@ -35,6 +35,7 @@
 #include <sys/stat.h>
 #include "netconn.hpp"
 #include "proboard.hpp"
+#include "pbx_areaorder.hpp"
 #include "session.hpp"
 #include "pbx_platform.h"
 #include "pbx_settings.hpp"
@@ -651,12 +652,20 @@ static S msgDate(Message& m)
    return b;
 }
 
+/* the groups on the page: by name, the areas of every group last */
+static std::vector<int> groupOrder(const std::map<int, std::vector<Vars>>& by, bool files)
+{
+   std::vector<int> v;
+   for(int g : pbx_groups_by_name(files)) if(by.count(g)) v.push_back(g);
+   for(auto& x : by) if(std::find(v.begin(), v.end(), x.first) == v.end()) v.push_back(x.first);
+   return v;
+}
+
 static void areasPage(Resp& r, Session *se)
 {
    Vars v;
    std::map<int, std::vector<Vars>> by;
-   int high = MsgArea::highAreaNum();
-   for(int a = 1; a <= high; a++)
+   for(int a : pbx_msgareas_by_name())
    {
       MsgArea ma;
       if(!ma.read(a) || !ma.name[0] || !readable(ma)) continue;
@@ -668,8 +677,9 @@ static void areasPage(Resp& r, Session *se)
       if(n > 0 && ma.lastRead(user_recnr) < ma.highMsg()) x["new"] = "1";
       by[ma.allGroups ? 0 : ma.groups[0]].push_back(x);
    }
-   for(auto& x : by)
+   for(int gn : groupOrder(by, false))
    {
+      auto& x = *by.find(gn);
       Vars& gr = v.add("groups");
       S n = groupName("MGROUPS.PB", x.first);
       gr["group"] = n.empty() ? text("GeneralGroup") : U(n);
@@ -1032,7 +1042,7 @@ static void fileAreasPage(Resp& r, Session *se)
 {
    Vars v;
    std::map<int, std::vector<Vars>> by;
-   for(int a = 1; a <= FileArea::highAreaNum(); a++)
+   for(int a : pbx_fileareas_by_name())
    {
       FileArea fa;
       if(!fa.read(a) || !fa.name[0] || !canGet(fa)) continue;
@@ -1042,8 +1052,9 @@ static void fileAreasPage(Resp& r, Session *se)
       by[fa.allGroups ? 0 : fa.groups[0]].push_back(x);
    }
    if(mayUpload()) v["can_upload"] = "1";
-   for(auto& x : by)
+   for(int gn : groupOrder(by, true))
    {
+      auto& x = *by.find(gn);
       Vars& gr = v.add("groups");
       S n = groupName("FGROUPS.PB", x.first);
       gr["group"] = n.empty() ? text("GeneralGroup") : U(n);
