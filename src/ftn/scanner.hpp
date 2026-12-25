@@ -7,6 +7,9 @@
 #include "ftncfg.hpp"
 #include "ftnout.hpp"
 
+class Message;
+void ftn_load_msg(Message& msg, FtnMsg& m, bool route);
+
 struct ScanStats { int echomail = 0, netmail = 0, attaches = 0, noRoute = 0; };
 
 /* all: scan every echo area (else only the tags in ECHOTOSS.LOG, when it exists) */

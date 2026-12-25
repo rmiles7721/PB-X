@@ -2,6 +2,8 @@
  * tosser.cpp - pbxtoss: inbound mail (see tosser.hpp)
  */
 #include "pbx_dbglog.hpp"
+#include "autoarea.hpp"
+#include "scanner.hpp"
 #include "tosser.hpp"
 #include "ftnarc.hpp"
 #include "areafix.hpp"
@@ -222,12 +224,13 @@ struct Tosser
          pbx_dbg("toss echomail %s from \"%s\" to \"%s\" subj \"%s\" msgid \"%s\" (packet from %s, %s inbound)",
                  m.area.c_str(), m.from.c_str(), m.to.c_str(), m.subj.c_str(), m.kludge("MSGID").c_str(),
                  h.orig.str().c_str(), secure ? "secure" : "unsecure");
-      FtnEcho *e = c.echo(m.area);
       FtnAddr from = h.orig;
       if(from.domain.empty()) from.domain = c.domainFor(from.zone);
       const FtnLink *src = c.link(from);
       if(!secure) { bad(m, "echomail in the unsecure inbound"); return; }
       if(!src) { bad(m, "from " + from.str() + ", which isn't a link"); return; }
+      FtnEcho *e = c.echo(m.area);
+      if(!e) e = ftn_new_echo(c, *src, m.area, log);       /* [New Areas] */
       if(!e) { bad(m, "unknown echo " + m.area); return; }
       bool linked = false;
       for(const FtnAddr& a : e->links) if(a == from) linked = true;
@@ -282,6 +285,61 @@ struct Tosser
          }
          if(out.echo(*l, f)) st.forwarded++;
       }
+   }
+
+   /* Mail in the bad area whose echo exists now, or can be made now: toss it
+      as if it came in again, and take it out of the bad area. */
+   void retoss()
+   {
+      if(!c.badArea) return;
+      MsgArea ma;
+      if(!ma.read(c.badArea) || !ma.msgBase) return;
+      long hi = ma.highMsg();
+      int done = 0;
+      for(long n = ma.lowMsg(); n > 0 && n <= hi; n++)
+      {
+         Message msg;
+         if(!msg.read(n, c.badArea) || (msg.attr & MSGATTR_DELETED)) continue;
+         FtnMsg m;
+         ftn_load_msg(msg, m, true);
+         size_t i = 0;
+         while(i < m.body.size() && i < 3 && m.body[i].compare(0, 5, "AREA:")) i++;
+         if(i >= m.body.size() || i >= 3 || !i || m.body[i - 1].compare(0, 10, "[pbxtoss: ")) continue;
+         std::string why = m.body[i - 1], tag = ftn_echo_tag(m.body[i].substr(5));
+         if(tag.empty() || (why.find("unknown echo ") == std::string::npos && why.find(" isn't linked to ") == std::string::npos)) continue;
+         m.body.erase(m.body.begin(), m.body.begin() + i + 1);
+         m.area = tag;
+         m.orig.zone = msg.origZone; m.orig.net = msg.origNet; m.orig.node = msg.origNode; m.orig.point = msg.origPoint;
+         /* who sent it to us: the last system in PATH that is a link, else the only uplink of the zone */
+         const FtnLink *src = nullptr;
+         if(!m.path.empty())
+            for(const FtnLink& l : c.links)
+               if(l.active && l.addr.zone == m.orig.zone && l.addr.net == m.path.back().net && l.addr.node == m.path.back().node && !l.addr.point) src = &l;
+         if(!src)
+         {
+            int k = 0;
+            const FtnLink *one = nullptr;
+            for(const FtnLink& l : c.links) if(l.active && l.uplink && l.addr.zone == m.orig.zone) { one = &l; k++; }
+            if(k == 1) src = one;
+         }
+         if(!src) continue;
+         FtnEcho *e = c.echo(tag);
+         if(!e) e = ftn_new_echo(c, *src, tag, log);
+         if(!e) continue;
+         bool linked = false;
+         for(const FtnAddr& a : e->links) if(a == src->addr) linked = true;
+         if(!linked) continue;
+         FtnPktHeader h;
+         h.orig = src->addr;
+         int wasBad = st.bad;
+         echomail(m, h, true);
+         if(st.bad != wasBad || lost) continue;
+         Message again;
+         if(again.read(n, c.badArea)) again.msgBase()->deleteMsg(again);
+         done++;
+      }
+      dupes.save();
+      if(done) say("%d message(s) of the bad area tossed again", done);
    }
 
    void netmail(FtnMsg& m, bool secure)
@@ -406,6 +464,7 @@ ftn_toss(FtnConfig& c, FtnOutbound& out, const std::function<void(const std::str
 {
    Tosser t{ c, out, log, {}, {} };
    t.dupes.load(c.workDir + SEP + "DUPES.DAT", c.dupeDays);
+   t.retoss();
    t.dir(c.inbound, true);
    if(c.unsecure != c.inbound) t.dir(c.unsecure, false);
    for(int pass = 0; pass < 2; pass++)

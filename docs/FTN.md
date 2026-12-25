@@ -277,3 +277,26 @@ packed ones (.Z59) are not read. PB-X uses them when a caller writes netmail:
 to look an address up, and for the lists behind `?`, `1:?` and `1:3634/?`.
 An address that isn't in a nodelist is accepted when it is a link in FTN.INI,
 or when there is no nodelist for its zone and a link takes mail for that zone.
+
+## New areas from a link
+
+pbxtoss can make the message or file area itself when mail or a file comes in
+for an echo PB-X doesn't have.  `[New Areas]` has the settings for every link;
+a `[Link ...]` section can have the same keys for that link.  In pbxcfg:
+FidoNet, New areas from links, and in each link New areas.
+
+| Key | Default | |
+|---|---|---|
+| `CreateAreas` | No | make echomail areas |
+| `MsgGroup` | the domain's name | message group; made when it isn't there |
+| `ReadLevel` `WriteLevel` `SysopLevel` | 25 25 255 | the read level also decides who sees the area in lists |
+| `MaxMsgs` `KillDays` | 0 0 | 0 = keep everything |
+| `MsgFolder` | the message folder | |
+| `Origin` | BBSName | |
+| `CreateFileAreas` | No | make file areas (TIC) |
+| `FileGroup` `FileLevel` | the domain's name, 25 | |
+| `FileFolder` | `FILES` | each area gets its own folder in it |
+
+The new echo goes in AREAS.BBS (FILEECHO.BBS) with the link that sent it.
+Mail that waits in the bad area because its echo was unknown, or not linked,
+is tossed again at the next toss as soon as the echo is there.

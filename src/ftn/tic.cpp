@@ -7,6 +7,7 @@
  * are).  Written: the same, with From = us, Pw = the link's TIC password,
  * our Path line added and Seenby extended (us + every link it goes to).
  */
+#include "autoarea.hpp"
 #include "tic.hpp"
 #include "ftnarc.hpp"
 #include "ftnout.hpp"
@@ -327,6 +328,7 @@ ftn_tic_toss(FtnConfig& c, const std::string& inbound, bool secure, const std::f
       std::string ws = trim(t.get("Size"));
       if(!ws.empty() && atol(ws.c_str()) != size) { bad("size doesn't match"); continue; }
       FtnEcho *fe = c.fileEcho(area);
+      if(!fe) fe = ftn_new_fileecho(c, *l, area, trim(t.get("AreaDesc")), log);     /* [New Areas] */
       if(!fe) { bad("unknown file echo " + area); continue; }
       bool linked = false;
       for(const FtnAddr& a : fe->links) if(a == from) linked = true;

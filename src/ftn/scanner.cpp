@@ -32,9 +32,10 @@ upper(std::string s)
    return s;
 }
 
-/* a BBS message -> FtnMsg (text, kludges in the text or in JAM subfields) */
-static void
-load(Message& msg, FtnMsg& m)
+/* a BBS message -> FtnMsg (text, kludges in the text or in JAM subfields);
+   route: with its SEEN-BY and PATH (a message that is tossed again) */
+void
+ftn_load_msg(Message& msg, FtnMsg& m, bool route)
 {
    m.from = trimr(msg.from);
    m.to = trimr(msg.to);
@@ -76,8 +77,24 @@ load(Message& msg, FtnMsg& m)
          u.compare(0, 4, "FMPT") == 0 || u.compare(0, 4, "TOPT") == 0 || u.compare(0, 3, "VIA") == 0) continue;
       keep.push_back(k);
    }
+   if(route)
+   {
+      std::string t3;
+      for(const std::string& k : m.kludges)
+      {
+         std::string u = upper(k.substr(0, 8));
+         if(u.compare(0, 8, "SEEN-BY:") == 0) t3 += k + "\r";
+         else if(u.compare(0, 5, "PATH:") == 0) t3 += "\1" + k + "\r";
+      }
+      FtnMsg r;
+      r.parseText(t3);
+      m.seenby = r.seenby;
+      m.path = r.path;
+   }
    m.kludges = keep;
 }
+
+static void load(Message& msg, FtnMsg& m) { ftn_load_msg(msg, m, false); }
 
 /* the MSGID of message num in area (for REPLY) */
 static std::string

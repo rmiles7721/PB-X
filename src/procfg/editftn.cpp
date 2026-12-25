@@ -423,6 +423,39 @@ linkLine(int i, int x, int y)
    tsw_maputs(x + 1, y, 0x5F, s.c_str());
 }
 
+/* areas made by pbxtoss (src/ftn/autoarea.cpp); a link's own setting wins */
+static const Item g_newAreas[] = {
+   { "Make message areas"         , "CreateAreas"    , K_YES, 0 , "No", NULL },
+   { "... in message group"       , "MsgGroup"       , K_STR, 40, "", NULL },
+   { "... level to read, list"    , "ReadLevel"      , K_STR, 5 , "25", NULL },
+   { "... level to write"         , "WriteLevel"     , K_STR, 5 , "25", NULL },
+   { "... sysop level"            , "SysopLevel"     , K_STR, 5 , "255", NULL },
+   { "... messages kept (0 = all)", "MaxMsgs"        , K_STR, 5 , "0", NULL },
+   { "... days kept (0 = all)"    , "KillDays"       , K_STR, 5 , "0", NULL },
+   { "... folder"                 , "MsgFolder"      , K_STR, 60, "", NULL },
+   { "... origin line"            , "Origin"         , K_STR, 58, "", NULL },
+   { "Make file areas"            , "CreateFileAreas", K_YES, 0 , "No", NULL },
+   { "... in file group"          , "FileGroup"      , K_STR, 40, "", NULL },
+   { "... level"                  , "FileLevel"      , K_STR, 5 , "25", NULL },
+   { "... folder"                 , "FileFolder"     , K_STR, 60, "", NULL },
+};
+static const int g_newAreasN = sizeof g_newAreas / sizeof *g_newAreas;
+
+/* the same for one link: what it doesn't set shows as [New Areas] has it */
+static bool
+editNewAreasOf(Ini& ini, const std::string& sec)
+{
+   std::vector<Item> it(g_newAreas, g_newAreas + g_newAreasN);
+   std::vector<std::string> def(g_newAreasN);
+   for(int i = 0; i < g_newAreasN; i++)
+   {
+      def[i] = ini.get("New Areas", it[i].key, it[i].def);
+      it[i].def = def[i].c_str();
+   }
+   return editItems(ini, sec, ("Link " + sec.substr(5) + " - new areas").c_str(), it.data(), g_newAreasN,
+                    "For areas this link sends.  No group name: the domain's name");
+}
+
 void
 editLink(Ini& ini, const std::string& sec)
 {
@@ -469,9 +502,10 @@ editLink(Ini& ini, const std::string& sec)
          { 'M', 6, 6, "     Main settings" },
          { 'B', 6, 6, "     Binkp options, FTP, directory" },
          { 'R', 6, 6, "     Netmail routes" },
+         { 'N', 6, 6, "     New areas (message, file)" },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, sec.c_str(), 34, 12, 76, 16);
+      int c = pickMenu(items, sec.c_str(), 34, 12, 76, 17);
       if(c < 1) break;
       bool ch = false;
       if(c == 1) ch = editItems(ini, sec, ("Link " + sec.substr(5) + " - main").c_str(), main, sizeof main / sizeof *main,
@@ -480,6 +514,7 @@ editLink(Ini& ini, const std::string& sec)
                                 "As Mystic's echomail node.  FTP / Directory only when Session type says so");
       if(c == 3) ch = editList(ini, sec, "Route", ("Link " + sec.substr(5) + " - netmail routes").c_str(), 8,
                                "Address patterns whose netmail goes via this link, e.g. 7777:*  or  1:*");
+      if(c == 4) ch = editNewAreasOf(ini, sec);
       saved(ini, ch);
    }
 }
@@ -600,9 +635,10 @@ editFtn()
          { 'M', 6, 6, "     Mailer (binkp)" },
          { 'F', 6, 6, "     File requests" },
          { 'A', 6, 6, "     Magic file request names" },
+         { 'N', 6, 6, "     New areas from links" },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, "FidoNet (FTN.INI)", 36, 10, 76, 17);
+      int c = pickMenu(items, "FidoNet (FTN.INI)", 36, 10, 76, 18);
       if(c < 1) break;
       Ini ini;
       if(!ini.load("FTN.INI"))
@@ -624,6 +660,8 @@ editFtn()
                                 "Files from file areas up to this level; FILESIDX.PB is searched"); break;
          case 6: ch = editList(ini, "FileRequest", "Magic", "FidoNet - magic names", 10,
                                "<NAME> <file> [password], e.g.  FILES C:\\PB\\ALLFILES.TXT"); break;
+         case 7: ch = editItems(ini, "New Areas", "FidoNet - new areas from links", g_newAreas, g_newAreasN,
+                                "For every link; a link can have its own.  No group name: the domain's"); break;
       }
       saved(ini, ch);
    }

@@ -899,7 +899,7 @@ main(int argc,char *argv[])
       { KEY_SF4   ,  2, 4, " F4 - PB-X Settings"              },
       { KEY_SF5   ,  2, 4, " F5 - Internet & FidoNet"         },
       { KEY_SF6   ,  2, 4, " F6 - Add-ons (DLLs)"             },
-      { KEY_SF7   ,  2, 4, " F7 - About pbxcfg"               },
+      { KEY_SF7   ,  2, 4, " F7 - About PB-X"                 },
       { 0         ,  0, 0, NULL                                  }
    };
 
