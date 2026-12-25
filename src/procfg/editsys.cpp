@@ -533,7 +533,7 @@ LCL void sysSecHelp(IntT i)
       "Enter the system password to be entered (if enabled)",
       "Lock after this many wrong passwords, all calls together.  0 = never",
       "Tell everybody on when somebody logs off?",
-      "Store passwords encrypted?  (they can't be read back, only set again)"
+      "Yes = ON: encrypted, can't be read back.  No = OFF: readable in the user file"
    };
 
    tsw_showfooter(txt[i], BAR_COLOR);
@@ -547,6 +547,8 @@ LCL void sysSecHelp(IntT i)
  * Return    : None
  *
  */
+
+void encrypt_warn(bool was, bool now);                 /* editftn.cpp */
 
 LCL void editSecurity()
 {
@@ -626,8 +628,10 @@ LCL void editSecurity()
              sysSecHelp );
 
    tsw_cursoron();
+   byte was = encrypt;
    w.process();
    tsw_cursoroff();
+   encrypt_warn(was != 0, encrypt != 0);
    ex.save();
 }
 

@@ -125,6 +125,20 @@ level(const S& v)
    return n < 0 ? 0 : n > 65535 ? 65535 : n;
 }
 
+/* Names = Auto | Real name | Handle | Handle or real name | Free
+   -> _MsgArea.flags.  Auto: real names in FidoNet (zones 1-6), handles in the
+   other networks */
+static uint8_t
+name_kind(const S& v0, int zone)
+{
+   S v = up(v0);
+   if(v == "REAL NAME" || v == "REAL") return 0;
+   if(v == "FREE") return 1;
+   if(v == "HANDLE OR REAL NAME") return 2;
+   if(v == "HANDLE") return 3;
+   return zone >= 1 && zone <= 6 ? 0 : 3;
+}
+
 FtnEcho *
 ftn_new_echo(FtnConfig& c, const FtnLink& l, const S& tag0, const Log& log)
 {
@@ -176,6 +190,7 @@ ftn_new_echo(FtnConfig& c, const FtnLink& l, const S& tag0, const Log& log)
       a.readLevel = uint16_t(level(opt(c, l, "ReadLevel", "25")));
       a.writeLevel = uint16_t(level(opt(c, l, "WriteLevel", "25")));
       a.sysopLevel = uint16_t(level(opt(c, l, "SysopLevel", "255")));
+      a.flags = name_kind(opt(c, l, "Names", "Auto"), l.addr.zone);
       a.maxMsgs = uint16_t(level(opt(c, l, "MaxMsgs", "0")));
       a.msgKillDays = uint16_t(level(opt(c, l, "KillDays", "0")));
       S origin = opt(c, l, "Origin", c.bbsName.c_str());

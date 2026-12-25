@@ -307,6 +307,7 @@ FidoNet, New areas from links, and in each link New areas.
 | `CreateAreas` | No | make echomail areas |
 | `MsgGroup` | the domain's name | message group; made when it isn't there |
 | `ReadLevel` `WriteLevel` `SysopLevel` | 25 25 255 | the read level also decides who sees the area in lists |
+| `Names` | Auto | the writer's name: `Real name`, `Handle` (always; a caller without one gets the real name), `Handle or real name` (the caller is asked), `Free` (any name). `Auto` = real names in FidoNet (zones 1 to 6), handles in every other network. Can be changed for each area afterwards (F3) |
 | `MaxMsgs` `KillDays` | 0 0 | 0 = keep everything |
 | `MsgFolder` | the message folder | |
 | `Origin` | BBSName | |

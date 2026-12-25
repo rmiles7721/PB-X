@@ -20,7 +20,7 @@ JSON is one object a line: `{"time":"2026-12-24T04:40:07-05:00","level":"normal"
 
 # Passwords
 
-PBX.INI `[Login] EncryptPasswords` (default `Yes`; pbxcfg: PB-X Settings > Logging, passwords, programs > Passwords). Passwords are kept as PBKDF2-HMAC-SHA256 with a random salt and 200,000 rounds, in the free space at the end of the user's USERSPB.BBS record. pbxd encrypts readable ones when it starts, and a login does it too. Upper and lower case are still the same, as in ProBoard.
+PBX.INI `[Login] EncryptPasswords` (default `Yes`; pbxcfg: PB-X Settings > Logging, passwords, programs > Passwords). pbxcfg says `encryption is ON` or `OFF` in the menu and in the title of the screen. Passwords are kept as PBKDF2-HMAC-SHA256 with a random salt and 200,000 rounds, in the free space at the end of the user's USERSPB.BBS record. pbxd encrypts readable ones when it starts, and a login does it too. Upper and lower case are still the same, as in ProBoard.
 
 - Nobody can read a password any more. The sysop sets a new one in pbxcfg's user editor.
 - ProBoard 2.x, and PEX files or tools that read the password field, can't use those user files.

@@ -442,6 +442,8 @@ linkLine(int i, int x, int y)
    tsw_maputs(x + 1, y, 0x5F, s.c_str());
 }
 
+const char *nameKinds[] = { "Auto", "Real name", "Handle", "Handle or real name", "Free", NULL };
+
 /* areas made by pbxtoss (src/ftn/autoarea.cpp); a link's own setting wins */
 static const Item g_newAreas[] = {
    { "Make message areas"         , "CreateAreas"    , K_YES, 0 , "No", NULL },
@@ -449,6 +451,7 @@ static const Item g_newAreas[] = {
    { "... level to read, list"    , "ReadLevel"      , K_STR, 5 , "25", NULL },
    { "... level to write"         , "WriteLevel"     , K_STR, 5 , "25", NULL },
    { "... sysop level"            , "SysopLevel"     , K_STR, 5 , "255", NULL },
+   { "... name of the writer"     , "Names"          , K_CHOICE, 0, "Auto", nameKinds },
    { "... messages kept (0 = all)", "MaxMsgs"        , K_STR, 5 , "0", NULL },
    { "... days kept (0 = all)"    , "KillDays"       , K_STR, 5 , "0", NULL },
    { "... folder"                 , "MsgFolder"      , K_STR, 60, "", NULL },
@@ -472,7 +475,7 @@ editNewAreasOf(Ini& ini, const std::string& sec)
       it[i].def = def[i].c_str();
    }
    return editItems(ini, sec, ("Link " + sec.substr(5) + " - new areas").c_str(), it.data(), g_newAreasN,
-                    "For areas this link sends.  No group name: the domain's name");
+                    "Name Auto: real names in FidoNet, handles elsewhere.  Group empty: the domain");
 }
 
 void
@@ -879,7 +882,7 @@ editFtn()
          case 6: ch = editList(ini, "FileRequest", "Magic", "FidoNet - magic names", 10,
                                "<NAME> <file> [password], e.g.  FILES C:\\PB\\ALLFILES.TXT"); break;
          case 7: ch = editItems(ini, "New Areas", "FidoNet - new areas from links", g_newAreas, g_newAreasN,
-                                "For every link; a link can have its own.  No group name: the domain's"); break;
+                                "Name Auto: real names in FidoNet, handles elsewhere.  A link can have its own"); break;
       }
       saved(ini, ch);
    }
@@ -1654,6 +1657,24 @@ fillCertificate(Ini& ini)
    return done;
 }
 
+static bool
+encryptOn()
+{
+   Ini ini;
+   ini.load("PBX.INI");
+   std::string v = ini.get("Login", "EncryptPasswords", "Yes");
+   return v.empty() || strchr("YyTt1", v[0]) != NULL;
+}
+
+/* after the encryption setting was changed: what it means now */
+void
+encrypt_warn(bool was, bool now)
+{
+   if(was == now) return;
+   showText("Passwords", now ? "Encryption is ON.  Passwords that are readable now are encrypted when\npbxd starts, or when the caller logs in."
+                             : "Encryption is OFF.  Passwords set from now on are readable in the\nuser file.  The encrypted ones stay encrypted.");
+}
+
 /* PB-X Settings > Logging, passwords, programs */
 static void
 editSystem()
@@ -1683,17 +1704,22 @@ editSystem()
    {
       menu_item items[] = {
          { 'L', 6, 6, "     Logging" },
-         { 'P', 6, 6, "     Passwords" },
+         { 'P', 6, 6, (char *)(encryptOn() ? "     Passwords (encryption is ON)" : "     Passwords (encryption is OFF)") },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, "Logging, passwords, programs", 40, 12, 76, 15);
+      int c = pickMenu(items, "Logging, passwords, programs", 36, 12, 76, 15);
       if(c < 1) break;
       Ini ini;
       ini.load("PBX.INI");
       if(c == 1) saved(ini, editItems(ini, "Logging", "Logging (PBX.INI [Logging])", logs, sizeof logs / sizeof *logs,
                                       "One run only:  <program> --log=debug.   Debug has the most detail"));
-      if(c == 2) saved(ini, editItems(ini, "Login", "Passwords (PBX.INI [Login])", pw, sizeof pw / sizeof *pw,
-                                      "Encrypted: only new ones can be set.  ProBoard 2.30 can't use them"));
+      if(c == 2)
+      {
+         bool was = encryptOn();
+         saved(ini, editItems(ini, "Login", was ? "Passwords: encryption is ON now" : "Passwords: encryption is OFF now", pw, sizeof pw / sizeof *pw,
+                              "Yes = ON (ProBoard 2.30 can't use them).  No = OFF: readable in the user file"));
+         encrypt_warn(was, encryptOn());
+      }
    }
 }
 

@@ -40,6 +40,7 @@ CreateAreas = Yes
 ReadLevel = 25
 WriteLevel = 30
 SysopLevel = 255
+Names = Handle
 MsgGroup = Wrong" "MsgGroup = My Net"
 $P make FTN/IN/00000002.pkt 2:250/2 2:250/1 pw echo:new.echo:aaaa0004:Later
 "$TOSS" toss > ../run2.txt 2>&1 || true; cat ../run2.txt
@@ -60,6 +61,7 @@ r = open('MESSAGES.PB','rb').read()[1000:1500]
 g = 2+2+81+1+1+1+81+1+30+62+8+36+2+61+13
 assert struct.unpack_from('<H', r, 0)[0] == 3 and r[85] == 2 and r[86] == 2 and r[87] == 3
 assert [struct.unpack_from('<H', r, 170+k*10)[0] for k in range(3)] == [25, 30, 255], [struct.unpack_from('<H', r, 170+k*10)[0] for k in range(3)]
+assert r[169] == 3, 'Names'
 assert r[g] == open('MGROUPS.PB','rb').read()[:].find(b'My Net')//100 + 1 and r[g+4] == 0
 PY
 "$TOSS" toss > ../run3.txt 2>&1 || true

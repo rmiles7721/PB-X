@@ -7,7 +7,7 @@
  *   CreateAreas = Yes        echomail
  *   MsgGroup    = fsxNet     name of the message group (made when missing)
  *   ReadLevel, WriteLevel, SysopLevel, MaxMsgs (0 = no limit), KillDays,
- *   MsgFolder, Origin
+ *   MsgFolder, Origin, Names (real name or handle; Auto = by the zone)
  *   CreateFileAreas = Yes    files (TIC)
  *   FileGroup, FileLevel, FileFolder (a folder per area is made in it)
  */
