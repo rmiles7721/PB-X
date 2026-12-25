@@ -2067,6 +2067,7 @@ edit_pbx_menu()
       { "User name"                  , "Username"    , K_STR, 40, "", NULL },
       { "Password"                   , "Password"    , K_PASS, 40, "", NULL },
       { "BBS tag"                    , "BbsTag"      , K_STR, 20, "", NULL },
+      { "Callers' password"          , "CallerPassword", K_PASS, 40, "", NULL },
       { "Server"                     , "Host"        , K_STR, 60, "dp.throwbackbbs.com", NULL },
       { "SSH port"                   , "SshPort"     , K_STR, 5 , "2022", NULL },
       { "RLogin port (in the tunnel)", "RloginPort"  , K_STR, 5 , "513", NULL },
@@ -2160,7 +2161,7 @@ edit_pbx_menu()
          if(k == 3) saved(ini, editItems(ini, "MRC", "Multi Relay Chat (PBX.INI [MRC])", mrc, sizeof mrc / sizeof *mrc,
                                    "Menu function 92 (data = a room).  Restart pbxd after a change"));
          if(k == 2) saved(ini, editItems(ini, "DoorParty", "DoorParty (PBX.INI [DoorParty])", doorparty, sizeof doorparty / sizeof *doorparty,
-                                   "Account from DoorParty.  Function 87, data = door code (empty: their menu)"));
+                                   "Don't change the callers' password later (empty: their name).  Function 87"));
       }
       if(c == 17) for(;;)
       {

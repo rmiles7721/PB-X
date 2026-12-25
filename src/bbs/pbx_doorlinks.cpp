@@ -13,10 +13,13 @@
  *   menu function 87  DoorParty  data: [door code] (sent as the rlogin
  *                                terminal type; empty = DoorParty's menu)
  *       PBX.INI [DoorParty] Username, Password, BbsTag (from DoorParty),
- *       Host (dp.throwbackbbs.com), SshPort (2022), RloginPort (513)
+ *       Host (dp.throwbackbbs.com), SshPort (2022), RloginPort (513),
+ *       CallerPassword: DoorParty keeps the first password it gets for each
+ *       caller and refuses another one later.  Set it to what the board
+ *       always sent (Mystic: /PASS=); empty = the caller's name
  *       The BBS logs in to DoorParty's SSH server and tunnels an rlogin
  *       connection through it (as DoorParty's own connector does):
- *       <0>user<0>[BbsTag]user<0>term<0>.
+ *       <0>caller password<0>[BbsTag]user<0>term<0>.
  */
 #include "proboard.hpp"
 #include "pbx_prompt.hpp"
@@ -154,7 +157,8 @@ pbx_doorparty(char *data)
    std::string name = user.name;
    for(char& ch2 : name) if(ch2 == ' ') ch2 = '_';
    std::string hs;
-   hs += char(0); hs += name;
+   std::string cpw = st.get("DoorParty", "CallerPassword");
+   hs += char(0); hs += cpw.empty() ? name : cpw;
    hs += char(0); hs += "[" + tag + "]" + name;
    hs += char(0); hs += term.empty() ? "ansi" : term;
    hs += char(0);
