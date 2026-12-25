@@ -1,234 +1,268 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
+/*
+ * nodelist.cpp - looking up and browsing FidoNet addresses
+ *
+ * PB-X reads the nodelists themselves (FTS-5000: NODELIST.359, FSXNET.359 ...)
+ * from the nodelist folder (pbxcfg, Options, Paths; also FTN.INI [FTN]
+ * Nodelists).  Nothing has to be compiled: ProBoard's NODE_IDX.PRO, made by
+ * its own compiler for DOS, isn't used any more.  Of each name only the
+ * newest file counts.  An address that isn't in a nodelist is still accepted
+ * when it is a link in FTN.INI, or when no nodelist has its zone and mail for
+ * that zone has a link to go to.
+ */
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <map>
+#include <string>
+#include <vector>
 #include "proboard.hpp"
 #include "pbx_prompt.hpp"
 
-static void near
-getnode(char *temp,node_entry& n)
+namespace fs = std::filesystem;
+typedef std::string S;
+
+enum { N_ZONE = 1, N_REGION, N_HOST, N_HUB, N_PVT, N_DOWN, N_HOLD, N_NODE };
+
+struct NlEntry { int type = N_NODE, zone = 0, net = 0, node = 0; S name, city; };
+
+static S
+host_path(const S& dos)
 {
-char *options[]={"ZONE","REGION","HOST","HUB","PVT","DOWN","HOLD"};
-char slices[6][100];
-
-int i;   // PB-X: was declared in for()
-for(i=0;i<6;i++)
-    {
-    int y=0;
-    while (*temp!=',') if (*temp!='_') slices[i][y++]=*temp++;
-                          else {slices[i][y++]=' '; temp++;}
-    temp++;
-    slices[i][y]='\0';
-    }
-
-for(i=0;i<7;i++) if(!strcmpl(slices[0],options[i])) break;
-
-n.type=i+1;
-
-strcpy(n.name,slices[2]);
-strcpy(n.city,slices[3]);
-
-switch(i+1)
-  {
-  case NODE_ZONE   : n.zone=atoi(slices[1]);
-  case NODE_REGION : n.region=atoi(slices[1]);
-  case NODE_HOST   : {
-                     n.net=atoi(slices[1]);
-                     n.node=0;
-                     } break;
-  default          : n.node=atoi(slices[1]);
-                     break;
-  }
+   char h[1024];
+   pbx_host_path(dos.c_str(), h, sizeof h);
+   return h;
 }
 
-struct node_index
+static S
+upper(S s)
+{
+   for(char& c : s) c = char(toupper((unsigned char)c));
+   return s;
+}
+
+static S
+trim(const S& s)
+{
+   size_t a = s.find_first_not_of(" \t\r\n\x1a"), b = s.find_last_not_of(" \t\r\n\x1a");
+   return a == S::npos ? S() : s.substr(a, b - a + 1);
+}
+
+/* FTN.INI's lines, as section, key, value (this reader needs nothing else) */
+struct IniLine { S section, key, value; };
+
+static std::vector<IniLine>
+ftn_ini()
+{
+   std::vector<IniLine> v;
+   S dir = pbx_data_dir() ? pbx_data_dir() : (char *)syspath;
+   if(!dir.empty() && dir.back() != '\\' && dir.back() != '/') dir += '\\';
+   FILE *f = fopen(host_path(dir + "FTN.INI").c_str(), "rt");
+   if(!f) return v;
+   char b[1024];
+   S sec;
+   while(fgets(b, sizeof b, f))
    {
-   byte type;
-   long offset;
-   union
-     {
-     int zone,net;
-     };
-   int cost;
-   long fill;
-   };
-
-#define NODE_ZONE 1
-#define NODE_REGION 2
-#define NODE_HOST 3
-#define NODE_HUB 4
-#define NODE_PVT 5
-#define NODE_DOWN 6
-#define NODE_HOLD 7
-#define NODE_NODE 7
-
-#define LISTNODE_SINGLE   1
-#define LISTNODE_MULTIPLE 2
-
-static int near
-list_node(node_index& idx,char *fname,char mode)
-{
-char *types[]={ "","ZONE","REGION","NET","HUB","PVT","DOWN","HOLD","" };
-
-File fp(FileName(cfg.nodelistdir,fname),fmode_read | fmode_text);
-
-if(!fp.opened()) return -1;
-
-fp.seek(idx.offset);
-node_entry n;
-n.net=idx.net;
-
-for(;;)
-  {
-  int num;
-  char s[300];
-  if(!fp.readLine(s,299)) break;
-  if(s[0]==';') continue;
-
-  getnode(s,n);
-
-  if(mode==LISTNODE_MULTIPLE && n.net!=idx.net) break;
-
-  switch(n.type)
-    {
-    case NODE_ZONE  : num=n.zone; break;
-    case NODE_REGION: num=n.region; break;
-    case NODE_HOST  : num=n.net;    break;
-    default         : num=n.node;   break;
-    }
-
-  io.enablestop();
-  stopped=0;
-  pbx_say((char *)S_NODELIST_ROW, { types[n.type], std::to_string(num), (char *)n.name, (char *)n.city, std::to_string(idx.cost) });
-  io.disablestop();
-  if(stopped || linecounter()) return -1;
-  if(mode==LISTNODE_SINGLE) break;
-  }
-
-return 0;
+      S l = trim(b);
+      if(l.empty() || l[0] == ';') continue;
+      if(l[0] == '[') { size_t e = l.find(']'); sec = trim(l.substr(1, e == S::npos ? S::npos : e - 1)); v.push_back({ sec, "", "" }); continue; }
+      size_t e = l.find('=');
+      if(e == S::npos) continue;
+      S val = l.substr(e + 1);
+      size_t c = val.find(" ;");
+      if(c != S::npos) val.erase(c);
+      v.push_back({ sec, upper(trim(l.substr(0, e))), trim(val) });
+   }
+   fclose(f);
+   return v;
 }
 
+/* the newest NAME.ddd (or NAME without an extension) of every name */
+static void
+find_lists(const S& dir, std::map<S, fs::path>& lists)
+{
+   if(dir.empty()) return;
+   std::error_code ec;
+   for(fs::directory_iterator it(host_path(dir), ec), end; !ec && it != end; it.increment(ec))
+   {
+      std::error_code e2;
+      if(!it->is_regular_file(e2)) continue;
+      S ext = it->path().extension().string(), stem = upper(it->path().stem().string());
+      if(!ext.empty() && !(ext.size() == 4 && isdigit((unsigned char)ext[1]) && isdigit((unsigned char)ext[2]) && isdigit((unsigned char)ext[3]))) continue;
+      auto old = lists.find(stem);
+      if(old == lists.end() || fs::last_write_time(it->path(), e2) > fs::last_write_time(old->second, e2)) lists[stem] = it->path();
+   }
+}
+
+static void
+load_nodelists(std::vector<NlEntry>& out, const std::vector<IniLine>& ini)
+{
+   std::map<S, fs::path> lists;
+   find_lists(cfg.nodelistdir, lists);
+   for(const IniLine& l : ini)
+      if(upper(l.section) == "FTN" && l.key == "NODELISTS" && !l.value.empty())
+         find_lists(l.value.find(':') == S::npos && l.value[0] != '\\' && l.value[0] != '/' ? S((char *)syspath) + l.value : l.value, lists);
+
+   static const char *types[] = { "ZONE", "REGION", "HOST", "HUB", "PVT", "DOWN", "HOLD" };
+   for(auto& p : lists)
+   {
+      FILE *f = fopen(p.second.string().c_str(), "rb");
+      if(!f) { LOG("Can't read nodelist %s", p.second.string().c_str()); continue; }
+      char b[2048];
+      int zone = 0, net = 0;
+      while(fgets(b, sizeof b, f))
+      {
+         if(b[0] == ';' || !strchr(b, ',')) continue;
+         S fld[4];
+         const char *q = b;
+         int n = 0;
+         for(; n < 4 && *q; n++)
+         {
+            const char *e = q;
+            while(*e && *e != ',' && *e != '\r' && *e != '\n') e++;
+            fld[n].assign(q, e);
+            if(*e != ',') { n++; break; }
+            q = e + 1;
+         }
+         if(n < 3 || !isdigit((unsigned char)fld[1][0])) continue;
+         NlEntry x;
+         S t = upper(fld[0]);
+         for(int i = 0; i < 7; i++) if(t == types[i]) x.type = i + 1;
+         int num = atoi(fld[1].c_str());
+         if(x.type == N_ZONE) { zone = net = num; }
+         else if(x.type == N_REGION || x.type == N_HOST) net = num;
+         else x.node = num;
+         x.zone = zone;
+         x.net = net;
+         for(int i = 2; i < 4; i++) std::replace(fld[i].begin(), fld[i].end(), '_', ' ');
+         x.name = fld[2].substr(0, 49);
+         x.city = fld[3].substr(0, 49);
+         out.push_back(x);
+      }
+      fclose(f);
+   }
+}
+
+/* false: the caller stopped the list */
+static bool
+show(const NlEntry& x)
+{
+   static const char *names[] = { "", "ZONE", "REGION", "NET", "HUB", "PVT", "DOWN", "HOLD", "" };
+   int num = x.type == N_ZONE ? x.zone : x.type <= N_HOST ? x.net : x.node;
+   io.enablestop();
+   stopped = 0;
+   pbx_say((char *)S_NODELIST_ROW, { names[x.type], std::to_string(num), x.name, x.city, "0" });
+   io.disablestop();
+   return !stopped && !linecounter();
+}
+
+/* A link of FTN.INI: exact, or (whole_zone) any link that takes mail for the
+   zone: one in that zone, or one whose Route starts with it. */
+static bool
+is_link(const std::vector<IniLine>& ini, int zone, int net, int node, bool whole_zone, S& name)
+{
+   S sec;
+   bool hit = false, exact = false;
+   for(const IniLine& l : ini)
+   {
+      if(l.key.empty())
+      {
+         if(hit && !whole_zone) return true;
+         hit = exact = false;
+         sec = l.section;
+         int z = 0, n = 0, f = 0;
+         if(upper(sec.substr(0, 5)) == "LINK " && sscanf(sec.c_str() + 5, "%d:%d/%d", &z, &n, &f) == 3)
+         {
+            exact = z == zone && n == net && f == node;
+            hit = exact || (whole_zone && z == zone);
+            if(hit && whole_zone) return true;
+         }
+         continue;
+      }
+      if(upper(sec.substr(0, 5)) != "LINK ") continue;
+      if(exact && l.key == "NAME") name = l.value.substr(0, 49);
+      if(whole_zone && l.key == "ROUTE")
+      {
+         size_t p = 0;
+         while((p = l.value.find_first_not_of(" ,\t", p)) != S::npos)
+         {
+            size_t e = l.value.find_first_of(" ,\t", p);
+            S w = l.value.substr(p, e == S::npos ? S::npos : e - p);
+            if(w[0] == '*' || (atoi(w.c_str()) == zone && zone)) return true;
+            if(e == S::npos) break;
+            p = e;
+         }
+      }
+   }
+   return hit && !whole_zone;
+}
+
+/*
+ * s: "zone:net/node.point" ("@domain" is left out), parts not given stay as
+ * they are; a ? shows a list.  Returns the point number, or -1: nothing to
+ * send to (a list was shown, or the address isn't known).
+ */
 int
 node_entry::read(char *s)
 {
-char nodenr[14];
-char *tmp=nodenr;
-int point=0;
+   S a = trim(s);
+   a = a.substr(0, a.find('@'));
+   int point = 0;
+   size_t p;
 
-strcpy(nodenr,s);
+   type = N_NODE;
+   region = 0;
+   cost = 0;
+   name[0] = city[0] = '\0';
 
-if((s=strchr(tmp,'.'))!=NULL)
-  {
-  point=atoi(s+1);
-  *s=0;
-  }
+   if((p = a.find('.')) != S::npos) { point = atoi(a.c_str() + p + 1); a.erase(p); }
+   if((p = a.find(':')) != S::npos) { zone = a[0] == '?' ? -1 : atoi(a.c_str()); a.erase(0, p + 1); }
+   else if(a[0] == '?') zone = -1;
+   if((p = a.find('/')) != S::npos) { net = a[0] == '?' ? -1 : atoi(a.c_str()); a.erase(0, p + 1); }
+   else if(a[0] == '?') net = -1;
+   node = a[0] == '?' ? -1 : atoi(a.c_str());
 
-if((s=strchr(tmp,':'))!=NULL)
-  {
-  *s++=0;
-  zone=atoi(tmp);
-  tmp=s;
-  }
- else if(tmp[0]=='?') zone=-1;
+   std::vector<IniLine> ini = ftn_ini();
+   std::vector<NlEntry> nl;
+   load_nodelists(nl, ini);
 
-if((s=strchr(tmp,'/'))!=NULL)
-  {
-  *s++=0;
-  if(tmp[0]!='?') net=atoi(tmp);
-            else  net=-1;
-  tmp=s;
-  }
- else if(tmp[0]=='?') net=-1;
-
-if(tmp[0]!='?') node=atoi(tmp);
-        else    node=-1;
-
-node_index idx;
-
-char nl_name[13];
-
-File f(FileName(syspath,"NODE_IDX.PRO"),fmode_read,512);
-if(!f.opened()) return -1;
-
-byte xorValue[13]={ 234,123,76,245,87,12,43,56,23,12,98,55,34 };   // PB-X: byte (234 > char); only used for XOR
-
-int curzone=0;
-
-if(zone==-1)
-      io << S_ZONELIST_HEADER << '\n';
- else if(net==-1)
-      io << S_NETLIST_HEADER(form("%d",zone)) << '\n';
- else if(node==-1)
+   if(zone == -1 || net == -1 || node == -1)
+   {
+      if(zone == -1) io << S_ZONELIST_HEADER << '\n';
+      else if(net == -1) io << S_NETLIST_HEADER(form("%d", zone)) << '\n';
+      else io << S_NODELIST_HEADER(form("%d:%d", zone, net)) << '\n';
+      linecounter(2);
+      for(const NlEntry& x : nl)
       {
-      char *s=form("%d:%d",zone,net);
-      io << S_NODELIST_HEADER(s) << '\n';
+         bool want = zone == -1 ? x.type == N_ZONE
+                   : net == -1  ? x.zone == zone && x.type <= N_HOST
+                                : x.zone == zone && x.net == net;
+         if(want && !show(x)) break;
       }
+      return -1;
+   }
 
-linecounter(2);
+   bool zoneListed = false;
+   for(const NlEntry& x : nl)
+   {
+      if(x.zone != zone) continue;
+      zoneListed = true;
+      if(x.net != net || x.node != node) continue;
+      type = byte(x.type);
+      strcpy(name, x.name.c_str());
+      strcpy(city, x.city.c_str());
+      return point;
+   }
 
-for(;;)
-  {
-  if(f.read(&idx,sizeof(idx))!=sizeof(idx)) break;
+   S who;
+   if(is_link(ini, zone, net, node, false, who) || (!zoneListed && is_link(ini, zone, net, node, true, who)))
+   {
+      snprintf(name, sizeof name, "%s", who.c_str());
+      return point;
+   }
 
-  char *ptr=(char *)&idx;
-  for(int i=0;i<13;i++) ptr[i]^=xorValue[i];
-
-  if(idx.type>10) { strcpy(nl_name,ptr); continue; }
-
-  if(idx.type==NODE_ZONE)
-    {
-    curzone=idx.zone;
-    if(zone==-1)
-      {
-      if(list_node(idx,nl_name,LISTNODE_SINGLE)<0) break;
-      continue;
-      }
-    idx.net=curzone;
-    if(curzone!=zone) continue;
-    }
-
-  if(curzone==zone && net==-1)
-    {
-    if(list_node(idx,nl_name,LISTNODE_SINGLE)<0) break;
-    continue;
-    }
-
-  if(idx.net==net && zone==curzone)
-    {
-    if(node==-1)
-       {
-       if(list_node(idx,nl_name,LISTNODE_MULTIPLE)<0) return -1;
-       break;
-       }
-
-    node_entry tmp;
-    tmp.zone=curzone;
-    tmp.net=idx.net;
-    tmp.cost=idx.cost;
-
-    File fp(FileName(cfg.nodelistdir,nl_name),fmode_read | fmode_text);
-    if(!fp.opened()) return -1;
-
-    fp.seek(idx.offset);
-    for(;;)
-      {
-      char s[300];
-      if(fp.readLine(s,299)==NULL) break;
-      if(s[0]==';') continue;
-      getnode(s,tmp);
-      if(tmp.type<NODE_HUB && tmp.net!=net) break;
-      if(tmp.node==node)
-        {
-         (*this)=tmp;
-         return point;
-        }
-      }
-    fp.close();
-    break;
-    }
-  }
-
-if(zone!=-1 && net!=-1 && node!=-1) io << S_NODE_NUMBER_NOT_FOUND;
-
-return -1;
+   io << S_NODE_NUMBER_NOT_FOUND;
+   LOG("Netmail address %d:%d/%d.%d: not in a nodelist", zone, net, node, point);
+   return -1;
 }
-

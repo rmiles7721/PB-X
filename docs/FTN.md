@@ -267,3 +267,13 @@ and writes AKA.PRO, FTN.INI and AREAS.BBS (old copies kept as
 base.  `--network` brings over one network only; `--address` gives PB-X
 its own node number there (Mystic's passwords are then left out, they
 belong to Mystic's node).
+
+## Nodelists
+
+Copy the nodelists as they are (NODELIST.359, FSXNET.359 ...) into the nodelist
+folder (pbxcfg, Options, Paths) or the folder of `[FTN] Nodelists`; both are
+read. **They don't have to be compiled.** Of each name the newest file counts;
+packed ones (.Z59) are not read. PB-X uses them when a caller writes netmail:
+to look an address up, and for the lists behind `?`, `1:?` and `1:3634/?`.
+An address that isn't in a nodelist is accepted when it is a link in FTN.INI,
+or when there is no nodelist for its zone and a link takes mail for that zone.
