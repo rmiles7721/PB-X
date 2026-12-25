@@ -287,6 +287,14 @@ pbxtoss does this by itself after file echoes came in; make an event for it
 (for example once a day, `C:\PB\pbxtoss.exe nodelists`) when the lists reach
 those folders another way.
 
+## Our addresses, and which one comes first
+
+A link sees every address of AKA.PRO, or only its own one with `HideAkas =
+Yes`. Some systems look only at the first. `[FTN] PrimaryAka = 1:3634/24.1`
+(pbxcfg: FidoNet, Domains, Primary address) is always first. Without it PB-X
+puts the address for the link it calls first, and answers calls with the first
+one of AKA.PRO.
+
 ## New areas from a link
 
 pbxtoss can make the message or file area itself when mail or a file comes in

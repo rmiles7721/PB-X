@@ -2350,10 +2350,25 @@ edit_events()
          { 'S', 6, 6, "     Sending posted mail (FidoNet)" },
          { 'K', 6, 6, "     Programs kept running" },
          { 'C', 6, 6, "     Claude bridge (AI chats)" },
+         { 'N', 6, 6, "     Nightly: remove deleted users" },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, "Events (run by pbxd)", 40, 12, 77, 19);
+      int c = pickMenu(items, "Events (run by pbxd)", 40, 12, 77, 20);
       if(c < 1) return;
+      if(c == 7)
+      {
+         static const Item nightly[] = {
+            { "Clean up the users every night"  , "Nightly"      , K_YES, 0, "No", NULL },
+            { "At (hh:mm)"                      , "Time"         , K_STR, 5, "02:05", NULL },
+            { "Remove users marked deleted"     , "RemoveDeleted", K_YES, 0, "Yes", NULL },
+            { "Also unused for days (0 = off)"  , "UnusedDays"   , K_STR, 5, "0", NULL },
+            { "  up to this level"              , "UnusedLevel"  , K_STR, 5, "25", NULL },
+         };
+         Ini m;
+         m.load("PBX.INI");
+         saved(m, editItems(m, "Maintenance", "Nightly users (PBX.INI [Maintenance])", nightly, 5, "NoKill users, the sysop and callers online always stay.  pbxmaint users"));
+         continue;
+      }
       if(c == 1) { edit_events_at(); commit_settings(); continue; }
       Ini ini;
       if(c == 6)

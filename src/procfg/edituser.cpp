@@ -692,6 +692,7 @@ void editUser(char *sysPath, int argc, char *argv[])
 {
    User cmpuser;
    User::setDir(cfg.msgpath);
+   pbx_reuse_users = false;                         // PB-X: Alt-A counts on a record at the end
    NumUsers = ShrtT(User::numUsers());
 
    fillUserList(filter);

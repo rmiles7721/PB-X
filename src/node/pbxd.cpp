@@ -1559,9 +1559,27 @@ checkPrograms()
    checkSendMail();
 }
 
+/* [Maintenance] Nightly = Yes: pbxmaint users, once a day at Time */
+static Scheduled g_nightly;
+static int g_nightlyAt = -1;                               /* minutes since midnight */
+
 static void
 loadSchedule(const PbxSettings& st)
 {
+   {
+      std::string on = st.get("Maintenance", "Nightly", "No"), t = st.get("Maintenance", "Time", "02:05");
+      int h = -1, m = -1;
+      if(!on.empty() && strchr("YyTt1", on[0]) && sscanf(t.c_str(), "%d:%d", &h, &m) == 2 && h >= 0 && h < 24 && m >= 0 && m < 60)
+      {
+         g_nightlyAt = h * 60 + m;
+#ifdef _WIN32
+         g_nightly.cmd = "\"" + sysDir + "pbxmaint.exe\" users";
+#else
+         g_nightly.cmd = "pbxmaint users";
+#endif
+         logLine("schedule: nightly at %02d:%02d: pbxmaint users", h, m);
+      }
+   }
    for(std::string line : st.getAll("Schedule", "Every"))
    {
       size_t p = 0;
@@ -1605,6 +1623,11 @@ checkSchedule()
 
    if(now / 60 == lastMinute) return;
    lastMinute = now / 60;
+   if(g_nightlyAt >= 0)
+   {
+      struct tm t = *localtime(&now);
+      if(t.tm_hour * 60 + t.tm_min == g_nightlyAt) schedStart(g_nightly, "nightly");
+   }
 
    /* EVENTS.PRO (in DATA\ when there is one) */
    std::string path = std::string(pbx_data_dir() ? pbx_data_dir() : sysDir.c_str());

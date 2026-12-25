@@ -22,6 +22,8 @@
 #include "mbedtls/entropy.h"
 #include "mbedtls/md.h"
 #include <string>
+#include <filesystem>
+#include <system_error>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -721,6 +723,76 @@ static bool write_rec(const char *dir, const char *fname, long rec, const void *
    return f.write(buf, size) == size;
 }
 
+/* PB-X: a record without a name that is marked deleted is free (pbxmaint) */
+bool pbx_reuse_users = true;
+
+static bool
+is_free(const RA2_UsersBBS& r) { return r.Name[0] == 0 && (r.Attribute & 0x01); }
+
+static bool
+zero_user(const char *dir, long rec)
+{
+   RA2_UsersBBS   ra; memset(&ra, 0, sizeof ra);
+   RA2_UsersXiBBS xi; memset(&xi, 0, sizeof xi);
+   RA2_UsersPbBBS pb; memset(&pb, 0, sizeof pb);
+   PB2_RA2_USERSIDX idx; memset(&idx, 0xFF, sizeof idx);
+   ra.Attribute = 0x01;
+   return write_rec(dir, "USERSIDX.BBS", rec, &idx, sizeof idx) && write_rec(dir, "USERS.BBS", rec, &ra, sizeof ra)
+       && write_rec(dir, "USERSXI.BBS", rec, &xi, sizeof xi) && write_rec(dir, "USERSPB.BBS", rec, &pb, sizeof pb);
+}
+
+/* the first free record, clean; -1 = none */
+static long
+free_user(const char *dir)
+{
+   File f;
+   if(!f.open(FileName(dir, "USERS.BBS"))) return -1;
+   RA2_UsersBBS r;
+   for(long i = 0; f.read(&r, sizeof r) == sizeof r; i++)
+      if(is_free(r))
+      {
+         f.close();
+         r.Attribute = 0;
+         return zero_user(dir, i) && write_rec(dir, "USERS.BBS", i, &r, sizeof r) ? i : -1;
+      }
+   return -1;
+}
+
+bool pbx_user_free(long rec) { return rec >= 0 && rec < _User::numUsers() && zero_user(_User::dir(), rec); }
+
+/* free records at the end of the files go; how many are left, -1 = can't */
+long
+pbx_users_trim()
+{
+   long n = _User::numUsers(), left = n;
+   {
+      File f;
+      if(!f.open(FileName(_User::dir(), "USERS.BBS"))) return -1;
+      RA2_UsersBBS r;
+      while(left > 0)
+      {
+         f.seek((left - 1) * long(sizeof r));
+         if(f.read(&r, sizeof r) != sizeof r || !is_free(r)) break;
+         left--;
+      }
+   }
+   if(left == n) return n;
+   const struct { const char *name; long size; } files[] = { { "USERSIDX.BBS", long(sizeof(PB2_RA2_USERSIDX)) }, { "USERSPB.BBS", long(sizeof(RA2_UsersPbBBS)) },
+                                                             { "USERSXI.BBS", long(sizeof(RA2_UsersXiBBS)) }, { "USERS.BBS", long(sizeof(RA2_UsersBBS)) } };
+   for(auto& x : files)
+   {
+      char h[1024];
+      pbx_host_path(FileName(_User::dir(), x.name), h, sizeof h);
+#ifndef _WIN32
+      pbx_resolve_case(h, sizeof h);
+#endif
+      std::error_code ec;
+      if(std::filesystem::file_size(h, ec) > (unsigned long long)(left * x.size) && !ec) std::filesystem::resize_file(h, (unsigned long long)(left * x.size), ec);
+      if(ec) return -1;
+   }
+   return left;
+}
+
 void (*pbx_user_write_hook)(const char *name, const char *oldname, long record, bool append) = nullptr;
 
 bool
@@ -748,7 +820,10 @@ _User::write(bool append)
       setPassword(passWord);
 
    if(append)
-      record = int32_t(numUsers());
+   {
+      record = pbx_reuse_users ? int32_t(free_user(sysDir)) : -1;      /* PB-X: one that pbxmaint freed */
+      if(record < 0) record = int32_t(numUsers());
+   }
 
    if(pbx_user_write_hook)                      /* PB-X: debug log of every user write */
    {

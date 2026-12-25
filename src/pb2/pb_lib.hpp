@@ -301,6 +301,10 @@ const uint32_t UFLAG_NORIP     = 0x00100000L;
 const uint8_t SEX_UNKNOWN     = 0;
 const uint8_t SEX_MALE        = 1;
 const uint8_t SEX_FEMALE      = 2;
+/* PB-X: removed users (pbxmaint): their record is free, and the next new user gets it */
+extern bool pbx_reuse_users;
+bool pbx_user_free(long rec);
+long pbx_users_trim();
 extern void (*pbx_user_write_hook)(const char *name, const char *oldname, long record, bool append);   // PB-X debug
 
 struct _User
@@ -315,6 +319,7 @@ struct _User
    bool        search     ();
    public:
    _User      ();
+   static const char *dir ( ) { return (const char *)(char *)sysDir; }   /* PB-X */
    static void setDir     ( char *dir )
    {
       sysDir = dir;
