@@ -224,7 +224,7 @@ parse()
          {
             case 1: case 7: return KEY_HOME;
             case 4: case 8: return KEY_END;
-            case 2: return KEY_INS;
+            case 2: return shift ? KEY(22) : ctrl ? KEY(3) : KEY_INS;   /* paste, copy */
             case 3: return KEY_DEL;
             case 5: return ctrl ? KEY_CPGUP : KEY_PGUP;
             case 6: return ctrl ? KEY_CPGDN : KEY_PGDN;

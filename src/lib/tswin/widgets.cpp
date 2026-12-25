@@ -35,6 +35,27 @@ static inline bool isHot(KEY *hot, KEY k)
 /* Line editor shared by Window::scan and FormWindow                   */
 /* ------------------------------------------------------------------ */
 
+/* Copy and paste (Ctrl-C, Ctrl-X, Ctrl-V; right click in the window).  In
+   Windows' own clipboard (guiwin.cpp), but for a caller in our own: Windows'
+   is the server's. */
+static std::string g_clip;
+void (*tsw_sys_clip_set)(const std::string&) = NULL;
+bool (*tsw_sys_clip_get)(std::string&) = NULL;
+
+void
+tsw_clip_set(const std::string& s)
+{
+   g_clip = s;
+   if(tsw_sys_clip_set) tsw_sys_clip_set(s);
+}
+
+std::string
+tsw_clip_get()
+{
+   std::string s;
+   return tsw_sys_clip_get && tsw_sys_clip_get(s) ? s : g_clip;
+}
+
 /* Edits s (at most len chars) shown at screen x,y in w columns.
    Returns the key that ended it: KEY_ENT, KEY_ESC, KEY_UP, KEY_DN,
    KEY_TAB, KEY_STAB, KEY_PGUP, KEY_PGDN or a key from hot. */
@@ -76,6 +97,29 @@ editLine(std::string& s, int len, int x, int y, int w, ATTR a, bool upper,
          case KEY_INS:  insert = !insert; break;
          case KEY_DEL:  if(pos < int(s.size())) s.erase(size_t(pos), 1); break;
          case KEY_CTLY: s.clear(); pos = 0; break;
+         case 3:                                  /* Ctrl-C, Ctrl-X: the whole field */
+         case 24:
+            if(mask) break;                       /* never a password */
+            tsw_clip_set(s);
+            if(k == 24) { s.clear(); pos = 0; }
+            break;
+         case 22:                                 /* Ctrl-V: the first line */
+         {
+            std::string t = tsw_clip_get();
+            size_t b = t.find_first_not_of("\r\n \t");
+            t = b == std::string::npos ? "" : t.substr(b, t.find_first_of("\r\n", b) - b);
+            while(!t.empty() && t.back() == ' ') t.pop_back();
+            if(t.empty()) break;
+            if(fresh) { s.clear(); pos = 0; }
+            for(char c : t)
+            {
+               if(byte(c) < 32 || int(s.size()) >= len) continue;
+               if(upper) c = char(toupper(byte(c)));
+               if(digits && !isdigit(byte(c)) && !(c == '-' && pos == 0)) continue;
+               s.insert(size_t(pos++), 1, c);
+            }
+            break;
+         }
          case 8:        if(pos > 0) { s.erase(size_t(--pos), 1); } break;
          default:
             if(k >= 32 && k < 256)
@@ -241,6 +285,7 @@ void
 FormWindow::showField(int i)
 {
    if(i < 0 || i >= numFields || !f[i].value) return;
+   if(viewRows && (i < scroll || i >= scroll + viewRows)) return;
    Field& fd = f[i];
    ATTR a = (i == cur_field && selAttr) ? selAttr : (dispAttr ? dispAttr : attr);
    if(fd.type == FRM_FUNCTION)
@@ -365,16 +410,41 @@ FormWindow::editField(int i)
    return KEY_DN;
 }
 
+/* a form with more fields than fit: field i is on row i - scroll + 2, its
+   label is drawn here */
+void
+FormWindow::layout()
+{
+   if(scroll > numFields - viewRows) scroll = numFields - viewRows;
+   if(cur_field < scroll) scroll = cur_field;
+   if(cur_field >= scroll + viewRows) scroll = cur_field - viewRows + 1;
+   if(scroll < 0) scroll = 0;
+   tsw_fillrect(minX, minY, maxX, maxY, ' ', attr);
+   int c = cur_field;
+   cur_field = -1;
+   for(int i = scroll; i < scroll + viewRows && i < numFields; i++)
+   {
+      f[i].y = byte(i - scroll + 2);
+      direct(1, f[i].y, attr, labels[size_t(i)].c_str());
+      showField(i);
+   }
+   cur_field = c;
+   if(scroll > 0) direct(maxX - minX - 8, 1, attr, "\x18 more");
+   if(scroll + viewRows < numFields) direct(maxX - minX - 8, maxY - minY + 1, attr, "\x19 more");
+}
+
 int
 FormWindow::process()
 {
    if(!f || numFields <= 0) return ED_ESC;
    if(cur_field < 0 || cur_field >= numFields) cur_field = 0;
 
+   if(viewRows) layout();
    for(int i = 0; i < numFields; i++) { int c = cur_field; cur_field = -1; showField(i); cur_field = c; }
 
    for(;;)
    {
+      if(viewRows && (cur_field < scroll || cur_field >= scroll + viewRows)) layout();
       int i = cur_field;
       KEY k = KEY(editField(i));
       cur_field = -1;
@@ -388,8 +458,8 @@ FormWindow::process()
       {
          case KEY_UP: case KEY_STAB:
             cur_field = (cur_field + numFields - 1) % numFields; break;
-         case KEY_PGUP: cur_field = 0; break;
-         case KEY_PGDN: cur_field = numFields - 1; break;
+         case KEY_PGUP: cur_field = viewRows && cur_field > viewRows ? cur_field - viewRows : 0; break;
+         case KEY_PGDN: cur_field = viewRows && cur_field + viewRows < numFields ? cur_field + viewRows : numFields - 1; break;
          default:       /* Enter, Tab, Down */
             cur_field = (cur_field + 1) % numFields; break;
       }

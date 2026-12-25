@@ -114,7 +114,7 @@ edit_pbx_settings()
         "   Default msg format :\n"
         "   Pre-login PEX      :           Skip for:";
 
-   tsw_showfooter("Themes folder: empty = LANG.  Pre-login PEX (e.g. ANTIBOT): skipped for these connection types", BAR_NORM, BAR_HIGH);
+   tsw_showfooter("Themes folder blank: LANG.   Pre-login PEX: not for these connection types", BAR_NORM, BAR_HIGH);
    tsw_cursoron();
    w.process();
    tsw_cursoroff();

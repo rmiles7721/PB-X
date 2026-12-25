@@ -170,7 +170,7 @@ edit_language(char *langname)
    ScreenRestore restore;
 
    tsw_clearrect(1,1,tsw_hsize,2,0x1E);
-   tsw_centerline(1,"[Alt-D] Restore default       [Alt-P] Language Properties       [Alt-S] Search");
+   tsw_centerline(1,"[Alt-D] Restore default     [Alt-P] Language Properties     [Alt-S] Search");
 
    KEY hotkeys[] = { KEY_ALTD , KEY_ALTP , KEY_ALTS, KEY_ALTN, 0 };
 
@@ -628,7 +628,7 @@ edit_properties()
           " Falls back to:";   // PB-X
         //"     Copyright:";
 
-   tsw_showfooter("Falls back to: the language whose menus/screens are used when this one hasn't got them", BAR_NORM, BAR_HIGH);
+   tsw_showfooter("Falls back to: whose menus and screens are used when this one has none", BAR_NORM, BAR_HIGH);
    tsw_cursoron();
    w.process();
    tsw_cursoroff();

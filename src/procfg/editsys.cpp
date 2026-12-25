@@ -531,7 +531,7 @@ LCL void sysSecHelp(IntT i)
       "Flags needed to be allowed \"file-attach\"",
       "Are users required to enter a system password",
       "Enter the system password to be entered (if enabled)",
-      "Wrong passwords, over all calls, before the account locks.  0 = never.  Never the sysop's",
+      "Lock after this many wrong passwords, all calls together.  0 = never",
       "Tell everybody on when somebody logs off?",
       "Store passwords encrypted?  (they can't be read back, only set again)"
    };
@@ -730,7 +730,7 @@ LCL void sysTransferHelp(IntT i)
       "Kill duplicate uploads?",
       "Ignore file extension when checking for duplicate uploads?",
       "Command to execute for upload scanner (@<FILE>@ = file to scan)",
-      "<Errorlevel>=Scanner uses errorlevel   <Semaphore>=Scanner uses semaphore file",
+      "Errorlevel: the scanner sets one.   Semaphore: it makes a file",
       "Name of semaphore file created by upload scanner",
       "Action to perform for failed files",
       "Area to move failed files to (if action is set to \"Move\")",
@@ -860,14 +860,10 @@ LCL void sysGeneralHelp(IntT i)
       "Check for mail at logon?",      // mailcheck
       "Allow new users to enter only one word as their name?",                              // allowoneword
       "Europe = \"DD/MM/YY\"  American = \"MM/DD/YY\"  (For use in pbxcfg only)",           // europe
-      "Use file sharing/locking?",                              // multiline
-      "Swap to EMS/Disk when shelling to DOS? (Default)",                              // doswap
-      "Use extra buffers to speed up PB-X?",                              // fastmode
       "Set the Kill/Sent flag for netmail?",                              // killsent
       "Ask confirmation when validating a user?",                              // valConfirm
       "Number of days to log in the binary log file. 0 = forever",   // binlogdays
       "Log local logons to the binary log file (BINLOG.PB) ?",                              // \qnloglocal
-      "Outbound serial I/O buffer size in bytes (1 = disable , 32 = recommended)",                              // IObuffersize
       "Default language file to be loaded at startup and when language not found",
       "Maximum number of seconds a user can be inactive",                              // inactivity_time
       "String to use for quoting ('@' is replaced by the user's initials)",                              // quotestring
@@ -911,25 +907,21 @@ LCL void editGeneral()
       { FRM_CHOICE      ,&cfg.mailcheck         ,yesnoask   ,0          ,0          ,3       ,3       ,25   ,2    },
       { FRM_YESNO       ,&cfg.allowoneword      ,0          ,0          ,0          ,3       ,3       ,25   ,3    },
       { FRM_CHOICE      ,&cfg.europe            ,dateFormats,0          ,0          ,8       ,8       ,25   ,4    },
-      { FRM_YESNO       ,&cfg.multiline         ,0          ,0          ,0          ,3       ,3       ,25   ,5    },
-      { FRM_YESNO       ,&cfg.doswap            ,0          ,0          ,0          ,3       ,3       ,25   ,6    },
-      { FRM_YESNO       ,&cfg.fastmode          ,0          ,0          ,0          ,3       ,3       ,25   ,7    },
-      { FRM_YESNO       ,&cfg.killsent          ,0          ,0          ,0          ,3       ,3       ,25   ,8    },
-      { FRM_YESNO       ,&cfg.valConfirm        ,0          ,0          ,0          ,3       ,3       ,25   ,9    },
-      { FRM_UNSIGNED    ,&cfg.binlogdays        ,0          ,0          ,0          ,3       ,4       ,25   ,11   },
-      { FRM_YESNO       ,&cfg.binloglocal       ,0          ,0          ,0          ,3       ,3       ,25   ,12   },
-      { FRM_UNSIGNED    ,&cfg.IObuffersize      ,0          ,0          ,0          ,4       ,5       ,25   ,14   },
-      { FRM_STRING      ,&cfg.defaultLanguage   ,0          ,0          ,0          ,8       ,9       ,25   ,16   },
+      { FRM_YESNO       ,&cfg.killsent          ,0          ,0          ,0          ,3       ,3       ,25   ,5   },
+      { FRM_YESNO       ,&cfg.valConfirm        ,0          ,0          ,0          ,3       ,3       ,25   ,6   },
+      { FRM_UNSIGNED    ,&cfg.binlogdays        ,0          ,0          ,0          ,3       ,4       ,25   ,8   },
+      { FRM_YESNO       ,&cfg.binloglocal       ,0          ,0          ,0          ,3       ,3       ,25   ,9   },
+      { FRM_STRING      ,&cfg.defaultLanguage   ,0          ,0          ,0          ,8       ,9       ,25   ,11   },
       { FRM_UNSIGNED    ,&cfg.inactivity_time   ,0          ,0          ,0          ,4       ,5       ,55   ,2    },
-      { FRM_STRING      ,cfg.quotestring        ,0          ,0          ,0          ,5       ,6       ,55   ,4    },
-      { FRM_CHAR        ,&cfg.pwdchar           ,0          ,0          ,0          ,1       ,1       ,55   ,6    },
-      { FRM_UNSIGNED    ,&cfg.fuzzyRate         ,0          ,0          ,0          ,3       ,4       ,55   ,9    }
+      { FRM_STRING      ,cfg.quotestring        ,0          ,0          ,0          ,5       ,6       ,55   ,4   },
+      { FRM_CHAR        ,&cfg.pwdchar           ,0          ,0          ,0          ,1       ,1       ,55   ,6   },
+      { FRM_UNSIGNED    ,&cfg.fuzzyRate         ,0          ,0          ,0          ,3       ,4       ,55   ,8   }
    };
 
    FormWindow w( 10, 
                  4, 
                  76, 
-                 22, 
+                 16, 
                  0x3F,
                  SHADOW | BRACKETS,
                  CHISEL_BORDER,
@@ -945,25 +937,19 @@ LCL void editGeneral()
         "   Check mail at login:             Inactivity limit:\n"
         "  Allow one word names:\n"
         "           Date format:                 Quote string:\n"
-        "      Use file sharing:\n"
-        "          Swap to disk:             Password display:\n"
-        "             Fast mode:\n"
         " Kill/Sent for netmail:\n"
-        "      Confirm validate:             FuzzySearch rate:   %\n"
+        "      Confirm validate:             Password display:\n"
         "\n"
-        "     Activity log size:\n"
+        "     Activity log size:             FuzzySearch rate:   %\n"
         "    Log local activity:\n"
         "\n"
-        "       I/O Buffer Size:\n\n"
         " Default language file:";
 
-   if(cfg.IObuffersize < 1 || cfg.IObuffersize > 9999)
-      cfg.IObuffersize = 1;
 
    w.attrib(0x3E);
 
    w.define( frm, 
-             16, 
+             12, 
              0x31,
              0x4E,
              NULL, 
@@ -1080,8 +1066,8 @@ LCL void sysSiteHelp(IntT i)
       "Location of your BBS (City)",
       "Phone number or address (URL) of your BBS",
       "Name of the sysop",
-      "Default origin line to be used in echomail areas where no origin line is given",
-      "Nodes: 1 to 255.  pbxd answers this many callers; also for who's online and chat"
+      "Origin line for echomail areas that have none of their own",
+      "Nodes: 1 to 255.  pbxd answers this many callers"
    };
 
    tsw_showfooter(txt[i], BAR_COLOR);

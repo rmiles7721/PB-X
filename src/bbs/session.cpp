@@ -166,10 +166,11 @@ pbx_normalize_config()
 
    if(cfg.pwdchar == '\0') cfg.pwdchar = '#';
 
-   if(cfg.numnodes > 1) cfg.multiline = TRUE;
-
-   if(cfg.IObuffersize < 1 || cfg.IObuffersize > 9999)
-      cfg.IObuffersize = 1;
+   /* PB-X: settings of the DOS version, no longer in pbxcfg */
+   cfg.multiline    = TRUE;            /* files are always shared */
+   cfg.fastmode     = TRUE;            /* larger read buffers */
+   cfg.doswap       = FALSE;           /* no memory to swap out */
+   cfg.IObuffersize = 512;             /* bytes sent to the caller at once */
 }
 
 void

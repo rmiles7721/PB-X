@@ -245,6 +245,7 @@ void tsw_showfooter(const char *s, ATTR attr, ATTR high)
    int n = 0;
    for(const char *p = s; *p; p++) if(*p != 1) n++;
    int x = (tsw_hsize - n) / 2 + 1;
+   if(x < 1) x = 1;                       /* PB-X: too long: keep the start of it */
    ATTR a = attr;
    for(; *s; s++)
    {

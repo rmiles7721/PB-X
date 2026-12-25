@@ -83,7 +83,7 @@ KEY keydown(WPARAM vk, LPARAM lp)
       case VK_END:    return KEY_END;
       case VK_PRIOR:  return ctrl ? KEY_CPGUP : KEY_PGUP;
       case VK_NEXT:   return ctrl ? KEY_CPGDN : KEY_PGDN;
-      case VK_INSERT: return KEY_INS;
+      case VK_INSERT: return shift ? KEY(22) : ctrl ? KEY(3) : KEY_INS;    /* paste, copy */
       case VK_DELETE: return KEY_DEL;
       case VK_TAB:    return shift ? KEY_STAB : KEY_TAB;
    }
@@ -230,6 +230,7 @@ LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
          if(m == WM_SYSKEYDOWN) return 0;
          break;
       }
+      case WM_RBUTTONDOWN: push(KEY(22)); return 0;            /* paste, as Ctrl-V */
       case WM_SYSCHAR: return 0;                               /* Alt+letter: sent as a scan code */
       case WM_CHAR:
       {
@@ -351,9 +352,36 @@ tsw_window_resized()
 
 void tsw_window_grow(bool on) { g_grow = on; }
 
+static void
+clipSet(const std::string& s)
+{
+   if(!OpenClipboard(g_hwnd)) return;
+   HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, s.size() + 1);
+   if(h)
+   {
+      memcpy(GlobalLock(h), s.c_str(), s.size() + 1);
+      GlobalUnlock(h);
+      EmptyClipboard();
+      if(!SetClipboardData(CF_OEMTEXT, h)) GlobalFree(h);
+   }
+   CloseClipboard();
+}
+
+static bool
+clipGet(std::string& s)
+{
+   if(!OpenClipboard(NULL)) return false;
+   HANDLE h = GetClipboardData(CF_OEMTEXT);
+   if(h) if(const char *p = (const char *)GlobalLock(h)) { s = p; GlobalUnlock(h); }
+   CloseClipboard();
+   return h != NULL;
+}
+
 bool
 tsw_window_open(const char *title)
 {
+   tsw_sys_clip_set = clipSet;
+   tsw_sys_clip_get = clipGet;
    if(!g_open)
    {
       InitializeCriticalSection(&g_lock);

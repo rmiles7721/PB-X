@@ -10,6 +10,8 @@
 #ifndef PB2_TSWIN_HPP
 #define PB2_TSWIN_HPP
 
+#include <string>
+#include <vector>
 #include "tslib.hpp"
 
 /* Window flags (values recovered from the preprocessed PROCFG sources) */
@@ -430,6 +432,10 @@ int    cur_field;
 int  editField(int);
 public:
 bool escKeeps = true;   /* PB-X: Esc in a text field keeps what was typed (the caller asks Save/Cancel) */
+int viewRows = 0;                  /* PB-X: rows shown at once (0: all fit); needs labels */
+std::vector<std::string> labels;
+int scroll = 0;
+void layout();
 void showField(int);
 FormWindow();
 FormWindow(int x1,int y1,int x2,int y2,ATTR attr,int type=2,const char *border=DOUBLE_BORDER,ATTR b_attr=0,const char *title=0,ATTR t_attr=0);
@@ -613,6 +619,10 @@ bool tsw_console_open();                 /* tswin_console: use the real console 
 void tsw_console_close();
 bool tsw_remote_open();                  /* PB-X: standard input/output are a caller's line */
 void tsw_remote_close();
+void tsw_clip_set(const std::string& s);   /* PB-X: copy and paste */
+std::string tsw_clip_get();
+extern void (*tsw_sys_clip_set)(const std::string&);
+extern bool (*tsw_sys_clip_get)(std::string&);
 extern bool tsw_console_resizable;       /* PB-X: set before open = follow the window size (pbxd) */
 bool tsw_console_resized();               /* PB-X: true = the window size changed, redraw */
 #ifdef _WIN32

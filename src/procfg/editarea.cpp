@@ -434,7 +434,7 @@ ma_help(int i)
       "Messages will be killed after specified number of days",
       "Messages will be killed when received for specified number of days",
       "Maximum number of messages allowed in this area",
-      "Callers must read new messages here (82 mandatory; always in new-message scans)"
+      "Callers must read new messages here (function 82 mandatory)"
       };
 
    tsw_showfooter(txt[i], BAR_COLOR);

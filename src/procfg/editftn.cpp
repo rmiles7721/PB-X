@@ -227,7 +227,9 @@ editItems(Ini& ini, const std::string& sec, const char *title, const Item *it, i
       f.y     = i + 2;
       frm[i]  = f;
    }
-   int h = n + 3;
+   const int most = 19;                                  /* more scrolls; the help line stays free */
+   int rows = n > most ? most : n;
+   int h = rows + 3 + (n > most ? 1 : 0);
    int y1 = (25 - h) / 2;
    if(y1 < 1) y1 = 1;
    FormWindow w(3, y1, 77, y1 + h - 1, 0x3F, SHADOW | BRACKETS | CENTERED_X, CHISEL_BORDER, 0x3B, NULL, 0x31);
@@ -241,9 +243,11 @@ editItems(Ini& ini, const std::string& sec, const char *title, const Item *it, i
    {
       std::string l = std::string("  ") + it[i].label;
       while((int)l.size() < lw + 3) l += ' ';
+      w.labels.push_back(l + ":");
       text += l + ":" + (i + 1 < n ? "\n" : "");
    }
-   w << text.c_str();
+   if(n > most) w.viewRows = rows;
+   else w << text.c_str();
    tsw_showfooter(footer, BAR_NORM, BAR_HIGH);
    tsw_cursoron();
    w.process();
@@ -1463,9 +1467,9 @@ editSystem()
       Ini ini;
       ini.load("PBX.INI");
       if(c == 1) saved(ini, editItems(ini, "Logging", "Logging (PBX.INI [Logging])", logs, sizeof logs / sizeof *logs,
-                                      "One run only:  <program> --log=debug     Normal ... Debug: more and more detail"));
+                                      "One run only:  <program> --log=debug.   Debug has the most detail"));
       if(c == 2) saved(ini, editItems(ini, "Login", "Passwords (PBX.INI [Login])", pw, sizeof pw / sizeof *pw,
-                                      "Encrypted: nobody can read them, only set new ones.  ProBoard 2.30 can't use them"));
+                                      "Encrypted: only new ones can be set.  ProBoard 2.30 can't use them"));
    }
 }
 
@@ -1514,7 +1518,7 @@ editQwkLinks(bool hub)
                     : editItems(ini, sec, t.c_str(), nodeIt, sizeof nodeIt / sizeof *nodeIt, "Its FTP login must see this folder.  The areas come next");
       if(!ini.get(sec, "ID").empty())
          ch = editList(ini, sec.c_str(), "Area", "Message areas", 40,
-                       "<our area number> <conference number there>[ g]   e.g.  12 2001   (g = also pass on other networks)") || ch;
+                       "<our area> <conference there>[ g]  e.g. 12 2001  (g: pass other networks on)") || ch;
       saved(ini, ch);
    }
 }
@@ -1551,7 +1555,7 @@ editPosts()
       if(k < 1) return;
       std::string sec = "Post " + std::to_string(k);
       saved(ini, editItems(ini, sec, ("Message " + std::to_string(k) + " (PBX.INI [" + sec + "])").c_str(), it, sizeof it / sizeof *it,
-                           "Event (Shift-F1, Command): pbxpost.exe ads   or   ads <number>.  docs/POST.md"));
+                           "Event (Shift-F1, Command): pbxpost.exe ads   or   ads <number>"));
    }
 }
 
@@ -1666,7 +1670,7 @@ edit_theme_picker()
    Ini ini;
    ini.load("PBX.INI");
    saved(ini, editItems(ini, "Themes", "Theme picker before login (PBX.INI [Themes])", picker, sizeof picker / sizeof *picker,
-                        "Built-in: lightbar list + each theme's preview.  Header/themes/Ask: General settings"));
+                        "Built-in: list with previews.  Header, themes, Ask: in General settings"));
 }
 
 void
@@ -1919,7 +1923,7 @@ edit_pbx_menu()
          if(k == 1) saved(ini, editItems(ini, "BBSLink", "BBSLink (PBX.INI [BBSLink])", bbslink, sizeof bbslink / sizeof *bbslink,
                                           "Codes from bbslink.net.  Menu function 86, data = the door code (e.g. lord)"));
          if(k == 4) saved(ini, editItems(ini, "QWK", "QWK networking (PBX.INI [QWK])", qwk, sizeof qwk / sizeof *qwk,
-                                   "Up to 8 letters, as registered with the hub.  pbxqwk does the work (Schedule)"));
+                                   "Up to 8 letters, as the hub has it.  pbxqwk does the work (Schedule)"));
          if(k == 7)
          {
             bool ch = editItems(ini, "MSP", "Messages between boards (PBX.INI [MSP])", msp, sizeof msp / sizeof *msp, "Menu function 93.  Ports 18 and 11 must reach this computer");
@@ -1933,7 +1937,7 @@ edit_pbx_menu()
          if(k == 3) saved(ini, editItems(ini, "MRC", "Multi Relay Chat (PBX.INI [MRC])", mrc, sizeof mrc / sizeof *mrc,
                                    "Menu function 92 (data = a room).  Restart pbxd after a change"));
          if(k == 2) saved(ini, editItems(ini, "DoorParty", "DoorParty (PBX.INI [DoorParty])", doorparty, sizeof doorparty / sizeof *doorparty,
-                                   "Account from DoorParty.  Menu function 87, data = door code (empty = their menu)"));
+                                   "Account from DoorParty.  Function 87, data = door code (empty: their menu)"));
       }
       if(c == 17) for(;;)
       {
@@ -1948,19 +1952,19 @@ edit_pbx_menu()
          Ini ini;
          ini.load("PBX.INI");
          if(k == 2) saved(ini, editItems(ini, "Matrix", "Matrix login (PBX.INI [Matrix])", matrix, sizeof matrix / sizeof *matrix,
-                              "A menu before the name is asked.  Menu functions 95-97.  No password = none asked"));
+                              "A menu before the name is asked.  Functions 95-97.  Blank: no password"));
          if(k == 3) saved(ini, editItems(ini, "Callers", "Callers' settings (PBX.INI [Callers])", callers, sizeof callers / sizeof *callers,
                               "For callers who never changed them.  They do that with menu function 94"));
          if(k == 1)
          saved(ini, editItems(ini, "Login", "Login: two-factor, invisible (PBX.INI [Login])", tfa, sizeof tfa / sizeof *tfa,
-                              "Two-factor: callers use menu function 85.  Invisible: 0 = off, else that level is asked"));
+                              "Two-factor: menu function 85.  Invisible: from this level (0 = off)"));
       }
       if(c == 16)
       {
          Ini ini;
          ini.load("PBX.INI");
          saved(ini, editItems(ini, "Editor", "Message editor (PBX.INI [Editor])", editor, sizeof editor / sizeof *editor,
-                              "Dictionary: DATA\\DICTIONARY.AFF + .DIC (Hunspell, as Mystic).  Callers: Ctrl-L"));
+                              "Dictionary: DATA\\DICTIONARY.AFF and .DIC (Hunspell).  Callers: Ctrl-L"));
       }
       if(c == 15)
       {
@@ -1992,7 +1996,7 @@ edit_pbx_menu()
             ? editItems(ini, "TAP+", "TAP+ (PBX.INI [TAP+])", tap, sizeof tap / sizeof *tap,
                         "Media URL is put in front of cache files that aren't a full http(s) URL")
             : editList(ini, "TAP+", "Cache", "TAP+ files cached at login (PBX.INI [TAP+] Cache)", 12,
-                       "<file or URL>[;<alias>]  e.g.  lobby.mod   or   http://bbs.com/gfx/logo.png;logo");
+                       "<file or URL>[;<alias>]  e.g.  lobby.mod  or  http://bbs.com/logo.png;logo");
          saved(ini, ch);
       }
       if(c == 6)
@@ -2016,13 +2020,13 @@ edit_pbx_menu()
          ini.load("PBX.INI");
          bool ch = false;
          if(c == 9)  ch = editItems(ini, "SSH", "SSH server (PBX.INI [SSH])", sshItems, sizeof sshItems / sizeof *sshItems,
-                                    "Any SSH name/password gets in; callers log on to the BBS.  Blank key = DATA\\SSHHOST.KEY");
+                                    "Callers log on to the BBS after SSH.  Blank key: DATA\\SSHHOST.KEY");
          if(c == 10) ch = editItems(ini, "TelnetTLS", "Telnet over TLS (PBX.INI [TelnetTLS])", tlsItems, sizeof tlsItems / sizeof *tlsItems,
                                     "Uses the certificate below (or the mail server's).  pbxd restart needed");
          if(c == 11) ch = editItems(ini, "WebSocket", "WebSocket (PBX.INI [WebSocket])", wsItems, sizeof wsItems / sizeof *wsItems,
                                     "For web terminals (fTelnet, xterm.js).  pbxd restart needed");
          if(c == 12) ch = editItems(ini, "Certificate", "Certificate (PBX.INI [Certificate])", certItems, sizeof certItems / sizeof *certItems,
-                                    "Blank files = the mail server's.  Port 80 + Domain: pbxd renews it with ssacme.py");
+                                    "Blank files: the mail server's.  Domain + port 80: ssacme.py renews it");
          saved(ini, ch);
       }
       if(c == 13)
