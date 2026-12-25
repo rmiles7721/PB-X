@@ -330,6 +330,21 @@ folder(const S& dos, std::set<S>& out)
 {
    S d = dos;
    while(d.size() > 3 && (d.back() == '\\' || d.back() == '/')) d.pop_back();
+#ifdef _WIN32
+   /* the sizes come with the names: asking for each file takes minutes over a network */
+   WIN32_FIND_DATAA fd;
+   S h = bbs_host(d);
+   if(h.empty()) return false;
+   if(h.back() != '\\') h += '\\';
+   HANDLE f = FindFirstFileExA((h + "*").c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, NULL, FIND_FIRST_EX_LARGE_FETCH);
+   if(f == INVALID_HANDLE_VALUE) return false;
+   do
+      if(!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && (fd.nFileSizeLow || fd.nFileSizeHigh)) out.insert(up(fd.cFileName));
+   while(FindNextFileA(f, &fd));
+   const bool all = GetLastError() == ERROR_NO_MORE_FILES;
+   FindClose(f);
+   return all;
+#else
    std::error_code ec;
    std::filesystem::directory_iterator it(bbs_host(d), ec), end;
    if(ec) return false;
@@ -342,7 +357,11 @@ folder(const S& dos, std::set<S>& out)
       if(e2 || n) out.insert(up(it->path().filename().string()));
    }
    return !ec;
+#endif
 }
+
+/* a letter outside ASCII: the folder may write it another way */
+static bool odd(const S& s) { for(char c : s) if((unsigned char)c >= 128) return true; return false; }
 
 static bool
 put(const S& path, const S& d)
@@ -416,7 +435,7 @@ files(const PbxSettings&, bool dry)
          if(!f.empty())
          {
             n++;
-            drop = f.find_first_of("\\/:*?") == S::npos && !there.count(up(f));
+            drop = f.find_first_of("\\/:*?") == S::npos && !odd(f) && !there.count(up(f));
             if(drop) lost.push_back(f);
          }
          else if(drop)

@@ -79,7 +79,8 @@ touched. The list from before is in `DATA\LISTBAK\<area>.BBS`.
 
 A list stays as it is when the area is a CD-ROM, when the folder can't be read
 (a drive that is off), and when none of its files are there, because then the
-folder is probably wrong.
+folder is probably wrong. A file name with letters outside ASCII (`é`) also
+stays, because the folder may write it another way.
 
 ## Folders on another machine
 

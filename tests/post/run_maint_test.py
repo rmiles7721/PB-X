@@ -125,7 +125,7 @@ rc, t = run('messages'); check('damaged' in t and rd(L + '.JHR')[1024:1027] == b
 z = lambda t, n: t.encode().ljust(n, b'\0')
 def area(name, path, lst='', cd=0): return z(name, 80) + z(lst, 80) + z(path, 80) + struct.pack('<H4sBhhBB4sBB4sB2s', 10, b'', cd, 0, 0, 0, 0, b'\0' * 4, 1, 0, b'', 1, b'')
 for d in 'F1', 'F1B', 'F3', 'F4', 'REAL/F5': os.makedirs(B + '/' + d)
-F1 = b'\r\n; comment\r\nA.ZIP  [3] First file\r\n+ more of it\r\n\r\nGONE.ZIP not here\r\n+ its text\r\n   | and more\r\n--- line ---\r\n"Long name.zip" 01-02-2020 5 [0] Long\r\n   | x\r\n"Long gone.zip"  here not\r\n   | y\r\nempty.zip nothing in it\r\nother.zip in the second folder\r\n'
+F1 = b'\r\n; comment\r\nA.ZIP  [3] First file\r\n+ more of it\r\n\r\nGONE.ZIP not here\r\n+ its text\r\n   | and more\r\n--- line ---\r\n"Long name.zip" 01-02-2020 5 [0] Long\r\n   | x\r\n"Long gone.zip"  here not\r\n   | y\r\nempty.zip nothing in it\r\nother.zip in the second folder\r\n\x82t\x82.zip accents\r\n'
 wr(B + '/F1/FILES.BBS', F1); wr(B + '/F1/a.zip', b'x'); wr(B + '/F1/Long name.zip', b'x'); wr(B + '/F1/empty.zip', b''); wr(B + '/F1B/OTHER.ZIP', b'x'); wr(B + '/FA_1.CTL', b'C:\\PB\\F1B\r\n')
 wr(B + '/F2.BBS', b'A.ZIP no folder\r\n'); wr(B + '/F3/FILES.BBS', b'A.ZIP a\r\nB.ZIP b\r\n'); wr(B + '/F4/FILES.BBS', b'A.ZIP a\r\n'); wr(B + '/F5.BBS', b'A.ZIP a\r\nB.ZIP b\r\n'); wr(B + '/REAL/F5/A.ZIP', b'x')
 wr(B + '/FILECFG.PRO', area('Games', 'C:\\PB\\F1\\') + area('No folder', 'C:\\PB\\F2\\', 'C:\\PB\\F2.BBS') + area('All gone', 'C:\\PB\\F3\\') + area('CD', 'C:\\PB\\F4\\', cd=1) + area('Mapped', 'C:\\BBS\\F5\\', 'C:\\PB\\F5.BBS'))
@@ -135,7 +135,7 @@ rc, t = run('files', '-n'); check(rc == 0 and rd(B + '/F1/FILES.BBS') == F1 and 
 idx = lambda n: B + '/' + n
 real = B + '/REAL/F5'
 rc, t = run('files', env={'PBX_MAP': 'C:\\BBS\\F5=' + ('Z:' if len(sys.argv) > 4 else '') + real})
-check(rd(B + '/F1/FILES.BBS') == b'\r\n; comment\r\nA.ZIP  [3] First file\r\n+ more of it\r\n\r\n--- line ---\r\n"Long name.zip" 01-02-2020 5 [0] Long\r\n   | x\r\nother.zip in the second folder\r\n', 'the list %r' % rd(B + '/F1/FILES.BBS'))
+check(rd(B + '/F1/FILES.BBS') == b'\r\n; comment\r\nA.ZIP  [3] First file\r\n+ more of it\r\n\r\n--- line ---\r\n"Long name.zip" 01-02-2020 5 [0] Long\r\n   | x\r\nother.zip in the second folder\r\n\x82t\x82.zip accents\r\n', 'the list %r' % rd(B + '/F1/FILES.BBS'))
 check(rd(B + '/F5.BBS') == b'A.ZIP a\r\n', 'the folder of PBX_MAP ' + t)
 check(rd(B + '/F3/FILES.BBS').count(b'ZIP') == 2 and 'is that folder right' in t and rd(B + '/F2.BBS') and "can't be read" in t and rd(B + '/F4/FILES.BBS').count(b'ZIP') == 1, 'left alone ' + t)
 check(rd(B + '/LISTBAK/1.BBS') == F1, 'the old list is kept')
