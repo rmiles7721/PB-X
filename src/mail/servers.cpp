@@ -2,6 +2,7 @@
  * servers.cpp - pbxmail's SMTP (RFC 5321, AUTH RFC 4954, STARTTLS RFC 3207)
  * and POP3 (RFC 1939, STLS RFC 2595) servers
  */
+#include "ftnaddr.hpp"
 #include "pbx_dbglog.hpp"
 #include "mailcore.hpp"
 #include "article.hpp"
@@ -26,6 +27,8 @@
 #endif
 
 bool forward_is_reply_address(const std::string& addr);
+bool netmail_gate_address(const std::string& address, std::string& name, FtnAddr& to);
+int netmail_gate(const std::vector<std::string>& lines, const std::string& rcpt);
 bool forward_handle_reply(const std::vector<std::string>& lines, const std::string& rcpt);
 
 std::atomic<bool> g_mailStop(false);
@@ -179,9 +182,11 @@ smtpSession(long long sock, std::string peer, int mode)
       {
          if(!helo) { c.writeLine("503 5.5.1 EHLO first"); continue; }
          std::string to = pathArg(arg);
-         std::string local = mail_find_user(to);
+         std::string local = mail_find_user(to), who;
+         FtnAddr net;
          if(forward_is_reply_address(to)) { rcpt.push_back({ to, "\1reply" }); c.writeLine("250 2.1.5 OK"); }
          else if(!local.empty()) { rcpt.push_back({ to, local }); c.writeLine("250 2.1.5 OK"); }
+         else if(netmail_gate_address(to, who, net)) { rcpt.push_back({ to, "\1netmail" }); c.writeLine("250 2.1.5 OK"); }
          else if(!authUser.empty() && to.find('@') != std::string::npos)
          { rcpt.push_back({ to, "" }); c.writeLine("250 2.1.5 OK, will relay"); }
          else if(to.find('@') != std::string::npos && lower(to.substr(to.rfind('@') + 1)) == g_mail.domain)
@@ -234,15 +239,23 @@ smtpSession(long long sock, std::string peer, int mode)
             if(fr.checked) mail_tag_spam(lines, fr);
          }
          std::string err;
-         bool all = true, queued = false;
+         bool all = true, queued = false, refused = false;
          for(auto& r : rcpt)
          {
+            if(r.second == "\1netmail")
+            {
+               int k = netmail_gate(lines, r.first);
+               if(k == 0) refused = true;
+               if(k < 0) all = false;
+               continue;
+            }
             bool good = r.second == "\1reply" ? (forward_handle_reply(lines, r.first), true) :
                         r.second.empty() ? mail_queue_outgoing(lines, authUser, r.first, err) : mail_deliver(lines, r.second, err);
             if(!good) { all = false; mail_log("!SMTP %s: %s", r.first.c_str(), err.c_str()); }
             if(r.second.empty()) queued = true;
          }
-         c.writeLine(all ? "250 2.0.0 OK" : "451 4.3.0 Couldn't store the message, try later");
+         if(refused && rcpt.size() == 1) c.writeLine("550 5.7.1 You can't send netmail through this system");
+         else c.writeLine(all ? "250 2.0.0 OK" : "451 4.3.0 Couldn't store the message, try later");
          if(queued) g_kickQueue = true;
          rcpt.clear(); from.clear();
       }

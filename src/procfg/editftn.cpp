@@ -397,9 +397,10 @@ editEmail()
          { 'R', 6, 6, "     Relay and catch-all mailbox" },
          { 'D', 6, 6, "     Sending: relay or direct" },
          { 'F', 6, 6, "     Spam and virus filters" },
+         { 'N', 6, 6, "     Who may send netmail by email" },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, "Email (PBX.INI [Email], PBXMAIL)", 36, 12, 76, 17);
+      int c = pickMenu(items, "Email (PBX.INI [Email], PBXMAIL)", 36, 12, 76, 18);
       if(c < 1) break;
       Ini ini;
       ini.load("PBX.INI");
@@ -410,6 +411,8 @@ editEmail()
                                 "Relay: sends mail out.  Catch-all: the mailbox at your web host");
       if(c == 3) ch = editItems(ini, "Email", "Email - sending: relay or direct", sending, sizeof sending / sizeof *sending,
                                 "Direct = straight to their mail server, port 25.  CA list: tools\\pbxcaupd.py");
+      if(c == 5) ch = editList(ini, "Email", "NetmailFrom", "Who may send netmail by email", 20,
+                               "<email address>; <name on the netmail>    e.g.  me@gmail.com; Joe Sysop");
       if(c == 4) ch = editItems(ini, "Email", "Email - spam and virus filters", filters, sizeof filters / sizeof *filters,
                                 "spamd 783, rspamd 11333, clamd 3310.  Filter down: mail still gets in");
       saved(ini, ch);

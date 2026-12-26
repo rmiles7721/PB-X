@@ -193,6 +193,27 @@ Captain Obvious = captain@gmail.com
   - Netmail: a netmail that pbxtoss sends.
 - **Tokens.** They're kept 120 days in `DATA\MAIL\TOKENS.TXT`.
 
+## Netmail from outside: an email becomes a netmail
+
+    john.doe.1-229-426@mail.example.com       netmail to John Doe at 1:229/426
+    john.doe.1-229-426-5@mail.example.com     ... at the point 1:229/426.5
+
+Off until `[Email] NetmailFrom` names who may do it, one line for each address (pbxcfg:
+Email server, "Who may send netmail by email"):
+
+    NetmailFrom = me@gmail.com; Joe Sysop       address; the name on the netmail
+
+- The mail must carry a DKIM signature of the sender's own domain that is right (Gmail,
+  Outlook and Yahoo sign everything), because anybody can write any From: line. It must
+  cover From, To, Date, Subject and Message-ID, the netmail address must be in To or Cc,
+  the mail may be a week old, and each one counts once. Anything else is refused and
+  goes in the log. What enters FidoNet through your system is your responsibility.
+- Dots and `_` in the name become spaces; a name in small letters gets its capitals.
+- The netmail goes in the netmail area of FTN.INI and out by the links and routes there.
+  When there is no way to that zone, the sender gets an email that says so.
+- Text only: attached files are left out, with a line that says so.
+- Works for mail from the catch-all mailbox and for mail on the SMTP port.
+
 ## Files (DATA\MAIL\)
 
 | File | Holds |
@@ -203,6 +224,7 @@ Captain Obvious = captain@gmail.com
 | `FORWARD.TXT` | who gets forwarding, and where |
 | `FORWARD.PTR` | how far forwarding has got in each area |
 | `TOKENS.TXT` | reply tokens |
+| `NETGATE.TXT` | emails that became netmail, for 30 days |
 | `IMAP\*.FLG` | IMAP flags |
 
 ## Not yet

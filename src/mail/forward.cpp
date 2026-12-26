@@ -26,6 +26,7 @@
 #include <random>
 #include <dirent.h>
 
+void pbx_ftn_signal(const char *name);                /* msg.cpp */
 static const char *PREFIX = "reply-";
 
 struct Token { std::string user; char kind = 'L'; int area = 0; long num = 0; long created = 0; };
@@ -260,6 +261,7 @@ forward_handle_reply(const std::vector<std::string>& lines, const std::string& r
          remove(pbx_msgtmp.c_str());
          msg.msgBase()->close();
          ok = r > 0;
+         if(ok && t.kind == 'N') pbx_ftn_signal("FTNPOST.SEM");       /* pbxd sends it */
          if(ok && om.num > 0) { Message mine; if(mine.read(r, t.area)) mine.addReply(om); }
       }
       else err = "area " + std::to_string(t.area) + " can't be opened";

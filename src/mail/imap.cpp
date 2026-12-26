@@ -6,6 +6,7 @@
  * for nobody here goes to a "rejected" folder.  Nothing is deleted.
  * Replies to reply-<token>@domain go to forward.cpp.
  */
+#include "ftnaddr.hpp"
 #include "mailcore.hpp"
 #include "article.hpp"
 #include "netconn.hpp"
@@ -18,6 +19,8 @@
 
 bool forward_handle_reply(const std::vector<std::string>& lines, const std::string& rcpt);   /* forward.cpp */
 bool forward_is_reply_address(const std::string& addr);
+bool netmail_gate_address(const std::string& address, std::string& name, FtnAddr& to);
+int netmail_gate(const std::vector<std::string>& lines, const std::string& rcpt);
 
 class Imap
 {
@@ -196,14 +199,23 @@ mail_fetch()
       std::string subj = decode_words(a.get("Subject"));
       std::vector<std::string> rc = recipients(a);
       std::vector<std::string> users;
-      bool replies = false;
+      bool replies = false, later = false;
       for(const std::string& r : rc)
       {
          if(forward_is_reply_address(r)) { forward_handle_reply(ls, r); replies = true; continue; }
          std::string u = mail_find_user(r);
+         std::string who;
+         FtnAddr net;
          if(!u.empty()) users.push_back(u);
+         else if(netmail_gate_address(r, who, net))
+         {
+            int k = netmail_gate(ls, r);
+            if(k > 0) replies = true;
+            if(k < 0) later = true;
+         }
          else mail_log("fetch: %s: no such user here", r.c_str());
       }
+      if(users.empty() && later) continue;                     /* the next time */
       if(users.empty())
       {
          if(!replies) mail_log("fetch: uid %s \"%s\": no address here - moved to %s", uid.c_str(), subj.c_str(), rejected.c_str());

@@ -54,6 +54,7 @@ struct MailCfg
    std::string attachDir;               // received attachments (host path)
    std::string attachDos, attachHost;   // the same as ProBoard sees it (PVTFILES.PB holds DOS paths)
    int         attachKeepDays = 30;
+   std::vector<std::string> netmailFrom;  // who may send netmail by email (netmailgate.cpp): "address; name"
    std::string forwardFile;
    int         forwardNetmailArea = 0;   // netmail area whose new mail is forwarded too             // FORWARD.TXT: <user name> = <address>
    /* filters (filter.cpp) */

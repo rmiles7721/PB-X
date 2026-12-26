@@ -50,6 +50,7 @@ MailCfg::load(const PbxSettings& st, const std::string& dataDir, std::string& er
    const char *E = "Email";
    domain = lower(trim(st.get(E, "Domain")));
    mailArea = atoi(st.get(E, "MailArea", "0").c_str());
+   netmailFrom = st.getAll(E, "NetmailFrom");
    minLevel = atoi(st.get(E, "MinLevel", "0").c_str());
    smtpPort = atoi(st.get(E, "SmtpPort", "0").c_str());
    pop3Port = atoi(st.get(E, "Pop3Port", "0").c_str());

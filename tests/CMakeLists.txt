@@ -138,6 +138,7 @@ if(NOT WIN32)
   add_test(NAME smoke_pbxmail
            COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/mail/run_mail_test.sh
                    $<TARGET_FILE:pbxmail> $<TARGET_FILE:smoke_news> ${PBX_TEST_DIR}/mail)
+  add_test(NAME netgate COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/mail/run_netgate_test.py $<TARGET_FILE:pbxmail> $<TARGET_FILE:smoke_news> ${PBX_TEST_DIR}/netgate)
 endif()
 
 # pbxqwk (QWK networking): hub and two nodes, by directory and by FTP

@@ -422,7 +422,7 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 791, "AI_LIMIT", 7, 15, 0, 0, "", "|07That was the last message for this visit.|CR" },
    { 792, "UL_HELD", 7, 15, 0, 0, "", "|CR|10|&1: thank you!  |07New files are looked at first.|CR|07Yours will be in the list after that.|CR" },
    { 793, "APP_LEVEL", 7, 15, 0, 0, "", "|CR|12Approving uploads is for callers with a higher security level.|CR" },
-   { 794, "APP_COUNT", 7, 15, 0, 0, "", "|CR|14Uploads waiting for approval: |15|&1|CR" },
+   { 794, "APP_COUNT", 7, 15, 0, 0, "", "|CR|14Uploads waiting for approval: |15|&1|CR|PA" },
    { 795, "APP_NONE", 7, 15, 0, 0, "", "|CR|07No uploads are waiting.|CR" },
    { 796, "APP_FILE", 7, 15, 0, 0, "", "|15Upload |&1 of |&2|CR|08|$D79Ä|CR|07File: |15|&3 |07(|&4 KB)|CR|07From: |15|&5|07, |&6|CR|07Goes to: |15|&7|CR" },
    { 797, "APP_FAILED", 7, 15, 0, 0, "", "|12Failed the scan: |15|&1|CR" },

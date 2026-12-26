@@ -102,6 +102,8 @@ struct Key
 };
 }
 
+S dkim_header(const S& h) { return relaxHeader(h); }                   /* for netmailgate.cpp */
+
 /* the message with its signature in front; unchanged when it can't be signed */
 S
 dkim_sign(const S& msg, const S& domain, const S& selector, const S& keyFile, S& err)
