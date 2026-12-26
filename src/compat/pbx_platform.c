@@ -123,6 +123,7 @@ void pbx_map_drive(char drive, const char *hostDir)
 /* ------------------------------------------------------------------ */
 #if defined(PBX_WINDOWS)
   #define PBX_PATHSEP '\\'
+  #include <direct.h>
 #else
   #define PBX_PATHSEP '/'
   #include <strings.h>
@@ -157,6 +158,14 @@ static int is_data_name(const char *name)
     return 0;
 }
 
+/* PB-X: with a DATA directory the logs of the system directory (*.LOG) are in
+   LOGS\, by the same rule: a log that is only in the old place stays there */
+static int is_log_name(const char *name)
+{
+    const char *dot = strrchr(name, '.');
+    return dot && !strchr(name, '\\') && !strchr(name, '/') && !strcasecmp(dot + 1, "LOG");
+}
+
 int pbx_set_data_dir(const char *sysPath)
 {
     char host[1024], probe[1100];
@@ -172,7 +181,49 @@ int pbx_set_data_dir(const char *sysPath)
     snprintf(data_sys, sizeof data_sys, "%s", host);
     snprintf(data_dir, sizeof data_dir, "%sDATA%c", host, PBX_PATHSEP);
     data_on = 1;
+    snprintf(probe, sizeof probe, "%sLOGS", host);
+    if (!path_exists(probe))
+#if defined(PBX_WINDOWS)
+        _mkdir(probe);
+#else
+        mkdir(probe, 0755);
+#endif
     return 1;
+}
+
+char *pbx_log_path(const char *name, char *out, size_t size)
+{
+    char p[2048];
+    snprintf(p, sizeof p, "%s%s", data_sys, name);
+    snprintf(out, size, "%s", p);
+    if (data_on) {
+        snprintf(p, sizeof p, "%sLOGS%c%s", data_sys, PBX_PATHSEP, name);
+        if (path_exists(p) || !path_exists(out))
+            snprintf(out, size, "%s", p);
+    }
+#if !defined(PBX_WINDOWS)
+    pbx_resolve_case(out, size);
+#endif
+    return out;
+}
+
+void pbx_move_logs(void)
+{
+    static const char *const log[] = { "PROBOARD.LOG", "DOWNLOAD.LOG", "UPLOAD.LOG", "ECHOTOSS.LOG", NULL };
+    char from[2048], to[2048];
+    int i;
+    if (!data_on)
+        return;
+    for (i = 0; log[i]; i++) {
+        snprintf(from, sizeof from, "%s%s", data_sys, log[i]);
+        snprintf(to, sizeof to, "%sLOGS%c%s", data_sys, PBX_PATHSEP, log[i]);
+        if (path_exists(to) || !path_exists(from))
+            continue;
+#if !defined(PBX_WINDOWS)
+        pbx_resolve_case(from, sizeof from);
+#endif
+        (void)!rename(from, to);        /* open in another program: it stays, and is used there */
+    }
 }
 
 const char *pbx_data_dir(void) { return data_on ? data_dir : NULL; }
@@ -266,9 +317,14 @@ static void data_redirect(char *out, size_t size)
         return;
     size_t l = strlen(data_sys);
     char cand[4096];
-    if (!data_on || strncasecmp(out, data_sys, l) || !is_data_name(out + l))
+    if (!data_on || strncasecmp(out, data_sys, l))
         return;
-    snprintf(cand, sizeof cand, "%s%s", data_dir, out + l);
+    if (is_log_name(out + l))
+        snprintf(cand, sizeof cand, "%sLOGS%c%s", data_sys, PBX_PATHSEP, out + l);
+    else if (is_data_name(out + l))
+        snprintf(cand, sizeof cand, "%s%s", data_dir, out + l);
+    else
+        return;
     if (path_exists(cand) || !path_exists(out))
         snprintf(out, size, "%s", cand);
 }

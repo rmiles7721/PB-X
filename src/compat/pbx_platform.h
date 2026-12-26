@@ -136,6 +136,11 @@ char *pbx_host_path(const char *in, char *out, size_t size);
 int         pbx_set_data_dir(const char *sysPath);
 const char *pbx_data_dir(void);
 
+/* a log of the system directory: in LOGS\ when there is a DATA directory (host path) */
+char *pbx_log_path(const char *name, char *out, size_t size);
+/* PROBOARD.LOG, DOWNLOAD.LOG, UPLOAD.LOG, ECHOTOSS.LOG: from the system directory to LOGS\ */
+void  pbx_move_logs(void);
+
 /* The user files (USERS.BBS, USERSIDX.BBS, USERSPB.BBS, USERSXI.BBS) belong
    in DATA too.  ProBoard kept them in the message folder: after
    pbx_set_old_user_dir(<message path>) these four names there, or in the

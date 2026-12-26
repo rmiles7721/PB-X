@@ -110,6 +110,26 @@ start(const std::string& folder, const char *program)
    if(g_file) { fseek(g_file, 0, SEEK_END); roll(); }
 }
 
+/* a log file that is set right in the system folder goes to LOGS there; one that is still there is moved */
+std::string
+pbx_log_folder(const std::string& base, const std::string& path)
+{
+   char h[1024];
+   pbx_host_path(base.c_str(), h, sizeof h);
+   size_t b = path.find_last_of("\\/"), n = strlen(h);
+   while(n && (h[n - 1] == '/' || h[n - 1] == '\\')) h[--n] = 0;
+   if(!pbx_data_dir() || b == std::string::npos || b != n || strncasecmp(path.c_str(), h, n)) return path;
+   std::string to = path.substr(0, b + 1) + "LOGS" + path.substr(b);
+   if(FILE *f = fopen(to.c_str(), "rb")) fclose(f); else rename(path.c_str(), to.c_str());
+   return to;
+}
+
+bool
+pbx_log_is_text()
+{
+   return g_file && !g_json && g_level >= PBXL_NORMAL;
+}
+
 void
 pbx_dbg_init(const char *sysDir, const char *program, const char *oldSuffix)
 {
@@ -130,11 +150,12 @@ pbx_dbg_init(const char *sysDir, const char *program, const char *oldSuffix)
    {
       f += ".";
       f += oldSuffix ? oldSuffix : program;
-      g_old = fopen(hostOf(f).c_str(), "a");
+      f = pbx_log_folder(base, hostOf(f));
+      g_old = fopen(f.c_str(), "a");
       if(!g_old)                                  /* a DOS path this program can't map: the system folder */
       {
          size_t b = f.find_last_of("\\/:");
-         g_old = fopen(hostOf(base + (b == std::string::npos ? f : f.substr(b + 1))).c_str(), "a");
+         g_old = fopen(pbx_log_folder(base, hostOf(base + (b == std::string::npos ? f : f.substr(b + 1)))).c_str(), "a");
       }
    }
 

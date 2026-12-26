@@ -14,6 +14,7 @@
 //
 // Never give any of it a password ("pass=..." is cut out anyway).
 #pragma once
+#include <string>
 enum { PBXL_OFF = 0, PBXL_ERROR, PBXL_WARNING, PBXL_NORMAL, PBXL_VERBOSE, PBXL_DEBUG };
 
 void pbx_log_args(int& argc, char **argv);                    // takes --log=<level> out of the command line
@@ -23,6 +24,8 @@ void pbx_log_env();                                           // tells the progr
 void pbx_log_field(const char *key, const char *value);       // goes in every line from now on (node, user, address)
 bool pbx_log_on(int level);
 int  pbx_log_level(const char *name, int def);                // "debug" -> PBXL_DEBUG
+std::string pbx_log_folder(const std::string& base, const std::string& path);   /* a log set right in the system folder: LOGS\ */
+bool pbx_log_is_text();                                        // LOGS\<program>.log is open, plain text, level normal or more
 int  pbx_log_guess(const char *text, int level = PBXL_NORMAL);// "ERROR ..." / "WARNING ..." lines
 bool pbx_dbg_on();                                            // debug lines go somewhere
 #ifdef __GNUC__

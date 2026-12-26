@@ -1,6 +1,8 @@
 # Logs of the PB-X programs
 
-Every program (pbx, pbxd, pbxcfg, pbxmail, pbxtoss, pbxbink, pbxfreq, pbxnews, pbxdos, pbxtext, pbxipcheck) writes its own log in `LOGS\`, next to the logs it always had (PROBOARD.LOG, PBXD.LOG ...): `PBX1.json` for node 1, `PBXD.json`, `PBXMAIL.json` and so on.
+Every program (pbx, pbxd, pbxcfg, pbxmail, pbxtoss, pbxbink, pbxfreq, pbxnews, pbxdos, pbxtext, pbxipcheck) writes its own log in `LOGS\`, next to the logs it always had (PROBOARD.LOG, DOWNLOAD.LOG, UPLOAD.LOG, PBXD.LOG): `PBX1.json` for node 1, `PBXD.json`, `PBXMAIL.json` and so on.
+
+With a `DATA` folder, every `.LOG` of the system folder is in `LOGS\` too. A program, menu item or PEX that asks for `C:\PB\PROBOARD.LOG` gets `C:\PB\LOGS\PROBOARD.LOG`. The old files are moved the first time pbx or pbxd starts; one that is still in use stays where it is until then. With `Format = Text` pbxd's own log and PBXD.LOG are one file. A `[Debug] Log` or `PexTrace` file that is set right in the system folder goes to `LOGS\` as well.
 
 | PBX.INI [Logging] | |
 |-|-|

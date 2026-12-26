@@ -293,6 +293,7 @@ node_main(int argc,char *argv[])
 
    strupr(syspath);
    pbx_set_data_dir(syspath);          // PB-X: <system>\DATA\ when it exists
+   pbx_move_logs();
 
    getcwd(mypath,59);
    append_backspace(mypath);

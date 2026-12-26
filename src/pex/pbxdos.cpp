@@ -2358,7 +2358,13 @@ int main(int argc, char **argv)
    _setmode(_fileno(stdout), 0x8000);
    _setmode(_fileno(stdin), 0x8000);
 #endif
-   if(g_verbose) g_log = fopen("PBXDOS.LOG", "a");
+   if(g_verbose)
+   {
+      /* next to the other logs when a node started us (PBX_LOG = level;format;folder) */
+      const char *e = getenv("PBX_LOG");
+      e = e ? strrchr(e, ';') : NULL;
+      g_log = fopen(e && e[1] ? (std::string(e + 1) + "/PBXDOS-V.LOG").c_str() : "PBXDOS.LOG", "a");
+   }
    pbx_log_from_env("PBXDOS");
    pbx_logf(PBXL_NORMAL, "pbxdos start: %s", prog.c_str());
    logf("--- pbxdos %s", prog.c_str());

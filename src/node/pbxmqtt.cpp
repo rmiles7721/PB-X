@@ -495,7 +495,8 @@ static std::string todayLogDate()
 
 static void readProboardLog(bool first)
 {
-   std::string path = g_sys + "PROBOARD.LOG";
+   char lp[2048];
+   std::string path = pbx_log_path("PROBOARD.LOG", lp, sizeof lp);
    long sz = fileSize(path);
    if(sz < 0) return;
    std::string today = todayLogDate();

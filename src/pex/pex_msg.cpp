@@ -21,6 +21,7 @@
 #include "proboard.hpp"
 #include "session.hpp"
 #include <tswin.hpp>
+#include "pbx_dbglog.hpp"
 #include "pbx_settings.hpp"
 #include "../pb2/pb2_sdk.h"
 
@@ -129,7 +130,7 @@ runInSession(const char *pexFile, int argc, char *argv[])
          {
             char host[1024];
             pbx_host_path((tf + "." + std::to_string(node_number)).c_str(), host, sizeof host);
-            opened = freopen(host, "a", stderr) != nullptr;
+            opened = freopen(pbx_log_folder(syspath, host).c_str(), "a", stderr) != nullptr;
             if(opened) setvbuf(stderr, NULL, _IOLBF, 4096);
          }
          root.trace = opened;

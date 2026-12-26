@@ -9,6 +9,8 @@ Turn it on in `DATA\PBX.INI`:
 Log = C:\PB\PBXDEBUG
 ```
 
+With a path right in the system folder, as here, the files go to `LOGS\`.
+
 Take the `Log` line out (or put `;` in front of it) to turn it off.
 
 ## Files

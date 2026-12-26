@@ -14,7 +14,7 @@
  *
  * -q (or no console) runs without the screen and writes the log to
  * standard output, for running as a service.  The log is also kept in
- * PBXD.LOG in the ProBoard directory.  Default: port 23, nodes 1-4.
+ * LOGS\PBXD.LOG in the ProBoard directory.  Default: port 23, nodes 1-4.
  */
 #include <cerrno>
 #include <cstdarg>
@@ -40,6 +40,8 @@
 #ifndef _WIN32
 #include <sys/wait.h>
 #endif
+#include <filesystem>
+#include <system_error>
 #include "pbx_platform.h"
 #include "pbx_addons.hpp"
 #include <mutex>
@@ -140,11 +142,23 @@ logLine(const char *fmt, ...)
       fflush(stdout);
    }
 
-   if(!sysDir.empty())
+   if(!sysDir.empty() && !(pbx_data_dir() && pbx_log_is_text()))            /* a text log of [Logging] is LOGS\PBXD.LOG itself */
    {
-      FILE *f = fopen((sysDir + "PBXD.LOG").c_str(), "a");
+      char lp[2048];
+      FILE *f = fopen(pbx_data_dir() ? pbx_log_path("PBXD.LOG", lp, sizeof lp) : (sysDir + "PBXD.LOG").c_str(), "a");
       if(f) { fprintf(f, "%s\n", line.c_str()); fclose(f); }
    }
+}
+
+/* PBXD.LOG from before the logs were in LOGS */
+static void
+movePbxdLog()
+{
+   if(!pbx_data_dir()) return;
+   const std::string from = sysDir + "PBXD.LOG", to = sysDir + "LOGS/PBXD.LOG", old = sysDir + "LOGS/PBXD-OLD.LOG";
+   std::error_code ec;
+   if(!std::filesystem::exists(from, ec)) return;
+   std::filesystem::rename(from, std::filesystem::exists(to, ec) || std::filesystem::exists(sysDir + "LOGS/PBXD.log", ec) ? old : to, ec);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1914,7 +1928,7 @@ main(int argc, char **argv)
 
    /* PB-X: PBX.INI (in DATA\ when there is one) - command line wins */
    PbxSettings settings;
-   if(!sysDir.empty()) { pbx_set_data_dir(sysDir.c_str()); settings.load(sysDir.c_str()); pbx_use_python(sysDir.c_str()); }
+   if(!sysDir.empty()) { pbx_set_data_dir(sysDir.c_str()); movePbxdLog(); pbx_move_logs(); settings.load(sysDir.c_str()); pbx_use_python(sysDir.c_str()); }
    if(!sysDir.empty()) pbx_dbg_init(sysDir.c_str(), "PBXD");
    bool telnetOn = settings.telnetEnabled || port > 0;
    if(port  < 0) port  = settings.telnetPort;
