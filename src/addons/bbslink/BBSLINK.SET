@@ -1,0 +1,8 @@
+; Settings screen in pbxcfg, Add-ons (BBSLINK).  The same as Networks, BBSLink
+File=PBX.INI
+Section=BBSLink
+Item = SysCode;System code (from bbslink.net);text;
+Item = AuthCode;Authorization code;password;
+Item = SchemeCode;Scheme code;password;
+Item = Host;BBSLink's address;text;games.bbslink.net
+Item = Port;Its port;number;23

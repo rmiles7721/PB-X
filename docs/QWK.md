@@ -60,6 +60,8 @@ A<area>.IDS, the last packet of each link, and BAD_* = a packet that couldn't be
 
 ## Callers' mail packets (menu function 98)
 
+This needs the add-on QWKMENU (`ADDONS\QWKMENU.DLL`). The FTP server's packets don't.
+
     98 download     the caller's new messages, in the areas they picked for
                     the combined scan, as <BBSID>.QWK
     98 upload       a reply packet, <BBSID>.REP

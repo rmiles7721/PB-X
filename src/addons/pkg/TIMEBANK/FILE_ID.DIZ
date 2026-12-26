@@ -1,0 +1,9 @@
+TIMEBANK 1.0 - time bank for PB-X
+(ProBoard fork), add-on DLL
+
+Callers save minutes they don't need and
+take them out another day. Limits a day
+and an account, other ones by level.
+English, German, Spanish.
+32/64 bit, GPL, with source.
+By Captain Obvious, Shadowscope BBS

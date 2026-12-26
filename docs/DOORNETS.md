@@ -1,5 +1,10 @@
 # Door networks: BBSLink and DoorParty
 
+Since 26 December 2026 these are add-ons: `ADDONS\BBSLINK.DLL` and
+`ADDONS\DOORPARTY.DLL` (pbxcfg, Add-ons, "Get add-ons from GitHub"). The menu
+functions and settings are the same. Without the add-on a caller reads that it isn't
+set up, and the node's log says which add-on is missing.
+
 ## BBSLink - menu function 86
 
 Data: the door code BBSLink gives each game (`lord`, `lord2`, `tw`, ...). PBX.INI `[BBSLink]` (pbxcfg: PB-X Settings > BBSLink): `SysCode`, `AuthCode`, `SchemeCode` (from bbslink.net), `Host` (games.bbslink.net), `Port` (23).

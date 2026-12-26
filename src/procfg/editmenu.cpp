@@ -427,8 +427,8 @@ char *menufunctions[]=
           "83 - Node message (Mystic NS)",     // PB-X: pbx_nodemsg (docs/NODEMSG.md)
           "84 - Validate e-mail (Mystic -V)",  // PB-X: pbx_emailval (docs/EMAILVAL.md)
           "85 - Two-factor login set up/off",  // PB-X: pbx_2fa (docs/2FA.md)
-          "86 - BBSLink door",                 // PB-X: pbx_doorlinks (docs/DOORNETS.md)
-          "87 - DoorParty",                    // PB-X: pbx_doorlinks (docs/DOORNETS.md)
+          "86 - BBSLink door",                 // PB-X: add-on BBSLINK (docs/DOORNETS.md)
+          "87 - DoorParty",                    // PB-X: add-on DOORPARTY (docs/DOORNETS.md)
           "88 - Art gallery",                  // PB-X: pbx_browse (docs/BROWSE.md)
           "89 - BBS list",                     // PB-X: pbx_bbslist
           "90 - Text files library",           // PB-X: pbx_browse

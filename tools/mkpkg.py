@@ -4,7 +4,7 @@ Windows programs come from build/win32 and build/win64.  DOS line ends, sorted n
 import glob, os, sys, zipfile
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); out = sys.argv[1]; ext = sys.argv[2] if len(sys.argv) > 2 else ''
 P = R + '/src/addons/pkg/'; os.makedirs(out, exist_ok=True)
-TEXT = ('.diz', '.bat', '.py', '.doc', '.ini', '.set', '.tpl', '.cfg', '.txt', '.lic', '.c', '.h', '.cpp', '.hpp')
+TEXT = ('.diz', '.bat', '.py', '.doc', '.ini', '.set', '.lng', '.tpl', '.cfg', '.txt', '.lic', '.c', '.h', '.cpp', '.hpp')
 def rd(f):
     d = open(f, 'rb').read()
     if f.lower().endswith(TEXT): d = d.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
@@ -30,6 +30,15 @@ f = base('TGRELAY'); f.update(exe('TGRELAY.DLL')); f['TGRELAY.SET'] = rd(A + 'tg
 f['SRC/BUILD.TXT'] = b'The files as in github.com/rmiles7721/PB-X, where the build files are.\r\n'; pack('SSTGPB10', f)
 f = base('DIALUP'); f.update(exe('DIALUP.DLL')); f['DIALUP.SET'] = rd(A + 'dialup/DIALUP.SET'); f['DIALUP/DIALUP.INI'] = rd(A + 'dialup/DIALUP.INI'); f['SRC/dialup.cpp'] = rd(A + 'dialup/dialup.cpp'); f['SRC/pbx_addon.h'] = src['SRC/pbx_addon.h']
 f['SRC/BUILD.TXT'] = b'The files as in github.com/rmiles7721/PB-X, where the build files are.\r\n'; pack('SSDIAL10', f)
+def addon(n, z, files=(), more=()):
+    d = A + n.lower() + '/'; f = base(n); f.update(exe(n + '.DLL'))
+    if os.path.exists(d + n + '.SET'): f[n + '.SET'] = rd(d + n + '.SET')
+    for x in files: f[n + '/' + x] = rd(d + x)
+    for x in [d + y for y in os.listdir(d) if y.endswith(('.cpp', '.hpp'))] + [R + '/src/addon/pbx_addon.h', A + 'common/addontext.hpp'] + [R + '/src/' + y for y in more]: f['SRC/' + os.path.basename(x)] = rd(x)
+    f['SRC/BUILD.TXT'] = b'The files as in github.com/rmiles7721/PB-X, where the build files are.\r\n'; pack(z, f)
+W3 = ('ENGLISH.LNG', 'DEUTSCH.LNG', 'SPANISH.LNG')
+addon('VOTE', 'SSVOTE10', ('VOTE.INI',) + W3); addon('TIMEBANK', 'SSTBNK10', ('TIMEBANK.INI',) + W3); addon('QWKMENU', 'SSQWKM10', (), ('qwk/qwkpack.hpp',))
+addon('BBSLINK', 'SSBLNK10', (), ('bbs/pbx_net.cpp', 'bbs/pbx_net.hpp')); addon('DOORPARTY', 'SSDPTY10')
 if ext:
     f = base('NEWS'); f['NEWS.PEX'] = rd(ext + '/NEWS.PEX'); f['NEWSBG.ANS'] = rd(ext + '/NEWSBG.ANS'); f['SRC/NEWS.C'] = rd(R + '/tools/pexsdk/shadowscope/NEWS.C')
     f['NEWS.TXT'] = b'|15Welcome\r\n|07This is the news board. Replace this text with your own.\r\n'; pack('SSNWPB12', f)

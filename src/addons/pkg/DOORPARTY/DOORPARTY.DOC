@@ -1,0 +1,35 @@
+  DOORPARTY 1.0  -  the DoorParty door network for PB-X (add-on DLL)
+  ------------------------------------------------------------------
+  by Captain Obvious, Shadowscope BBS  (bbs.shadowscope.com)   Dec 2026
+
+  WHAT IT DOES
+  Menu function 87 logs in to DoorParty's SSH server and connects the caller
+  through it.  DoorParty's own connector program isn't needed.  It was built into
+  PB-X before; menus and settings stay as they were.
+
+  NEEDS
+  PB-X (the ProBoard 2.22 fork) of 26 December 2026 or later.  An
+  account from DoorParty.
+
+  INSTALL
+  pbxcfg, Add-ons (Shift-F6), "Get add-ons from GitHub" does steps 1.
+  1. Copy the DLL for your PB-X (WIN32 or WIN64) and DOORPARTY.SET into ADDONS.
+  2. pbxcfg, Networks, DoorParty (or Add-ons, DOORPARTY, "Its settings"): name,
+     password and BBS tag.  They are in PBX.INI [DoorParty].
+  3. Callers' password: DoorParty keeps the first one it gets for each caller and
+     refuses another one later.  Choose one and never change it.  If your board
+     was at DoorParty before, it must be the one you always sent.  Empty = the
+     caller's name.
+  4. Menu item: function 87.  Data empty = DoorParty's menu, or a door code.
+  PB-X loads it when a menu item uses it; no Load line and no restart are needed.
+
+  IF IT DOESN'T CONNECT
+  The node's log (LOGS\PROBOARD.LOG) says why.
+
+  FIXED
+  The one built into PB-X hung up as soon as DoorParty was quiet for a moment.
+
+  LICENCE
+  GPL 3.  Source in SRC and at github.com/rmiles7721/PB-X.
+  libssh (LGPL 2.1) and Mbed TLS (Apache 2.0 / GPL) are in the DLL; their source is
+  in PB-X's repository.

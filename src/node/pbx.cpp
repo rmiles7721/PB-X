@@ -95,6 +95,10 @@ mapSystemDrive(const std::string& dir, const std::string& dos)
    }
    std::string root = d.substr(0, d.size() - tail.size());
    if(root.empty() || root.back() == ':') root += "/";
+#ifdef _WIN32
+   /* C:\BBS\PB: C: must stay C:, or whole paths (C:\BBS\PB\DATA) are mapped twice */
+   if(root.size() > 3) { pbx_map_dir(dos.c_str(), dir.c_str()); return true; }
+#endif
    pbx_map_drive(dos[0], root.c_str());
    return true;
 }

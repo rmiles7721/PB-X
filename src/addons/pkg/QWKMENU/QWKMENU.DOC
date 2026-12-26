@@ -1,0 +1,26 @@
+  QWKMENU 1.0  -  QWK mail packets for PB-X (add-on DLL)
+  ------------------------------------------------------
+  by Captain Obvious, Shadowscope BBS  (bbs.shadowscope.com)   Dec 2026
+
+  WHAT IT DOES
+  Menu function 98 gives a caller the new messages of the areas he picked for his
+  new scan as <BBSID>.QWK, and takes his replies, <BBSID>.REP.  With the caller's
+  setting "qwke" (function 94) names and subjects can be longer than 25
+  characters.  It was built into PB-X before; menus stay as they were.
+
+  NEEDS
+  PB-X (the ProBoard 2.22 fork) of 26 December 2026 or later.
+
+  INSTALL
+  pbxcfg, Add-ons (Shift-F6), "Get add-ons from GitHub" does steps 1.
+  1. Copy the DLL for your PB-X (WIN32 or WIN64) into ADDONS.
+  2. Menu items: function 98, data  download  and  function 98, data  upload
+  PB-X loads it when a menu item uses it; no Load line and no restart are needed.
+
+  SETTINGS
+  The board's QWK ID: pbxcfg, Options.  How many messages: the caller's own limits
+  in the user editor, else 5000, and 1000 an area.  The words are prompts 759-764
+  of the language file.  The FTP server has the same packets without this DLL.
+
+  LICENCE
+  GPL 3.  Source in SRC and at github.com/rmiles7721/PB-X.

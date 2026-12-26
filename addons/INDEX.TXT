@@ -1,7 +1,9 @@
 SSBTPB11.ZIP  ANTIBOT - bot check before login (PEX)
 SSTBBG10.ZIP  BBSGUIDE - Telnet BBS Guide browser
+SSBLNK10.ZIP  BBSLINK - BBSLink door network (menu function 86)
 SSDIAL10.ZIP  DIALUP - callers with a modem or a serial cable
 SSDLST10.ZIP  DOORLIST - lightbar door list (PEX)
+SSDPTY10.ZIP  DOORPARTY - DoorParty door network (menu function 87)
 SSDCNT10.ZIP  DOORSTAT - door play counter
 SSELKB10.ZIP  ELSIEKB - AI chat door (Python)
 SSFONT10.ZIP  FONTVIEW - TheDraw font gallery
@@ -18,6 +20,7 @@ SSNDLS10.ZIP  NODELIST - node list browser
 SSNDPB11.ZIP  NODES - who's online (PEX)
 SSLIPB12.ZIP  ONELINER - one-liner wall (PEX)
 SSZMPB10.ZIP  PBXZ - Z-machine games, with Zork I
+SSQWKM10.ZIP  QWKMENU - QWK mail packets for callers (menu function 98)
 SSAFK11.ZIP   RCSAFK - idle timer with away screens
 SSRPPB10.ZIP  RNDPRMPT - random menu prompts
 SSSATT10.ZIP  SATTRACK - satellite tracker (Python)
@@ -25,6 +28,8 @@ SSJSDB10.ZIP  SSJSONDB - score database for Synchronet JavaScript doors (Python)
 SSSYST10.ZIP  SYSTOOLS - sysop tools (Python)
 SSTDIH11.ZIP  TDIH - this day in history
 SSTGPB10.ZIP  TGRELAY - Telegram relay and logon posts
+SSTBNK10.ZIP  TIMEBANK - Time bank: save minutes for another day
 SSTZON10.ZIP  TIMEZONE - world times
 SSTOPC12.ZIP  TOPCALL - top users screen
+SSVOTE10.ZIP  VOTE - Voting booth
 SSWEPB11.ZIP  WEATHER - weather bar and forecast

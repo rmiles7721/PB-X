@@ -1,0 +1,26 @@
+  BBSLINK 1.0  -  the BBSLink door network for PB-X (add-on DLL)
+  --------------------------------------------------------------
+  by Captain Obvious, Shadowscope BBS  (bbs.shadowscope.com)   Dec 2026
+
+  WHAT IT DOES
+  Menu function 86 signs your BBS in at bbslink.net and connects the caller to
+  a game there.  It was built into PB-X before; menus and settings stay as they
+  were.
+
+  NEEDS
+  PB-X (the ProBoard 2.22 fork) of 26 December 2026 or later.  An
+  account at bbslink.net (free).
+
+  INSTALL
+  pbxcfg, Add-ons (Shift-F6), "Get add-ons from GitHub" does steps 1.
+  1. Copy the DLL for your PB-X (WIN32 or WIN64) and BBSLINK.SET into ADDONS.
+  2. pbxcfg, Networks, BBSLink (or Add-ons, BBSLINK, "Its settings"): the system,
+     authorization and scheme code.  They are in PBX.INI [BBSLink].
+  3. Menu item: function 86, data = BBSLink's code for the game: lord, tw ...
+  PB-X loads it when a menu item uses it; no Load line and no restart are needed.
+
+  IF IT DOESN'T CONNECT
+  The node's log (LOGS\PROBOARD.LOG) says why.  "sign-in refused" = a wrong code.
+
+  LICENCE
+  GPL 3.  Source in SRC and at github.com/rmiles7721/PB-X.

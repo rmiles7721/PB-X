@@ -1,0 +1,8 @@
+QWKMENU 1.0 - QWK mail for PB-X
+(ProBoard fork), add-on DLL
+
+Menu function 98: callers download new
+messages as a QWK or QWKE packet and
+upload replies. Was part of PB-X itself
+before. 32/64 bit, GPL, with source.
+By Captain Obvious, Shadowscope BBS

@@ -1,0 +1,48 @@
+; The voting booth's words.  Copy this file as <THEME>.LNG (OZ.LNG, MOON.LNG ...) for
+; another theme; what that one hasn't got comes from ENGLISH.LNG.
+; |CR = new line, |00-|23 colours, |&1 .. |&9 fields.  "..." keeps spaces at the ends.
+More = "|08-- |07more|08 --"
+Header = |CR|CR|15Voting Booth|CR|08--------------------------------------|CR
+; |&1 number, |&2 question; RowVoted: the caller has voted on it
+Row = " |14*|15|&1  |07|&2|CR"
+RowVoted = "  |15|&1  |08|&2|CR"
+RowMore = "       |07|&1|CR"
+NoQuestions = |CR|07There are no questions.|CR
+Choose = |CR|14*|07 = not voted yet|CR|07Vote on question (Enter = quit): |15
+ChooseResults = |CR|07Results of question (Enter = quit): |15
+ChooseDelete = |CR|07Question to delete (Enter = quit): |15
+NotThere = |CR|12That number isn't there.|CR
+; |&1 number, |&2 by, |&3 date, |&4 last day ("" = none)
+Question = |CR|CR|08Question |&1, by |&2|CR
+QuestionText = "  |15|&1|CR"
+Answer = "|15|&1  |07|&2|CR"
+AnswerMine = "|10|&1  |10|&2|CR"
+AnswerMore = "     |07|&1|CR"
+Vote = |CR|07Your vote (Enter = none): |15
+VoteMust = |CR|07Your vote: |15
+VoteOwn = |CR|15A|07 = your own answer, Enter = none|CR|07Your vote: |15
+VoteOwnMust = |CR|15A|07 = your own answer|CR|07Your vote: |15
+; the letter for that
+OwnKey = A
+OwnAnswer = |CR|07Your answer:|CR|15
+Thanks = |CR|10Thank you, your vote counts.|CR
+CantSave = |CR|12That could not be saved.  Please tell the sysop.|CR
+; |&1 answer, |&2 votes, |&3 percent, |&4 bar (from 60 columns on)
+Result = "  |07|&1 |15|&2 |&3% |09|&4|CR"
+ResultMine = "|10> |10|&1 |15|&2 |&3% |09|&4|CR"
+ResultMore = "  |07|&1|CR"
+Total = |CR|07Votes: |15|&1|CR
+NothingNew = |CR|07You have voted on everything.|CR
+CheckOne = |CR|14There is a new question in the voting booth.|CR
+Check = |CR|14There are |&1 new questions in the voting booth.|CR
+NoAccess = |CR|12You have no access to that.|CR
+AddQuestion = |CR|07Your question (Enter = quit):|CR|15
+AddAnswers = |CR|07The answers, 2 to |&1 (Enter = ready):
+AddAnswer = "|CR|15|&1 |07"
+AddTooFew = |CR|12A question needs two answers.|CR
+AddOwn = |CR|07May callers add an answer of their own?
+AddForced = |CR|07Must everybody vote on it?
+AddSave = |CR|07Save the question?
+Added = |CR|10This is question |&1.|CR
+SureDelete = |CR|07Delete question |&1, |15|&2|07, and its votes?
+Deleted = |CR|10Deleted.|CR

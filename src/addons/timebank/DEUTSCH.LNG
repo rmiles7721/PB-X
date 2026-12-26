@@ -1,0 +1,15 @@
+; Die Woerter der Zeitbank (Theme DEUTSCH).  Was hier fehlt, kommt aus ENGLISH.LNG.
+Account = |CR|CR|15Zeitbank|CR|08--------------------------------------|CR|07Auf deinem Konto |15|&1|07 von |&2 Minuten|CR|07Noch in diesem Anruf |15|&3|CR|07Einzahlen: |15|&4|07, abheben: |15|&5|CR
+Menu = |CR|07[|15E|07]inzahlen  [|15A|07]bheben  [|15Z|07]urÅck: |15
+Keys = EAZ
+AskDeposit = |CR|07Minuten einzahlen (1-|&1): |15
+AskWithdraw = |CR|07Minuten abheben (1-|&1): |15
+Deposited = |CR|10|&1 Minuten eingezahlt.  Auf der Bank: |&2, noch in diesem Anruf: |&3|CR
+Withdrawn = |CR|10|&1 Minuten abgehoben.  Auf der Bank: |&2, noch in diesem Anruf: |&3|CR
+Nothing = |CR|07Nichts geÑndert.|CR
+TooMuch = |CR|12Im Moment gehen hîchstens |&1.|CR
+Full = |CR|12Dein Konto ist voll.|CR
+NoMoreIn = |CR|12Heute kannst du nichts mehr einzahlen.|CR
+NoTime = |CR|12Die letzten |&1 Minuten brauchst du fÅr diesen Anruf.|CR
+Empty = |CR|12Dein Konto ist leer.|CR
+NoMoreOut = |CR|12Heute kannst du nichts mehr abheben.|CR

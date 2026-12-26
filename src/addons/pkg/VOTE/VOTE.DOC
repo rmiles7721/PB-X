@@ -1,0 +1,45 @@
+  VOTE 1.0  -  the voting booth for PB-X (add-on DLL)
+  ---------------------------------------------------
+  by Captain Obvious, Shadowscope BBS  (bbs.shadowscope.com)   Dec 2026
+
+  NEEDS
+  PB-X (the ProBoard 2.22 fork) of 26 December 2026 or later.
+
+  INSTALL
+  pbxcfg, Add-ons (Shift-F6), "Get add-ons from GitHub" does steps 1.
+  1. Copy the DLL for your PB-X (WIN32 or WIN64), and VOTE.SET, into ADDONS.
+  2. Copy the folder VOTE into ADDONS.
+  3. Menu items: function 60, with this data:
+        VOTE             the questions; vote, or change a vote
+        VOTE NEW         everything the caller hasn't voted on yet
+        VOTE RESULTS     the results; VOTE RESULTS 3: of question 3
+        VOTE ADD         a new question
+        VOTE DELETE      delete one
+        VOTE 3           question 3 alone
+        VOTE CHECK       for the login: says how many new ones there are, and
+                         nothing when there are none
+     Mystic's commands: VV = VOTE, VN = NEW, VR = RESULTS, VA = ADD, VD = DELETE.
+  PB-X loads it when a menu item uses it; no Load line and no restart are needed.
+
+  SETTINGS (pbxcfg, Add-ons, VOTE, "Its settings", or ADDONS\VOTE\VOTE.INI)
+  Who may add (50) and delete (255) questions, how many answers, whether a caller
+  can change his vote, and whether the results come right after it.
+
+  THE QUESTIONS
+  DATA\VOTE.DAT, a text file you can edit:
+        [Question 1]
+        Text = What computer do you use?
+        Level = 50              who sees it (none = everybody)
+        Until = 2027-12-31      the last day
+        Forced = Yes            VOTE NEW doesn't go on without an answer
+        OwnAnswers = Yes        callers can add an answer
+        Answer 1 = Windows
+        Answer 2 = Linux
+  Votes are in DATA\VOTES.DAT with the caller's name.  Callers see the counts only.
+
+  WORDS AND COLOURS
+  ADDONS\VOTE\ENGLISH.LNG.  For another theme copy it as <THEME>.LNG, for example
+  OZ.LNG, and change what you like.
+
+  LICENCE
+  GPL 3.  Source in SRC and at github.com/rmiles7721/PB-X.

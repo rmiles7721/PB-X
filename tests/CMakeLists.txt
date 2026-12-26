@@ -171,6 +171,8 @@ if(UNIX)
   set_tests_properties(weather PROPERTIES TIMEOUT 60)
   add_test(NAME dialup COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/addon/run_dialup_test.py $<TARGET_FILE:dialup> ${CMAKE_SOURCE_DIR}/src/addons/dialup ${PBX_TEST_DIR}/dialup)
   set_tests_properties(dialup PROPERTIES TIMEOUT 120)
+  add_test(NAME booth COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/addon/run_booth_test.py $<TARGET_FILE:vote> $<TARGET_FILE:timebank> ${CMAKE_SOURCE_DIR}/src/addons ${PBX_TEST_DIR}/booth)
+  set_tests_properties(booth PROPERTIES TIMEOUT 60)
 endif()
 
 add_executable(smoke_scr smoke_scr.cpp)

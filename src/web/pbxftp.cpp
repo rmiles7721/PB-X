@@ -42,7 +42,8 @@
 #include "pbx_settings.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_upload.hpp"
-#include "pbx_qwkpacket.hpp"
+#include "pbx_addon_host.hpp"
+#include "../addons/qwkmenu/qwkcaller.hpp"
 #include "ansiscreen.hpp"
 #include "bbsdata.hpp"
 #include "bbsfiles.hpp"
@@ -363,6 +364,18 @@ Session::Place Session::find(S p, std::vector<S> *full)
    return r;
 }
 
+/* the packets are made as the QWKMENU add-on makes them, through the add-on interface */
+static const PbxHost *board_host()
+{
+   static PbxHost h;
+   pbx_addon_exception = nullptr;
+   if(h.size) return &h;
+   h.api = PBX_ADDON_API; h.size = sizeof h; h.program = "pbxftp";
+   h.log = [](const char *t) { LOG((char *)"%s", t); };
+   pbx_addon_board_host(h);
+   return &h;
+}
+
 /* the caller's packet, made when it is asked for the first time.  false: nothing new */
 bool Session::makePacket()
 {
@@ -375,7 +388,7 @@ bool Session::makePacket()
    S p = g.tmp + "q" + std::to_string(++nr) + ".zip";
    int r = 0;
    msgbase.open();
-   try { r = pbx_qwk_make(p, made, nullptr); } catch(...) { r = -1; }
+   try { r = qwk_make(board_host(), p, made, nullptr); } catch(...) { r = -1; }
    msgbase.close();
    if(r > 0) packet = p; else remove(p.c_str());
    return r > 0;
@@ -630,7 +643,7 @@ void Session::get(const S& arg)
       if(p.kind == PACKET && ok && me())
       {
          msgbase.open();
-         try { pbx_qwk_mark(made); } catch(...) {}
+         try { qwk_mark(board_host(), made); } catch(...) {}
          msgbase.close();
          remove(packet.c_str()); packet.clear(); packetTried = false;
       }
@@ -648,7 +661,7 @@ void Session::putReplies(const S& temp)
       std::lock_guard<std::mutex> l(g_bbs);
       if(!me()) { say(550, "Please log in again"); quit = true; return; }
       msgbase.open();
-      try { r = pbx_qwk_take(temp, posted, refused); } catch(...) {}
+      try { r = qwk_take(board_host(), temp, posted, refused); } catch(...) {}
       msgbase.close();
       User u;
       if(posted && u.read(record)) { u.msgsPosted += uint32_t(posted); u.write(FALSE); }

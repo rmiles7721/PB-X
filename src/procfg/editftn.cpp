@@ -2189,7 +2189,7 @@ edit_pbx_menu()
          Ini ini;
          ini.load("PBX.INI");
          if(k == 1) saved(ini, editItems(ini, "BBSLink", "BBSLink (PBX.INI [BBSLink])", bbslink, sizeof bbslink / sizeof *bbslink,
-                                          "Codes from bbslink.net.  Menu function 86, data = the door code (e.g. lord)"));
+                                          "Codes from bbslink.net.  Add-on BBSLINK, function 86, data = the door code"));
          if(k == 4) saved(ini, editItems(ini, "QWK", "QWK networking (PBX.INI [QWK])", qwk, sizeof qwk / sizeof *qwk,
                                    "Up to 8 letters, as the hub has it.  pbxqwk does the work (Schedule)"));
          if(k == 7)
@@ -2207,7 +2207,7 @@ edit_pbx_menu()
          if(k == 3) saved(ini, editItems(ini, "MRC", "Multi Relay Chat (PBX.INI [MRC])", mrc, sizeof mrc / sizeof *mrc,
                                    "Menu function 92 (data = a room).  Restart pbxd after a change"));
          if(k == 2) saved(ini, editItems(ini, "DoorParty", "DoorParty (PBX.INI [DoorParty])", doorparty, sizeof doorparty / sizeof *doorparty,
-                                   "Don't change the callers' password later (empty: their name).  Function 87"));
+                                   "Don't change the callers' password later (empty: name).  Add-on DOORPARTY, function 87"));
       }
       if(c == 17) for(;;)
       {

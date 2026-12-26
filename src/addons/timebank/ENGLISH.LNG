@@ -1,0 +1,21 @@
+; The time bank's words.  Copy this file as <THEME>.LNG (OZ.LNG, MOON.LNG ...) for
+; another theme; what that one hasn't got comes from ENGLISH.LNG.
+; |CR = new line, |00-|23 colours, |&1 .. |&9 fields.
+;
+; |&1 minutes in the bank, |&2 the most, |&3 left in this call, |&4 can be put in, |&5 taken out
+Account = |CR|CR|15Time Bank|CR|08--------------------------------------|CR|07In your account |15|&1|07 of |&2 minutes|CR|07Left in this call |15|&3|CR|07You can put in |15|&4|07, take out |15|&5|CR
+Menu = |CR|07[|15D|07]eposit  [|15W|07]ithdraw  [|15Q|07]uit: |15
+; the keys for that, in this order
+Keys = DWQ
+AskDeposit = |CR|07Minutes to put in (1-|&1): |15
+AskWithdraw = |CR|07Minutes to take out (1-|&1): |15
+Deposited = |CR|10|&1 minutes put in.  In the bank: |&2, left in this call: |&3|CR
+Withdrawn = |CR|10|&1 minutes taken out.  In the bank: |&2, left in this call: |&3|CR
+Nothing = |CR|07Nothing changed.|CR
+TooMuch = |CR|12The most you can do now is |&1.|CR
+Full = |CR|12Your account is full.|CR
+NoMoreIn = |CR|12You can't put in more today.|CR
+; |&1 = minutes a caller has to keep
+NoTime = |CR|12You need the last |&1 minutes for this call.|CR
+Empty = |CR|12Your account is empty.|CR
+NoMoreOut = |CR|12You can't take out more today.|CR

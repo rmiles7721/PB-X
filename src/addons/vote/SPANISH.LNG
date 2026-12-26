@@ -1,0 +1,31 @@
+; Las palabras de las votaciones (tema SPANISH).  Lo que falta viene de ENGLISH.LNG.
+More = "|08-- |07m s|08 --"
+Header = |CR|CR|15Votaciones|CR|08--------------------------------------|CR
+NoQuestions = |CR|07No hay preguntas.|CR
+Choose = |CR|14*|07 = sin votar|CR|07Pregunta (Enter = salir): |15
+ChooseResults = |CR|07Resultados de la pregunta (Enter = salir): |15
+ChooseDelete = |CR|07Pregunta que quieres borrar (Enter = salir): |15
+NotThere = |CR|12Ese n£mero no existe.|CR
+Question = |CR|CR|08Pregunta |&1, de |&2|CR
+Vote = |CR|07Tu voto (Enter = ninguno): |15
+VoteMust = |CR|07Tu voto: |15
+VoteOwn = |CR|15P|07 = tu respuesta, Enter = ninguna|CR|07Tu voto: |15
+VoteOwnMust = |CR|15P|07 = tu propia respuesta|CR|07Tu voto: |15
+OwnKey = P
+OwnAnswer = |CR|07Tu respuesta:|CR|15
+Thanks = |CR|10Gracias, tu voto cuenta.|CR
+CantSave = |CR|12No se pudo guardar.  Avisa al sysop, por favor.|CR
+Total = |CR|07Votos: |15|&1|CR
+NothingNew = |CR|07Ya has votado en todo.|CR
+CheckOne = |CR|14Hay una pregunta nueva en las votaciones.|CR
+Check = |CR|14Hay |&1 preguntas nuevas en las votaciones.|CR
+NoAccess = |CR|12No tienes acceso a eso.|CR
+AddQuestion = |CR|07Tu pregunta (Enter = salir):|CR|15
+AddAnswers = |CR|07Las respuestas, de 2 a |&1 (Enter = listo):
+AddTooFew = |CR|12Una pregunta necesita dos respuestas.|CR
+AddOwn = |CR|07¨Pueden otros a¤adir su propia respuesta?
+AddForced = |CR|07¨Tienen que votar todos?
+AddSave = |CR|07¨Guardar la pregunta?
+Added = |CR|10Es la pregunta |&1.|CR
+SureDelete = |CR|07¨Borrar la pregunta |&1, |15|&2|07, y sus votos?
+Deleted = |CR|10Borrada.|CR

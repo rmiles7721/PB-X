@@ -1,0 +1,7 @@
+; Settings screen in pbxcfg, Add-ons (TIMEBANK)
+File=ADDONS\TIMEBANK\TIMEBANK.INI
+Section=TimeBank
+Item = MaxBalance;Most minutes in an account;number;240
+Item = MaxDeposit;Most minutes put in a day;number;60
+Item = MaxWithdraw;Most minutes taken out a day;number;60
+Item = KeepLeft;Minutes to keep for the call;number;5

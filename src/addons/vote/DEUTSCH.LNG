@@ -1,0 +1,31 @@
+; Die Woerter der Wahlkabine (Theme DEUTSCH).  Was hier fehlt, kommt aus ENGLISH.LNG.
+More = "|08-- |07weiter|08 --"
+Header = |CR|CR|15Umfragen|CR|08--------------------------------------|CR
+NoQuestions = |CR|07Es gibt keine Fragen.|CR
+Choose = |CR|14*|07 = noch offen|CR|07Welche Frage (Enter = zurÅck): |15
+ChooseResults = |CR|07Ergebnis von Frage (Enter = zurÅck): |15
+ChooseDelete = |CR|07Welche Frage lîschen (Enter = zurÅck): |15
+NotThere = |CR|12Diese Nummer gibt es nicht.|CR
+Question = |CR|CR|08Frage |&1, von |&2|CR
+Vote = |CR|07Deine Stimme (Enter = keine): |15
+VoteMust = |CR|07Deine Stimme: |15
+VoteOwn = |CR|15E|07 = eigene Antwort, Enter = keine|CR|07Deine Stimme: |15
+VoteOwnMust = |CR|15E|07 = eigene Antwort|CR|07Deine Stimme: |15
+OwnKey = E
+OwnAnswer = |CR|07Deine Antwort:|CR|15
+Thanks = |CR|10Danke, deine Stimme zÑhlt.|CR
+CantSave = |CR|12Das konnte nicht gespeichert werden.  Bitte sag es dem Sysop.|CR
+Total = |CR|07Stimmen: |15|&1|CR
+NothingNew = |CR|07Du hast Åberall abgestimmt.|CR
+CheckOne = |CR|14Es gibt eine neue Umfrage.|CR
+Check = |CR|14Es gibt |&1 neue Umfragen.|CR
+NoAccess = |CR|12Dazu hast du keinen Zugang.|CR
+AddQuestion = |CR|07Deine Frage (Enter = zurÅck):|CR|15
+AddAnswers = |CR|07Die Antworten, 2 bis |&1 (Enter = fertig):
+AddTooFew = |CR|12Eine Frage braucht zwei Antworten.|CR
+AddOwn = |CR|07DÅrfen andere eigene Antworten dazuschreiben?
+AddForced = |CR|07Muss jeder darÅber abstimmen?
+AddSave = |CR|07Die Frage speichern?
+Added = |CR|10Das ist Frage |&1.|CR
+SureDelete = |CR|07Frage |&1, |15|&2|07, und ihre Stimmen lîschen?
+Deleted = |CR|10Gelîscht.|CR

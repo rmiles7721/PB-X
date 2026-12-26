@@ -164,3 +164,25 @@ as Synchronet's SEXPOTS does. A node takes these from this computer (127.0.0.1,
 SEXPOTS can be used with PB-X too. pbxd's flood ban leaves this computer out.
 
 Test: `tests/addon/run_dialup_test.py` (ctest `dialup`), with a pretend modem.
+
+## BBSLINK, DOORPARTY, QWKMENU - menu functions 86, 87 and 98
+
+Parts of pbx until 26 December 2026. The menu functions run the add-on, so menus
+don't change. Settings: PBX.INI `[BBSLink]` and `[DoorParty]`, as before
+([DOORNETS.md](DOORNETS.md), [QWK.md](QWK.md)).
+
+## VOTE - voting booth, TIMEBANK - time bank
+
+Menu function 60, data `VOTE` (also `NEW`, `RESULTS`, `ADD`, `DELETE`, `CHECK`, or a
+question's number) and `TIMEBANK` (also `DEPOSIT`, `WITHDRAW`). Settings and words
+are in `ADDONS\VOTE` and `ADDONS\TIMEBANK`; the manuals are in `src/addons/pkg`.
+Their words are in `<THEME>.LNG`, with `ENGLISH.LNG` for what a theme hasn't got
+(`src/addons/common/addontext.hpp`, for your own add-ons too).
+
+Test: `tests/addon/run_booth_test.py` (ctest `booth`).
+
+## New host functions (26 December 2026)
+
+`prompt`, `ask`, `config`, `user_text`, `user_get`, `user_set`, `link_write`,
+`link_read`, `area_count`, `area_get`, `set_last_read`, `msg_read`, `msg_post`: see
+`pbx_addon.h`. Check with `PBX_HOST_HAS(host, name)` before using one.

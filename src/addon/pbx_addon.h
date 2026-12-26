@@ -47,6 +47,8 @@
 #ifndef PBX_ADDON_H
 #define PBX_ADDON_H
 
+#include <stddef.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -60,6 +62,34 @@ extern "C" {
 #  define PBX_ADDON_EXPORT __attribute__((visibility("default")))
 #  define PBX_ADDON_CALL
 #endif
+
+/* a message area, for area_get() */
+typedef struct PbxArea
+{
+   unsigned    size;             /* the add-on fills in sizeof(PbxArea) before the call */
+   int         number;
+   char        name[84];
+   int         kind;             /* 0 local, 1 netmail, 2 echomail */
+   int         can_read, can_write;   /* this caller may */
+   int         selected;         /* the caller has it in the new scan, or must read it */
+   int         handles;          /* 1: posts go out under the caller's handle */
+   int         private_only, private_allowed;
+   long        high;             /* the last message's number */
+   long        last_read;        /* the caller's */
+} PbxArea;
+
+/* a message, for msg_read() and msg_post().  Text: lines end in CR LF.  From
+   msg_read() it is the host's, and stays until the next msg_read(). */
+typedef struct PbxMsg
+{
+   unsigned    size;             /* the add-on fills in sizeof(PbxMsg) before the call */
+   int         area;
+   long        number;
+   char        from[84], to[84], subject[132];
+   int         year, month, day, hour, minute;
+   int         is_private;
+   const char *text;
+} PbxMsg;
 
 typedef struct PbxHost
 {
@@ -121,7 +151,50 @@ typedef struct PbxHost
       e.g. "Away from keyboard!"; "" = what it was before.  Nothing is shown of
       an invisible caller.  Returns 0 */
    int  (PBX_ADDON_CALL *set_status)(const char *text);
+
+   /* ---- since 26 Dec 2026 (PBX_HOST_HAS(host, name)); also nodes only --- */
+
+   /* show language prompt `number` (docs/PROMPTS.md) with its fields |&1.. filled
+      in; 0, or -2: the caller has gone.  prompt(6, NULL, 0) = "press Enter",
+      and waits for it */
+   int  (PBX_ADDON_CALL *prompt)(int number, const char *const *fields, int count);
+
+   /* ProBoard's own Yes/No question after what was written: 1 yes, 0 no, -2 gone */
+   int  (PBX_ADDON_CALL *ask)(int def);
+
+   /* the board: "bbsname", "location", "sysop", "qwkid", "version", "nodedir"
+      (this node's folder, ends in \ or /).  Returns the length, -1 = unknown */
+   int  (PBX_ADDON_CALL *config)(const char *what, char *out, int size);
+
+   /* the caller: "name", "alias", "city".  Length, or -1 */
+   int  (PBX_ADDON_CALL *user_text)(const char *what, char *out, int size);
+
+   /* a number of the caller's: "timeleft" (minutes; setting it counts for the
+      rest of the day), "kbtoday", "kbleft" (get only), "banktime", "bankkb" and
+      "banktimein", "banktimeout", "bankkbin", "bankkbout" (moved today),
+      "bankdate" (yyyymmdd), "posts", "qwkmax", "qwkareamax", "qwke".
+      0, or -1 = no such number / it can't be set */
+   int  (PBX_ADDON_CALL *user_get)(const char *what, long *value);
+   int  (PBX_ADDON_CALL *user_set)(const char *what, long value);
+
+   /* bytes to and from the caller's screen as they are, for a connection to
+      somewhere else.  link_read waits up to wait_ms; bytes, 0 = none, -2 = gone */
+   int  (PBX_ADDON_CALL *link_write)(const char *data, int size);
+   int  (PBX_ADDON_CALL *link_read)(char *data, int size, int wait_ms);
+
+   /* message areas: numbers 1 .. area_count(); area_get: 0, -1 = no such area.
+      msg_read: 0, -1 = no such message, or not for this caller.  msg_post:
+      posts as this caller (from is ignored); its number, or -1 */
+   int  (PBX_ADDON_CALL *area_count)(void);
+   int  (PBX_ADDON_CALL *area_get)(int area, PbxArea *out);
+   int  (PBX_ADDON_CALL *set_last_read)(int area, long number);
+   int  (PBX_ADDON_CALL *msg_read)(int area, long number, PbxMsg *out);
+   long (PBX_ADDON_CALL *msg_post)(const PbxMsg *msg);
 } PbxHost;
+
+/* does this PB-X have host function NAME?  (it may be older than the add-on) */
+#define PBX_HOST_HAS(host, name) \
+   ((host)->size >= offsetof(PbxHost, name) + sizeof((host)->name) && (host)->name != 0)
 
 typedef struct PbxAddon
 {

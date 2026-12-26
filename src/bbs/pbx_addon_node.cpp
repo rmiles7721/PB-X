@@ -22,6 +22,11 @@
 #include "pbx_settings.hpp"
 #include "pbx_addons.hpp"
 #include "pbx_msgc.hpp"
+#include "pbx_addon_host.hpp"
+#include "pbx_prompt.hpp"
+#include "pbx_browse.hpp"
+#include "pbx_codes.hpp"
+#include "pbx_callerset.hpp"
 #include <vector>
 
 #ifdef _WIN32
@@ -33,7 +38,7 @@
 #  define SEP '/'
 #endif
 
-static std::exception_ptr g_pending;      /* ProBoard's exception, held */
+#define g_pending pbx_addon_exception      /* ProBoard's exception, held (pbx_addon_msg.cpp has some of the functions) */
 static PbxSettings        g_settings;
 static std::string        g_sysDir, g_dataDir;
 
@@ -184,6 +189,62 @@ h_set_status(const char *text)
    return 0;
 }
 
+/* ---- since 26 Dec 2026; the board, the caller and the messages: pbx_addon_msg.cpp */
+static int PBX_ADDON_CALL
+h_prompt(int number, const char *const *fields, int count)
+{
+   if(g_pending) return -2;
+   if(number < 0 || number >= pb_num_lang) return -1;
+   try
+   {
+      if(number == 6) { io << S_PRESS_ENTER_TO_CONTINUE; return 0; }
+      pbx_mc_info({});
+      for(int i = 0; i < count && i < 10; i++) pbx_prompt_info[i == 9 ? 0 : i + 1] = fields[i] ? fields[i] : "";
+      pbx_show_fields(pb_lang[number].s);
+      return 0;
+   }
+   catch(...) { g_pending = std::current_exception(); return -2; }
+}
+
+static int PBX_ADDON_CALL
+h_ask(int def)
+{
+   if(g_pending) return -2;
+   try { return io.ask(def) ? 1 : 0; }
+   catch(...) { g_pending = std::current_exception(); return -2; }
+}
+
+static int PBX_ADDON_CALL
+h_link_write(const char *data, int size)
+{
+   PbxConsole *c = pbx_session_console;
+   if(g_pending || !c || !c->carrier()) return -2;
+   if(data && size > 0) { c->out(std::string(data, size_t(size))); c->flush(); }
+   return size;
+}
+
+static int PBX_ADDON_CALL
+h_link_read(char *data, int size, int wait_ms)
+{
+   PbxConsole *c = pbx_session_console;
+   if(g_pending || !c) return -2;
+   auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(wait_ms < 0 ? 0 : wait_ms);
+   for(;;)
+   {
+      int n = 0;
+      while(n < size && c->keyReady())
+      {
+         int k = c->readKey();
+         if(k < 0) return -2;
+         if(k <= 0xFF) data[n++] = char(k);
+      }
+      if(n) return n;
+      if(!c->carrier()) return -2;
+      if(std::chrono::steady_clock::now() >= end) return 0;
+      std::this_thread::sleep_for(std::chrono::milliseconds(5));
+   }
+}
+
 PbxAddons&
 pbx_node_addons()
 {
@@ -219,6 +280,11 @@ pbx_node_addons()
    h.run_function = h_run_function;
    h.send_file    = h_send_file;
    h.set_status   = h_set_status;
+   h.prompt       = h_prompt;
+   h.ask          = h_ask;
+   h.link_write   = h_link_write;
+   h.link_read    = h_link_read;
+   pbx_addon_board_host(h);
    addons.loadAll(g_settings, h);
    return addons;
 }
@@ -252,3 +318,16 @@ pbx_addon_shutdown()
 {
    pbx_node_addons().unloadAll();
 }
+
+/* menu functions that are add-ons (86, 87, 98): the menus need no change */
+static void
+addon_function(const char *addon, const char *shown, int function, char *data)
+{
+   if(pbx_addon_run(addon, data ? data : "") != -1) return;
+   LOG("Function %d needs the add-on %s (ADDONS): pbxcfg, Add-ons, Get add-ons from GitHub", function, addon);
+   pbx_say((char *)S_NET_NOT_SET_UP, { shown });
+   io << S_PRESS_ENTER_TO_CONTINUE;
+}
+void pbx_bbslink(char *data)   { addon_function("BBSLINK", "BBSLink", 86, data); }
+void pbx_doorparty(char *data) { addon_function("DOORPARTY", "DoorParty", 87, data); }
+void pbx_qwk_mail(char *data)  { addon_function("QWKMENU", "QWK", 98, data); }

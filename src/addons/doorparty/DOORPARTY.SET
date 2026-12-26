@@ -1,0 +1,10 @@
+; Settings screen in pbxcfg, Add-ons (DOORPARTY).  The same as Networks, DoorParty
+File=PBX.INI
+Section=DoorParty
+Item = Username;Your name at DoorParty;text;
+Item = Password;Its password;password;
+Item = BbsTag;Your BBS tag (without [ ]);text;
+Item = CallerPassword;Callers' password (never change it);password;
+Item = Host;DoorParty's address;text;dp.throwbackbbs.com
+Item = SshPort;SSH port;number;2022
+Item = RloginPort;Rlogin port;number;513

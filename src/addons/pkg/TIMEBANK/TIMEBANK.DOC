@@ -1,0 +1,33 @@
+  TIMEBANK 1.0  -  the time bank for PB-X (add-on DLL)
+  ----------------------------------------------------
+  by Captain Obvious, Shadowscope BBS  (bbs.shadowscope.com)   Dec 2026
+
+  WHAT IT DOES
+  Callers put minutes they don't need today into their account and take them out
+  on another day.  The balance is where ProBoard always had it, in the user
+  record; display code |TB shows it.
+
+  NEEDS
+  PB-X (the ProBoard 2.22 fork) of 26 December 2026 or later.
+
+  INSTALL
+  pbxcfg, Add-ons (Shift-F6), "Get add-ons from GitHub" does steps 1.
+  1. Copy the DLL for your PB-X (WIN32 or WIN64), and TIMEBANK.SET, into ADDONS.
+  2. Copy the folder TIMEBANK into ADDONS.
+  3. Menu item: function 60, data  TIMEBANK
+     or two items: TIMEBANK DEPOSIT and TIMEBANK WITHDRAW (Mystic's TD and TW).
+     With a number after it (TIMEBANK DEPOSIT 10) it asks nothing.
+  PB-X loads it when a menu item uses it; no Load line and no restart are needed.
+
+  SETTINGS (pbxcfg, Add-ons, TIMEBANK, "Its settings", or
+  ADDONS\TIMEBANK\TIMEBANK.INI)
+  The most in an account (240), put in a day (60), taken out a day (60), and the
+  minutes a caller has to keep for his call (5).  In the .INI a section [Level 100]
+  can have other numbers for callers from that level up.
+
+  WORDS AND COLOURS
+  ADDONS\TIMEBANK\ENGLISH.LNG.  For another theme copy it as <THEME>.LNG, for
+  example OZ.LNG, and change what you like.
+
+  LICENCE
+  GPL 3.  Source in SRC and at github.com/rmiles7721/PB-X.

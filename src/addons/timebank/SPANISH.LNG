@@ -1,0 +1,15 @@
+; Las palabras del banco de tiempo (tema SPANISH).  Lo que falta viene de ENGLISH.LNG.
+Account = |CR|CR|15Banco de tiempo|CR|08--------------------------------------|CR|07En tu cuenta |15|&1|07 de |&2 minutos|CR|07Quedan en esta llamada |15|&3|CR|07Puedes ingresar |15|&4|07, retirar |15|&5|CR
+Menu = |CR|07[|15I|07]ngresar  [|15R|07]etirar  [|15S|07]alir: |15
+Keys = IRS
+AskDeposit = |CR|07Minutos a ingresar (1-|&1): |15
+AskWithdraw = |CR|07Minutos a retirar (1-|&1): |15
+Deposited = |CR|10|&1 minutos ingresados.  En el banco: |&2, en esta llamada: |&3|CR
+Withdrawn = |CR|10|&1 minutos retirados.  En el banco: |&2, en esta llamada: |&3|CR
+Nothing = |CR|07Nada ha cambiado.|CR
+TooMuch = |CR|12Ahora puedes mover |&1 como m ximo.|CR
+Full = |CR|12Tu cuenta est  llena.|CR
+NoMoreIn = |CR|12Hoy no puedes ingresar m s.|CR
+NoTime = |CR|12Necesitas los £ltimos |&1 minutos para esta llamada.|CR
+Empty = |CR|12Tu cuenta est  vac¡a.|CR
+NoMoreOut = |CR|12Hoy no puedes retirar m s.|CR

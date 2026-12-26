@@ -1,0 +1,8 @@
+; Settings screen in pbxcfg, Add-ons (VOTE)
+File=ADDONS\VOTE\VOTE.INI
+Section=Vote
+Item = AddLevel;Level to add questions;number;50
+Item = DeleteLevel;Level to delete questions;number;255
+Item = MaxAnswers;Most answers to a question;number;15
+Item = ChangeVote;Callers may change their vote;yes;Yes
+Item = ShowResults;Results after a vote;yes;Yes

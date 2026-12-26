@@ -1,6 +1,6 @@
-/* pbx_sshtunnel.cpp - PB-X: an SSH login + a tunnelled TCP connection
+/* sshtunnel.cpp - DOORPARTY add-on: an SSH login + a tunnelled TCP connection
    (DoorParty), kept apart from ProBoard's headers (windows.h's MSG). */
-#include "pbx_sshtunnel.hpp"
+#include "sshtunnel.hpp"
 #include <libssh/libssh.h>
 
 struct PbxSshTunnel { ssh_session s = nullptr; ssh_channel ch = nullptr; };
@@ -35,6 +35,7 @@ int pbx_ssh_tunnel_read(PbxSshTunnel *t, char *buf, int size, int waitMs)
    if(!t || !t->ch) return -1;
    int n = ssh_channel_read_timeout(t->ch, buf, uint32_t(size), 0, waitMs);
    if(n == SSH_ERROR) return -1;
+   if(n == SSH_AGAIN) return 0;                            /* nothing came in waitMs: not the end */
    if(n == 0 && (ssh_channel_is_eof(t->ch) || ssh_channel_is_closed(t->ch))) return -1;
    return n;
 }

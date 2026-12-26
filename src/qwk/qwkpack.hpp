@@ -1,6 +1,6 @@
 /*
  * qwkpack.hpp - QWK packets: messages to records and back, for pbxqwk
- * (networking) and the callers' mail packets (pbx_qwkmail.cpp).  Included
+ * (networking) and the callers' mail packets (addons/qwkmenu/qwkcaller.cpp).  Included
  * once in each; the file before it has S (std::string), trim(), lower(),
  * yes(), say() and QWK_CP437().
  */
@@ -131,6 +131,7 @@ static std::vector<QMsg> unpack(const S& dat, const S& headers, bool rep)
    return v;
 }
 
+#ifndef QWK_NO_BOARD
 /* a stored message */
 static bool readStored(Message& m, QMsg& q)
 {
@@ -150,3 +151,4 @@ static bool readStored(Message& m, QMsg& q)
    q.when.tm_hour = m.postTime.hour(); q.when.tm_min = m.postTime[1];
    return true;
 }
+#endif
