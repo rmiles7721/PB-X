@@ -214,7 +214,7 @@ logoff(char *data)
 
  LOG("User logged off");
 
- if(io.baud) sleep(2);
+ if(io.baud) sleep(2);                      // time to read the goodbye screen
 
  exit_proboard();
 }
@@ -224,13 +224,6 @@ gotomenu(char *data)
 {
  String param[4];
  char newmenu[20];
- static int reg_counter = 0;
-
- if(reg_counter++ == 10)
-   {
-    CHECK_REG();
-    reg_counter = 0;
-   }
 
  int n=parse_data(data,param);
 
@@ -450,7 +443,7 @@ void (*menufunctions[])(char *) =
      (void (*)(char *)) usereditor,       // function 52 -> toggle no-disturb
      (void (*)(char *)) multichat,        // function 53 -> multi-line chat
      (void (*)(char *)) set_filearea,     // function 54 -> Set File Area
-     (void (*)(char *)) view_gif,         // function 55 -> View GIF type
+     (void (*)(char *)) nofunction,       // function 55 -> was View GIF type
      (void (*)(char *)) ibm_toggle,       // function 56 -> Toggle IBM chars
      (void (*)(char *)) phone_change,     // function 57 -> Change phone #
      (void (*)(char *)) dataphone_change, // function 58 -> Change data phone #

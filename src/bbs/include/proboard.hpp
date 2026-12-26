@@ -14,8 +14,6 @@
 #define PID_STRING_JAM     PID_STRING " J"
 #define PORT_VALUE   0
 
-#define MAX_UNREG_NODES 255
-#define MAX_UNREG_USERS 100000
 
 #define VER_NUM  222
 
@@ -56,33 +54,9 @@ const int MAX_PEX_HANDLERS = 100;
 const int BUFSIZE_FAST = 2048;
 const int BUFSIZE_SLOW = 512;
 
-#ifdef RELEASE
- inline void SCRAMBLE()
- {
-  *((dword _far *)12) = *((dword _far *)0x46C);
- }
-#else
- #define SCRAMBLE() ;
-#endif
-
-/*
-struct User : _User
-  {
-   int Read(int rec);          // Read record from recnr 'rec'
-   int Write(int rec);         // Write record to recnr 'rec' (-1 = add)
-   int Find(char *username);   // Find user with name 'username'
-   int FindAlias(char *alias); // Find user with alias 'alias'
-   void list(char *);          // Generate user list
-   void gentops();             // Generate top-statistics
-   int FindFirstMatch(char *str,bool fuzzy);
-   int FindNextMatch (char *str,bool fuzzy);
-  };
-*/
-
 struct User : _User
    {
       void list(char *,bool aliases=FALSE);          // Generate user list
-      //void gentops();             // Generate top-statistics
    };
 
 struct Config           : _Config         {};
@@ -307,24 +281,6 @@ struct node_entry
    int read(char *);
    };
 
-struct KeyData
-   {
-      Date createDate;
-      Time createTime;
-      char createdBy[36];
-      char sysopName[36];
-      char bbsName[36];
-      bool alpha;
-      bool beta;
-      bool gamma;
-      bool distSite;
-      bool regSite;
-      bool commercial;
-      Date expirDate;
-      word expirVersion;
-      byte extra[2];
-   };
-
 #define NODE_ZONE 1
 #define NODE_REGION 2
 #define NODE_HOST 3
@@ -345,7 +301,6 @@ struct event
   byte enabled;         // Enabled?
 
   int minutesleft();    // Minutes until this event
-  int nextday();        // Day of this event
   };
 
 struct pvt_file
@@ -394,7 +349,6 @@ static_assert(sizeof(protocol)    == 670, "PROTOCOL.PRO record");
 #define PROT_BATCH   1
 #define PROT_ENABLED 2
 #define PROT_BOTH    4
-#define PROT_BIM     8
 #define PROT_LOCAL  16
 
 extern byte current_color;
@@ -434,27 +388,17 @@ extern const char *pbx_debug_where;
 #include <string>
 extern std::string pbx_host_sysdir;        // PB-X: system directory (host path)
 extern std::string pbx_node_workdir_dos;   // PB-X: the node's own working directory, DOS form
-extern bool desqview;
 extern int  num_limits;
 extern int  returnvalue;
 extern bool quiet;
 extern bool net_entered,echo_entered;
-extern bool registered;
-extern word max_node_count;
 extern int  display_mode;
-extern bool ega_43;
-extern bool use_ems;
-extern byte org_videomode;
-extern word org_numlines;
 extern bool ignore_carrier;
-extern bool reliable;
 extern bool fatal;
-extern bool no_hangup;
 extern word min_level;
 extern bool rip_detected;
 extern bool sysop_next;
 extern int  rip_screenlines;
-extern int  pastFirstUse;
 extern bool newFilesChecked;
 
 extern User          user;
@@ -462,7 +406,6 @@ extern int           user_recnr;
 extern Config    far cfg;
 extern limits        limit[];
 extern command_stack comstack;
-extern KeyData       regis;
 extern fossilio      io;
 extern event         nextevent;
 
@@ -490,26 +433,12 @@ struct PEXhandle
    unsigned ds;
   };
 
-//extern PEXhandle pex_handlers[];
-
 extern "C" int  CallPEX(PEXhandle * ...);
-//extern "C" void add_fhandles();
 
 #ifdef Use_Handlers
    extern LinkedList<PEXhandle> sysopkey_handlers;
    extern LinkedList<PEXhandle> hangup_handlers;
 #endif
-
-/*
-#define PEX_IO_INIT            (&pex_handlers[0])
-#define PEX_IO_STATUS          (&pex_handlers[1])
-#define PEX_IO_HANGUP          (&pex_handlers[2])
-#define PEX_IO_READBYTE        (&pex_handlers[3])
-#define PEX_IO_SENDBYTE        (&pex_handlers[4])
-#define PEX_IO_SENDBLOCK       (&pex_handlers[5])
-#define PEX_SYSOPKEY           (&pex_handlers[6])
-#define PEX_HANGUP             (&pex_handlers[7])
-*/
 
 /*
 extern
@@ -519,20 +448,18 @@ extern
          f_userspb;
 */
 
-extern char *noregmsg;
-
 extern Date login_date;
 extern Time login_time;
 
 void chat();
 void pbx_own_msgtmp();
+void pbx_idle();                             // sleep a moment (5 ms): in the loops that wait for a key
 extern std::string pbx_msgtmp;               // the text of the message that is being added
 void LOG(char * ...);
 void LOG(int level, char * ...);
 void fatalerror(char *s);
 void file_error(int fn , int err = 0);      // <0 -> Return, >0 -> Exit
 void file_error  (char *fn , int err = 0);
-void file_warning(char *fn , int err = 0);
 int login();
 void menu_processor();
 
@@ -557,7 +484,7 @@ void shell              (char * = NULL),    combined_clear     (char * = NULL),
      list_archive       (char * = NULL),    lastcallers        (char * = NULL),
      time_stat          (char * = NULL),    logentry           (char * = NULL),
      combined_select    (char * = NULL),    logoff             (char * = NULL),
-     change_access      (char * = NULL),    view_gif           (char * = NULL),
+     change_access      (char * = NULL),
      tops               (char * = NULL),    ibm_toggle         (char * = NULL),
      show_users_online  (char * = NULL),    phone_change       (char * = NULL),
      multichat          (char * = NULL),    dataphone_change   (char * = NULL),
@@ -591,7 +518,6 @@ int   matchstring(char *s,char *d,int l);    // 1->ok, 0->not ok
 int   matchfile(char *search,char *file);
 char *findmatch(char *,char *);
 void  strip_path(char *);
-void  strip_fname(char *);
 void  msged();
 char  showansasc(char *file,char *hotkeys);
 bool  show_rip( char *file , bool reset = FALSE);
@@ -600,19 +526,7 @@ void  rip_send( char *s);
 void  rip_query( char *cmd);
 void  rip_reset();
 void  rip_textmode();
-void  rip_nomore();
-void  rip_kill_mouse_fields();
-void  rip_bar(int,int,int,int);
-void  rip_color(int);
-void  rip_fill_color(int,int);
 void  rip_send_icons();
-void  rip_button(int x1,int y1,int x2,int y2,int hotkey,bool def,char *icon,char *text,char *hostcmd);
-void  rip_start_dialog(char *prompt,int max);
-void  rip_end_dialog();
-void  rip_start_yesno_dialog( char *prompt , bool);
-void  rip_clear_status();
-void  rip_show_more();
-void  rip_show_more_tag();
 void  rip_show_enter();
 
 #define rip_save_textwindow()       rip_query("$STW$")
@@ -635,11 +549,9 @@ void  adjust_limits();
 void  deltrailspaces(char *);
 int   wordwrap(char *,String&,int max);
 char  playsong(char *name,char *keys,int length);
-void  toggle_userinfo();
 void  toggle_help();
 void  toggle_macrohelp();
 void  edit_user();
-void  screen_image();
 void  update_user_window();
 void  update_display();
 long  post_message(char *from,char *to,char *subj,int area,int pvt);
@@ -654,9 +566,7 @@ String pbx_shell_word(const char *s);
 extern bool pbx_vars_for_shell;     // replace_stringvars() is making a command line
 inline String shell_vars(char *s) { pbx_vars_for_shell = true; String r = replace_stringvars(s); pbx_vars_for_shell = false; return r; }
 void  show_intro();
-void  check_exe(char *);
 int   fuzzy_search(char *,char *,int);
-int intimewindow(Time t1,Time t2);
 char *dos_error_message(int err);
 bool select_protocol(protocol& p , char protocol_key = '\0' , bool seldef =  FALSE);
 String fullcolor_string(byte color);
@@ -671,17 +581,13 @@ void rip_text_window( int x0, int y0 , int x1 , int y1 , int font );
 
 extern "C"
   {
-   void     set43();
    void     set25();
-   void     setvideomode(unsigned);
-   unsigned getvideomode();
   }
 
 void exit_proboard(int level = 0);
 
 extern char *months_short[];
 const char *pbx_log_month(int m);            /* always English: the log files */
-extern char *months_full [];
 extern char *days_short  [];
 extern char *days_full   [];
 extern char *date_formats[];
@@ -762,8 +668,6 @@ char wait_language_hotkeys(char *hk, bool enter = TRUE);
 int  language_string_length( char *str );
 
 
-
-#include "reg.hpp"
 
 
 #endif

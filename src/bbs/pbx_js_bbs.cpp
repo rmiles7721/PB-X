@@ -40,7 +40,6 @@
 extern int num_menufunctions;
 bool pbx_js_can_access_sub(const std::string& code);
 int  pbx_js_sub_number(const std::string& code);         /* pbx_js_msg.cpp */
-int  pbx_js_dir_number(const std::string& code);         /* pbx_js_files.cpp */
 std::string pbx_js_expand_atcodes(const std::string& s); /* pbx_js_atcode.cpp */
 
 static bool callMenu(int fn, const std::string& data)
@@ -255,7 +254,6 @@ BFN(b_true)   { B; return JS_TRUE; }
 BFN(b_false)  { B; return JS_FALSE; }
 BFN(b_zero)   { B; return JS_NewInt32(ctx, 0); }
 BFN(b_null)   { B; return JS_NULL; }
-BFN(b_undef)  { B; return JS_UNDEFINED; }
 
 /* get_filespec(): asks for a file name (wildcards allowed), "" = cancelled */
 BFN(b_get_filespec)

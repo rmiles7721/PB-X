@@ -2,7 +2,7 @@
  * pb_lib.cpp - ProBoard 2.x library functions (PB-X compatibility layer)
  *
  * The ProBoard 2.x PB_LIB source was lost; only its header survived (see
- * docs/recovered/).  The helper classes below follow ProBoard 3.0's
+ * pb_lib.hpp).  The helper classes below follow ProBoard 3.0's
  * PBLIB, which kept them unchanged.  _User's conversion to and from the
  * RemoteAccess user files was rebuilt from real ProBoard 2.30 data:
  *

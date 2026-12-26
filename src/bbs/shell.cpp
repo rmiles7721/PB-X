@@ -44,16 +44,12 @@ static void write_doorsys();
 
 unsigned shell_windowed   = 0;
 unsigned shell_updateline = 0;
-unsigned shell_swap       = 0;
-
-char shell_swapname[13];
 
 static bool use_underscore;
 
 void
 shell(char *data)
 {
- bool hotfossil      = FALSE;
  bool log            = TRUE;
  bool message        = TRUE;
  bool old_exitinfo   = FALSE;
@@ -66,15 +62,9 @@ shell(char *data)
  bool write_avatar   = TRUE;
  bool door32         = FALSE;      // PB-X: *J
 
-#ifdef DEBUG_EFL
- LOG("EFLDEBUG: [SP=%04X] shell() entry",_SP);
-#endif
-
  use_underscore      = TRUE;
 
  int  dorinfo_node = node_number;
-
- shell_swap = cfg.doswap;
 
  String commandline;
 
@@ -110,7 +100,6 @@ shell(char *data)
          case 'E': old_exitinfo = TRUE;                           break;
          case 'F': commandline << pbx_shell_word(user_firstname);                 break;
          case 'G': commandline << ((ansi_mode)?1:0);              break;
-         case 'H': hotfossil = TRUE;                              break;
          case 'I': commandline << cfg.inactivity_time;            break;
          case 'J': door32 = TRUE;                                 break;   // PB-X
          case 'K': {                                           // PB-X: socket handle
@@ -156,8 +145,7 @@ shell(char *data)
          case 'U': commandline << (char *)pbx_node_dir_native().c_str(); break;   // PB-X
          case 'V': write_avatar = FALSE;                          break;
          case 'W': shell_windowed=1;                              break;
-         case 'X': shell_swap=1;                                  break;
-         case 'Y': shell_swap=0;                                  break;
+         case 'H': case 'X': case 'Y':                            break;   // DOS only
          case 'Z': doscmd = TRUE;                                 break;
          case '0': dorinfo_node = 1;                              break;
          case '1': shell_updateline=1;                            break;
@@ -208,13 +196,6 @@ shell(char *data)
 
  msgbase.close();
 
- /*
- f_users   .close();
- f_usersxi .close();
- f_usersidx.close();
- f_userspb .close();
- */
-
  display_mode = 1;
 
  const int scr_w = tsw_hsize, scr_h = tsw_vsize;         // PB-X: they follow the caller's window
@@ -222,7 +203,6 @@ shell(char *data)
  tsw_gettext(screenbuf,1,1,scr_w,scr_h);
 
  // PB-X: no FOSSIL to release; send what is waiting before the door runs
- (void)hotfossil;
  io.flush();
 
  write_dorinfo(dorinfo_node,write_handle,write_avatar);
@@ -241,10 +221,6 @@ shell(char *data)
 
  if(suspend) timer.suspend();
 
-#ifdef DEBUG_EFL
- LOG("EFLDEBUG: [SP=%04X] Before swapshell()",_SP);
-#endif
-
  // PB-X: doors and programs still start in the system directory (as before
  //       nodes got their own working directories), so commands like
  //       *SPBXCFG.EXE keep working
@@ -257,10 +233,6 @@ shell(char *data)
    }
 
  pbx_tapplus_event(PBX_TAP_DOOR);          // PB-X: TAP+ stopall after a door
-
-#ifdef DEBUG_EFL
- LOG("EFLDEBUG: [SP=%04X] After  swapshell()",_SP);
-#endif
 
  if(suspend) timer.restart();
 
@@ -446,7 +418,6 @@ struct exitinfo2
    char     LoginDate[9];
    int16_t      TmLimit;
    int32_t     LoginSec;
-//   long     dummy;              // ???
    int16_t      UserRecNum;
    int16_t      ReadThru;
    int16_t      PageTimes;
@@ -605,7 +576,6 @@ void write_exitinfo2()
               login_date[ 0 ],
               login_date[ 1 ],
               login_date[ 2 ]  %  100 );               // Y2K FIXED!
-           // login_date[ 2 ] );                       // Y2K BUG!
 
      c2pas( ei->LoginDate );
 
@@ -753,7 +723,6 @@ write_exitinfo1()
  if(user.uFlags & UFLAG_NOKILL)  ei->users_bbs.Attribute |= RA1_UFLAG_NOKILL;
  if(user.uFlags & UFLAG_IGNORE)  ei->users_bbs.Attribute |= RA1_UFLAG_IGNORE;
  if(user.uFlags & UFLAG_FSED)    ei->users_bbs.Attribute |= RA1_UFLAG_FSE;
-// if(uflags & UFLAG_QUIET)   ei->users_bbs.Attribute |= RA_UFLAG_QUIET;
 
  if(user.uFlags & UFLAG_HIDDEN)  ei->users_bbs.Attribute2 |= RA1_UFLAG2_HIDDEN;
  if(user.uFlags & UFLAG_AVATAR)  ei->users_bbs.Attribute2 |= RA1_UFLAG2_AVATAR;

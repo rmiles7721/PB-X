@@ -61,8 +61,6 @@ CFN(c_ansi_getxy)
 CFN(c_true)  { C; return JS_TRUE; }
 CFN(c_false) { C; return JS_FALSE; }
 CFN(c_undef) { C; return JS_UNDEFINED; }
-CFN(c_get_rows) { C; return JS_NewInt32(ctx, user.screenLength ? user.screenLength : 24); }
-
 /* attrstr(attr [,cur_attr]) - the ANSI sequence for a DOS attribute */
 CFN(c_attrstr)
 {
@@ -315,5 +313,4 @@ void pbx_js_extend_console(JSContext *ctx, JSValue c)
       { "on", c_on, 2 }, { "once", c_on, 2 }, { "clearOn", c_true, 2 }, { "clearOnce", c_true, 2 },
    };
    for(auto& f : fns) fn(ctx, c, f.n, f.f, f.a);
-   (void)c_get_rows;
 }

@@ -11,7 +11,6 @@
 #include <time.h>
 #include <io.h>
 #include <dos.h>
-#include "desqview.hpp"
 #include "proboard.hpp"
 #include "pbx_anim.hpp"
 #include "pbx_lang.hpp"
@@ -145,28 +144,7 @@ fossilio::init(int p,long b)
 
    inputbuffer.clear();
 
-   if(baud)
-   {
-      switch(baud)
-      {
-         case   300L: baudcode=0x43; break;
-         case  1200L: baudcode=0x83; break;
-         case  2400L: baudcode=0xA3; break;
-         case  4800L: baudcode=0xC3; break;
-         case  7200L:
-         case  9600L: baudcode=0xE3; break;
-         case 12000L:
-         case 14400L:
-         case 16800L:
-         case 19200L: baudcode=0x03; break;
-         default    : baudcode=0x23; break;
-      }
-
-      fos_init(port);
-      fos_setbps(port,baudcode);
-      fos_flowctl(port,2);
-      sleep(1);
-   }
+   if(baud) fos_init(port);
 
    if(outputBuffer == NULL)
       outputBuffer = new byte[cfg.IObuffersize];
@@ -196,20 +174,7 @@ void fossilio::cooldown()
    {
       fos_purgeoutput(port);
       fos_deinit(port);
-      sleep(1);
    }
-}
-
-void
-fossilio::heatup()
-{
-   if(baud)
-   {
-      fos_init(port);
-      sleep(1);
-   }
-
-   bufferPtr = 0;
 }
 
 byte
@@ -238,8 +203,6 @@ fossilio::readkey()
       static int inchatreq=0;
 
       prevticks = clockticks();
-
-      SCRAMBLE();
 
       timer.check();
 
@@ -1143,8 +1106,6 @@ for(;;)
        case 11: kflag=1;
                 fieldwidth=2;
                 break;
-       //case 12: cls();
-       //         break;
        case 17: break;                         // XON/XOFF
        case 19: break;                         // XON/XOFF
        case 23: sleep(1);
@@ -1219,7 +1180,7 @@ fossilio::wait()
 
     if(inputbuffer.pollnext()) goto redo;
     timer.checkinactivity();
-    DV_timeslice();
+    pbx_idle();
    }
 
  return c;

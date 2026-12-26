@@ -7,7 +7,7 @@ add_library(pbx_squish_layout OBJECT layout_sizes_sq.c)
 target_link_libraries(pbx_squish_layout PRIVATE smapi)
 
 add_executable(smoke_libs smoke_libs.cpp)
-target_link_libraries(smoke_libs PRIVATE pblib)
+target_link_libraries(smoke_libs PRIVATE tslib)
 
 add_executable(smoke_squish smoke_squish.c)
 target_link_libraries(smoke_squish PRIVATE smapi)

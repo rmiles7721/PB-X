@@ -83,7 +83,6 @@ value(const std::string& v)
 
 static std::string num(long n)            { return std::to_string(n); }
 static std::string onoff(bool b)          { return b ? "On" : "Off"; }
-static std::string yesno(bool b)          { return b ? "Yes" : "No"; }
 
 static std::string
 datestr(const Date& d)

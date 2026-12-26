@@ -90,14 +90,3 @@ crc32(const char *s)
    return ~crc;
 }
 
-DWORD
-upcrc32(const char *s)
-{
-   DWORD crc = 0xFFFFFFFFLU;
-
-   for( ; *s ; s++)
-      crc = UPDC32(toupper(*s), crc);
-
-   return ~crc;
-}
-

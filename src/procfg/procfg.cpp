@@ -26,11 +26,8 @@ extern void (*tsw_key_log)(const char *where, unsigned key, unsigned shift);   /
 
 // de VERSION define staat nu in PROCFG.HPP
 
-extern unsigned _stklen = 10000;
-
 protocol *p;
 Config far cfg;
-pbconfig far pbcfg;
 limits *limit;
 aka *akas;
 event *events;
@@ -39,12 +36,6 @@ int num_proto=0;
 int num_limits=0;
 int num_aka=0;
 int num_events=0;
-
-KEY select_hotkeys[]=
-{
-   KEY_INS, KEY_DEL ,
-   NULL
-};
 
 char *yesnoask[] =
 {
@@ -289,7 +280,6 @@ flag_select(int mode,Window& w,int x,int y,char attr,void *data)
       ww.open();
 
       ww.centerLine( 1, "Press A..Z , 1..6 to toggle", 0x71 );
-    //ww.title(" Press A..Z , 1..6 to toggle ",0xE);
       ww.direct(9,5,0x70," [F1] - Flag Help ");
 
       for(;;)
@@ -1033,9 +1023,6 @@ main(int argc,char *argv[])
               NULL,
               0x78 ); // main menu
 
-   //menu.border(0x1F);
-   //tsw_clearrect(1,1,tsw_hsize,1,0x1E);
-
    memset(&cfg,0,sizeof(cfg));
 
    File f;
@@ -1178,7 +1165,6 @@ main(int argc,char *argv[])
    for(;;)
    {
       tsw_showfooter("2026-2027  Open Source, GPLv3 Licensed", BAR_COLOR);
-      //tsw_fillrect(1,tsw_vsize-1,tsw_hsize,tsw_vsize-1,'°',0x70);
 
       int choice=menu.process();
       pbx_logf(PBXL_NORMAL, "main menu: item %d", choice);

@@ -56,7 +56,6 @@ scan_msg(char *data)
     {
       String hotkeys = K_SCAN_MESSAGES_ORDER_SELECTION;
       hotkeys << '\r';
-     //char *hotkeys="FRANSTM\r";
      char key;
 
      if(area)
@@ -246,11 +245,6 @@ scan_msg(char *data)
                   markedmsglist.add(msg);
                   LOG(2,"Msg #%ld marked",msg.num);
                  } break;
-//       case 'D': {
-//                  io << "\7Deleted";
-//                  //msg.remove();
-//                  LOG(2,"Msg #%ld deleted",msg.num);
-//                 } break;
        }
    }
 

@@ -10,7 +10,7 @@
  *   USERSIDX.BBS  PB2_RA2_USERSIDX      8 bytes  CRC-32 of name and handle
  *
  * Taken from ProBoard 2.x's pb_lib.hpp (recovered from the preprocessed
- * procfg/*.I files in the 2.22 source; see docs/recovered/).  Fields have
+ * PROCFG files in the 2.22 source).  Fields have
  * explicit sizes so the layout is the same on every platform, and the
  * sizes were checked against a real ProBoard 2.30 user base.
  *

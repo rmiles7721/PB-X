@@ -36,6 +36,7 @@ t = nf(); check('1 new file(s) in 1 area(s)' in t and 'posted "New at Test BBS"'
 e = everything(); check(b'A.ZIP            2.9kB' in e and b' more of it' in e and b'Uploaded by Joe on' in e and b'GONE.ZIP' not in e, 'its message ' + repr(open(B + '/LOGS/newfann_local.txt').read()))
 t = nf(); check('0 new file(s)' in t, 'nothing new ' + t)
 open(B + '/F1/B.ZIP', 'wb').write(b'y'); os.utime(B + '/F1/B.ZIP', (1e9, 1e9)); open(B + '/F1/FILES.BBS', 'ab').write(b'B.ZIP Old date, new here\r\n')
+import time; time.sleep(1.1)             # newfann keeps times in whole seconds
 t = nf('--dry-run'); check('1 new file(s)' in t and 'dry run' in t, 'dry run ' + t)
 import time; time.sleep(1.1)
 t = nf(); check('1 new file(s)' in t and 'posted' in t, 'a new file with an old date ' + t)

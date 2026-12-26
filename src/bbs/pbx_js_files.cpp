@@ -776,4 +776,3 @@ bool pbx_js_can_access_dir(const std::string& code)
    return a && fa.read(a) && check_access(fa.level, fa.flags, fa.flagsNot);
 }
 
-int pbx_js_dir_number(const std::string& code) { return dirByCode(code); }

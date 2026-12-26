@@ -95,16 +95,6 @@ CLEARBIT(long& val,int bit)
    val &= ~(1L<<bit);
 }
 
-/*
-#ifndef max
-   #define max(a,b)    (((a) > (b)) ? (a) : (b))
-#endif
-
-#ifndef min
-   #define min(a,b)    (((a) < (b)) ? (a) : (b))
-#endif
-*/
-
 #define CLEAR_OBJECT(obj) memset(&(obj),0,sizeof(obj))
 
 /* ----- Miscellaneous functions ------ */
@@ -118,7 +108,6 @@ WORD upcrc(const char *);
 /*** 32 bit CRC functions ***/
 
 DWORD crc32   (const char *);
-DWORD upcrc32 (const char *);
 DWORD crc32   (const void *,unsigned);
 
 extern "C"
@@ -690,14 +679,8 @@ class QKeyStack
    };
 
 
-bool check_mod97(const char *s);
-
-
 char *form(const char * ...);
 
-#include "cache.hpp"
-#include "recfile.hpp"
 #include "llist.hpp"
-#include "hash.hpp"
 
 #endif

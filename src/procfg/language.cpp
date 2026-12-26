@@ -626,7 +626,6 @@ edit_properties()
           "     Text Path:\n"
           "   Quest. Path:\n\n"
           " Falls back to:";   // PB-X
-        //"     Copyright:";
 
    tsw_showfooter("Falls back to: whose menus and screens are used when this one has none", BAR_NORM, BAR_HIGH);
    tsw_cursoron();

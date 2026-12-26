@@ -33,4 +33,3 @@ long jam_link(const std::string& base, std::string& why, bool dry = false);
    writes while it copies.  true: there was one; msg says how it went */
 bool jam_recover(const std::string& flag, std::string& msg);
 
-long long jam_size(const std::string& base);

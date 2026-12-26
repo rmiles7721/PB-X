@@ -125,9 +125,4 @@ FlgT TemplateIO::inUse()
  *
  */
 
-void TemplateIO::copy(TemplateIOP orig)
-{
-   memcpy(static_cast<template_data *>(this), static_cast<template_data *>(orig), recLen());
-}
-
 /*---------------------------] END OF THE CODE [---------------------------*/

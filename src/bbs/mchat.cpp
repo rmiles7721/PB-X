@@ -2,7 +2,6 @@
 #include <dos.h>
 #include <time.h>
 #include <ctype.h>
-#include "desqview.hpp"
 #include "proboard.hpp"
 #include <string>
 #include <vector>
@@ -349,12 +348,12 @@ multilinechat(int n)
          }
 
          cd.queue(x);
-         DV_timeslice();
+         pbx_idle();
          msleep(10);
          continue;
       }
 
-      DV_timeslice();
+      pbx_idle();
       msleep(100);
 
       if(i>5)

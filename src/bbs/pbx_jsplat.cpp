@@ -232,14 +232,6 @@ intptr_t jsplat_accept(intptr_t ls, int timeoutMs, std::string *peer, int *peerP
    return (intptr_t)s;
 }
 
-int jsplat_peek(intptr_t s, char *buf, size_t n)
-{
-   if(g_tls.count(s)) return 0;
-   if(waitSock((sock_t)s, false, 0) <= 0) return 0;
-   int k = (int)recv((sock_t)s, buf, int(n), MSG_PEEK);
-   return k < 0 ? 0 : k;
-}
-
 bool jsplat_peer(intptr_t s, bool local, std::string& host, int& port)
 {
    sockaddr_storage a;

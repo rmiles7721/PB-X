@@ -104,13 +104,6 @@ filelist_more()
 
    for(;;)
    {
-      /*
-      if(rip_mode)
-      {
-         rip_show_more_tag();
-         io.show_remote = FALSE;
-      }
-      */
 
       if(eol)
          io << S_END_OF_LIST_TAG;
@@ -188,9 +181,6 @@ filelist_more()
 
          io << "\7\r" << String(' ',language_string_length(S_X_FILES_TAGGED(form("%d",taglist.count())))) << '\r';
 
-         //io << "\7\r                                                                \r";
-
-         //if(rip_mode) io.show_remote = FALSE;
       }
 
       if(rep == viewkey)                     // PB-X: view a file
@@ -232,7 +222,6 @@ filelist_more()
 
          rep = 0;
 
-         //if(rip_mode) io.show_remote = FALSE;
       }
 
       if(eol)
@@ -249,14 +238,6 @@ filelist_more()
    io.show_remote = TRUE;
 
    io.fullcolor(oldcolor);
-
-   /*
-   if(rip_mode)
-   {
-      rip_clear_status();
-      rip_show_enter();
-   }
-   */
 
    return rep;
 }
@@ -365,7 +346,6 @@ list_files(char *data)
          filelist_more();
       }
 
-      //io << '\n' << S_END_OF_FILE_LISTING << ' ' << S_PRESS_ENTER_TO_CONTINUE;
    }
 }
 
@@ -834,10 +814,6 @@ void new_files( char *data )
                filelist_more();
           }
 
-       // io << '\n' 
-       //    << S_END_OF_FILE_SEARCH 
-       //    << ' ' 
-       //    << S_PRESS_ENTER_TO_CONTINUE;
      }
 }
 
@@ -907,7 +883,6 @@ filename_search(char *data)
       }
 
       prev_arealen = display_areaname(z,fa.name,prev_arealen);
-      //io << form("\7%3d - %s\n\xFF",z,fa.name);
 
       File tf;
 
@@ -996,7 +971,6 @@ filename_search(char *data)
          filelist_more();
       }
 
-      //io << '\n' << S_END_OF_FILE_SEARCH << ' ' << S_PRESS_ENTER_TO_CONTINUE;
    }
 }
 

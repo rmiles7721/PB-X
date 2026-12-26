@@ -24,7 +24,6 @@ class ExtSelectWindow : public Window
       void scrollDown(int n);
 
       void keyDown();
-      void keyUp();
       void keyPgUp();
       void keyPgDn();
       void keyHome();
@@ -38,7 +37,6 @@ class ExtSelectWindow : public Window
       ExtSelectWindow (int num,ATTR battr,int (*f)(ExtSelectWindow&,int,int,int),KEY *hot=NULL,void(*actionf)(int)=NULLFUNC);
 
       void define     (int num,ATTR battr,int (*f)(ExtSelectWindow&,int,int,int),KEY *hot=NULL,void(*actionf)(int)=NULLFUNC);
-      void reDefine   (int num);
 
       int  process();
 

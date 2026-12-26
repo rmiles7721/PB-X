@@ -167,42 +167,6 @@ int Window::scan(int& v, unsigned len, unsigned w, byte m)
    return r;
 }
 
-int Window::scan(unsigned& v, unsigned len, unsigned w, byte m)
-{
-   char b[20]; snprintf(b, sizeof b, "%u", v);
-   int r = lowlevel_scanstring(b, len, m, w);
-   if(!r) v = unsigned(strtoul(b, NULL, 10));
-   return r;
-}
-
-int Window::scan(long& v, unsigned len, unsigned w, byte m)
-{
-   char b[24]; snprintf(b, sizeof b, "%ld", v);
-   int r = lowlevel_scanstring(b, len, m, w);
-   if(!r) v = atol(b);
-   return r;
-}
-
-int Window::scan(Date& d, const char *)
-{
-   char b[16];
-   if(d[0]) snprintf(b, sizeof b, "%02d/%02d/%04d", d.month(), d.day(), d.year());
-   else     b[0] = '\0';
-   int r = lowlevel_scanstring(b, 10, 0, 10);
-   if(!r)
-   {
-      int m = 0, dd = 0, y = 0;
-      if(sscanf(b, "%d/%d/%d", &m, &dd, &y) == 3 || sscanf(b, "%d-%d-%d", &m, &dd, &y) == 3)
-         d.set(dd, m, y);
-      else if(!b[0]) d[0] = d[1] = d[2] = 0;
-   }
-   return r;
-}
-
-void Window::zoom()     {}
-void Window::explode()  {}
-void Window::implode()  {}
-
 void
 Window::gauge(int x, int y, ATTR a, int len, dword val, dword max, bool rewrite)
 {
@@ -211,13 +175,6 @@ Window::gauge(int x, int y, ATTR a, int len, dword val, dword max, bool rewrite)
    if(filled > len) filled = len;
    for(int i = 0; i < len; i++)
       if(rewrite || i < filled) direct(x + i, y, a, char(i < filled ? '\xDB' : '\xB0'));
-}
-
-int
-Window::selBox(char **choices, byte battr, int defChoice)
-{
-   return tsw_selbox(minX + curX - 1, minY + curY - 1, 10, attr, choices, 0, defChoice,
-                     SINGLE_BORDER, battr);
 }
 
 /* ------------------------------------------------------------------ */
@@ -588,45 +545,6 @@ SelectWindow::process()
 }
 
 /* ------------------------------------------------------------------ */
-/* ViewWindow (a list without a bar)                                   */
-/* ------------------------------------------------------------------ */
-
-ViewWindow::ViewWindow(int num, void (*fn)(int, int, int), KEY *hot) { define(num, fn, hot); }
-
-void ViewWindow::define(int num, void (*fn)(int, int, int), KEY *hot)
-{
-   num_entries = num; func = fn; hotkeys = hot; start = 0; end = 0; hotkey = 0;
-}
-
-void ViewWindow::showlast()
-{
-   int rows = maxY - minY + 1;
-   end = num_entries - rows;
-   if(end < 0) end = 0;
-}
-
-int
-ViewWindow::process()
-{
-   int rows = maxY - minY + 1;
-   for(;;)
-   {
-      tsw_fillrect(minX, minY, maxX, maxY, ' ', attr);
-      for(int r = 0; r < rows && end + r < num_entries; r++) if(func) func(end + r, minX, minY + r);
-      KEY k = KB.get();
-      if(isHot(hotkeys, k)) { hotkey = k; return SL_HOTKEY; }
-      switch(k)
-      {
-         case KEY_ESC: return SL_ESC;
-         case KEY_UP:  if(end > 0) end--; break;
-         case KEY_DN:  if(end + rows < num_entries) end++; break;
-         case KEY_PGUP: end -= rows; if(end < 0) end = 0; break;
-         case KEY_PGDN: end += rows; if(end > num_entries - rows) end = num_entries - rows; if(end < 0) end = 0; break;
-      }
-   }
-}
-
-/* ------------------------------------------------------------------ */
 /* PopMenu                                                             */
 /* ------------------------------------------------------------------ */
 
@@ -738,16 +656,6 @@ PopMenu::processKeys()
 }
 
 /* ------------------------------------------------------------------ */
-/* EditWindow (not used by PROCFG; a plain multi-line editor)          */
-/* ------------------------------------------------------------------ */
-
-EditWindow::EditWindow() : ed_x(1), ed_y(1), ed_x1(1), ed_y1(1), numlines(0), line(NULL) {}
-EditWindow::~EditWindow() { delete [] line; }
-void EditWindow::feed(char *) {}
-KEY  EditWindow::edit(KEY *) { return KEY_ESC; }
-void EditWindow::retrieve(char *t, int) { if(t) *t = '\0'; }
-
-/* ------------------------------------------------------------------ */
 /* Keyboard helpers                                                    */
 /* ------------------------------------------------------------------ */
 
@@ -763,8 +671,6 @@ KeyBoard::choice(const char *s)
 }
 
 bool KeyBoard::ask() { return choice("YN") == 'Y'; }
-
-char tsw_choice(const char *list) { return KB.choice(list); }
 
 /* ------------------------------------------------------------------ */
 /* Boxes and errors                                                    */
@@ -797,47 +703,6 @@ tsw_msgbox(byte attr, const char *title, ...)
    CursorState cs(FALSE);
    KB.get();
 }
-
-int
-tsw_selbox(int x, int y, int maxh, byte attr, char **choices, int, int defChoice,
-           const char *border, ATTR b_attr, const char *title, ATTR t_attr)
-{
-   int n = 0; size_t w = title ? strlen(title) + 4 : 0;
-   while(choices && choices[n]) { if(strlen(choices[n]) > w) w = strlen(choices[n]); n++; }
-   if(n == 0) return -1;
-   int h = n < maxh ? n : maxh;
-   static char **list;
-   static ATTR   listAttr;
-   list = choices; listAttr = attr;
-   SelectWindow sw(n, b_attr ? b_attr : 0x70,
-                   [](int i, int xx, int yy) { tsw_maputs(xx + 1, yy, listAttr, list[i]); });
-   sw.open(x, y, x + int(w) + 3, y + h + 1, attr, SHADOW, border, attr, title, t_attr);
-   sw.show(defChoice);
-   int r = sw.process();
-   return r < 0 ? -1 : r;
-}
-
-static ATTR errAttr = 0x4F, errTitleAttr = 0x4E;
-
-void tsw_errorattr(ATTR a, ATTR t) { errAttr = a; errTitleAttr = t; }
-
-void
-tsw_nonfatalerror(const char *s, ATTR a, ATTR t)
-{
-   char ts[8] = { char(t ? t : errTitleAttr) }; strcat(ts, " Error ");
-   std::string l = std::string(1, char(a ? a : errAttr)) + s;
-   tsw_msgbox(a ? a : errAttr, ts, (char *)l.c_str(), NULL);
-}
-
-void
-tsw_fatalerror(const char *s, ATTR a, ATTR t)
-{
-   tsw_nonfatalerror(s, a, t);
-   exit(1);
-}
-
-void tsw_prependbs(char *s)   { size_t n = strlen(s); if(n && s[n - 1] != '\\') strcat(s, "\\"); }
-int  tsw_checkdisk(int)       { return 1; }
 
 /* ------------------------------------------------------------------ */
 /* ScreenRestore: puts the screen back when PROCFG exits               */

@@ -1,9 +1,9 @@
-// Smoke test for TSLIB and PBLIB: exercises strings, dates, buffered
+// Smoke test for TSLIB: exercises strings, dates, buffered
 // files, directory scanning and the USERS.PB user file.
 // Usage: smoke_libs <empty-scratch-directory>
 
 #include <stdio.h>
-#include "pblib.hpp"
+#include "tslib.hpp"
 #include "pbx_platform.h"
 #include <string.h>
 
@@ -88,35 +88,6 @@ int main(int argc, char **argv)
         CHECK(scan.date().year() >= 2024);
     }
     CHECK(ts_DirExists((char *)(const char *)QString(argv[1])));
-
-    // --- PBLIB: write two users to USERS.PB and read them back ---
-    _TpUser::SetDir(dir);
-    {
-        _TpUser u;
-        u.NewUser();
-        strcpy(u.name, "Sysop One");
-        strcpy(u.alias, "Shadow");
-        u.level = 100;
-        u.birthDate.set(4, 7, 1976);
-        CHECK(u.Write(true));
-
-        _TpUser v;
-        v.NewUser();
-        strcpy(v.name, "Second Caller");
-        v.level = 10;
-        CHECK(v.Write(true));
-    }
-    CHECK(_TpUser::NumUsers() == 2);
-    {
-        _TpUser u;
-        CHECK(u.Read(0));
-        CHECK(strcmp(u.name, "Sysop One") == 0 && u.level == 100);
-        CHECK(u.birthDate.day() == 4 && u.birthDate.month() == 7 && u.birthDate.year() == 1976);
-
-        _TpUser v;
-        CHECK(v.Search((char *)"Second Caller"));     // exact search uses a CRC index
-        CHECK(v.record == 1 && v.level == 10);
-    }
 
     printf("\n%s (%d failure%s)\n", failures ? "FAILED" : "PASSED", failures, failures == 1 ? "" : "s");
     return failures ? 1 : 0;

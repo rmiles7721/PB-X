@@ -92,7 +92,6 @@ edit_nodes(int mode,Window& ww,int x,int y,char attr,void *data)
    SelectWindow w(cfg.numnodes,0x70,show_node);
 
    w.open(ww.minX+x-6,starty,ww.minX+x+14,endy,0x3F,SHADOW);
-   //w.title(" Edit Color ",0xE);
 
    tsw_cursoroff();
    for(;;)

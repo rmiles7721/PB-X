@@ -218,8 +218,6 @@ class MsgBaseList
 
    void close();
    void open();
-   bool lock();
-   bool unlock();
 
    word scanMail(MessageIndex *,word maxmsgs);
    long totalMsgs();
@@ -416,7 +414,6 @@ class MarkedMsgList
    bool add(Message&);
    void clear() { n = 0; }
    bool remove(MessageIndex&);
-   void sort();
    int  numMarked() { return n; }
    bool isMarked(const MessageIndex&);   // PB-X: const
    MessageIndex getMarked(int n)  { return msgList[n]; }

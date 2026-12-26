@@ -68,13 +68,8 @@ switch(k)
                  break;
   case KEY_SF1 : toggle_macrohelp();
                  break;
-//  case KEY_SF2 : toggle_userinfo();
-//                 break;
   case KEY_ALTJ: shell("*\\*!*C*N*Q");
                  break;
-//  case KEY_ALTX: no_hangup = TRUE;
-//                 exit_proboard();
-//                 break;
   case KEY_ALTE: if(!password_ok || user_recnr < 0) break;
                  io << '\n' << S_ONE_MOMENT_PLEASE << '\xFF';
                  edit_user();
@@ -100,8 +95,6 @@ switch(k)
                  break;
   case KEY_ALTN: sysop_next = !sysop_next;
                  soundclick();
-                 break;
-  case KEY_ALTI: screen_image();
                  break;
   case KEY_ALTR: num_yells = 0;
                  break;

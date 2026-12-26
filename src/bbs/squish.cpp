@@ -13,29 +13,6 @@
    SMAPI's own headers out of ProBoard's code */
 #include "pbx_sqapi.h"
 
-/*
-#include "cache.hpp"
-
-const byte cachemode_lowmsg   = 0;
-const byte cachemode_highmsg  = 1;
-const byte cachemode_nummsgs  = 2;
-const byte cachemode_lastread = 3;
-
-
-struct CacheIndexKey
-  {
-    int area;
-    byte mode;
-
-    CacheIndexKey(int a,byte m) { area = a ; mode = m; }
-
-    int operator==(const CacheIndexKey& k) { return !memcmp(&k,this,sizeof(k)); }
-  };
-
-
-static ObjectCache<long,CacheIndexKey> squishCache(300);
-*/
-
 static void _near
 xmsg2message(XMSG *xmsg,Message *msg)
 {
@@ -176,8 +153,6 @@ SquishMsgBase::open()
  lastarea = NULL;
  lastareanum = -1;
 
- //squishCache.purge();
-
  return TRUE;
 }
 
@@ -193,7 +168,6 @@ SquishMsgBase::close()
 
  pbx_sq_close_api();
 
- //squishCache.purge();
 }
 
 SQMSG *
@@ -339,17 +313,12 @@ long
 SquishMsgBase::lowMsg(MsgArea &ma)
 {
     long x;
-    //CacheIndexKey idx(ma.areaNum,cachemode_lowmsg);
-
-    //if(squishCache.find(x,idx)) return x;
 
     SQMSG *sqarea = readArea(ma);
 
     if(sqarea == NULL) return -1;
 
     x = MsgMsgnToUid(sqarea,1);
-
-    //squishCache.add(x,idx);
 
     return x;
 }
@@ -358,17 +327,12 @@ long
 SquishMsgBase::numMsgs(MsgArea &ma)
 {
     long x;
-    //CacheIndexKey idx(ma.areaNum,cachemode_nummsgs);
-
-    //if(squishCache.find(x,idx)) return x;
 
     SQMSG *sqarea = readArea(ma);
 
     if(sqarea == NULL) return -1;
 
     x = MsgGetNumMsg(sqarea);
-
-    //squishCache.add(x,idx);
 
     return x;
 }
@@ -477,11 +441,7 @@ SquishMsgBase::appendMsg(Message& msg)
 
  control_text << "\x01PID: " PID_STRING_SQUISH;
 
-     //----------------------------  
-     // JDR: REGISTRATION REFERENCE
-     //----------------------------  
-
- control_text << (registered ? 'r':'u');
+control_text << 'r';
 
  if((mh = MsgOpenMsg(sqarea , MOPEN_CREATE , 0)) == NULL) return -1;
 
@@ -496,8 +456,6 @@ SquishMsgBase::appendMsg(Message& msg)
  msg.num = MsgGetHighMsg(sqarea);     // PB-X: was mh->sq->high_msg (MSGAPI internals)
 
  msg.id  = MsgMsgnToUid(sqarea,msg.num);
-
- //squishCache.purge();
 
  return msg.id;
 }
@@ -530,8 +488,6 @@ SquishMsgBase::updateMsg(Message& msg)
  MsgWriteMsg(mh,0,&xmsg,0,0,0,0,0);
 
  MsgCloseMsg(mh);
-
- //squishCache.purge();
 
  if(msg.msgArea->msgBaseType != MSGBASE_SQUISH) return TRUE;
 
@@ -589,8 +545,6 @@ SquishMsgBase::deleteMsg(Message &msg)
 
  msg.num = 0;
 
- //squishCache.purge();
-
  return (MsgKillMsg(sqarea,num) ? FALSE:TRUE);
 }
 
@@ -624,8 +578,6 @@ showbusy()
                NULL
               };
  */
-
- //char **ss = (!io.baud || io.baud > 4800) ? ss1:ss2;
 
  io << '\b' << ss[x] << char(0xFF);
 
@@ -818,8 +770,6 @@ SquishMsgBase::setLastRead(MsgArea& ma,long rec,long num)
 {
  File f;
  FileName sqname;
-
- //squishCache.purge();
 
  if(ma.msgBaseType == MSGBASE_SQUISH) sqname(ma.path,".SQL");
                                  else sqname(ma.path,"LASTREAD");

@@ -351,44 +351,6 @@ void Message::addOrigin()
           blankline  =  ( line[ 0 ]  ==  '\0' );
      }
 
-     //----------------------------  
-     // JDR: REGISTRATION REFERENCE
-     //----------------------------  
-
-     if ( ! registered  && 
-          (
-            pastFirstUse < 0  || 
-            pastFirstUse > 60 
-          )
-        )
-     {
-          if ( pastFirstUse < 0 )
-          {
-               pastFirstUse = 61;
-          }
-
-
-          if ( ! blankline )
-          {
-               fo << '\n';
-          }
-
-
-          char *unr_str  =  "...This copy of PB-X has been unregistered for %d days!\n\n";
-
-
-          if ( crc32( unr_str )  !=  0xB3328DC5L )
-          {
-               exit_proboard();
-          }
-
-
-          fo  <<  form( unr_str, pastFirstUse );
-
-          blankline = TRUE;
-     }
-
-
      if ( echo_area )
      {
           if ( ! blankline )

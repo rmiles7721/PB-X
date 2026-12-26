@@ -36,26 +36,6 @@ MsgBaseList::close()
     MsgArea::close();
 }
 
-bool
-MsgBaseList::lock()
-{
-    for(int i=0 ; mblist[i] ; i++) 
-      if(!mblist[i]->lock()) 
-         return FALSE;
-
-    return TRUE;
-}
-
-bool
-MsgBaseList::unlock()
-{
-    for(int i=0 ; mblist[i] ; i++) 
-      if(!mblist[i]->unlock()) 
-         return FALSE;
-
-    return TRUE;
-}
-
 word
 MsgBaseList::scanMail(MessageIndex *mi,word maxmsgs)
 {

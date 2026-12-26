@@ -4,10 +4,6 @@
 #include <string.h>
 #include "proboard.hpp"
 
-static void draw_button(int num , char *text , char cmd , char hotkey);
-static int  readmsg_more();
-static void draw_readmsg_screen();
-static void kill_readmsg_buttons();
 
 void
 readmsg(char *data)
@@ -237,7 +233,6 @@ readmsg(char *data)
 
    if(!continuous)
    {
-   draw_readmsg_screen();
    }
 
 
@@ -322,12 +317,6 @@ readmsg(char *data)
             }
 
    again:
-      /*
-      if(rip_mode && !continuous)
-      {
-      kill_readmsg_buttons();
-      }
-      */
    stopped=0;
 
    if(!cls_mode || continuous)
@@ -350,11 +339,6 @@ readmsg(char *data)
       case 'A':goto again;
       }
 
-   /*
-   if(rip_mode && !continuous)
-      rip_send("\r!|1B0000020QPE020F000F080300020E07000000|Y00000100\n");
-   */
-
    if(continuous)
       {
       if(stopped) break;
@@ -364,38 +348,24 @@ readmsg(char *data)
    String optline("\n\6");
    String hotkeys("?\r");
 
-   int button_num = 0;
 
    if(!inchain)
       {
-      //hotkeys << 'N';
 
       optline << S_MSGPROMPT_NEXT << ' ';
       hotkeys << K_MSGPROMPT_NEXT;
 
-      //if(ma.sysopAccess()) optline << "[N]xt ";
-      //               else  optline << "[N]ext ";
-
-      if(!continuous) draw_button(button_num++,"Next",'N','N');
       }
 
    if(searchmethod != READMSG_MARKED || markedmsg_index>1)
       {
       optline << S_MSGPROMPT_PREV << ' ';
       hotkeys << K_MSGPROMPT_PREV;
-      //optline << "[P]rev ";
-      //hotkeys << 'P';
-      if(!continuous) draw_button(button_num++,"Previous",'P','P');
       }
 
    optline << S_MSGPROMPT_AGAIN << ' ' << S_MSGPROMPT_STOP << ' ' << S_MSGPROMPT_MARK << ' ';
    hotkeys << K_MSGPROMPT_AGAIN << K_MSGPROMPT_STOP << K_MSGPROMPT_MARK;
 
-   //optline << "[A]gain [S]top [M]ark ";
-
-   if(!continuous) draw_button(button_num++,"Again",'A','A');
-   if(!continuous) draw_button(button_num++,"Stop",'S','S');
-   if(!continuous) draw_button(button_num++,"Mark",'M','M');
 
    reply_area = ma;
 
@@ -408,19 +378,12 @@ readmsg(char *data)
       optline << S_MSGPROMPT_REPLY << ' ';
       hotkeys << K_MSGPROMPT_REPLY;
 
-//      if(reply_area.sysopAccess()) optline << "[R]ep ";
-//                             else  optline << "[R]eply ";
-//      hotkeys << 'R';
-      if(!continuous) draw_button(button_num++,"Reply",'R','R');
       }
 
    if(ma.sysopAccess() || !strcmpl(msg.from,user.name) || !strcmpl(msg.to,user.name))
       {
       optline << S_MSGPROMPT_UNREAD << ' ';
       hotkeys << K_MSGPROMPT_UNREAD;
-      //optline << "[U]nrd ";
-      //hotkeys << 'U';
-      if(!continuous) draw_button(button_num++,"UnRead",'U','U');
       if(   ma.sysopAccess()
          || (ma.msgKind != MSG_ECHO)
          || (   ma.msgKind == MSG_ECHO
@@ -431,38 +394,18 @@ readmsg(char *data)
          {
          optline << S_MSGPROMPT_DEL << ' ';
          hotkeys << K_MSGPROMPT_DEL;
-         //optline << "[D]el ";
-         //hotkeys << 'D';
-         if(!continuous) draw_button(button_num++,"Delete",'D','D');
          }
       }
    if(ma.sysopAccess())
       {
       optline << S_MSGPROMPT_SYSOPFUNC << ' ';
       hotkeys << K_MSGPROMPT_SYSOPFUNC;
-      //if(ma.msgKind != MSG_ECHO)
-      //   {
-      //     optline << "[FVTX] ";
-      //     hotkeys << "FVTX";
-      //   }
-      //  else
-      //   {
-      //     optline << "[FVX] ";
-      //     hotkeys << "FVX";
-      //   }
 
-      if(!continuous) draw_button(button_num++,"Private",'T','T');
-      if(!continuous) draw_button(button_num++,"Forward",'F','F');
-      if(!continuous) draw_button(button_num++,"Move",'V','V');
-      if(!continuous) draw_button(button_num++,"Export",'X','X');
       }
    if(inchain)
       {
       optline << S_MSGPROMPT_ORIG << ' ';
       hotkeys << K_MSGPROMPT_ORIG;
-      //optline << "[O]rg ";
-      //hotkeys << 'O';
-      if(!continuous) draw_button(button_num++,"Original",'O','O');
       }
 
    if(msg.next) { optline << S_MSGPROMPT_NEXTCHAIN; hotkeys << '+'; }
@@ -477,21 +420,11 @@ readmsg(char *data)
       optline << (char *)end.c_str();
    }
 
-   /*
-   if(rip_mode && !continuous)
-      {
-         rip_nomore();
-         io.show_remote = FALSE;
-      }
-   */
-
    char k=io.send(optline,hotkeys);
 
    if(!k) k=io.wait(hotkeys);
    if(k=='\r') k=(inchain)?K_MSGPROMPT_ORIG[0]:K_MSGPROMPT_NEXT[0];
    io << k;
-
-   //if(rip_mode && !continuous) io.show_remote = TRUE;
 
    if(k==K_MSGPROMPT_STOP[0])
    {
@@ -505,10 +438,8 @@ readmsg(char *data)
 
    if(k==K_MSGPROMPT_REPLY[0])
    {
-      kill_readmsg_buttons();
       replymsg(msg);
       updatemenu = TRUE;
-      draw_readmsg_screen();
       if(!msg.read(msg.id))
          continue;
       else
@@ -586,14 +517,6 @@ readmsg(char *data)
    {
       char fn[50];
 
-      /*
-      if(rip_mode)
-      {
-         rip_start_dialog("Enter file name to export message to",49);
-         io.show_remote = FALSE;
-      }
-      */
-
       io << "\n\n" << S_EXPORT_MESSAGE_TO_FILE;
 
       io.show_remote = TRUE;
@@ -601,8 +524,6 @@ readmsg(char *data)
       io << "\3";
 
       io.read(fn,49,READMODE_UPALL);
-
-      //if(rip_mode) rip_end_dialog();
 
       if(!fn[0]) goto again;
 
@@ -741,7 +662,6 @@ readmsg(char *data)
                   }
                   goto again;
                   }
-      //default: goto again;
       }
    }// for
 
@@ -749,86 +669,5 @@ readmsg(char *data)
       io << "\n\n" << S_END_OF_MESSAGES
          << "\n\n" << S_PRESS_ENTER_TO_CONTINUE;
 
-   /*
-   if(rip_mode)
-   {
-      rip_reset();
-      io.more_func = NULLFUNC;
-   }
-   */
 }
 
-static void
-draw_button(int num , char *text , char cmd , char hotkey)
-{
-   /*
-   if(rip_mode)
-   {
-      String buttons;
-
-      buttons << "!|1U" << meganum((num%6) * 100 + 30 )
-                        << meganum((num/6) *  24 + 285)
-                        << meganum((num%6) * 100 + 110)
-                        << meganum((num/6) *  24 + 297)
-                        << meganum(hotkey)
-                        << "00<>" << text << "<>" << cmd << '\n';
-
-      rip_send(buttons);
-   }
-   */
-}
-
-static int
-readmsg_more()
-{
-   rip_kill_mouse_fields();
-
-   draw_button(0,"Cont?"      ,K_MORE[0],0);
-   draw_button(1,"Yes"        ,K_MORE[0],'Y');
-   draw_button(2,"No"         ,K_MORE[1],'N');
-   draw_button(3,"Scroll"     ,K_MORE[2],'S');
-
-   rip_nomore();
-
-   int k = wait_language_hotkeys(K_MORE);
-
-   if(k=='\r') k=0;
-
-   rip_kill_mouse_fields();
-   rip_color(7);
-   rip_fill_color(1,7);
-
-   rip_bar(12,279,625,326);
-
-   return k;
-}
-
-static void
-draw_readmsg_screen()
-{
-   /*
-   if(rip_mode)
-   {
-      rip_reset();
-      show_rip("_MSGFRAM");
-      io.more_func = readmsg_more;
-   }
-   */
-}
-
-static void
-kill_readmsg_buttons()
-{
-   /*
-   if(rip_mode)
-   {
-      rip_kill_mouse_fields();
-      rip_color(7);
-      rip_fill_color(1,7);
-
-      rip_bar(12,279,625,326);
-      rip_bar(355,8,624,25);
-      rip_bar(355,40,624,54);
-   }
-   */
-}

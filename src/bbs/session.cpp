@@ -45,18 +45,12 @@ long Message::lastIndex = 0;
 bool chatflag       = FALSE;
 bool noyell_flag    = FALSE;
 bool password_ok    = FALSE;
-bool desqview       = FALSE;
 bool stopped        = FALSE;
 bool quiet          = FALSE;
-bool use_ems        = TRUE;
-bool use_xms        = FALSE;
-word max_node_count = 255;
 bool menuchanged    = TRUE;
 bool updatemenu     = TRUE;
-bool reliable       = TRUE;
 bool ignore_carrier = FALSE;
 bool fatal          = FALSE;
-bool no_hangup      = FALSE;
 bool rip_detected   = FALSE;
 bool sysop_next     = FALSE;
 
@@ -68,8 +62,6 @@ int  num_limits     = 0;
 int  returnvalue    = 0;
 int  display_mode   = 1;
 int  event_due      = 10080;
-byte org_videomode  = 0;
-word org_numlines   = 0;
 word min_level      = 0;
 int  rip_screenlines= 0;
 bool newFilesChecked = FALSE;
@@ -100,10 +92,8 @@ void pbx_own_msgtmp()
 #endif
 }
 bool net_entered    = FALSE;
-bool registered     = TRUE;
 int  num_users      = 0;
 int  node_number    = 1;
-int  pastFirstUse   = 31;
 
 String S_PRESS_ENTER_TO_CONTINUE;
 bool pbx_petscii = false;          // PB-X: PETSCII caller (pbx -PETSCII40 / -PETSCII80)

@@ -23,7 +23,6 @@ NormalizeYear(int y)
 
 void sound(unsigned)  {}
 void nosound()        {}
-void stopsound()      {}
 void soundclick()     {}
 
 dword

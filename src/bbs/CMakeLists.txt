@@ -1,4 +1,4 @@
-# Ported ProBoard 2.22 BBS sources (originals at the repository root).
+# Ported ProBoard 2.22 BBS sources (originals: commit 12b5af4).
 # Everything but the DOS-only parts (SHELL, LOADPEX, REGIS, proboard.cpp main).
 add_library(pbbs STATIC
   hudson.cpp jam.cpp squish.cpp pbx_sqapi.c msgbase.cpp msg.cpp msgarea.cpp mark.cpp postmsg.cpp
@@ -7,12 +7,12 @@ add_library(pbbs STATIC
   replymsg.cpp writemsg.cpp forward.cpp msgmove.cpp showans.cpp stacking.cpp
   timer.cpp rip.cpp event.cpp online.cpp filearea.cpp
   terminal.cpp binlog.cpp strvars.cpp setarea.cpp pbx_areaorder.cpp nodelist.cpp
-  bulletin.cpp cdrom.cpp chat.cpp cleanup.cpp combined.cpp deckey.cpp dl.cpp
-  gif.cpp handler.cpp help.cpp image.cpp inpdate.cpp lastcall.cpp
+  bulletin.cpp cdrom.cpp chat.cpp cleanup.cpp combined.cpp dl.cpp
+  handler.cpp help.cpp inpdate.cpp lastcall.cpp
   fuzzy.cpp listfile.cpp login.cpp mailchk.cpp mchat.cpp menu.cpp music.cpp pbuser.cpp
   rawdir.cpp scanmsg.cpp sellang.cpp sysopkey.cpp tag.cpp tag_rw.cpp
   timelog.cpp timestat.cpp tops.cpp ul.cpp usage.cpp usered.cpp userset.cpp
-  userwin.cpp version.cpp viewfile.cpp zip.cpp question.cpp execheck.cpp
+  userwin.cpp version.cpp viewfile.cpp zip.cpp question.cpp
   protocol.cpp ${CMAKE_SOURCE_DIR}/src/addons/tgrelay/http.cpp
   session.cpp fossil.cpp pbx_glue.cpp pbx_addon_node.cpp shell.cpp extprog.cpp dropfile.cpp pbxmain.cpp telout.cpp pbx_net.cpp pbx_lang.cpp pbx_debug.cpp)
 target_include_directories(pbbs PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/include)

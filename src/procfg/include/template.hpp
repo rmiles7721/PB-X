@@ -63,7 +63,6 @@ public:
    FlgT     writeRec       (                                            );
    ShrtT    recLen         (                                            );
    void     clear          (                                            );
-   void     copy           (  TemplateIOP orig                          );
 
    FlgT     inUse          (                                            );
 };

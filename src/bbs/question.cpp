@@ -206,7 +206,6 @@ void questionnaire( char *data )
                                       date[ 0 ],
                                       months_short[ date[ 1 ] ],
                                       date[ 2 ] % 100 );    // Y2K FIXED          
-                                   // date[ 2 ] );          // Y2K BUG
                     }
                          break;
 

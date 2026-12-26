@@ -170,11 +170,9 @@ void HudsonMsgHdr::operator=( Message &msg )
 
 
      if ( msg.attr & MSGATTR_DELETED     )   msgAttr |= QMSGATTR_DELETED;
-  // if ( msg.attr & MSGATTR_UNSENT_NET  )   msgAttr |= QMSGATTR_UNMOVED_NET;
      if ( msg.attr & MSGATTR_NETMAIL     )   msgAttr |= QMSGATTR_NET;
      if ( msg.attr & MSGATTR_PRIVATE     )   msgAttr |= QMSGATTR_PVT;
      if ( msg.attr & MSGATTR_RECEIVED    )   msgAttr |= QMSGATTR_RECEIVED;
-  // if ( msg.attr & MSGATTR_UNSENT_ECHO )   msgAttr |= QMSGATTR_UNMOVED_ECHO;
      if ( msg.attr & MSGATTR_LOCAL       )   msgAttr |= QMSGATTR_LOCAL;
 
      if ( msg.attr & MSGATTR_KILL        )   netAttr |= QNETATTR_KILL;
@@ -198,7 +196,6 @@ void HudsonMsgHdr::operator=( Message &msg )
               "%02d-%02d-%02d",
               msg.postDate[ 1 ],
               msg.postDate[ 0 ],
-           // msg.postDate[ 2 ] );                // Y2K BUG!
               msg.postDate[ 2 ]  %  100 );        // JDR: Y2K FIXED!
 
      c2pas( postDate );
@@ -983,15 +980,7 @@ long HudsonMsgBase::appendMsg( Message &msg )
 
           if ( ! numrecs )
           {
-               //----------------------------  
-               // JDR: REGISTRATION REFERENCE
-               //----------------------------  
-
-               sprintf( x,
-                        "\1PID: " PID_STRING_HUDSON "%c\r\n" , 
-                        registered 
-                          ? 'r'
-                          : 'u' );
+               strcpy( x, "\1PID: " PID_STRING_HUDSON "r\r\n" );
 
                l  =  strlen( x );
           }

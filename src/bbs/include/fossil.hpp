@@ -33,15 +33,3 @@ extern "C"
 #define status_outputempty(stat) ((stat) & FSTAT_BUFEMPTY)
 #define status_carrier(stat)     ((stat) & FSTAT_CARRIER)
 
-/*
-static void
-fos_sendbreak(int port)
-{
- fos_break(port,TRUE);
-
- unsigned long ticks = clockticks();
- while(clockdiff(ticks)<2) {}
-
- fos_break(port,FALSE);
-}
-*/

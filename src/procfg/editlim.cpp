@@ -216,10 +216,6 @@ void edit_limits()
           if(limit[choice].timelimit > 1440) limit[choice].timelimit = 1440;      // PB-X: 24 hours
           if(limit[choice].timelimit < 0)    limit[choice].timelimit = 0;
 
-       // if(limit[choice].daily_klimit < 0)
-       // {
-       //      limit[choice].daily_klimit = 0;
-       // }
      }
 }
 

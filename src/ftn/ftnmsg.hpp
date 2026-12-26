@@ -40,8 +40,6 @@ struct FtnMsg
    std::vector<std::string> via;           // "Via ..." lines (netmail, FTS-4009)
 
    std::string kludge(const std::string& name) const;   // value of the first "NAME: ..." kludge
-   void setKludge(const std::string& name, const std::string& value);   // replace or add
-   void dropKludge(const std::string& name);
    std::string originLine() const;         // " * Origin: ..." text or ""
    FtnAddr originAddr() const;             // address in the Origin line ((...)), invalid if none
 

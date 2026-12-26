@@ -65,24 +65,6 @@ FtnMsg::kludge(const std::string& name) const
    return "";
 }
 
-void
-FtnMsg::dropKludge(const std::string& name)
-{
-   std::string n = name;
-   for(char& c : n) c = char(toupper((unsigned char)c));
-   kludges.erase(std::remove_if(kludges.begin(), kludges.end(),
-                 [&](const std::string& k) { return kname(k) == n; }), kludges.end());
-}
-
-void
-FtnMsg::setKludge(const std::string& name, const std::string& value)
-{
-   std::string n = name;
-   for(char& c : n) c = char(toupper((unsigned char)c));
-   for(std::string& k : kludges) if(kname(k) == n) { k = name + ": " + value; return; }
-   kludges.push_back(name + ": " + value);
-}
-
 std::string
 FtnMsg::originLine() const
 {

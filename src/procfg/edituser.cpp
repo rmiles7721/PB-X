@@ -948,11 +948,8 @@ void editUser(char *sysPath, int argc, char *argv[])
       FlgT ATTEN      = !!(user.uFlags & UFLAG_ATTEN);
       FlgT INTOPS     =  !(user.uFlags & UFLAG_NOTOPS);
       FlgT HIDDEN     = !!(user.uFlags & UFLAG_HIDDEN);
-      //FlgT QUIET      = !!(user.uFlags & UFLAG_QUIET);
       FlgT GUEST      = !!(user.uFlags & UFLAG_GUEST);
-      //FlgT PAGEPRI    = !!(user.uFlags & UFLAG_PAGEPRI);
       FlgT LOCALONLY  = !!(user.uFlags & UFLAG_LOCALONLY);
-      //FlgT MULTILOGIN = !!(user.uFlags & UFLAG_MULTILOGIN);
       FlgT FREECHAT   = !!(user.uFlags & UFLAG_FREECHAT);
       FlgT RIP        =  !(user.uFlags & UFLAG_NORIP);
 
@@ -1024,11 +1021,8 @@ void editUser(char *sysPath, int argc, char *argv[])
       if(ATTEN      ) user.uFlags |= UFLAG_ATTEN;
       if(!INTOPS    ) user.uFlags |= UFLAG_NOTOPS;
       if(HIDDEN     ) user.uFlags |= UFLAG_HIDDEN;
-      //if(QUIET      ) user.uFlags |= UFLAG_QUIET;
       if(GUEST      ) user.uFlags |= UFLAG_GUEST;
-      //if(PAGEPRI    ) user.uFlags |= UFLAG_PAGEPRI;
       if(LOCALONLY  ) user.uFlags |= UFLAG_LOCALONLY;
-      //if(MULTILOGIN ) user.uFlags |= UFLAG_MULTILOGIN;
       if(FREECHAT   ) user.uFlags |= UFLAG_FREECHAT;
       if(!RIP       ) user.uFlags |= UFLAG_NORIP;
 
@@ -1216,41 +1210,6 @@ void editUser(char *sysPath, int argc, char *argv[])
                                  }
                               }
 
-
-                              /* ----------------------------------------------------------------
-                              if(strlen(tpl->valMsg) != 0)
-                              {
-                                 FlgT writeMsg = TRUE;
-                                 if(cfg.valConfirm == TRUE)
-                                    writeMsg = askYesNo("Write validation message?");
-
-                                 if(writeMsg == TRUE)
-                                 {
-                                    FileName fn(ChrP(cfg.valMsgPath));
-                                    fn << tpl->valMsg;
-
-                                    String name(user.name);
-                                    IntT pos = name.find(" ");
-                                    if(pos != -1)
-                                       name.del(pos, 0);
-
-                                    String header("Hello ");
-                                    header << name << "!";
-
-                                    postFileMsg(   fn,
-                                                   cfg.messageBoard,
-                                                   ChrP(cfg.sysopname),
-                                                   user.name,
-                                                   cfg.valSubject,
-                                                   TRUE,
-                                                   header,
-                                                   "",
-                                                   ""
-                                               );
-                                 }
-                              }
-
-                              ---------------------------------------------------------------- */
 
                            }
 

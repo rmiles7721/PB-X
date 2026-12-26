@@ -42,13 +42,6 @@ void mailcheck( char *data )
 
      if ( checkmail )
      {
-       // if ( rip_mode )
-       // {
-       //      rip_start_dialog( S_CHECKING_MAILBOX, 2 );
-       //      io.fullcolor( 0x1F );
-       // 
-       //      io.show_remote = FALSE;
-       // }
        
 
           io  <<  "\n\7" 
@@ -65,11 +58,6 @@ void mailcheck( char *data )
           found  =  msgbase.scanMail( msgsfound, 200 );
 
        
-       // if ( rip_mode )
-       // {
-       //      rip_end_dialog();
-       //      rip_reset();
-       // }
 
           
           if ( ! found )
@@ -301,8 +289,6 @@ void mailcheck( char *data )
                          download( "/P" );
                     }
 
-                 // io << '\n' 
-                 //    << S_PRESS_ENTER_TO_CONTINUE;
                }
           }
 

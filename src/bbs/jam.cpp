@@ -932,8 +932,6 @@ JamMsgBase::scanMail(MessageIndex *msgidx,word maxmsgs)
          {
             Message msg(ma.areaNum);
 
-            //*msg.msgArea = ma;
-
             long msgread = readMsg( msg , rec + jamHeader->baseMsgNum );
 
             if(msgread == rec + jamHeader->baseMsgNum && !(msg.attr & MSGATTR_RECEIVED))

@@ -141,11 +141,6 @@ ExtSelectWindow::keyDown()
    }
 }
 
-void
-ExtSelectWindow::keyUp()
-{
-}
-
 int
 ExtSelectWindow::process()
 {
@@ -306,7 +301,6 @@ ExtSelectWindow::process()
                if(current == numEntries-1)
                   break;
 
-               //start = numEntries-2;
                end = numEntries;
                current = numEntries-1;
                recalc();
@@ -355,7 +349,3 @@ ExtSelectWindow::define(int num,ATTR battr,int(*f)(ExtSelectWindow&,int,int,int)
    end        = 0;
 }
 
-void
-ExtSelectWindow::reDefine(int num)
-{
-}

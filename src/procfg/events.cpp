@@ -176,7 +176,6 @@ static bool  ev_has = false;
 void
 edit_events_at()
 {
- //edit_accessevents();
 
 KEY hotkeys[]={ KEY_INS, KEY_DEL, KEY_ALTC, KEY_CTLP, 0 };
 Field frm[]=

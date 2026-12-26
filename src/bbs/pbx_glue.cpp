@@ -16,7 +16,6 @@
 #include <string.h>
 
 #include "proboard.hpp"
-#include "desqview.hpp"
 #include "session.hpp"
 #include "pbx_lang.hpp"
 #include "pbx_msgc.hpp"
@@ -132,20 +131,9 @@ run_sdkfile(char *data)
 
 /* ---- stand-ins --------------------------------------------------------- */
 
-/* DESQview time slice, called in the loops that wait for a key: sleep a
+/* called in the loops that wait for a key: sleep a
    moment (it did nothing, and every waiting node used a whole processor core) */
-void DV_timeslice() { std::this_thread::sleep_for(std::chrono::milliseconds(5)); }
-
-/* Registration (2.22 REGIS.CPP, keys): PB-X is free software, always
-   registered */
-void  CHECK_REG() {}
-char *software_serial_number() { return (char *)"PB-X"; }
-char *registered_user_name()   { return (char *)""; }   /* the intro says "Freeware" */
-
-/* Local video modes (2.22 EGA.ASM): no local DOS screen */
-void set43() {}
-void setvideomode(unsigned) {}
-unsigned getvideomode() { return 3; }   /* 80x25 colour */
+void pbx_idle() { std::this_thread::sleep_for(std::chrono::milliseconds(5)); }
 
 /* Calling a PEX's hang-up / sysop-key handler (2.22 PEXCALL.ASM).
    PEX handlers are not wired to PB-X's PEX host yet. */

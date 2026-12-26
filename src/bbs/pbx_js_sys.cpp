@@ -99,13 +99,6 @@ static long callsToday()
       if(r[0] == t.day() && r[1] == t.month() && r[2] == (t.year() - 1900)) n++;
    return n;
 }
-SFN(s_stat)
-{
-   S;
-   int magic = 0;
-   (void)magic;
-   return JS_UNDEFINED;
-}
 #define STAT(name, expr) SFN(name) { S; return JS_NewFloat64(ctx, double(expr)); }
 STAT(st_total_logons, totalCalls())
 STAT(st_logons_today, callsToday())
@@ -365,7 +358,6 @@ SFN(s_popen)
 #endif
    return arr;
 }
-SFN(s_true)  { S; return JS_TRUE; }
 SFN(s_false) { S; return JS_FALSE; }
 SFN(s_zero)  { S; return JS_NewInt32(ctx, 0); }
 SFN(s_null)  { S; return JS_NULL; }
@@ -397,7 +389,6 @@ void pbx_js_extend_system(JSContext *ctx, JSValue s)
    getset(ctx, s, "lastuseron", s_get_lastuser, nullptr);
    getset(ctx, s, "freediskspace", s_get_freedisk, nullptr);
    getset(ctx, s, "freediskspacek", s_get_freediskk, nullptr);
-   (void)s_stat;
    JSValue st = JS_NewObject(ctx);
    getset(ctx, st, "total_logons", st_total_logons, nullptr);
    getset(ctx, st, "logons_today", st_logons_today, nullptr);

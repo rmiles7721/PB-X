@@ -42,12 +42,6 @@ tops(char *data)
      if(num > 20) num=20;
 
 
-     //----------------------------  
-     // JDR: REGISTRATION REFERENCE
-     //----------------------------  
-
-     if(!registered) num=5;
-
      File f(FileName(syspath,"TOPS.PB"));
      if(!f.opened()) return;
 

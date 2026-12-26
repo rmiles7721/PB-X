@@ -396,7 +396,7 @@ char *menufunctions[]=
           "52 - Remote User Editor",
           "53 - Multi-line chat",
           "54 - Select New FileArea",
-          "55 - View GIF-file type",
+          "55 - (not used)",
           "56 - Toggle IBM characters",
           "57 - Change Phone #",
           "58 - Change Data/Fax Phone #",
@@ -703,8 +703,6 @@ edit_menu(char *menu)
                          frm[8].value=&keylen;
                          frm[1].value=sized.c40;
                          frm[2].value=sized.c132;
-
-                         //if(strlen(mitem->data) > 8 || !mitem->attr) mitem->data[0]='\0';
 
                          w.define( frm,
                                    9,

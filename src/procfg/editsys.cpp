@@ -1077,7 +1077,6 @@ LCL void sysSiteHelp(IntT i)
    {
       "Name of your BBS",
       "Location of your BBS (City)",
-      "Phone number or address (URL) of your BBS",
       "Name of the sysop",
       "Origin line for echomail areas that have none of their own",
       "Nodes: 1 to 255.  pbxd answers this many callers"
@@ -1103,10 +1102,9 @@ LCL void editSite()
       /* -------------------------------------------------------------------------------------------------------  */
       { FRM_STRING      ,cfg.bbsname            ,0          ,0          ,0          ,35      ,36      ,24   ,2    },
       { FRM_STRING      ,cfg.location           ,0          ,0          ,0          ,35      ,36      ,24   ,3    },
-      { FRM_STRING      ,cfg.phone              ,0          ,0          ,0          ,25      ,26      ,24   ,4    },
-      { FRM_STRING      ,cfg.sysopname          ,0          ,0          ,0          ,35      ,36      ,24   ,6    },
-      { FRM_STRING      ,cfg.originline         ,0          ,0          ,0          ,60      ,47      ,24   ,8    },
-      { FRM_INT         ,&cfg.numnodes          ,0          ,0          ,0          ,3       ,4       ,24   ,10   },
+      { FRM_STRING      ,cfg.sysopname          ,0          ,0          ,0          ,35      ,36      ,24   ,5    },
+      { FRM_STRING      ,cfg.originline         ,0          ,0          ,0          ,60      ,47      ,24   ,7    },
+      { FRM_INT         ,&cfg.numnodes          ,0          ,0          ,0          ,3       ,4       ,24   ,9    },
    };
 
    FormWindow w( 3,
@@ -1127,7 +1125,6 @@ LCL void editSite()
    w << "\n"
         "          System Name:\n"
         "             Location:\n"
-        "  Phone number or URL:\n"
         "\n"
         "           Sysop Name:\n"
         "\n"
@@ -1136,7 +1133,7 @@ LCL void editSite()
         "      Number of nodes:";
 
    w.define( frm, 
-             6, 
+             5, 
              0x31,
              0x4E,
              NULL, 
@@ -1265,7 +1262,6 @@ void editSysParam()
               NULL,
               0x38 );
 
-   //menu.border(setFBColor(hYellow, nMagenta));
    
    menu.title( "Options", 0x30 );
 

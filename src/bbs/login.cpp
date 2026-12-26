@@ -98,28 +98,6 @@ int login()
           }
 
 
-          //----------------------------  
-          // JDR: REGISTRATION REFERENCE
-          //----------------------------  
-
-          if ( ! registered )
-          {
-               char *s = "\rPB-X v" PBX_VERSION " [UNREGISTERED]\n";
-
-
-            // LOG( "crc = %08lX",  crc32( s ) );
-
-
-              /* if ( crc32( s )  !=  0x17D65243L ) 
-               {
-                    exit_proboard();
-               } */
-
-
-               io << s;
-          }
-
-
           if ( cfg.usesystempwd    && 
                cfg.systempwd[ 0 ]  && 
                ! systempwd_ok )
@@ -408,17 +386,6 @@ int login()
          
                if ( io.ask( 0 ) )
                {
-                    /*if ( ! registered  &&
-                         num_users >= MAX_UNREG_USERS )
-                    {
-                         io << "\n\n"
-                            << "This unregistered version of PB-X cannot create any more new accounts\n"
-                            << "\n\n";
-
-                         continue;
-                    }*/
-
-
                     user_recnr  =  newuser( username )  
                                      ?  int( user.record ) 
                                      :  ( -1 );
@@ -1334,28 +1301,12 @@ void show_intro()
 {
 
 
-     /*for ( i = 0;  i  <  strlen( notregstr );  i++ )
-     {
-          checksum  +=  notregstr[ i ];
-     }
-
-     //-------------------------------------------  
-     // Magic registration/copyright futzing check
-     //-------------------------------------------  
-
-     if ( checksum != 8235 ) 
-     {
-          exit_proboard();
-     }*/
-
 
      if ( pbx_petscii )                       // PB-X: a Commodore doesn't answer
           user.uFlags |= UFLAG_ANSI;
      else
           io << "\x1b[5n\x1b[c\x1b[!\r";     // PB-X: + ESC[c: which terminal (CTerm / SyncTERM type)
      io.flush();   // PB-X: send the probe now, or the answer comes after the wait
-
-  // io  <<  form( "Checksum=%ld\n", checksum );
 
 
      String response;

@@ -2,7 +2,7 @@
  * tswin.hpp - TSWIN text-window library interface (PB-X compatibility layer)
  *
  * The declarations below are ProBoard 2.x's TSWIN header as recovered from
- * the 2.22 source (docs/recovered/tswin.hpp).  The original library wrote
+ * the 2.22 source.  The original library wrote
  * straight to DOS video memory; PB-X will provide its own implementation
  * (console on Windows, terminal on Linux).  The #include lines and
  * #define macros were lost in recovery and are restored here.
@@ -174,9 +174,6 @@ const KEY KEY_CPGUP = 0x8400U;
 const KEY KEY_CPGDN = 0x7600U;
 const KEY KEY_CTL_LT = 0x7300U;
 const KEY KEY_CTL_RT = 0x7400U;
-extern char __far *tsw_videobase; 
-extern byte      tsw_videocard; 
-extern byte      tsw_scrmode;   
 extern int       tsw_vsize;     
 extern int       tsw_hsize;     
 extern int       tsw_OS;        
@@ -202,14 +199,12 @@ int x,y;
 };
 extern const char *DOUBLE_BORDER;
 extern const char *SINGLE_BORDER;
-extern const char *BLOCK_BORDER;
 extern const char *CHISEL_BORDER;
 extern const char *RECESS_BORDER;
 extern "C"
 {   
 void     tsw_mputc      (int x,int y,char c);
 void     tsw_maputc     (int x,int y,ATTR attr,char c);
-void     tsw_wait20ms   ();
 char     tsw_whaton     (int,int);
 void     tsw_changeatt  (ATTR attr,int x1,int y1,int x2,int y2);
 void     tsw_scroll     (char mode,int x1,int y1,int x2,int y2,int lines,ATTR attr);
@@ -218,41 +213,21 @@ void     tsw_maputs     (int x,int y,ATTR attr,const char *s);
 void     tsw_mputs      (int x,int y,const char *s);
 void     tsw_gettext    (word *,int x1,int y1,int x2,int y2);
 void     tsw_puttext    (word *,int x1,int y1,int x2,int y2);
-int      tsw_printerstat(int printer=0);
 void     tsw_gotoxy     (int,int);
-int      check_key();
 void     slide(void __far *);
 }
 void     tsw_cursoron   ();
 void     tsw_cursoroff  ();
 void tsw_beep           (word freq=1000,word dur=100);
-char tsw_choice         (const char *list);
-void tsw_errorattr      (ATTR,ATTR);
-void tsw_fatalerror     (const char *string,ATTR attr = 0,ATTR tattr = 0);
-void tsw_nonfatalerror  (const char *string,ATTR attr = 0,ATTR tattr = 0);
-void tsw_prependbs      (char *string);
-int  tsw_checkdisk      (int);
 void tsw_centerline     (int line,const char *str,ATTR attr = 0);
 void tsw_drawbox        (int x1,int y1,int x2,int y2,const char *border,ATTR);
 void tsw_chiselbox      (int x1,int y1,int x2,int y2,const char *border,ATTR,ATTR);
 void tsw_recessbox      (int x1,int y1,int x2,int y2,const char *border,ATTR,ATTR,ATTR,ATTR);
 void tsw_showfooter     (const char *string,ATTR attr=0x70, ATTR high=0);
-void tsw_clearfooter    ( ATTR attr=0x07 );
 void tsw_clearrect      (int x1,int y1,int x2,int y2,ATTR attr);
 void tsw_selbar         (int line,int x1,int x2,ATTR attr,int height=1);
 void tsw_fillscreen     (char c,ATTR attr);
 void tsw_msgbox(byte attr, const char *title , ... );
-int  tsw_selbox( int    x,
-int    y,
-int    maxh,
-byte   attr,
-char **choices,
-int    mode,
-int    defChoice = 0,
-const char *border = DOUBLE_BORDER,
-ATTR  b_attr = 0,
-const char *title  = 0,
-ATTR  t_attr = 0 );
 class CursorState
 {
 bool prev;
@@ -281,7 +256,6 @@ public:
 SaveBuffer  ();
 ~SaveBuffer ();
 void paste  (int x,int y);
-void paste  (int xf,int yf,int xt,int yt,int xsize,int ysize);
 void copy   (int x,int y,int xs,int ys);
 void clear  ();
 };
@@ -306,8 +280,6 @@ byte *rle_buf;
 int lowlevel_scanstring(char *str,unsigned len,byte mode,unsigned w);
 void (*initFunc)();
 void putShadow(int x1,int y1,int x2,int y2);
-void explode();
-void implode();
 void updateCursor();
 void _init();
 protected:
@@ -343,13 +315,7 @@ void initFunction(void(*f)())
 initFunc = f;
 }
 void clear();
-void border(const char *type,ATTR attr=0);
-void border(ATTR attr);
 void moveCursor (int dx,int dy);
-void cursorUp   (int n = 1);
-void cursorDown (int n = 1);
-void cursorLeft (int n = 1);
-void cursorRight(int n = 1);
 void getPos(int& x,int& y)
 {
 x = curX;
@@ -378,12 +344,8 @@ void direct(int x,int y,const char *str);
 void direct(int x,int y,char c);
 void direct(int x,int y,ATTR a,char c);
 void centerLine(int y,const char *s,ATTR a=0);
-char whaton(int x,int y);
 int  scan(char *s,unsigned len,unsigned w=0,byte mode=0);
 int  scan(int& s,unsigned len,unsigned w=0,byte mode=0);
-int  scan(unsigned& s,unsigned len,unsigned w=0,byte mode=0);
-int  scan(long& s,unsigned len,unsigned w=0,byte mode=0);
-int  scan(Date& d,const char *fmt);
 void setScanHotKeys(KEY *h = 0)
 {
 scanHotKeys = h;
@@ -392,7 +354,6 @@ KEY  getScanHotkey()
 {
 return scanHotKey;
 }
-void zoom();
 void change(int x1,int y1,int x2,int y2);
 void frame();
 void setFieldAttr(ATTR a)
@@ -418,7 +379,6 @@ noCursorUpdate = FALSE;
 updateCursor();
 }
 void placeCursor();
-int  selBox(char **choices,byte battr = 0x70,int defChoice = 0);
 };
 class FormWindow : public Window
 {
@@ -450,49 +410,6 @@ int getField()
 {
 return(cur_field);
 }
-};
-class EditWindow : public Window
-{
-int ed_x,ed_y;       
-int ed_x1,ed_y1;     
-int numlines;        
-String *line;        
-void display(int line);
-void display();
-void display_cursor();
-void key_up();
-void key_down();
-void key_left();
-void key_right();
-void key_pageup();
-void key_pagedown();
-void key_del();
-void key_enter();
-void key_end();
-void key_home();
-void key_bs();
-void key_char(char k);
-public:
-EditWindow();
-~EditWindow();
-void feed(char *text);
-KEY  edit(KEY *hotkeys=0);
-void retrieve(char *text,int maxsize=0);
-};
-class ViewWindow : public Window
-{
-int start,end;
-KEY *hotkeys;
-void (*func)(int i,int x,int y);
-int num_entries;
-public:
-KEY hotkey;
-ViewWindow() { }
-ViewWindow(int num,void(*function)(int,int,int),KEY *hot);
-void define(int num,void(*function)(int,int,int),KEY *hot);
-int process();
-void showlast();
-void showfirst() { end=0; }
 };
 class SelectWindow : public Window
 {

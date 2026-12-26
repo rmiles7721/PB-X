@@ -42,7 +42,6 @@
 #define PROT_BATCH                     1
 #define PROT_ENABLED                   2
 #define PROT_BOTH                      4
-#define PROT_BIM                       8
 #define PROT_LOCAL                    16
 
 #define MAX_AKA                        50
@@ -207,14 +206,10 @@ extern pbconfig      far pbcfg;
 extern limits        *limit;
 extern aka           *akas;
 extern event         *events;
-//extern pvt_file      *pvtfiles;
 extern int           num_proto;
-extern int           num_msgareas;
 extern int           num_limits;
 extern int           num_aka;
 extern int           num_events;
-//extern int           num_pvtfiles;
-extern KEY           select_hotkeys[];
 extern char          *loglevels[];
 extern char          *months_short[];
 extern char          *days_short[];

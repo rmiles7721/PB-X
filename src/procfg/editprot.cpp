@@ -25,9 +25,8 @@ Field frm[]=
     { FRM_YESNO   , 0 , 0,0 , 0         , 3  , 3 , 17,5  },  // batch
     { FRM_YESNO   , 0 , 0,0 , 0         , 3  , 3 , 17,6  },  // enabled
     { FRM_YESNO   , 0 , 0,0 , 0         , 3  , 3 , 17,7  },  // both
-    { FRM_YESNO   , 0 , 0,0 , 0         , 3  , 3 , 17,8  },  // bimodem
-    { FRM_STRING  , 0 , 0,0 , FRM_UPPER , 12 , 12, 17,9  },  // Protocol logfile
-    { FRM_STRING  , 0 , 0,0 , FRM_UPPER , 12 , 12, 17,10 },  // Protocol ctlfile
+    { FRM_STRING  , 0 , 0,0 , FRM_UPPER , 12 , 12, 17,8  },  // Protocol logfile
+    { FRM_STRING  , 0 , 0,0 , FRM_UPPER , 12 , 12, 17,9  },  // Protocol ctlfile
     { FRM_STRING  , 0 , 0,0 , 0         , 127, 59, 17,12 },  // Download command
     { FRM_STRING  , 0 , 0,0 , 0         , 127, 59, 17,14 },  // Upload command
     { FRM_STRING  , 0 , 0,0 , 0         , 79 , 59, 17,16 },  // Download string
@@ -62,7 +61,7 @@ sw.define( num_proto,
 
 for(;;)
   {
-  int batch,both,enabled,bimodem,loconly;
+  int batch,both,enabled,loconly;
 
   tsw_showfooter( "\x1<Ins>\x1 Add  \x1<Del>\x1 Delete  \x1<Enter>\x1 Edit  \x1<AltC>\x1 Copy  \x1<CtrlP>\x1 Paste", 
                   BAR_NORM,
@@ -111,7 +110,6 @@ for(;;)
   batch  =(p[choice].flags&PROT_BATCH  )?1:0;
   both   =(p[choice].flags&PROT_BOTH   )?1:0;
   enabled=(p[choice].flags&PROT_ENABLED)?1:0;
-  bimodem=(p[choice].flags&PROT_BIM    )?1:0;
   loconly=(p[choice].flags&PROT_LOCAL  )?1:0;
 
   frm[0].value=p[choice].name;
@@ -119,18 +117,17 @@ for(;;)
   frm[2].value=&batch;
   frm[3].value=&enabled;
   frm[4].value=&both;
-  frm[5].value=&bimodem;
-  frm[6].value=p[choice].logfile;
-  frm[7].value=p[choice].ctlfile;
-  frm[8].value=p[choice].dlcom;
-  frm[9].value=p[choice].ulcom;
-  frm[10].value=p[choice].dlstring;
-  frm[11].value=p[choice].ulstring;
-  frm[12].value=p[choice].dlkeyword;
-  frm[13].value=p[choice].ulkeyword;
-  frm[14].value=&p[choice].wordnr;
-  frm[15].value=&p[choice].eff;
-  frm[16].value=&loconly;
+  frm[5].value=p[choice].logfile;
+  frm[6].value=p[choice].ctlfile;
+  frm[7].value=p[choice].dlcom;
+  frm[8].value=p[choice].ulcom;
+  frm[9].value=p[choice].dlstring;
+  frm[10].value=p[choice].ulstring;
+  frm[11].value=p[choice].dlkeyword;
+  frm[12].value=p[choice].ulkeyword;
+  frm[13].value=&p[choice].wordnr;
+  frm[14].value=&p[choice].eff;
+  frm[15].value=&loconly;
 
   FormWindow w( 1,
                 1,
@@ -154,9 +151,8 @@ for(;;)
          "         Batch:                                     Efficiency:      %\n"
          "       Enabled:\n"
          "      Both-way:                                     Local only:\n"
-         "       Bimodem:\n"
          "      Log-file:\n"
-         "  Control-file:\n\n"
+         "  Control-file:\n\n\n"
          "  Download cmd:\n\n"
          "    Upload cmd:\n\n"
          " Downl. string:\n"
@@ -166,7 +162,7 @@ for(;;)
          "  File word nr:";
 
   w.define( frm,
-            17,
+            16,
             0x1B,
             0x4E );
 
@@ -179,7 +175,6 @@ for(;;)
   if(batch)   p[choice].flags |= PROT_BATCH;
   if(both)    p[choice].flags |= PROT_BOTH;
   if(enabled) p[choice].flags |= PROT_ENABLED;
-  if(bimodem) p[choice].flags |= PROT_BIM;
   if(loconly) p[choice].flags |= PROT_LOCAL;
   }
 }

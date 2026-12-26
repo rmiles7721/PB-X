@@ -189,23 +189,6 @@ in_use(const S& p)
 #endif
 }
 
-long long
-jam_size(const S& base)
-{
-   long long n = 0;
-   for(const char *e : { ".JHR", ".JDT", ".JDX" })
-   {
-#ifdef _WIN32
-      struct _stat64 st;
-      if(!_stat64(file(base, e).c_str(), &st)) n += st.st_size;
-#else
-      struct stat st;
-      if(!stat(file(base, e).c_str(), &st)) n += st.st_size;
-#endif
-   }
-   return n;
-}
-
 struct Base
 {
    Fd hr, dt, dx;

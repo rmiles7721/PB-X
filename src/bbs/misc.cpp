@@ -184,12 +184,6 @@ int linecounter( int reset )
                byte oldcolor = SCREEN.attrib();
 
                
-            // if ( rip_mode )
-            // {
-            //      rip_show_more();
-            //
-            //      io.show_remote = FALSE;
-            // }
                
 
                io << S_MORE;
@@ -210,11 +204,6 @@ int linecounter( int reset )
                io.show_remote = TRUE;
 
          
-            // if ( rip_mode )
-            // {
-            //    rip_clear_status();
-            //    rip_show_enter();
-            // }
           }
 
         
@@ -476,25 +465,6 @@ void strip_path( char *s )
           memmove( s,
                    & s[ i + 1 ],
                    l - i );
-     }
-}
-
-
-
-void strip_fname( char *s )
-{
-     int l  =  strlen( s );
-
-
-     for ( int i  =  l - 1;  i >= 0;  i-- )
-     {
-          if ( s[ i ]  ==  '\\'  ||  
-               s[ i ]  ==  '/' ) 
-          { 
-               s[ i + 1 ]  =  '\0'; 
-               
-               break; 
-          }
      }
 }
 
@@ -807,58 +777,6 @@ void file_error( char *fn,
 
 
      fatalerror( s );
-}
-
-
-
-void file_warning( char *fn, 
-                   int   err )
-{
-     String s( "Error accessing file " );
-
-     s << fn;
-
-
-     if ( err )
-     {
-          s  <<  form( " (%d - %s)", 
-                       err,
-                       dos_error_message( err ) );
-     }
-
-
-     LOG( s );
-}
-
-
-
-int intimewindow( Time t1,
-                  Time t2 )
-{
-     Time now( NOW );
-
-
-     if ( t2 <= t1 )
-     {
-          t2[ 0 ]  +=  24;
-     }
-
-
-     if ( now < t1 )
-     {
-          now[ 0 ]  +=  24;
-     }
-
-
-     if ( now < t1  || 
-          now > t2 )
-     {
-          return 0;
-     }
-     else
-     {
-          return 1;
-     }
 }
 
 

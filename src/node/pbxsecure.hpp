@@ -19,7 +19,6 @@ bool sec_tls_ready();
 
 /* the SSH host key (made the first time if the file doesn't exist) */
 bool sec_ssh_load(const std::string& hostKeyFile, std::string& why);
-bool sec_ssh_ready();
 
 /* two connected local sockets: one for the node, one for the relay */
 bool sec_make_pair(intptr_t& relayEnd, intptr_t& nodeEnd);
@@ -71,4 +70,3 @@ void web_start(intptr_t caller, bool tls, const std::string& peer, bool trusted)
 bool web_caller(int id, int& cols, int& rows);
 void web_logged_in(int id);                /* the name is known: keys may be captured, no failed login */
 void web_failed(const std::string& peer, bool trusted, const char *what);   /* a session that never logged in */
-int  web_terminals();                      /* web terminal callers on now */

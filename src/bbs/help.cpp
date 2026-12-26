@@ -130,108 +130,6 @@ void near hide()
 
 
 
-void toggle_userinfo()
-{
-  // if ( user_recnr < 0 ) 
-  // {
-  //      return;
-  // }
-  // 
-  // 
-  // switch ( status )
-  // {
-  //      case USER: 
-  //      
-  //           hide(); 
-  // 
-  //           status = 0; 
-  //           
-  //           break;
-  // 
-  // 
-  //      case 0: 
-  //      
-  //           WINSIZE = 5;
-  // 
-  //           show();
-  // 
-  // 
-  //      default:
-  // 
-  //           if ( WINSIZE != 5 ) 
-  //           { 
-  //                hide(); 
-  //                
-  //                WINSIZE = 5; 
-  //                
-  //                show(); 
-  //           }
-  // 
-  // 
-  //           win.clear();
-  // 
-  //           win.attrib( 0x17 );
-  // 
-  //           win  <<  " Handle   :                      Flags    :\n"
-  //                    " # Calls  :                      Last call:\n"
-  //                    " Downloads:                      Uploads  :";
-  // 
-  //           win.attrib( 0x1F );
-  // 
-  //           win.setpos( 13, 1); 
-  //           win << user.alias;
-  // 
-  // 
-  //           win.setpos( 45, 1 ); 
-  //           
-  //           char s[ 33 ]; 
-  //           
-  //           user.aflags.flagstostr( s ); 
-  //           
-  //           win << s;
-  // 
-  // 
-  //           win.setpos( 13, 2 ); 
-  //           
-  //           win  <<  form( "%d", user.timescalled );
-  // 
-  // 
-  //           win.setpos( 45, 2 ); 
-  //           
-  //           win  <<  form( "%02d %3s %04d at %02d:%02d:%02d",
-  //                          user.lastdate[ 0 ],
-  //                          months_short[ user.lastdate[ 1 ] ],
-  //                          user.lastdate[ 2 ]  +  1900,       // Y2K FIX!
-  //                          user.lasttime[ 0 ],
-  //                          user.lasttime[ 1 ],
-  //                          user.lasttime[ 2 ] );
-  // 
-  // 
-  //           win.setpos( 13, 3 ); 
-  //           
-  //           win  <<  form( "%d (%d Kb)",
-  //                          user.numdownloads,
-  //                          user.kdownloaded );
-  // 
-  // 
-  //           win.setpos( 45, 3 ); 
-  //           
-  //           win  <<  form( "%d (%d Kb)",
-  //                          user.numuploads,
-  //                          user.kuploaded );
-  // 
-  // 
-  //           SCREEN.setpos( SCREEN.getx(),
-  //                          SCREEN.gety() );
-  // 
-  //           status = USER;
-  //      
-  //           break;
-  // };
-}
-
-
-
 void toggle_help()
 {
      switch ( status )
@@ -325,22 +223,9 @@ void toggle_macrohelp()
                                 i % 5  +  1 );
                     
 
-                    //----------------------------  
-                    // JDR: REGISTRATION REFERENCE
-                    //----------------------------  
-                    
-                    if ( registered ) 
-                    {
-                         win  <<  form( "[0;34;47mAF%-2d - [0;31;47m%-27.27s[1;33;47m",
-                                        i + 1,
-                                        cfg.sysopkeys[ i ] );
-                    }
-                    else 
-                    {
-                         win  <<  form( "[0;34;47mAF%-2d - [33;47m%-27.27s[1;33;47m",
-                                        i + 1,
-                                        "REGISTER NOW!" );
-                    }
+                    win  <<  form( "[0;34;47mAF%-2d - [0;31;47m%-27.27s[1;33;47m",
+                                   i + 1,
+                                   cfg.sysopkeys[ i ] );
                }
 
 

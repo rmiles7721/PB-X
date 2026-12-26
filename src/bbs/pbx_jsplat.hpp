@@ -15,7 +15,6 @@ std::vector<std::string> jsplat_dir(const std::string& pattern);         /* path
 bool     jsplat_tls_start(intptr_t s, const char *host);                  /* Socket.connectTLS */
 intptr_t jsplat_listen(const char *addr, int port, int backlog, int *boundPort);
 intptr_t jsplat_accept(intptr_t ls, int timeoutMs, std::string *peer, int *peerPort);
-int      jsplat_peek(intptr_t s, char *buf, size_t n);
 bool     jsplat_peer(intptr_t s, bool local, std::string& host, int& port);
 std::string jsplat_resolve(const std::string& host, int *error);
 std::string jsplat_reverse(const std::string& ip);

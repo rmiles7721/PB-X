@@ -687,20 +687,13 @@ create_dszctl(protocol& p , LinkedList<DownloadFile>& files)
 
    for(files.rewind() ; !files.eol() ; files++)
    {
-      if(p.flags&PROT_BIM)
-      {
-         tf << form("U       %-80s%-160s",(char *) host(files.get().name),EMPTY_STRING);
-      }
-      else
-      {
-         for(int j=0;j<strlen(p.dlstring);j++)
-            if(p.dlstring[j]=='#')
-               tf << (char *)host(files.get().name);       // PB-X: host path
-            else
-               tf << p.dlstring[j];
+      for(int j=0;j<strlen(p.dlstring);j++)
+         if(p.dlstring[j]=='#')
+            tf << (char *)host(files.get().name);       // PB-X: host path
+         else
+            tf << p.dlstring[j];
 
-         tf << '\n';
-      }
+      tf << '\n';
    }
 
    files.rewind();

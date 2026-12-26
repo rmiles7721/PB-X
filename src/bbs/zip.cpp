@@ -290,7 +290,6 @@ char name[80];
 
 for(int count = 1;;count++)
    {
-    //unsigned extheadersize;
     long pos = f.pos();
 
     if(f.read(&arj_record,sizeof(arj_record)) != sizeof(arj_record)) break;   // PB-X

@@ -529,8 +529,6 @@ static void relayStream(SecKind kind, sock_t caller, int id, std::string peer)
 static std::string g_hostKey;
 static std::mutex  g_sshMx;          /* key exchange setup, one at a time */
 
-bool sec_ssh_ready() { return !g_hostKey.empty(); }
-
 bool sec_ssh_load(const std::string& hostKeyFile, std::string& why)
 {
    static bool once = false;
@@ -724,7 +722,6 @@ static std::map<std::string, int> g_webConns;
 static int g_webTotal = 0, g_webThreads = 0;
 
 void web_config(const WebCfg& c) { std::lock_guard<std::mutex> l(g_webMx); W = c; }
-int  web_terminals() { std::lock_guard<std::mutex> l(g_webMx); return g_webTotal; }
 bool web_caller(int id, int& cols, int& rows)
 {
    std::lock_guard<std::mutex> l(g_webMx);

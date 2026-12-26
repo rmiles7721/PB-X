@@ -953,8 +953,6 @@ static std::vector<DraftInfo> list_drafts()
    return v;
 }
 
-int pbx_draft_count() { return int(list_drafts().size()); }
-
 void pbx_drafts(bool scanOnly)
 {
    std::vector<DraftInfo> v = list_drafts();

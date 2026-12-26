@@ -146,7 +146,4 @@ cleanup()
    SCREEN.attrib(7);
    SCREEN.clear();
 
-   setvideomode(org_videomode);
-
-   if(org_numlines>=43 && org_videomode==3) set43();
 }

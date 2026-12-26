@@ -37,85 +37,6 @@ void nomemory();
 static void
 init()
 {
-     //----------------------------  
-     // JDR: REGISTRATION REFERENCE
-     //----------------------------  
-     
-     if ( registered  ||
-          max_node_count != 2 )
-     {
-          //-------------------------------------
-          // Someone tampered with the .EXE file,
-          // trying to hardcode these values
-          //-------------------------------------
-
-          //exit_proboard();
-     }
-
-
-     //CHECK_REG();
-
-
-/*#ifdef KEY_NEEDED
-
-     if ( ! registered )
-     {
-          LOG( "This version does not work in unregistered mode" );
-      
-          exit_proboard();
-     }
-
-#endif */
-
-
-     //-------------------------------------  
-     // Check the node count of this license
-     //-------------------------------------  
-
-     /*if ( registered )
-     {
-          if ( max_node_count != 0 )
-          {
-               //-----------------------------------------------------------  
-               // We have a distinct node count.  Are we within our license?
-               //-----------------------------------------------------------  
-
-               if ( node_number > max_node_count )
-               {
-                    //-----------------  
-                    // License exceeded
-                    //-----------------  
-
-                    fatalerror( form( "Node license exceeded.  Tried to load node %d (%d allowed)",
-                                      (int) node_number,
-                                      (int) max_node_count ) );
-
-                    exit_proboard();
-               }
-
-          }
-     }
-     else
-     {
-          //--------------------------------------------------  
-          // Unregistered version -- only allow two nodes max!
-          //--------------------------------------------------  
-
-          if ( node_number > MAX_UNREG_NODES )
-          {
-               fatalerror( form( "Unregistered versions cannot start more than %d nodes", MAX_UNREG_NODES ) );
-
-               exit_proboard();
-          }
-     }*/
-
-
-     if ( tsw_OS == OS_DESQVIEW ) 
-     {
-          desqview = TRUE;
-     }
-
-
      timelog tl;
 
 
@@ -167,7 +88,6 @@ init()
 
      num_users  =  int( User::numUsers() );
 
-  // user.gentops();
 }
 
 
@@ -180,31 +100,6 @@ node_main(int argc,char *argv[])
    FileName fn;
 
 
-
-/*#ifdef SOFTWARE_EXPIRE
-
-     if ( BetaTooOld() )
-     {
-          printf( "\nThis software expired on %02d/%02d/%04d.  Contact TeleGrafix Communications at:\n\n",
-                  EXPIRE_MONTH,
-                  EXPIRE_DAY,
-                  EXPIRE_YEAR );
-
-          printf( "   http://www.telegrafix.com/products/proboard\n\n" );
-          
-          printf( "to obtain the latest version.\7\n" );
-          printf( "\n" );
-
-          sleep( 5 );
-
-          exit( 1 );
-     }
-
-#endif */
-
-
-   org_videomode = getvideomode();
-   org_numlines  = tsw_vsize;
 
    for(i=1;i<argc;i++)
       if(argv[i][0]=='-' || argv[i][0]=='/')
@@ -226,28 +121,8 @@ node_main(int argc,char *argv[])
                tsw_shutup  = TRUE;
                break;
 
-            case 'E':
-               set43();
-               break;
-
-            case 'V':
-               {
-                  int mode = atoi(&argv[i][2]);
-                  if(mode>=3 && mode<=255)
-                     setvideomode(mode);
-               }
-               break;
-
-            case 'X':
-               use_ems = FALSE;
-               break;
-
             case 'I':
                ignore_carrier = TRUE;
-               break;
-
-            case 'A':
-               reliable = TRUE;
                break;
 
             case 'L':
@@ -261,17 +136,10 @@ node_main(int argc,char *argv[])
             default :
                // PB-X: options PB-X's own front end handles (pbx.cpp) are
                //       passed along too; ignore what isn't ProBoard's
+               //       (nor -A, -E, -V and -X, which were for DOS)
                break;
          }
 
-
-#if __OVERLAY__
-   if(use_ems)
-      _OvrInitEms(0, 0, 0);
-
-   if(use_xms)
-      _OvrInitExt(0 ,0   );
-#endif
 
    syspath[0]='\0';
 
@@ -297,8 +165,6 @@ node_main(int argc,char *argv[])
 
    getcwd(mypath,59);
    append_backspace(mypath);
-
-   check_exe(argv[0]);
 
    readconfig();
 
@@ -329,8 +195,6 @@ node_main(int argc,char *argv[])
    FN_PVTFILES_PB (syspath,    "PVTFILES.PB ");
 
    std::set_new_handler(nomemory);        // PB-X: was _new_handler
-
-   if(cfg.egamode) set43();
 
    // PB-X: the screen size came from the BIOS data area; PB-X's local
    //       screen is tsw_hsize x tsw_vsize (80 x 25)
@@ -482,23 +346,11 @@ node_main(int argc,char *argv[])
    {
       case 2:
       {
-         /*
-         if(rip_mode)
-         {
-            rip_query("$COFF$");
-            rip_query("$PHASER$");
-
-            show_rip("_CHKMAIL");
-         }
-         else
-         */
          {
             io << "\n" << S_CHECK_MAIL_PROMPT;
          }
 
-         //if(rip_mode) io.show_remote = FALSE;
          bool resp = io.ask();
-         //if(rip_mode) io.show_remote = TRUE;
 
          rip_query("$CON$");
 

@@ -1,6 +1,6 @@
 /*
  * dynafile.hpp - TSLIB DynamicArrayFile (ProBoard 2.x), recovered from the
- * preprocessed PROCFG sources (procfg/old/AREA.I).  Code unchanged.
+ * preprocessed PROCFG sources.  Code unchanged.
  */
 #ifndef PB2_DYNAFILE_HPP
 #define PB2_DYNAFILE_HPP

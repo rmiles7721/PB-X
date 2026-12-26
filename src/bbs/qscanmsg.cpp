@@ -220,7 +220,6 @@ qscan_msg(char *data)
 
     io << S_QSCAN_MSG_DATALINE(form("%d",msg.areaNum()) , form("%ld",msg.msgBase()->msgNum(*msg.msgArea,msg.id)) , msg.from,msg.to,msg.subj) << '\n';
 
-//    io << form("\7%4d  %5ld  \6%-20.20s \3%-20.20s \5%-24.24s\n",msg.areaNum(),msg.msgBase()->msgNum(*msg.msgArea,msg.id),msg.from,msg.to,msg.subj);
     if(stopped) break;
     if(linecounter()) break;
    }

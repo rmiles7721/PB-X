@@ -1944,10 +1944,6 @@ SOCKFN(sock_connectTLS)
    if(!jsplat_tls_start(js->s, host.c_str())) { jsplat_close(js->s); js->s = -1; js->connected = false; return JS_FALSE; }
    return JS_TRUE;
 }
-SOCKFN(sock_starttls)
-   if(js->s < 0) return JS_FALSE;
-   return JS_NewBool(ctx, jsplat_tls_start(js->s, argc ? jsStr(ctx, argv[0]).c_str() : ""));
-}
 /* sendBin(value, bytes=4) / recvBin(bytes=4): network byte order */
 SOCKFN(sock_sendBin)
    if(js->s < 0 || !argc) return JS_FALSE;
@@ -1990,7 +1986,6 @@ SOCKFN(sock_sendfile)
 }
 SOCKFN(sock_true) return JS_TRUE; }
 SOCKFN(sock_zero) return JS_NewInt32(ctx, 0); }
-SOCKFN(sock_null) return JS_NULL; }
 static JSValue sockAddr(JSContext *ctx, JsSock *js, bool local, bool wantPort)
 {
    std::string h;

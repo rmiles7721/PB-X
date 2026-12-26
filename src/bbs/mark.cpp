@@ -64,31 +64,6 @@ MarkedMsgList::isMarked(const MessageIndex& mi)   // PB-X: const
 }
 
 void
-MarkedMsgList::sort()
-{
- int x,y;
-
- for(x=0;x<n-1;x++)
-   for(y=x+1;y<n;y++)
-     if(msgList[x].area > msgList[y].area)
-       {
-        MessageIndex tmp  = msgList[x];
-               msgList[x] = msgList[y];
-               msgList[y] = tmp;
-       }
-
- for(x=0;x<n-1;x++)
-   for(y=x+1;y<n;y++)
-     if(msgList[x].area==msgList[y].area && msgList[x].num>msgList[y].num)
-       {
-        MessageIndex tmp  = msgList[x];
-               msgList[x] = msgList[y];
-               msgList[y] = tmp;
-       }
-}
-
-
-void
 get_new_msgs(MarkedMsgList& marked,int area)
 {
  Message msg;

@@ -130,11 +130,6 @@ void pbx_mc_info(std::initializer_list<std::string> v)
    for(const std::string& s : v) { if(i < 15) pbx_prompt_info[i == 10 ? 0 : i] = s; i++; }
 }
 
-void pbx_mc_prompt(const char *s)                 /* a language prompt (codes read) */
-{
-   io << s;
-}
-
 /* a template screen; false if the theme has none (then PB-X draws its own) */
 bool pbx_mc_screen(const char *name)
 {

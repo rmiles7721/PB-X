@@ -77,15 +77,6 @@ static void setDate(Date& d, time_t t)
    d.set(tm->tm_mday, tm->tm_mon + 1, tm->tm_year + 1900);
 }
 
-static std::string flagsStr(AccessFlags f)
-{
-   char s[40] = { 0 };
-   f.flagstostr(s);
-   std::string r;
-   for(char *p = s; *p; p++) if(*p != '-' && *p != ' ') r += *p;
-   return r;
-}
-
 static uint32_t flagsBits(AccessFlags f)
 {
    uint32_t v = 0;

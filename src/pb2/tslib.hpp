@@ -53,7 +53,6 @@ int  NormalizeYear(int iYearVal);
 /* PC speaker: no speaker in modern systems; kept as no-ops */
 void sound(unsigned freq);
 void nosound();
-void stopsound();
 void soundclick();
 
 /* BIOS timer ticks (18.2 per second), as 2.x read them from 0040:006C */

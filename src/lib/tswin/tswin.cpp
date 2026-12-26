@@ -32,9 +32,6 @@ int   tsw_hsize = 80;
 int   tsw_OS    = OS_DOS;
 bool  tsw_shutup = FALSE;
 bool  tsw_cursorstate = TRUE;
-byte  tsw_videocard = 3;      /* VGA */
-byte  tsw_scrmode   = 3;      /* 80x25 colour */
-char *tsw_videobase = NULL;
 int   tsw_cursor_x = 1, tsw_cursor_y = 1;   /* PB-X: where a console shows the cursor */
 
 static word cells[MAXROWS][MAXCOLS];     /* attr << 8 | char, 0-based */
@@ -92,7 +89,6 @@ pbx_screen_row(int y, char *text, ATTR *attrs)
 
 const char *DOUBLE_BORDER = "\xC9\xCD\xBB\xBA\xBA\xC8\xCD\xBC";
 const char *SINGLE_BORDER = "\xDA\xC4\xBF\xB3\xB3\xC0\xC4\xD9";
-const char *BLOCK_BORDER  = "\xDB\xDF\xDB\xDB\xDB\xDB\xDC\xDB";
 const char *CHISEL_BORDER = "\xDA\xC4\xBF\xB3\xB3\xC0\xC4\xD9";
 const char *RECESS_BORDER = "\xDA\xC4\xBF\xB3\xB3\xC0\xC4\xD9";
 
@@ -176,9 +172,6 @@ void tsw_puttext(word *buf, int x1, int y1, int x2, int y2)
 }
 
 void tsw_gotoxy(int x, int y) { tsw_cursor_x = x; tsw_cursor_y = y; }
-void tsw_wait20ms()          {}
-int  tsw_printerstat(int)    { return 0; }
-int  check_key()             { return 0; }
 
 } /* extern "C" */
 
@@ -254,11 +247,6 @@ void tsw_showfooter(const char *s, ATTR attr, ATTR high)
    }
 }
 
-void tsw_clearfooter(ATTR attr)
-{
-   tsw_fillrect(1, tsw_vsize, tsw_hsize, tsw_vsize, ' ', attr);
-}
-
 /* ------------------------------------------------------------------ */
 /* SaveBuffer                                                          */
 /* ------------------------------------------------------------------ */
@@ -285,18 +273,6 @@ void SaveBuffer::copy(int x, int y, int w, int h)
 void SaveBuffer::paste(int x, int y)
 {
    if(ptr) tsw_puttext(ptr, x, y, x + xs - 1, y + ys - 1);
-}
-
-void SaveBuffer::paste(int xf, int yf, int xt, int yt, int w, int h)
-{
-   if(!ptr) return;
-   for(int y = 0; y < h; y++)
-      for(int x = 0; x < w; x++)
-         if(xf + x - 1 < xs && yf + y - 1 < ys)
-         {
-            word v = ptr[(yf + y - 1) * xs + (xf + x - 1)];
-            putCell(xt + x, yt + y, ATTR(v >> 8), char(v & 0xFF));
-         }
 }
 
 /* ------------------------------------------------------------------ */
@@ -440,8 +416,6 @@ Window::clear()
    curX = curY = 1;
 }
 
-void Window::border(const char *type, ATTR a) { borderType = type; if(a) b_attr = a; frame(); }
-void Window::border(ATTR a)                   { border(borderType, a); }
 void Window::title(const char *s, ATTR a)           { strncpy(titleStr, s ? s : "", sizeof titleStr - 1); titleStr[sizeof titleStr - 1] = '\0'; if(a) tt_attr = a; frame(); }
 void Window::title(ATTR a)                    { tt_attr = a; frame(); }
 
@@ -462,10 +436,6 @@ void Window::setPos(int x, int y)
 }
 
 void Window::moveCursor(int dx, int dy) { setPos(curX + dx, curY + dy); }
-void Window::cursorUp(int n)    { moveCursor(0, -n); }
-void Window::cursorDown(int n)  { moveCursor(0,  n); }
-void Window::cursorLeft(int n)  { moveCursor(-n, 0); }
-void Window::cursorRight(int n) { moveCursor( n, 0); }
 
 void Window::saveCursor()    { if(sp < 5) { oldX[sp] = curX; oldY[sp] = curY; sp++; } }
 void Window::restoreCursor() { if(sp > 0) { sp--; curX = oldX[sp]; curY = oldY[sp]; } }
@@ -487,8 +457,6 @@ void Window::centerLine(int y, const char *s, ATTR a)
    int w = maxX - minX + 1;
    direct((w - int(strlen(s))) / 2 + 1, y, a ? a : attr, s);
 }
-
-char Window::whaton(int x, int y) { return tsw_whaton(minX + x - 1, minY + y - 1); }
 
 /* ---- the terminal: plain text, ANSI and Avatar --------------------- */
 
