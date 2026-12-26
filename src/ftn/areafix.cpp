@@ -152,7 +152,7 @@ ftn_areafix(FtnConfig& c, FtnOutbound& out, const FtnMsg& m, const std::function
             for(const FtnEcho& e : echoes)
             {
                bool in = linked(e, from);
-               if(!in && network_of(c, e, file) != net) continue;
+               if(!in && (network_of(c, e, file) != net || (!l->sysop && c.sysopEcho(e.tag)))) continue;
                if((word == "%QUERY" || word == "%LINKED") && !in) continue;
                if(word == "%UNLINKED" && in) continue;
                reply.push_back(std::string(word == "%LIST" && in ? " * " : "   ") + e.tag);
@@ -167,12 +167,13 @@ ftn_areafix(FtnConfig& c, FtnOutbound& out, const FtnMsg& m, const std::function
          std::string pat = (word[0] == '-' || word[0] == '+') ? word.substr(1) : word;
          if(pat.empty()) continue;
          int hits = 0;
-         bool other = false;
+         bool other = false, closed = false;
          for(FtnEcho& e : echoes)
          {
             if(!wild(pat.c_str(), e.tag.c_str())) continue;
             bool in = linked(e, from);
             if(!in && network_of(c, e, file) != net) { other = true; continue; }
+            if(!in && !del && !l->sysop && c.sysopEcho(e.tag)) { closed = true; continue; }
             hits++;
             if(del && in)
             {
@@ -191,6 +192,12 @@ ftn_areafix(FtnConfig& c, FtnOutbound& out, const FtnMsg& m, const std::function
          if(hits) continue;
          const std::string tag = ftn_echo_tag(pat);
          std::string asked;
+         if(!del && !l->sysop && !tag.empty() && pat.find_first_of("*?") == std::string::npos && c.sysopEcho(tag)) closed = true;
+         if(closed && !other)
+         {
+            reply.push_back(pat + (pat.find_first_of("*?") == std::string::npos ? ": only for sysops of a node" : ": no such echo here"));
+            continue;
+         }
          if(!del && !other && !l->uplink && !tag.empty() && pat.find_first_of("*?") == std::string::npos) asked = ftn_request_new(c, out, from, tag, file, log);
          if(!asked.empty())
          {

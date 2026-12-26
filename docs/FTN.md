@@ -310,6 +310,11 @@ list when its first message comes.
 
 * A link sees and gets only echoes of its own network: the domain of its
   address. FidoNet is zones 1 to 6. An echo's network is that of its uplink.
+* **Echoes for sysops only.** A point can't see or take them, and they aren't asked for
+  at an uplink for it. Which ones: `[FTN] SysopEchoes = *SYSOP*` (the default; tags with
+  `*` and `?`, `-TAG` = this one not), or "Sysops only" at an echo in pbxcfg. A link's
+  `Sysop = Yes` lets a point have them after all, `No` keeps a node out (`Auto`: nodes
+  yes, points no). What you link by hand in pbxcfg always counts.
 * An echo that isn't here is asked for at our uplinks: links with `Uplink = Yes`
   and an AreaFix password, in the same network, in the order of the link list
   (Alt-U / Alt-D in pbxcfg). First one only; when its area manager says no, or says

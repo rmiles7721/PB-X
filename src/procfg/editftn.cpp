@@ -447,6 +447,7 @@ linkLine(int i, int x, int y)
 
 const char *nameKinds[] = { "Auto", "Real name", "Handle", "Handle or real name", "Free", NULL };
 
+const char *sysopKinds[] = { "Auto", "Yes", "No", NULL };       /* Auto: a node yes, a point no */
 const char *newAreaHow[] = { "No", "Yes", "Pass-through", NULL };
 
 /* areas made by pbxtoss (src/ftn/autoarea.cpp); a link's own setting wins */
@@ -502,6 +503,7 @@ editLink(Ini& ini, const std::string& sec)
       { "File box"                   , "FileBox"        , K_CHOICE, 0, "No", fboxes },
       { "File box folder (empty=auto)","FileBoxDir"     , K_STR, 70, "", NULL },
       { "Uplink"                     , "Uplink"         , K_YES, 0 , "No", NULL },
+      { "May take sysop echoes"      , "Sysop"          , K_CHOICE, 0, "Auto", sysopKinds },
       { "Max packet (KB)"            , "MaxPktKB"       , K_STR, 6 , "512", NULL },
       { "Max bundle (KB)"            , "MaxArcKB"       , K_STR, 6 , "2048", NULL },
       { "IP version"                 , "IP"             , K_CHOICE, 0, "Any", ips },
@@ -2858,4 +2860,15 @@ edit_addons()
       }
       if(a == 2) addonSettings(n);
    }
+}
+
+/* one line of FTN.INI [FTN], for editecho.cpp */
+bool
+ftn_setting(const char *key, const std::string& value)
+{
+   Ini ini;
+   if(!ini.load("FTN.INI")) return false;
+   ini.set("FTN", key, value);
+   saved(ini, true);
+   return true;
 }

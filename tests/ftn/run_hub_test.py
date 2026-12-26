@@ -90,4 +90,12 @@ send('2:250/2', ('net', 'FileFix', 'Joe Sysop', 'x', ['WISH.FILES not found']));
 open('FTN/IN/W.TXT', 'w').write('w\n'); open('FTN/IN/b.tic', 'w').write('Area WISH.FILES\nFrom 1:203/0\nFile W.TXT\nDesc W\nSeenby 1:203/0\n')
 out, o = toss(); check('1 TIC file(s), 0 bad' in out and any('W.TXT' in open(f).read() for f in glob.glob('FTN/OUT/**/00000005.flo', recursive=True)) and 'WISH' not in open('FTN/AREAREQ.DAT').read(), 'the wished file reaches the point')
 send('2:250/1.5', ('net', 'Pat Point', 'FileFix', 'PT', ['-PASS.FILES'])); toss(); check(files()['PASS.FILES'][1] == ['2:250/2'], 'filefix unsubscribe')
+# sysop echoes: not for a point, unless its link says so
+t = open('AREAS.BBS').read(); open('AREAS.BBS', 'w').write(t + '#0 FN_SYSOP 2:250/2\n#0 AGN_SYS 2:250/2\n#0 SYSOP.CHAT 2:250/2\n')
+i = open('FTN.INI').read(); open('FTN.INI', 'w').write(i.replace('[FTN]\n', '[FTN]\nSysopEchoes = *SYSOP* AGN_SYS -SYSOP.CHAT\n'))
+ask = ('net', 'Pat Point', 'AreaFix', 'PT', ['FN_SYSOP', 'AGN_SYS', 'SYSOP.CHAT', 'NEW_SYSOP', '%LIST'])
+send('2:250/1.5', ask); out, o = toss(); a = areas(); r = o.get('2:250/1.5', '')
+check(a['FN_SYSOP'][1] == ['2:250/2'] and a['AGN_SYS'][1] == ['2:250/2'] and a['SYSOP.CHAT'][1] == ['2:250/2', '2:250/1.5'], 'sysop echoes'); check('NEW_SYSOP' not in a and '2:250/2.0' not in o and 'NEW_SYSOP: only for sysops' in r, 'asked for a sysop echo')
+check('   FN_SYSOP' not in r and ' * SYSOP.CHAT' in r, 'sysop echoes in the list')
+i = open('FTN.INI').read(); open('FTN.INI', 'w').write(i.replace('Name = Point\n', 'Name = Point\nSysop = Yes\n')); send('2:250/1.5', ask); toss(); check(areas()['FN_SYSOP'][1] == ['2:250/2', '2:250/1.5'], 'a point that may')
 print('hub:', 'FAILED' if bad else 'PASSED'); sys.exit(bad != 0)

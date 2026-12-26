@@ -40,6 +40,7 @@ struct FtnLink
    int         fileBox = FB_NONE;
    std::string fileBoxDir;           // host path (empty = <FileBoxes>\<domain>_z<z>n<n>n<f>[p<p>])
    std::vector<std::string> routes;  // netmail for these patterns goes via this link
+   bool        sysop = true;          // may take sysop echoes (Sysop = Auto: a node yes, a point no)
    bool        uplink = false;       // AreaFix may forward requests to it; new echoes come from it
    int         maxPktKB = 512, maxArcKB = 2048;
    int         ipv = 0;              // 0 any, 4, 6
@@ -92,6 +93,10 @@ struct FtnConfig
    bool saveAreas() const;           // rewrite AREAS.BBS (AreaFix)
 
    std::string domainFor(int zone) const;
+   /* echoes for sysops only: a link with Sysop = No can't see or take them by AreaFix / FileFix.
+      [FTN] SysopEchoes: tags with * and ?, "-TAG" = not this one, the last that fits counts */
+   std::string sysopEchoes = "*SYSOP*";
+   bool        sysopEcho(const std::string& tag) const;
    std::string network(const FtnAddr& a) const;      // its domain, else "zone<n>": the same for all of one network
    const FtnLink *link(const FtnAddr& a) const;
    FtnLink *link(const FtnAddr& a);

@@ -138,6 +138,33 @@ FtnConfig::domainFor(int zone) const
    return it == zoneDomain.end() ? std::string() : it->second;
 }
 
+static bool
+wildTag(const char *p, const char *s)
+{
+   for(; *p; p++, s++)
+   {
+      if(*p == '*') { for(p++; ; s++) { if(wildTag(p, s)) return true; if(!*s) return false; } }
+      if(!*s || (*p != '?' && toupper((unsigned char)*p) != toupper((unsigned char)*s))) return false;
+   }
+   return !*s;
+}
+
+bool
+FtnConfig::sysopEcho(const std::string& tag) const
+{
+   bool yes = false;
+   for(size_t p = 0; p < sysopEchoes.size(); )
+   {
+      size_t e = sysopEchoes.find_first_of(" ,;\t", p); if(e == std::string::npos) e = sysopEchoes.size();
+      std::string w = sysopEchoes.substr(p, e - p);
+      p = e + 1;
+      if(w.empty()) continue;
+      const bool no = w[0] == '-';
+      if(wildTag(w.c_str() + no, tag.c_str())) yes = !no;
+   }
+   return yes;
+}
+
 std::string
 FtnConfig::network(const FtnAddr& a) const
 {
@@ -316,6 +343,8 @@ FtnConfig::load(const char *sp)
    badArea     = atoi(ini.get(F, "BadArea", "0").c_str());
    dupeArea    = atoi(ini.get(F, "DupeArea", "0").c_str());
    dupeDays    = atoi(ini.get(F, "DupeDays", "30").c_str());
+   sysopEchoes = ini.get(F, "SysopEchoes", "*SYSOP*");
+   for(char& ch : sysopEchoes) ch = char(toupper((unsigned char)ch));
    requestDays = atoi(ini.get(F, "RequestDays", "2").c_str());
    defPacker   = upper(ini.get(F, "Packer", "ZIP"));
    {
@@ -415,6 +444,10 @@ FtnConfig::load(const char *sp)
       for(const std::string& r : ini.getAll(sec, "Route"))
          for(const std::string& w : words(r)) l.routes.push_back(w);
       l.uplink    = yes(ini.get(sec, "Uplink"), false);
+      {
+         std::string s = ftn_lower(ini.get(sec, "Sysop", "Auto"));
+         l.sysop = s == "yes" || (s != "no" && (!l.addr.point || l.uplink));
+      }
       l.maxPktKB  = atoi(ini.get(sec, "MaxPktKB", "512").c_str());
       l.maxArcKB  = atoi(ini.get(sec, "MaxArcKB", "2048").c_str());
       std::string ip = ini.get(sec, "IP", "Any");

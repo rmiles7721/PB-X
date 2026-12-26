@@ -20,6 +20,8 @@
 
 typedef std::string S;
 
+bool ftn_setting(const char *key, const S& value);                 /* editftn.cpp */
+
 static std::vector<S> g_lines;
 static int g_width = 70;
 
@@ -124,11 +126,31 @@ linkedTo(const FtnEcho& e, const FtnAddr& a)
    return std::find(e.links.begin(), e.links.end(), a) != e.links.end();
 }
 
+/* [FTN] SysopEchoes with this tag on or off: what names it alone goes, and it is added when the rest says something else */
+static S
+sysopList(const FtnConfig& c, const S& old, const S& tag, bool yes)
+{
+   FtnConfig t;
+   t.sysopEchoes.clear();
+   for(size_t p = 0; p < c.sysopEchoes.size(); )
+   {
+      size_t e = c.sysopEchoes.find_first_of(" ,;\t", p); if(e == S::npos) e = c.sysopEchoes.size();
+      S w = c.sysopEchoes.substr(p, e - p);
+      p = e + 1;
+      if(w.empty() || w == tag || w == "-" + tag || (!old.empty() && (w == old || w == "-" + old))) continue;
+      t.sysopEchoes += (t.sysopEchoes.empty() ? "" : " ") + w;
+   }
+   if(t.sysopEcho(tag) != yes) t.sysopEchoes += (t.sysopEchoes.empty() ? "" : " ") + S(yes ? "" : "-") + tag;
+   return t.sysopEchoes;
+}
+
 /* one echo; true = saved */
 static bool
 editOne(const FtnConfig& c, bool file, const S& old, FtnEcho& e)
 {
    FtnEcho was = e;
+   bool sysop = c.sysopEcho(e.tag);
+   const bool sysopWas = sysop;
    int at = old.empty() ? 1 : 0;
    for(;;)
    {
@@ -138,7 +160,8 @@ editOne(const FtnConfig& c, bool file, const S& old, FtnEcho& e)
       std::vector<FtnAddr> who;
       for(const FtnLink& l : c.links) if(net.empty() || c.network(l.addr) == net || linkedTo(e, l.addr)) who.push_back(l.addr);
       for(const FtnAddr& a : e.links) if(std::find(who.begin(), who.end(), a) == who.end()) who.push_back(a);
-      g_lines = { "Echo        " + e.tag, S(file ? "File area   " : "BBS area    ") + (e.area ? areaName(e.area, file) : S("Pass-through: only for the links, not in the BBS")) };
+      g_lines = { "Echo        " + e.tag, S(file ? "File area   " : "BBS area    ") + (e.area ? areaName(e.area, file) : S("Pass-through: only for the links, not in the BBS")),
+                  S("Sysops only ") + (sysop ? "Yes: points can't take it by AreaFix" : "No") };
       for(const FtnAddr& a : who)
       {
          const FtnLink *l = c.link(a);
@@ -168,7 +191,7 @@ editOne(const FtnConfig& c, bool file, const S& old, FtnEcho& e)
          bool twice = false;
          for(const FtnEcho& x : file ? c.fileEchoes : c.echoes) if(x.tag == t && t != old) twice = true;
          if(!goodTag(t) || twice) note("Echo", twice ? t + " is in the list already" : S("No spaces, and none of these: * ? \" < > | , ;"));
-         else e.tag = t;
+         else { if(sysop == c.sysopEcho(e.tag)) sysop = c.sysopEcho(t); e.tag = t; }
       }
       else if(k == 1)
       {
@@ -181,15 +204,17 @@ editOne(const FtnConfig& c, bool file, const S& old, FtnEcho& e)
                                (file ? "File Areas" : "Message Areas") + " if you don't need it.");
          e.area = n;
       }
+      else if(k == 2) sysop = !sysop;
       else
       {
-         const FtnAddr a = who[size_t(k - 2)];
+         const FtnAddr a = who[size_t(k - 3)];
          auto i = std::find(e.links.begin(), e.links.end(), a);
          if(i != e.links.end()) e.links.erase(i); else e.links.push_back(a);
       }
    }
-   const bool same = !old.empty() && was.tag == e.tag && was.area == e.area && was.links.size() == e.links.size() && std::equal(was.links.begin(), was.links.end(), e.links.begin());
+   const bool same = !old.empty() && was.tag == e.tag && was.area == e.area && was.links.size() == e.links.size() && std::equal(was.links.begin(), was.links.end(), e.links.begin()) && sysop == sysopWas;
    if(same || ask_save() != 0) return false;
+   if(sysop != c.sysopEcho(e.tag)) ftn_setting("SysopEchoes", sysopList(c, old, e.tag, sysop));
    return store(file, old, e);
 }
 
