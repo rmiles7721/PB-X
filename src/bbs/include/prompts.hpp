@@ -1247,5 +1247,7 @@
 #define K_APP_GONE pb_lang[ 806 ].hotkeys
 #define S_APP_NO_VIEW pb_lang[ 807 ].s
 #define K_APP_NO_VIEW pb_lang[ 807 ].hotkeys
+#define S_NS_KEYS pb_lang[ 808 ].s
+#define K_NS_KEYS pb_lang[ 808 ].hotkeys
 #define S_QUOTE_LINE                                         pb_lang[ 630 ].s
 #define K_QUOTE_LINE                                         pb_lang[ 630 ].hotkeys

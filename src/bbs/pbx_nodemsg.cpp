@@ -8,7 +8,8 @@
  *                       "0;&1 just logged in on node &2")
  * Messages wait in <data>\NODEMSG\<node>.TXT and are shown when the caller
  * on that node gets to the next menu (prompt 472 from a person, 473 for a
- * message sent with data to everybody).  Prompts 468-473.
+ * message sent with data to everybody).  Under a message from a person:
+ * reply, chat or go on (prompt 808).  Prompts 468-473, 808.
  */
 #include "proboard.hpp"
 #include "pbx_platform.h"
@@ -127,6 +128,36 @@ pbx_node_message(char *data)
    io << S_NS_SENT;
 }
 
+extern void chat_with_node(int node2);           /* mchat.cpp */
+
+/* a message from a person: show it, then reply, chat or go on (as Mystic) */
+static void
+from_person(const std::string& name, int node, const std::string& text)
+{
+   std::string head = S_NS_RECEIVED;             /* 808 waits, so the |PA at the end of 472 doesn't */
+   while(head.size() >= 3 && head.compare(head.size() - 3, 3, "|PA") == 0) head.resize(head.size() - 3);
+   pbx_say(head.c_str(), { name, std::to_string(node), text });
+   io << S_NS_KEYS;
+   int k = wait_language_hotkeys(K_NS_KEYS);
+   io << "\n";
+   if(k != 0 && k != 1) return;
+   std::string nm;
+   if(!node_online(node, nm) || nm != name)      /* gone, or somebody else is there now */
+   {
+      pbx_mc_info({ std::to_string(node) });
+      io << S_NS_NO_NODE;
+      return;
+   }
+   if(k == 1) { chat_with_node(node); return; }
+   io << S_NS_ASK_TEXT;
+   char t[200] = "";
+   io.read(t, 70, 0);
+   if(!t[0]) return;
+   put(node, 'P', t);
+   LOG(2, "Node message to %s", std::to_string(node).c_str());
+   io << S_NS_SENT;
+}
+
 /* at the menu: messages waiting for this node */
 void
 pbx_node_message_check()
@@ -159,7 +190,8 @@ pbx_node_message_check()
       p.push_back(l.substr(a));
       pbx_mc_info({ p[1], p[2], p[3] });
       if(p[0] == "M") { pbx_show_fields(S_MSP_RECEIVED); continue; }
-      io << (p[0] == "S" ? S_NS_SYSTEM : S_NS_RECEIVED);
+      if(p[0] == "S") io << S_NS_SYSTEM;
+      else from_person(p[1], atoi(p[2].c_str()), p[3]);
    }
 }
 

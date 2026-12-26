@@ -436,9 +436,10 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 805, "APP_CANT", 7, 15, 0, 0, "", "|CR|12|&1 can't be put in |&2.|CR" },
    { 806, "APP_GONE", 7, 15, 0, 0, "", "|CR|07Somebody else already did |&1.|CR" },
    { 807, "APP_NO_VIEW", 7, 15, 0, 0, "", "|CR|07This is not an archive PB-X can look into.|CR" },
+   { 808, "NS_KEYS", 7, 15, 15, 1, "RC", "|CR|07[|15R|07]eply, [|15C|07]hat or [|15Enter|07] to go on: |15" },   /* under 472; Enter always goes on */
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 808;                  /* 0 .. 807: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 809;                  /* 0 .. 808: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

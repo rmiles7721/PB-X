@@ -126,6 +126,8 @@ chatdata::getnext(char *buffer)
    return i;
 }
 
+void chat_with_node(int node2);
+
 void
 multichat(char *data)
 {
@@ -140,6 +142,14 @@ multichat(char *data)
    if(io.read(node2,3)<0)
       return;
 
+   chat_with_node(node2);
+}
+
+/* PB-X: ask the caller on that node for a chat, and chat (also from a node
+   message, pbx_nodemsg.cpp) */
+void
+chat_with_node(int node2)
+{
    if(node2 > 0 && node2 <= cfg.numnodes && node2 != node_number)      // PB-X: a caller who doesn't want to chat
    {
       user_online him;

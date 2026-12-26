@@ -349,3 +349,4 @@ screen, month names, and what add-ons print (they have their own settings).
 | 805 | APP_CANT | function 101: the same |
 | 806 | APP_GONE | function 101: \|&1 = the file |
 | 807 | APP_NO_VIEW | function 101 |
+| 808 | NS_KEYS | under a node message (472) from a caller: keys, in this order: reply, chat. Enter always goes on |
