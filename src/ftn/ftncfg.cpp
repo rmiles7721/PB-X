@@ -138,6 +138,13 @@ FtnConfig::domainFor(int zone) const
    return it == zoneDomain.end() ? std::string() : it->second;
 }
 
+std::string
+FtnConfig::network(const FtnAddr& a) const
+{
+   std::string d = a.domain.empty() ? domainFor(a.zone) : a.domain;
+   return d.empty() ? "zone" + std::to_string(a.zone) : ftn_lower(d);
+}
+
 bool
 FtnConfig::isOurs(const FtnAddr& a) const
 {
@@ -309,6 +316,7 @@ FtnConfig::load(const char *sp)
    badArea     = atoi(ini.get(F, "BadArea", "0").c_str());
    dupeArea    = atoi(ini.get(F, "DupeArea", "0").c_str());
    dupeDays    = atoi(ini.get(F, "DupeDays", "30").c_str());
+   requestDays = atoi(ini.get(F, "RequestDays", "2").c_str());
    defPacker   = upper(ini.get(F, "Packer", "ZIP"));
    {
       std::string a = ini.get(F, "AreasFile");
@@ -329,6 +337,15 @@ FtnConfig::load(const char *sp)
       if(name.size() > 8) { errors.push_back("domain " + name + " is longer than 8 characters"); name.resize(8); }
       for(size_t i = 1; i < w.size(); i++) zoneDomain[atoi(w[i].c_str())] = name;
       if(!domainZone.count(name)) domainZone[name] = atoi(w[1].c_str());
+   }
+
+   /* FidoNet is zones 1 to 6, also when [Domains] names only our own */
+   for(int z = 1; z <= 6; z++)
+   {
+      std::string d = domainFor(z);
+      if(d.compare(0, 4, "fido") != 0) continue;
+      for(int k = 1; k <= 6; k++) if(!zoneDomain.count(k)) zoneDomain[k] = d;
+      break;
    }
 
    /* AKA.PRO: ProBoard's address list (area AKA numbers index it) */

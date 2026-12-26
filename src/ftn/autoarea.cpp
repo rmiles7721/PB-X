@@ -140,10 +140,23 @@ name_kind(const S& v0, int zone)
 }
 
 FtnEcho *
-ftn_new_echo(FtnConfig& c, const FtnLink& l, const S& tag0, const Log& log)
+ftn_new_echo(FtnConfig& c, const FtnLink& l, const S& tag0, const Log& log, bool sure)
 {
    S tag = ftn_echo_tag(tag0);
-   if(tag.empty() || !l.active || !yes(opt(c, l, "CreateAreas", "No"))) return nullptr;
+   S how = up(opt(c, l, "CreateAreas", "No"));
+   if(tag.empty() || !l.active) return nullptr;
+   if(how[0] == 'P')                                /* Pass-through: only for the links, not in the BBS */
+   {
+      if(!l.uplink || !sure) return nullptr;                 /* a link below us can't invent echoes */
+      FtnEcho e;
+      e.tag = tag;
+      e.links.push_back(l.addr);
+      c.echoes.push_back(e);
+      if(!c.saveAreas()) log("!can't save AREAS.BBS: " + tag + " is linked for this run only");
+      log("new pass-through echo: " + tag + " from " + l.addr.str());
+      return &c.echoes.back();
+   }
+   if(!yes(how)) return nullptr;
 
    S file = data_file("MESSAGES.PB");
    int area = 0, n = 0, empty = 0;

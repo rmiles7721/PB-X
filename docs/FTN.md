@@ -125,6 +125,7 @@ NetmailArea = 3                     ; message area numbers
 BadArea     =
 DupeArea    =
 DupeDays    = 30
+RequestDays = 2                     ; AreaFix: silent uplink -> the next one
 Packer      = ZIP                   ; default for links: ZIP or None
 
 [Domains]
@@ -295,6 +296,29 @@ Yes`. Some systems look only at the first. `[FTN] PrimaryAka = 1:3634/24.1`
 puts the address for the link it calls first, and answers calls with the first
 one of AKA.PRO.
 
+## A hub: pass-through echoes and AreaFix
+
+pbxcfg, FidoNet, **Echoes** (and **File echoes**) shows every echo of AREAS.BBS
+(FILEECHO.BBS): its area in the BBS, or pass-through, and which links get it.
+A pass-through echo comes in, is checked for dupes and goes on to its links;
+nothing of it is kept in the BBS. To read one in the BBS, make an Echomail area
+(F3) and choose it there. To carry a whole network, set `CreateAreas =
+Pass-through` and subscribe to everything at the uplink: each echo goes in the
+list when its first message comes.
+
+**AreaFix** (a link needs an `AreaFixPassword`):
+
+* A link sees and gets only echoes of its own network: the domain of its
+  address. FidoNet is zones 1 to 6. An echo's network is that of its uplink.
+* An echo that isn't here is asked for at our uplinks: links with `Uplink = Yes`
+  and an AreaFix password, in the same network, in the order of the link list
+  (Alt-U / Alt-D in pbxcfg). First one only; when its area manager says no, or says
+  nothing for `[FTN] RequestDays` days (2), the next. The link is told when
+  nobody has it. Open requests are in `<WorkDir>\AREAREQ.DAT`.
+* The area manager's answers also go in the netmail area, as they always did.
+* Requests with `*` or `?`, and requests of an uplink, are never passed on.
+* File echoes have no FileFix here: link them in pbxcfg.
+
 ## New areas from a link
 
 pbxtoss can make the message or file area itself when mail or a file comes in
@@ -304,7 +328,7 @@ FidoNet, New areas from links, and in each link New areas.
 
 | Key | Default | |
 |---|---|---|
-| `CreateAreas` | No | make echomail areas |
+| `CreateAreas` | No | `Yes`: make echomail areas. `Pass-through`: a new echo of an uplink goes in the list without an area: only for the links, not in the BBS. `No`: its mail waits in the bad area |
 | `MsgGroup` | the domain's name | message group; made when it isn't there |
 | `ReadLevel` `WriteLevel` `SysopLevel` | 25 25 255 | the read level also decides who sees the area in lists |
 | `Names` | Auto | the writer's name: `Real name`, `Handle` (always; a caller without one gets the real name), `Handle or real name` (the caller is asked), `Free` (any name). `Auto` = real names in FidoNet (zones 1 to 6), handles in every other network. Can be changed for each area afterwards (F3) |

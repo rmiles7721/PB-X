@@ -95,6 +95,7 @@ build()
    static const char *const limit[] = { "Time per day for a level", "Download limit in Kb for a level", "Upload / download ratio", NULL };
    static const char *const link[] = { "Link: host, port", "Link: session, packet, AreaFix, TIC passwords", "Link: Hide AKAs", "Link: our address (Aka)", "Link: packer", "Link: file box", "Link: uplink",
       "Link: netmail routes", "Link: FTP, directory", "Link: area manager's name", NULL };
+   static const char *const echo[] = { "Echo: pass-through (not in the BBS)", "Echo: message area", "Echo: links", NULL };
    static const char *const ev[] = { "Event: command, time, days", NULL };
    more(3, "Message Areas > one area", area);
    more(5, "File Areas > one area", farea);
@@ -106,6 +107,15 @@ build()
          std::vector<int> p = g_index[i].path;
          S w = g_index[i].where + " > Links";
          for(const char *const *n = link; *n; n++) g_index.push_back({ *n, w, p, -1 });
+         break;
+      }
+
+   for(size_t i = 0; i < g_index.size(); i++)
+      if(g_index[i].label.compare(0, 7, "Echoes:") == 0 && g_index[i].path.size() > 1)
+      {
+         std::vector<int> p = g_index[i].path;
+         S w = g_index[i].where + " > Echoes";
+         for(const char *const *n = echo; *n; n++) g_index.push_back({ *n, w, p, -1 });
          break;
       }
 

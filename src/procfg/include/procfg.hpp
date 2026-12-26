@@ -161,6 +161,7 @@ struct User : _User
 
 /*--] Prototypes [---------------------------------------------------------*/
 
+void  edit_echoes       (  bool file                                    );   /* PB-X: editecho.cpp */
 int   ask_save          (                                               );
 int   ask_confirm       (  char *title                                  );
 KEY   aka_select        (  int, Window&, int, int ,char, void*          );

@@ -444,9 +444,11 @@ linkLine(int i, int x, int y)
 
 const char *nameKinds[] = { "Auto", "Real name", "Handle", "Handle or real name", "Free", NULL };
 
+const char *newAreaHow[] = { "No", "Yes", "Pass-through", NULL };
+
 /* areas made by pbxtoss (src/ftn/autoarea.cpp); a link's own setting wins */
 static const Item g_newAreas[] = {
-   { "Make message areas"         , "CreateAreas"    , K_YES, 0 , "No", NULL },
+   { "Make message areas"         , "CreateAreas"    , K_CHOICE, 0 , "No", newAreaHow },
    { "... in message group"       , "MsgGroup"       , K_STR, 40, "", NULL },
    { "... level to read, list"    , "ReadLevel"      , K_STR, 5 , "25", NULL },
    { "... level to write"         , "WriteLevel"     , K_STR, 5 , "25", NULL },
@@ -801,6 +803,7 @@ editFtn()
       { "Bad mail area # (empty=none)","BadArea"    , K_STR, 5 , "", NULL },
       { "Dupes area # (empty=none)"  , "DupeArea"   , K_STR, 5 , "", NULL },
       { "Keep dupe records (days)"   , "DupeDays"   , K_STR, 5 , "30", NULL },
+      { "AreaFix: next uplink after days", "RequestDays", K_STR, 3 , "2", NULL },
       { "Default packer"             , "Packer"     , K_CHOICE, 0, "ZIP", packers },
       { "Echo list (AREAS.BBS)"      , "AreasFile"  , K_STR, 70, "", NULL },
       { "File echo list"             , "FileEchoesFile", K_STR, 70, "", NULL },
@@ -844,11 +847,14 @@ editFtn()
          { 'A', 6, 6, "     Magic file request names" },
          { 'N', 6, 6, "     New areas from links" },
          { 'T', 6, 6, "     Netmail: read, write, reply" },
+         { 'E', 6, 6, "     Echoes: pass-through, links" },
+         { 'I', 6, 6, "     File echoes: pass-through, links" },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, "FidoNet (FTN.INI)", 36, 10, 76, 19);
+      int c = pickMenu(items, "FidoNet (FTN.INI)", 34, 9, 76, 20);
       if(c < 1) break;
       if(c == 8) { netmail_menu(); continue; }
+      if(c == 9 || c == 10) { edit_echoes(c == 10); continue; }
       Ini ini;
       if(!ini.load("FTN.INI"))
       {
@@ -882,7 +888,7 @@ editFtn()
          case 6: ch = editList(ini, "FileRequest", "Magic", "FidoNet - magic names", 10,
                                "<NAME> <file> [password], e.g.  FILES C:\\PB\\ALLFILES.TXT"); break;
          case 7: ch = editItems(ini, "New Areas", "FidoNet - new areas from links", g_newAreas, g_newAreasN,
-                                "Name Auto: real names in FidoNet, handles elsewhere.  A link can have its own"); break;
+                                "Pass-through: a new echo goes to the links below us, not in the BBS.  Links can differ"); break;
       }
       saved(ini, ch);
    }

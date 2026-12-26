@@ -75,6 +75,7 @@ struct FtnConfig
    std::string inbound, unsecure, outbound, fileBoxes, temp, logFile, areasFile, nodelists;
    int         netmailArea = 0, badArea = 0, dupeArea = 0;
    int         dupeDays = 30;
+   int         requestDays = 2;      // AreaFix: an uplink that is silent this long is followed by the next
    std::string defPacker = "ZIP";
 
    std::vector<FtnAddr> akas;        // AKA.PRO order (area "aka" = index), domains from [Domains]
@@ -91,6 +92,7 @@ struct FtnConfig
    bool saveAreas() const;           // rewrite AREAS.BBS (AreaFix)
 
    std::string domainFor(int zone) const;
+   std::string network(const FtnAddr& a) const;      // its domain, else "zone<n>": the same for all of one network
    const FtnLink *link(const FtnAddr& a) const;
    FtnLink *link(const FtnAddr& a);
    FtnAddr akaFor(const FtnAddr& dest) const;        // best own address for mail to dest

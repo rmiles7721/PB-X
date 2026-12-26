@@ -7,6 +7,7 @@
 #include "tosser.hpp"
 #include "ftnarc.hpp"
 #include "areafix.hpp"
+#include "areareq.hpp"
 #include "tic.hpp"
 #include "proboard.hpp"
 #include "msgbase.hpp"
@@ -235,6 +236,7 @@ struct Tosser
       bool linked = false;
       for(const FtnAddr& a : e->links) if(a == from) linked = true;
       if(!linked) { bad(m, from.str() + " isn't linked to " + e->tag); return; }
+      ftn_request_mail(c, e->tag, from);
 
       uint64_t dh = ftn_dupe_hash(e->tag, m);
       if(dupes.seen(dh))
@@ -315,6 +317,7 @@ struct Tosser
          if(!m.path.empty())
             for(const FtnLink& l : c.links)
                if(l.active && l.addr.zone == m.orig.zone && l.addr.net == m.path.back().net && l.addr.node == m.path.back().node && !l.addr.point) src = &l;
+         const bool guess = !src;
          if(!src)
          {
             int k = 0;
@@ -324,7 +327,7 @@ struct Tosser
          }
          if(!src) continue;
          FtnEcho *e = c.echo(tag);
-         if(!e) e = ftn_new_echo(c, *src, tag, log);
+         if(!e) e = ftn_new_echo(c, *src, tag, log, !guess);
          if(!e) continue;
          bool linked = false;
          for(const FtnAddr& a : e->links) if(a == src->addr) linked = true;
@@ -349,6 +352,7 @@ struct Tosser
       if(c.isOurs(m.dest) || (m.dest.point == 0 && c.isOurs(boss)))
       {
          if(ftn_is_areafix(m)) { ftn_areafix(c, out, m, log); st.areafix++; return; }   /* not kept: it holds a password */
+         if(secure) ftn_request_answer(c, out, m, log);
          if(!c.netmailArea) { bad(m, "netmail for us, but no NetmailArea in FTN.INI"); return; }
          uint32_t a = MSGATTR_NETMAIL | MSGATTR_SENT;
          if(m.attr & FA_PRIVATE) a |= MSGATTR_PRIVATE;
@@ -474,5 +478,6 @@ ftn_toss(FtnConfig& c, FtnOutbound& out, const std::function<void(const std::str
       t.st.tics += ts.received; t.st.badTics += ts.bad;
    }
    t.dupes.save();
+   ftn_request_check(c, out, log);
    return t.st;
 }
