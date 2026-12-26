@@ -317,7 +317,10 @@ list when its first message comes.
   nobody has it. Open requests are in `<WorkDir>\AREAREQ.DAT`.
 * The area manager's answers also go in the netmail area, as they always did.
 * Requests with `*` or `?`, and requests of an uplink, are never passed on.
-* File echoes have no FileFix here: link them in pbxcfg.
+* **FileFix** does the same for file echoes, with the same password: a netmail to
+  FileFix, `+TAG`, `-TAG`, `%LIST` ... An echo we have to ask an uplink for comes in
+  as pass-through; choose a file area for it in pbxcfg to see it in the BBS too.
+* Points and nodes use both in the same way.
 
 ## New areas from a link
 

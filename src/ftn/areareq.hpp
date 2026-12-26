@@ -17,11 +17,11 @@
 typedef std::function<void(const std::string&)> FtnLog;
 
 /* ask for tag on behalf of from; "" = nobody to ask, else the uplink that was asked.
-   Adds the echo to c.echoes: pointers into it don't survive this */
-std::string ftn_request_new(FtnConfig& c, FtnOutbound& out, const FtnAddr& from, const std::string& tag, const FtnLog& log);
-bool ftn_request_open(const FtnConfig& c, const std::string& tag);
+   file: a file echo, asked of FileFix.  Adds the echo to c.echoes (c.fileEchoes): pointers into it don't survive this */
+std::string ftn_request_new(FtnConfig& c, FtnOutbound& out, const FtnAddr& from, const std::string& tag, bool file, const FtnLog& log);
+bool ftn_request_open(const FtnConfig& c, const std::string& tag, bool file);
 /* mail came in: it is there */
-void ftn_request_mail(const FtnConfig& c, const std::string& tag, const FtnAddr& from);
+void ftn_request_mail(const FtnConfig& c, const std::string& tag, const FtnAddr& from, bool file);
 /* a netmail for us: is it an area manager's answer? */
 void ftn_request_answer(FtnConfig& c, FtnOutbound& out, const FtnMsg& m, const FtnLog& log);
 /* who didn't answer in time */

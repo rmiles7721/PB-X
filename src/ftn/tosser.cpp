@@ -236,7 +236,7 @@ struct Tosser
       bool linked = false;
       for(const FtnAddr& a : e->links) if(a == from) linked = true;
       if(!linked) { bad(m, from.str() + " isn't linked to " + e->tag); return; }
-      ftn_request_mail(c, e->tag, from);
+      ftn_request_mail(c, e->tag, from, false);
 
       uint64_t dh = ftn_dupe_hash(e->tag, m);
       if(dupes.seen(dh))

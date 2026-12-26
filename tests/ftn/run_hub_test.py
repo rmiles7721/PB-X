@@ -79,4 +79,15 @@ open('FILEECHO.BBS', 'w').write('Hub ! Joe\n#0 PASS.FILES 2:250/2 1:203/0 2:250/
 open('FTN/IN/HI.TXT', 'w').write('hi\n'); open('FTN/IN/a.tic', 'w').write('Area PASS.FILES\nFrom 2:250/2\nFile HI.TXT\nDesc Hi\nSeenby 2:250/2\n')
 out, o = toss(); flo = {f: open(f).read() for f in glob.glob('FTN/OUT/**/*.flo', recursive=True)}
 check('1 TIC file(s), 0 bad' in out and len([f for f in flo.values() if 'HI.TXT' in f]) == 2 and all(os.path.exists(l.lstrip('^')) for f in flo.values() for l in f.split() if 'HI.TXT' in l), 'pass-through file: ' + str(flo)); check(not os.path.exists('FTN/IN/HI.TXT'), 'left in the inbound')
+# FileFix: a point subscribes to file echoes itself, and asks for one that isn't here
+def files(): return {l.split()[1]: (l.split()[0], l.split()[2:]) for l in open('FILEECHO.BBS') if l.startswith('#')}
+open('FILEECHO.BBS', 'w').write('Hub ! Joe\n#0 PASS.FILES 2:250/2\n#0 OTHER.FILES 21:1/100\n'); before = areas()
+send('2:250/1.5', ('net', 'Pat Point', 'FileFix', 'PT', ['PASS.FILES', 'OTHER.FILES', '%LIST', 'WISH.FILES'])); out, o = toss(); r = o.get('2:250/1.5', '')
+check(files()['PASS.FILES'][1] == ['2:250/2', '2:250/1.5'] and files()['OTHER.FILES'][1] == ['21:1/100'] and areas() == before, 'filefix')
+check('from=[FileFix]' in r and 'PASS.FILES: subscribed' in r and 'OTHER.FILES: not an echo of your network' in r, 'filefix answer'); q = o.get('2:250/2.0', ''); check('to=[FileFix] subj=[UP1]' in q and '  +WISH.FILES' in q, 'filefix request')
+send('2:250/2', ('net', 'AreaFix', 'Joe Sysop', 'x', ['WISH.FILES not found'])); out, o = toss(); check('1:203/0.0' not in o, 'the other robot')
+send('2:250/2', ('net', 'FileFix', 'Joe Sysop', 'x', ['WISH.FILES not found'])); out, o = toss(); check('to=[FileFix]' in o.get('1:203/0.0', ''), 'filefix second uplink')
+open('FTN/IN/W.TXT', 'w').write('w\n'); open('FTN/IN/b.tic', 'w').write('Area WISH.FILES\nFrom 1:203/0\nFile W.TXT\nDesc W\nSeenby 1:203/0\n')
+out, o = toss(); check('1 TIC file(s), 0 bad' in out and any('W.TXT' in open(f).read() for f in glob.glob('FTN/OUT/**/00000005.flo', recursive=True)) and 'WISH' not in open('FTN/AREAREQ.DAT').read(), 'the wished file reaches the point')
+send('2:250/1.5', ('net', 'Pat Point', 'FileFix', 'PT', ['-PASS.FILES'])); toss(); check(files()['PASS.FILES'][1] == ['2:250/2'], 'filefix unsubscribe')
 print('hub:', 'FAILED' if bad else 'PASSED'); sys.exit(bad != 0)

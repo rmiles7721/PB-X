@@ -9,6 +9,7 @@
  */
 #include "autoarea.hpp"
 #include "tic.hpp"
+#include "areareq.hpp"
 #include "ftnarc.hpp"
 #include "ftnout.hpp"
 #include "proboard.hpp"
@@ -333,6 +334,7 @@ ftn_tic_toss(FtnConfig& c, const std::string& inbound, bool secure, const std::f
       bool linked = false;
       for(const FtnAddr& a : fe->links) if(a == from) linked = true;
       if(!linked) { bad(from.str() + " isn't linked to " + area); continue; }
+      ftn_request_mail(c, area, from, true);
       std::vector<std::string> desc = t.all("LDesc");
       if(desc.empty()) desc = t.all("Desc");
       log("TIC " + area + ": " + name + " (" + std::to_string(size) + " bytes) from " + from.str());
