@@ -72,6 +72,7 @@ extern "C" {
 #include "pbx_platform.h"
 #include "pbx_version.h"
 #include "pbxmqtt.hpp"
+#include "../compat/pbx_dial.hpp"
 
 /* ------------------------------------------------------------------ */
 /* the socket MQTT-C writes to: plain or TLS                           */
@@ -805,14 +806,7 @@ static bool openSocket()
    hints.ai_family = AF_UNSPEC; hints.ai_socktype = SOCK_STREAM;
    std::string ps = std::to_string(C.port);
    if(getaddrinfo(C.broker.c_str(), ps.c_str(), &hints, &res) || !res) { failLog("can't find " + C.broker); return false; }
-   intptr_t s = -1;
-   for(addrinfo *a = res; a && s < 0; a = a->ai_next)
-   {
-      intptr_t t = (intptr_t)socket(a->ai_family, a->ai_socktype, a->ai_protocol);
-      if(t < 0) continue;
-      if(connect(SK(t), a->ai_addr, (int)a->ai_addrlen) == 0) s = t;
-      else closeS(t);
-   }
+   intptr_t s = pbx_dial(res);
    freeaddrinfo(res);
    if(s < 0) { failLog("can't reach " + C.broker + ":" + std::to_string(C.port)); return false; }
 #ifdef _WIN32

@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <atomic>
 #include <deque>
+#include "pbx_netaddr.hpp"
 #include "pbxsecure.hpp"
 
 #ifdef _WIN32
@@ -779,6 +780,7 @@ static bool webBanned(const std::string& ip)
    std::lock_guard<std::mutex> l(g_webMx);
    bansLoad();
    auto it = g_webBans.find(ip);
+   if(it == g_webBans.end()) it = g_webBans.find(pbx_ip_group(ip));
    return it != g_webBans.end() && it->second.first > time(nullptr);
 }
 static void webBan(const std::string& ip, bool trusted, const std::string& why)      /* g_webMx held */
@@ -786,15 +788,16 @@ static void webBan(const std::string& ip, bool trusted, const std::string& why) 
    if(trusted) { slog("web: %s would be banned (%s) but is in ALLOWLIST.TXT", ip.c_str(), why.c_str()); return; }
    if(W.banMinutes < 1) return;
    bansLoad();
-   g_webBans[ip] = { time(nullptr) + W.banMinutes * 60, why };
+   const std::string group = pbx_ip_group(ip);                /* an IPv6 caller: his /64 */
+   g_webBans[group] = { time(nullptr) + W.banMinutes * 60, why };
    bansSave();
-   slog("web: %s BANNED for %d min: %s", ip.c_str(), W.banMinutes, why.c_str());
+   slog("web: %s BANNED for %d min: %s", group.c_str(), W.banMinutes, why.c_str());
    if(W.toDenyList)
       if(FILE *f = fopen(W.denyFile.c_str(), "ab"))
       {
          time_t now = time(nullptr); char t[32];
          strftime(t, sizeof t, "%Y-%m-%d %H:%M", localtime(&now));
-         fprintf(f, "%s ; PB-X web ban %s (%s)\r\n", ip.c_str(), t, why.c_str());
+         fprintf(f, "%s ; PB-X web ban %s (%s)\r\n", group.c_str(), t, why.c_str());
          fclose(f);
       }
 }
@@ -802,7 +805,7 @@ void web_failed(const std::string& ip, bool trusted, const char *what)
 {
    std::lock_guard<std::mutex> l(g_webMx);
    if(W.failedLogins < 1) return;
-   std::deque<time_t>& q = g_webFails[ip];
+   std::deque<time_t>& q = g_webFails[pbx_ip_group(ip)];
    time_t now = time(nullptr);
    q.push_back(now);
    while(!q.empty() && now - q.front() > W.windowMinutes * 60) q.pop_front();
@@ -879,13 +882,13 @@ static void webTerminal(Stream& st, sock_t caller, const WebReq& q, bool tls, co
    bool full = false, flood = false, many = false;
    {
       std::lock_guard<std::mutex> l(g_webMx);
-      std::deque<time_t>& c = g_webCalls[peer];
+      std::deque<time_t>& c = g_webCalls[pbx_ip_group(peer)];
       time_t now = time(nullptr);
       while(!c.empty() && now - c.front() > 60) c.pop_front();
       if(g_webTotal >= W.maxSessions) full = true;
-      else if(g_webOpen[peer] >= W.perAddress) many = true;
+      else if(g_webOpen[pbx_ip_group(peer)] >= W.perAddress) many = true;
       else if(int(c.size()) >= W.perMinute) { flood = true; if(W.floodBan) webBan(peer, trusted, "connection flood"); }
-      else { c.push_back(now); g_webTotal++; g_webOpen[peer]++; }
+      else { c.push_back(now); g_webTotal++; g_webOpen[pbx_ip_group(peer)]++; }
       if(g_webCalls.size() > 5000) g_webCalls.clear();
    }
    if(full || flood || many)
@@ -1003,7 +1006,7 @@ static void webTerminal(Stream& st, sock_t caller, const WebReq& q, bool tls, co
    std::lock_guard<std::mutex> l(g_webMx);
    g_webCallers.erase(id);
    g_webTotal--;
-   if(--g_webOpen[peer] <= 0) g_webOpen.erase(peer);
+   if(--g_webOpen[pbx_ip_group(peer)] <= 0) g_webOpen.erase(pbx_ip_group(peer));
 }
 
 /* a page or file: pbxweb makes it.  false = the connection ends */
@@ -1105,7 +1108,7 @@ static void webConnection(sock_t caller, bool tls, std::string peer, bool truste
          {
             /* scanners hit https all day: once per address every few minutes */
             std::lock_guard<std::mutex> l(g_webMx);
-            auto& f = g_webTlsFail[peer];
+            auto& f = g_webTlsFail[pbx_ip_group(peer)];
             if(time(nullptr) - f.first >= W.tlsFailMinutes * 60)
             {
                slog("web: %s TLS handshake failed%s", peer.c_str(), f.second ? (" (+" + std::to_string(f.second) + " more since last logged)").c_str() : "");
@@ -1138,7 +1141,7 @@ static void webConnection(sock_t caller, bool tls, std::string peer, bool truste
             auto get = [&](const char *k) { auto i = q.h.find(k); return i == q.h.end() ? std::string() : i->second; };
             {
                std::lock_guard<std::mutex> l(g_webMx);
-               auto& c = g_webReqs[peer];
+               auto& c = g_webReqs[pbx_ip_group(peer)];
                time_t m = time(nullptr) / 60;
                if(c.first != m) c = { m, 0 };
                if(++c.second > W.requestsPerMinute && W.requestsPerMinute > 0) gone = true;
@@ -1206,7 +1209,7 @@ static void webConnection(sock_t caller, bool tls, std::string peer, bool truste
    closeSock(caller);
    std::lock_guard<std::mutex> l(g_webMx);
    g_webThreads--;
-   if(--g_webConns[peer] <= 0) g_webConns.erase(peer);
+   if(--g_webConns[pbx_ip_group(peer)] <= 0) g_webConns.erase(pbx_ip_group(peer));
 }
 
 void web_start(intptr_t caller, bool tls, const std::string& peer, bool trusted)
@@ -1214,8 +1217,8 @@ void web_start(intptr_t caller, bool tls, const std::string& peer, bool trusted)
    sec_no_inherit(caller);
    {
       std::lock_guard<std::mutex> l(g_webMx);
-      if(g_webThreads >= 250 || g_webConns[peer] >= 30) { if(g_webConns[peer] <= 0) g_webConns.erase(peer); closeSock((sock_t)caller); return; }
-      g_webThreads++; g_webConns[peer]++;
+      if(g_webThreads >= 250 || g_webConns[pbx_ip_group(peer)] >= 30) { if(g_webConns[pbx_ip_group(peer)] <= 0) g_webConns.erase(pbx_ip_group(peer)); closeSock((sock_t)caller); return; }
+      g_webThreads++; g_webConns[pbx_ip_group(peer)]++;
    }
    std::thread(webConnection, (sock_t)caller, tls, peer, trusted).detach();
 }

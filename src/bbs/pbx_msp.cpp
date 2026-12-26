@@ -12,6 +12,7 @@
 #include "proboard.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_net.hpp"
+#include "pbx_netaddr.hpp"
 #include "pbx_prompt.hpp"
 #include "pbx_settings.hpp"
 #include <chrono>
@@ -32,13 +33,6 @@ answer(intptr_t s, size_t max)
    }
    return o;
 }
-static void split(const std::string& a, std::string& host, int& port)
-{
-   host = a;
-   size_t c = a.rfind(':');
-   if(c != std::string::npos && a.find(':') == c) { host = a.substr(0, c); port = atoi(a.c_str() + c + 1); }
-}
-
 void
 pbx_msp(char *data)
 {
@@ -61,11 +55,11 @@ pbx_msp(char *data)
       if(a.empty()) return;
       int k = a.find_first_not_of("0123456789") == std::string::npos ? atoi(a.c_str()) : 0;
       if(k >= 1 && k <= int(b.size())) { size_t c = b[size_t(k - 1)].find(';'); name = b[size_t(k - 1)].substr(0, c); at = c == std::string::npos ? name : b[size_t(k - 1)].substr(c + 1); }
-      else if(free && a.find('.') != std::string::npos) { size_t c = a.rfind('@'); if(c != std::string::npos) { who = a.substr(0, c); a.erase(0, c + 1); } name = at = a; }
+      else if(free && a.find_first_of(".:") != std::string::npos) { size_t c = a.rfind('@'); if(c != std::string::npos) { who = a.substr(0, c); a.erase(0, c + 1); } name = at = a; }
       else return;
    }
    std::string host; int port = 18;
-   split(at, host, port);
+   pbx_split_host(at, host, port);
    if(who.empty())
    {
       pbx_say(S_MSP_ASKING, { name });

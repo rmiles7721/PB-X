@@ -2086,6 +2086,11 @@ edit_pbx_menu()
       { "Port"                       , "Port"        , K_STR, 5, "18", NULL },
       { "Active users port"          , "ActiveUsersPort", K_STR, 5, "11", NULL },
    };
+   static const Item wan[] = {
+      { "Look every (minutes, 0 = off)", "WanMinutes", K_STR, 4, "30", NULL },
+      { "Page that tells our IPv4"   , "WanIPv4"     , K_STR, 60, "https://api.ipify.org", NULL },
+      { "Page that tells our IPv6"   , "WanIPv6"     , K_STR, 60, "https://api6.ipify.org", NULL },
+   };
    static const Item qwk[] = {
       { "This board's packet name"   , "BBSID"       , K_STR, 8, "", NULL },
       { "Tagline"                    , "Tagline"     , K_STR, 70, "", NULL },
@@ -2182,9 +2187,10 @@ edit_pbx_menu()
             { 'R', 6, 6, "     News feeds (RSS)" },
             { 'P', 6, 6, "     Messages to post (ads)" },
             { 'F', 6, 6, "     FTP server" },
+            { 'W', 6, 6, "     WAN addresses (monitor)" },
             { 0, 0, 0, NULL }
          };
-         int k = pickMenu(nets, "Networks", 40, 11, 76, 22);
+         int k = pickMenu(nets, "Networks", 40, 11, 76, 23);
          if(k < 1) break;
          Ini ini;
          ini.load("PBX.INI");
@@ -2200,6 +2206,8 @@ edit_pbx_menu()
          }
          if(k == 10) saved(ini, editItems(ini, "FTP", "FTP server (PBX.INI [FTP])", ftpd, sizeof ftpd / sizeof *ftpd,
                                    "Restart pbxd after a change.  The port and passive ports must reach this PC"));
+         if(k == 11) saved(ini, editItems(ini, "Network", "WAN addresses (PBX.INI [Network])", wan, sizeof wan / sizeof *wan,
+                                   "Shown by pbxd, key N.  The page answers with the address that calls it"));
          if(k == 5) editQwkLinks(true);
          if(k == 6) editQwkLinks(false);
          if(k == 8) editFeeds();

@@ -43,6 +43,7 @@
 #include "pbx_msgc.hpp"
 #include "pbx_upload.hpp"
 #include "pbx_addon_host.hpp"
+#include "pbx_netaddr.hpp"
 #include "../addons/qwkmenu/qwkcaller.hpp"
 #include "ansiscreen.hpp"
 #include "bbsdata.hpp"
@@ -868,17 +869,18 @@ static bool allowed(const S& ip)
    static std::map<S, std::deque<time_t>> recent;
    time_t now = time(nullptr);
    if(recent.size() > 5000) recent.clear();
-   auto& q = recent[ip];
+   const S group = pbx_ip_group(ip);
+   auto& q = recent[group];
    q.push_back(now);
    while(!q.empty() && now - q.front() > secs) q.pop_front();
    if(int(q.size()) <= calls) return true;
    if(FILE *f = fopen((bbs_data + "DENYLIST.TXT").c_str(), "at"))
    {
       char t[32]; strftime(t, sizeof t, "%Y-%m-%d %H:%M", localtime(&now));
-      fprintf(f, "%s ; PB-X flood ban %s (%d FTP calls in %d s)\n", ip.c_str(), t, int(q.size()), secs);
+      fprintf(f, "%s ; PB-X flood ban %s (%d FTP calls in %d s)\n", group.c_str(), t, int(q.size()), secs);
       fclose(f);
    }
-   recent.erase(ip);
+   recent.erase(group);
    flog("%s: banned (too many calls) and added to DENYLIST.TXT", ip.c_str());
    return false;
 }
@@ -965,7 +967,7 @@ int main(int argc, char **argv)
       if(s < 0) continue;
       if(!allowed(ip)) { ftpos_close(s); continue; }
       bool full;
-      { std::lock_guard<std::mutex> l(mx); full = busy >= g.most || here[ip] >= g.perAddress; if(!full) { here[ip]++; busy++; } }
+      { std::lock_guard<std::mutex> l(mx); full = busy >= g.most || here[pbx_ip_group(ip)] >= g.perAddress; if(!full) { here[pbx_ip_group(ip)]++; busy++; } }
       if(full)
       {
          NetConn x; x.attach(s, 5); x.writeLine("421 Too many connections, try again later");
@@ -974,7 +976,8 @@ int main(int argc, char **argv)
       std::thread([s, ip] {
          try { Session x(s, ip); x.run(); } catch(std::exception& e) { flog("%s: %s", ip.c_str(), e.what()); } catch(...) {}
          std::lock_guard<std::mutex> l(mx);
-         if(--here[ip] <= 0) here.erase(ip);
+         const S group = pbx_ip_group(ip);
+         if(--here[group] <= 0) here.erase(group);
          busy--;
       }).detach();
    }

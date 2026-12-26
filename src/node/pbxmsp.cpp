@@ -8,6 +8,7 @@
  */
 #include "pbxmsp.hpp"
 #include "pbx_settings.hpp"
+#include "pbx_netaddr.hpp"
 #include <atomic>
 #include <cstdarg>
 #include <cstdio>
@@ -23,6 +24,7 @@ typedef int socklen_t;
 #else
 #include <arpa/inet.h>
 #include <fcntl.h>
+#include <netdb.h>
 #include <netinet/in.h>
 #include <strings.h>
 #include <sys/select.h>
@@ -83,7 +85,7 @@ std::string message(const std::string& in, const std::string& peer)
    static std::map<std::string, std::vector<time_t>> seen;        /* 6 a minute from one address */
    time_t now = time(nullptr);
    if(seen.size() > 500) seen.clear();
-   std::vector<time_t>& t = seen[peer];
+   std::vector<time_t>& t = seen[pbx_ip_group(peer)];
    while(!t.empty() && now - t.front() > 60) t.erase(t.begin());
    if(t.size() >= 6) return std::string("-Too many messages, wait a minute") + '\0';
    t.push_back(now);
@@ -116,31 +118,45 @@ std::string message(const std::string& in, const std::string& peer)
    return (hit ? std::string("+Message delivered") : std::string("-That user isn't on")) + '\0';
 }
 
-int openPort(int type, int port)
+int openPort(int family, int type, int port)
 {
-   int s = int(socket(AF_INET, type, 0));
-   struct sockaddr_in a;
+   int s = int(socket(family, type, 0));
+   if(s < 0) return -1;
+   struct sockaddr_storage a;
    memset(&a, 0, sizeof a);
-   a.sin_family = AF_INET; a.sin_port = htons((unsigned short)port);
+   if(family == AF_INET6) { auto *p = (struct sockaddr_in6 *)&a; p->sin6_family = AF_INET6; p->sin6_port = htons((unsigned short)port); }
+   else { auto *p = (struct sockaddr_in *)&a; p->sin_family = AF_INET; p->sin_port = htons((unsigned short)port); }
 #ifdef _WIN32
    SetHandleInformation((HANDLE)(intptr_t)s, HANDLE_FLAG_INHERIT, 0);
 #else
    int one = 1; setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
    fcntl(s, F_SETFD, FD_CLOEXEC);
 #endif
-   if(bind(s, (struct sockaddr *)&a, sizeof a) != 0 || (type == SOCK_STREAM && listen(s, 8) != 0))
+   if(family == AF_INET6) { int only = 1; setsockopt(s, IPPROTO_IPV6, IPV6_V6ONLY, (const char *)&only, sizeof only); }
+   if(bind(s, (struct sockaddr *)&a, family == AF_INET6 ? sizeof(struct sockaddr_in6) : sizeof(struct sockaddr_in)) != 0 || (type == SOCK_STREAM && listen(s, 8) != 0))
    {
-      say("MSP: port %d (%s) can't be opened", port, type == SOCK_STREAM ? "TCP" : "UDP");
+      say("MSP: port %d (%s, %s) can't be opened", port, type == SOCK_STREAM ? "TCP" : "UDP", family == AF_INET6 ? "IPv6" : "IPv4");
       closesock(s);
       return -1;
    }
+   return s;
+}
+std::string addressOf(const struct sockaddr_storage& a, socklen_t n)
+{
+   char b[80] = "";
+   if(getnameinfo((const struct sockaddr *)&a, n, b, sizeof b, nullptr, 0, NI_NUMERICHOST)) return "?";
+   std::string s = b;
+   size_t z = s.find('%');                                      /* fe80::1%4 */
+   if(z != std::string::npos) s.resize(z);
    return s;
 }
 struct Con { int s; std::string in, peer; time_t at; };
 
 void run(int mspPort, int sysPort)
 {
-   int s[4] = { openPort(SOCK_STREAM, mspPort), openPort(SOCK_DGRAM, mspPort), openPort(SOCK_STREAM, sysPort), openPort(SOCK_DGRAM, sysPort) };
+   /* even: TCP, odd: UDP; i % 4 > 1: active users; from 4 on: IPv6 */
+   int s[8];
+   for(int i = 0; i < 8; i++) s[i] = openPort(i < 4 ? AF_INET : AF_INET6, i % 2 ? SOCK_DGRAM : SOCK_STREAM, i % 4 > 1 ? sysPort : mspPort);
    std::vector<Con> cons;
    std::map<std::string, std::pair<time_t, int>> udp;             /* answers to one address a minute (it may be forged) */
    while(!g_stop)
@@ -166,10 +182,10 @@ void run(int mspPort, int sysPort)
             if(zeros >= 7 || (k <= 0 && !c.in.empty()) || c.in.size() > 4096) end(c, message(c.in, c.peer));
             else if(k <= 0) end(c, "");
          }
-         for(int i = 0; i < 4; i++)
+         for(int i = 0; i < 8; i++)
          {
             if(s[i] < 0 || !FD_ISSET((unsigned)s[i], &r)) continue;
-            struct sockaddr_in a; socklen_t al = sizeof a;
+            struct sockaddr_storage a; socklen_t al = sizeof a;
             if(i % 2 == 0)
             {
                int c = int(accept(s[i], (struct sockaddr *)&a, &al));
@@ -179,8 +195,8 @@ void run(int mspPort, int sysPort)
 #else
                fcntl(c, F_SETFD, FD_CLOEXEC);
 #endif
-               Con k{ c, "", inet_ntoa(a.sin_addr), now };
-               if(i == 2) end(k, activeUsers());
+               Con k{ c, "", addressOf(a, al), now };
+               if(i % 4 == 2) end(k, activeUsers());
                else if(cons.size() >= 20) end(k, "");
                else cons.push_back(k);
             }
@@ -189,12 +205,12 @@ void run(int mspPort, int sysPort)
                char b[2048];
                int k = int(recvfrom(s[i], b, sizeof b, 0, (struct sockaddr *)&a, &al));
                if(k < 0) continue;
-               std::string from = inet_ntoa(a.sin_addr);
+               std::string from = addressOf(a, al);
                if(udp.size() > 500) udp.clear();
-               auto& q = udp[from];
+               auto& q = udp[pbx_ip_group(from)];
                if(now - q.first > 60) q = { now, 0 };
                if(++q.second > 10) continue;
-               std::string o = i == 3 ? activeUsers() : message(std::string(b, size_t(k)), from);
+               std::string o = i % 4 == 3 ? activeUsers() : message(std::string(b, size_t(k)), from);
                if(o.size() > 1200) o.resize(1200);
                sendto(s[i], o.data(), int(o.size()), 0, (struct sockaddr *)&a, al);
             }

@@ -31,6 +31,7 @@
 #include "session.hpp"
 
 #include "pbx_net.hpp"
+#include "pbx_netaddr.hpp"
 
 enum { OPT_EOR = 25 };
 enum { IAC = 255, DONT = 254, DO = 253, WONT = 252, WILL = 251, SB = 250, SE = 240,
@@ -190,9 +191,8 @@ link(const char *what, std::string data, bool rlogin)
    if(host.empty())                                 /* plain "host[:port]" */
    {
       host = data.substr(0, data.find(' '));
-      size_t c = host.rfind(':');
-      if(c != std::string::npos && host.find(':') == c) { ps = host.substr(c + 1); host.erase(c); }
    }
+   pbx_split_host(std::string(host), host, port);                     /* "host:port", "[IPv6]:port" */
    if(!ps.empty()) port = atoi(ps.c_str());
    if(host.empty())
    {

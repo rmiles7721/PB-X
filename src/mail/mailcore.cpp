@@ -1,6 +1,7 @@
 /*
  * mailcore.cpp - see mailcore.hpp
  */
+#include "pbx_netaddr.hpp"
 #include "pbx_dbglog.hpp"
 #include "mailcore.hpp"
 #include "article.hpp"
@@ -67,9 +68,7 @@ MailCfg::load(const PbxSettings& st, const std::string& dataDir, std::string& er
    maxSizeKB = atol(st.get(E, "MaxSizeKB", "10240").c_str());
    pop3Delete = yes(st.get(E, "Pop3Delete"), true);
    std::string r = st.get(E, "Relay");
-   size_t c = r.rfind(':');
-   if(c != std::string::npos && r.find(']') == std::string::npos) { relayHost = r.substr(0, c); relayPort = atoi(r.c_str() + c + 1); }
-   else relayHost = r;
+   pbx_split_host(r, relayHost, relayPort);
    relayTls = st.get(E, "RelayTLS", "StartTLS");
    relayUser = st.get(E, "RelayUser");
    relayPass = st.get(E, "RelayPassword");
@@ -94,9 +93,7 @@ MailCfg::load(const PbxSettings& st, const std::string& dataDir, std::string& er
    retryMinutes = atoi(st.get(E, "RetryMinutes", "15").c_str());
    giveUpHours = atoi(st.get(E, "GiveUpHours", "72").c_str());
    std::string im = st.get(E, "Imap");
-   c = im.rfind(':');
-   if(c != std::string::npos) { imapHost = im.substr(0, c); imapPort = atoi(im.c_str() + c + 1); }
-   else imapHost = im;
+   pbx_split_host(im, imapHost, imapPort);
    imapTls = yes(st.get(E, "ImapTLS"), true);
    imapUser = st.get(E, "ImapUser");
    imapPass = st.get(E, "ImapPassword");

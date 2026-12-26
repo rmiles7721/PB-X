@@ -41,6 +41,10 @@ public:
 
    std::string country(const std::string& ip) const;     /* "" = unknown */
 
+   /* is ip in a list (space or comma between) of addresses, wildcards and
+      CIDR ranges?  However an IPv6 address is written */
+   static bool inList(const std::string& list, const std::string& ip);
+
    std::string blockedMessage;
    bool        countryBlock = false;
 

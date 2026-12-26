@@ -3,6 +3,7 @@
  * for pbxbink and pbxqwk
  */
 #pragma once
+#include "pbx_netaddr.hpp"
 #include "netconn.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -15,11 +16,8 @@ public:
    std::string err, host;
    bool open(const std::string& hostPort, int timeout)
    {
-      host = hostPort;
       int port = 21;
-      size_t c = hostPort.rfind(':');
-      if(c != std::string::npos && hostPort.find(']') == std::string::npos && hostPort.find(':') == c)
-      { host = hostPort.substr(0, c); port = atoi(hostPort.c_str() + c + 1); }
+      pbx_split_host(hostPort, host, port);
       to = timeout;
       if(!ctl.open(host, port, false, timeout)) { err = ctl.error(); return false; }
       return reply() / 100 == 2;

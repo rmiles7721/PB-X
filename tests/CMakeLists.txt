@@ -202,3 +202,7 @@ add_test(NAME pclink COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/pclink/run_pcli
 add_executable(smoke_petscii smoke_petscii.cpp ${CMAKE_SOURCE_DIR}/src/node/petscii.cpp)
 target_include_directories(smoke_petscii PRIVATE ${CMAKE_SOURCE_DIR}/src/node)
 add_test(NAME smoke_petscii COMMAND smoke_petscii)
+
+add_executable(smoke_netaddr smoke_netaddr.cpp)
+target_link_libraries(smoke_netaddr PRIVATE pb2)
+add_test(NAME smoke_netaddr COMMAND smoke_netaddr)

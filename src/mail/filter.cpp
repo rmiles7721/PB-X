@@ -9,15 +9,15 @@
 #include "mailcore.hpp"
 #include "netconn.hpp"
 #include "article.hpp"
+#include "pbx_netaddr.hpp"
 #include <cstdio>
 #include <cstring>
 
 static void
 hostPort(const std::string& s, int def, std::string& host, int& port)
 {
-   size_t c = s.rfind(':');
-   if(c != std::string::npos && s.find(']') == std::string::npos) { host = s.substr(0, c); port = atoi(s.c_str() + c + 1); }
-   else { host = s; port = def; }
+   port = def;
+   pbx_split_host(s, host, port);
    if(host.empty()) host = "127.0.0.1";
 }
 

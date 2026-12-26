@@ -38,6 +38,7 @@
 #include <vector>
 
 #include "connection.h"
+#include "pbx_access.hpp"
 #include "pbx_settings.hpp"
 #include "pbx_python.hpp"
 #include "pbx_platform.h"
@@ -219,15 +220,8 @@ main(int argc, char **argv)
          /* PB-X: rlogin from a TrustedHosts address: no password */
          if(rloginCall && !st.rloginTrusted.empty())
          {
-            std::string list = st.rloginTrusted, peer = t->peerAddress();
-            for(char& c : list) if(c == ',' || c == ';') c = ' ';
-            size_t p = 0;
-            while(p < list.size())
-            {
-               size_t e = list.find(' ', p); if(e == std::string::npos) e = list.size();
-               if(e > p && list.compare(p, e - p, peer) == 0) t->setRloginTrusted(true);
-               p = e + 1;
-            }
+            std::string peer = t->peerAddress();
+            if(PbxAccess::inList(st.rloginTrusted, peer)) t->setRloginTrusted(true);
             if(!t->rloginTrusted())
                fprintf(stderr, "pbx: rlogin from %s - not in TrustedHosts\n", peer.c_str());
          }

@@ -19,6 +19,7 @@
 #include "pbx_platform.h"
 #include "pbx_prompt.hpp"
 #include "pbx_msgc.hpp"
+#include "pbx_netaddr.hpp"
 #include "pbx_settings.hpp"
 #include "pbx_upload.hpp"
 #include "miniz.h"
@@ -85,8 +86,7 @@ pbx_virus_scan(const char *dosFile, S& virus)
    bool must = low(st.get("Uploads", "WithoutScanner", "Keep")) == "reject";
    S host = st.get("Uploads", "ClamAV", "127.0.0.1:3310");
    int port = 3310;
-   size_t c = host.rfind(':');
-   if(c != S::npos) { port = atoi(host.c_str() + c + 1); host.resize(c); }
+   pbx_split_host(S(host), host, port);
    FILE *f = fopen(hostOf(dosFile).c_str(), "rb");
    if(!f)
    {

@@ -2,7 +2,7 @@
 
 Someone on one board writes to someone who is on another board right now, as
 Synchronet's instant messages do: Message Send Protocol 2 (RFC 1312, port 18)
-and Active Users (RFC 866, port 11), both TCP and UDP.
+and Active Users (RFC 866, port 11), both TCP and UDP, over IPv4 and IPv6.
 
 pbxcfg, PB-X Settings, Networks, Instant messages (PBX.INI):
 

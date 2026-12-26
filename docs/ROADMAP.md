@@ -99,7 +99,7 @@ testing) is in [FTN.md](FTN.md).
 | [21] | NNTP/Usenet gateway and import | done 22 Dec: pbxnews (docs/NEWS.md), Synchronet NewsLink rules incl. gating to echomail |
 | [24] | Email: SMTP, IMAP | |
 | [51] | Inter-BBS instant messages (MSP, TCP/18), SYSTAT (UDP/11), sbbsimsg.lst | |
-| user 22 Dec | IPv4 and IPv6 everywhere: pbxd and every server/mailer/poller (BinkP, QWK, NNTP, SMTP/IMAP, MSP) listen on and call out over both; nodelist IPv6 flags (INO4/INO6, IPv6 addresses) | pbxd's telnet and rlogin already answer on both (22 Dec; doors get an IPv4 bridge). When we get here: help the user set up IPv6 outside the BBS (router, ISP, firewall, DNS AAAA records) |
+| user 22 Dec | IPv4 and IPv6 everywhere | done 26 Dec: docs/NETWORK.md; the monitor shows the WAN and internal addresses |
 
 ## Phase 6 - community
 

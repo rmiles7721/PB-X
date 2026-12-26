@@ -299,3 +299,24 @@ PbxAccess::~PbxAccess()
 {
    if(db) fclose(db);
 }
+
+bool
+PbxAccess::inList(const std::string& listIn, const std::string& ip)
+{
+   std::string list = listIn;
+   for(char& c : list) if(c == ',' || c == ';' || c == '\t') c = ' ';
+   uint8_t a[16]; bool v6 = false;
+   const bool ok = parseIp(ip, a, v6);
+   for(size_t p = 0; p < list.size(); )
+   {
+      size_t e = list.find(' ', p); if(e == std::string::npos) e = list.size();
+      std::string t = list.substr(p, e - p);
+      p = e + 1;
+      if(t.empty()) continue;
+      if(t == ip) return true;
+      Rule r;
+      if(t.find_first_of("*?") != std::string::npos) { if(glob(t.c_str(), ip.c_str())) return true; }
+      else if(ok && parseRule(t, r) && matches({ r }, a, v6)) return true;
+   }
+   return false;
+}

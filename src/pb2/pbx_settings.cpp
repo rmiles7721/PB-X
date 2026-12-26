@@ -226,7 +226,7 @@ PbxSettings::save() const
    fprintf(f, "[RLogin]\nEnabled = %s\nPort    = %d\n",
            rloginEnabled ? "Yes" : "No", rloginPort);
    if(!rloginTrusted.empty())
-      fprintf(f, "; TrustedHosts: addresses (space or comma separated) whose rlogin callers\n"
+      fprintf(f, "; TrustedHosts: addresses (also 2001:db8:1:2::/64) whose rlogin callers\n"
                  "; log in by user name alone, without a password\nTrustedHosts = %s\n",
               rloginTrusted.c_str());
    fprintf(f, "\n");

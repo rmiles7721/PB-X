@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """pbxftp, the FTP server: run_ftp_test.py pbxftp smoke_news scratch"""
 import ftplib, io, os, re, shutil, socket, ssl, struct, subprocess, sys, time, zipfile
+HOST = os.environ.get('PBX_TEST_HOST', '127.0.0.1')          # ::1 tries it over IPv6 (EPSV)
 FTP, SN, D = [os.path.abspath(a) for a in sys.argv[1:4]]
 shutil.rmtree(D, ignore_errors=True)
 os.makedirs(D)
@@ -20,7 +21,7 @@ open(B + '/F1/FILES.BBS', 'wb').write(b'GAME.ZIP  [12] A game\r\n+ more\r\nGONE.
 open(B + '/F2/S.ZIP', 'wb').write(b'secret'); open(B + '/F2/FILES.BBS', 'wb').write(b'S.ZIP  Secret\r\n')
 open(B + '/LIMITS.PRO', 'wb').write(struct.pack('<Hhhh6sHBHHhh3s', 0, 60, 400, 0, b'', 0, 0, 0, 0, 0, 60, b''))
 c = bytearray(open(B + '/CONFIG.PRO', 'rb').read()); c[1675:1717] = b'\xff' * 42; open(B + '/CONFIG.PRO', 'wb').write(c)   # downloads at any time
-s = socket.socket(); s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]; s.close()
+s = socket.socket(socket.AF_INET6 if ':' in HOST else socket.AF_INET); s.bind((HOST, 0)); port = s.getsockname()[1]; s.close()
 os.makedirs(B + '/CERTS')
 subprocess.check_call(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', B + '/CERTS/domain.key', '-out', B + '/CERTS/fullchain.pem', '-days', '2', '-subj', '/CN=bbs.test'], stderr=subprocess.DEVNULL)
 with open(B + '/PBX.INI', 'a') as f:
@@ -35,12 +36,12 @@ def refused(what, f, *a):
     except ftplib.all_errors as e: return str(e)
     check(False, what + ' was allowed: ' + repr(r)); return ''
 def connect(user='joe caller', pw='secret', cls=ftplib.FTP, **k):
-    f = cls(**k); f.encoding = 'utf-8'; f.connect('127.0.0.1', port, timeout=20); f.login(user, pw); return f
+    f = cls(**k); f.encoding = 'utf-8'; f.connect(HOST, port, timeout=20); f.login(user, pw); return f
 def fetch(f, n, **k):
     b = io.BytesIO(); f.retrbinary('RETR ' + n, b.write, **k); return b.getvalue()
 try:
     for i in range(300):
-        try: socket.create_connection(('127.0.0.1', port), 1).close(); break
+        try: socket.create_connection((HOST, port), 1).close(); break
         except OSError: time.sleep(.1)
     check('530' in refused('a wrong password', connect, 'joe caller', 'nope'), 'wrong password')
     refused('nobody', connect, 'Nobody Here', 'x'); refused('a low level', connect, 'low level', 'pw3')

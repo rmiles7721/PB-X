@@ -35,6 +35,7 @@
 #include <thread>
 #include "pbx_settings.hpp"
 #include "pbx_python.hpp"
+#include "pbx_netaddr.hpp"
 #include "pbx_access.hpp"
 #include <map>
 #ifndef _WIN32
@@ -69,6 +70,7 @@
 #include "pbxmqtt.hpp"
 #include "pbxmrc.hpp"
 #include "pbxmsp.hpp"
+#include "pbxwan.hpp"
 #define PBXD_VERSION PBX_VERSION
 
 struct Node
@@ -107,6 +109,8 @@ static std::deque<std::string>  logLines;
 /* PB-X: Tab goes to the log and back; there the arrows, PgUp and so on scroll */
 static const size_t             LOG_KEEP = 2000;
 static bool                     logFocus = false;
+static bool                     netPage  = false;  /* the Network page instead of nodes and log */
+static int                      netTop   = 0;
 static int                      logAt    = -1;     /* first line on the screen; -1 = the newest lines */
 static int                      logRows  = 10;     /* lines of it on the screen (draw) */
 static bool                     screen  = false;
@@ -530,6 +534,44 @@ fmtTime(time_t secs)
    return b;
 }
 
+/* PB-X: the monitor's second page: our addresses outside and inside */
+static void
+drawNetwork(int W, int H)
+{
+   std::vector<std::pair<ATTR, std::string>> l;
+   auto add = [&](ATTR a, const std::string& s) { l.push_back({ a, s }); };
+   WanState w = wan_state();
+   add(A_HEAD, " WAN addresses (what the internet sees)");
+   if(w.minutes < 1) add(A_DIM, "   Not asked for: switched off in pbxcfg, PB-X Settings, Networks, WAN addresses");
+   else
+   {
+      const std::string none = w.checked ? "none" : "looking...";
+      add(w.ip4.empty() ? A_DIM : A_BUSY, "   IPv4   " + (w.ip4.empty() ? none + (w.err4.empty() ? "" : "   (" + w.err4 + ")") : w.ip4));
+      add(w.ip6.empty() ? A_DIM : A_BUSY, "   IPv6   " + (w.ip6.empty() ? none + (w.err6.empty() ? "" : "   (" + w.err6 + ")") : w.ip6));
+      char t[40] = "";
+      if(w.checked) strftime(t, sizeof t, "%H:%M:%S", localtime(&w.checked));
+      add(A_DIM, w.busy ? "   Checking now..." : "   Checked at " + std::string(t) + ", again every " + std::to_string(w.minutes) + " minutes");
+   }
+   add(A_TEXT, "");
+   add(A_HEAD, " Internal network addresses (this computer)");
+   static std::vector<NetAddress> v;
+   static time_t read = 0;
+   if(time(nullptr) - read >= 5) { v = net_addresses(); read = time(nullptr); }
+   std::string last;
+   for(const NetAddress& a : v)
+   {
+      if(a.adapter != last) { add(A_TEXT, "   " + a.adapter); last = a.adapter; }
+      std::string s = std::string(a.v6 ? "      IPv6   " : "      IPv4   ") + a.ip;
+      if(s.size() < 54) s.resize(54, ' ');
+      add(a.local || a.temporary ? A_DIM : A_FREE, s + (a.local ? " this network only" : a.temporary ? " temporary, changes" : ""));
+   }
+   if(v.empty()) add(A_DIM, "   No network adapter is connected");
+
+   const int rows = std::max(1, H - 4);
+   netTop = std::max(0, std::min(netTop, int(l.size()) - rows));
+   for(int i = 0; i < rows && netTop + i < int(l.size()); i++) put(1, 4 + i, l[netTop + i].first, l[netTop + i].second, W);
+}
+
 static void
 draw()
 {
@@ -554,6 +596,16 @@ draw()
    snprintf(calls, sizeof calls, "Calls since start: %ld", callsToday);
    put(2, 2, A_TEXT, svc, W - (int)strlen(calls) - 4);
    put(W - (int)strlen(calls), 2, A_DIM, calls);
+
+   if(netPage)
+   {
+      drawNetwork(W, H);
+      tsw_fillrect(1, H, W, H, ' ', A_HEAD);
+      put(1, H, A_HEAD, " \x18\x19 Scroll   U Check the WAN addresses now   Tab Back to the nodes");
+      if(tsw_refresh) tsw_refresh();
+      dirty = false;
+      return;
+   }
 
    /* node table */
    int top = 4;
@@ -602,8 +654,8 @@ draw()
 
    /* keys */
    tsw_fillrect(1, H, W, H, ' ', A_HEAD);
-   put(1, H, A_HEAD, logFocus ? " \x18\x19 PgUp PgDn  Scroll   Home Oldest   End Newest   Tab Back to the nodes"
-                              : " \x18\x19 Select  Tab Log  L Local logon  K Kick off  C Configure  R Restart  Q Quit");
+   put(1, H, A_HEAD, logFocus ? " \x18\x19 PgUp PgDn  Scroll   Home Oldest   End Newest   Tab Network"
+                              : " \x18\x19 Select  Tab Log  N Network  L Local  K Kick  C Configure  R Restart  Q Quit");
    (void)A_KEY;
 
    if(tsw_refresh) tsw_refresh();
@@ -639,7 +691,25 @@ handleKey(KEY k)
 {
    dirty = true;
    int count = int(nodes.size());
-   if(k == KEY_TAB || k == KEY_STAB || (logFocus && k == KEY_ESC)) { logFocus = !logFocus; logAt = -1; return true; }
+   /* nodes -> log -> network -> nodes */
+   if(k == KEY_ESC && (logFocus || netPage)) { logFocus = netPage = false; logAt = -1; return true; }
+   if(k == KEY_TAB || k == KEY_STAB)
+   {
+      int at = netPage ? 2 : logFocus ? 1 : 0;
+      at = (at + (k == KEY_TAB ? 1 : 2)) % 3;
+      logFocus = at == 1; netPage = at == 2;
+      logAt = -1; netTop = 0;
+      return true;
+   }
+   if(netPage)
+      switch(k)
+      {
+         case KEY_UP: case KEY_PGUP: netTop = std::max(0, netTop - (k == KEY_UP ? 1 : 10)); return true;
+         case KEY_DN: case KEY_PGDN: netTop += k == KEY_DN ? 1 : 10; return true;     /* drawNetwork stops it at the end */
+         default:
+            if(toupper(k & 0xFF) == 'U') { wan_check_now(); return true; }
+            if(toupper(k & 0xFF) == 'K' || toupper(k & 0xFF) == 'L') return true;     /* no node to be seen here */
+      }
    if(logFocus)
    {
       const int newest = std::max(0, int(logLines.size()) - logRows);
@@ -687,6 +757,7 @@ handleKey(KEY k)
             confirm(("Throw node " + std::to_string(nodes[selected].number) + " off?").c_str()))
             hangUp(nodes[selected]);
          return true;
+      case 'N': netPage = true; logFocus = false; netTop = 0; return true;
       case 'C':
          if(!runLocal({ cfgPath }, nullptr)) logLine("can't start %s", cfgPath.c_str());
          return true;
@@ -1059,7 +1130,8 @@ answer(Service& svc, intptr_t ls)
       {
          static std::map<std::string, std::deque<time_t>> recent;
          time_t now = time(nullptr);
-         std::deque<time_t>& q = recent[h];
+         const std::string group = pbx_ip_group(h);                 /* an IPv6 caller: his /64 */
+         std::deque<time_t>& q = recent[group];
          q.push_back(now);
          while(!q.empty() && now - q.front() > floodSecs) q.pop_front();
          if((int)q.size() > floodCalls)
@@ -1070,10 +1142,10 @@ answer(Service& svc, intptr_t ls)
             {
                char stamp[32];
                strftime(stamp, sizeof stamp, "%Y-%m-%d %H:%M", localtime(&now));
-               fprintf(f, "%s ; PB-X flood ban %s (%d calls in %d s)\n", h.c_str(), stamp, (int)q.size(), floodSecs);
+               fprintf(f, "%s ; PB-X flood ban %s (%d calls in %d s)\n", group.c_str(), stamp, (int)q.size(), floodSecs);
                fclose(f);
             }
-            recent.erase(h);
+            recent.erase(group);
             if(!acc.blockedMessage.empty() && svc.name != "binkp")
             {
                std::string m = "\r\n" + acc.blockedMessage + "\r\n";
@@ -1872,6 +1944,7 @@ mqttTick()
    for(const std::string& l : mqtt_take_log()) logLine("%s", l.c_str());
    msp_users(on);
    for(const std::string& l : msp_take_log()) logLine("%s", l.c_str());
+   for(const std::string& l : wan_take_log()) logLine("%s", l.c_str());
    for(const std::string& l : mrc_take_log()) logLine("%s", l.c_str());
 }
 
@@ -2275,6 +2348,7 @@ main(int argc, char **argv)
    loadSchedule(settings);
    mqtt_configure(sysDir, pbx_data_dir() ? std::string(pbx_data_dir()) : sysDir);
    mrc_start(sysDir);
+   wan_start(sysDir);
    msp_start(sysDir, pbx_data_dir() ? std::string(pbx_data_dir()) : sysDir);
 
    time_t lastDraw = 0;

@@ -20,6 +20,7 @@
 #  include <netinet/in.h>
 #  define CLOSESOCK ::close
 #endif
+#include "../compat/pbx_dial.hpp"
 
 #include "mbedtls/ssl.h"
 #include "mbedtls/net_sockets.h"
@@ -141,13 +142,7 @@ NetConn::open(const std::string& host, int port, bool wantTls, int timeoutSec,
       err = "can't find " + host;
       return false;
    }
-   for(struct addrinfo *a = res; a; a = a->ai_next)
-   {
-      long long s = (long long)socket(a->ai_family, a->ai_socktype, a->ai_protocol);
-      if(s < 0) continue;
-      if(connect((int)s, a->ai_addr, (socklen_t)a->ai_addrlen) == 0) { sock = s; break; }
-      CLOSESOCK((int)s);
-   }
+   sock = pbx_dial(res);
    freeaddrinfo(res);
    if(sock < 0) { err = "can't connect to " + host + " port " + ps; return false; }
 

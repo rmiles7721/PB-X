@@ -17,6 +17,7 @@
 #  include <unistd.h>
 #  define closesock close
 #endif
+#include "../compat/pbx_dial.hpp"
 
 intptr_t
 pbx_tcp_connect(const char *host, int port)
@@ -32,15 +33,7 @@ pbx_tcp_connect(const char *host, int port)
    char ps[16];
    snprintf(ps, sizeof ps, "%d", port);
    if(getaddrinfo(host, ps, &hints, &res) != 0) return -1;
-   intptr_t s = -1;
-   for(struct addrinfo *a = res; a; a = a->ai_next)
-   {
-      s = (intptr_t)socket(a->ai_family, a->ai_socktype, a->ai_protocol);
-      if(s == -1) continue;
-      if(connect(s, a->ai_addr, (int)a->ai_addrlen) == 0) break;
-      closesock(s);
-      s = -1;
-   }
+   intptr_t s = pbx_dial(res);
    freeaddrinfo(res);
    return s;
 }
