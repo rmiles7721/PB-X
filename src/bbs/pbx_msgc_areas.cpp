@@ -257,9 +257,9 @@ void pbx_mc_area_index()
 
       int sel = 0;
       for(size_t i = 0; i < rows.size(); i++) if(rows[i].area) { sel = int(i); break; }
-      if(snap) for(size_t i = 0; i < rows.size(); i++) if(rows[i].area && rows[i].fresh) { sel = int(i); break; }
       if(stay) for(size_t i = 0; i < rows.size(); i++) if(rows[i].area == stay) { sel = int(i); break; }
       stay = 0;
+      if(snap) for(size_t i = 0; i < rows.size(); i++) if(rows[i].area && rows[i].fresh) { sel = int(i); break; }
       int top = 0, height = std::max(1, y2 - y1 + 1);
 
       bool tmpl = pbx_mc_screen(screen.c_str());
