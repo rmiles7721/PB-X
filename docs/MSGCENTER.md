@@ -62,7 +62,16 @@ filled in.  `|$X##C` now works in prompts too.
 
 * **Index**: Up, Down, Home, End; PgUp / Left / Ctrl-C a page back, PgDn / Right / Ctrl-R a page on; Enter reads; keys from prompt 430 (E write, J jump, A areas, G next area in a scan, Q quit, ? help); Esc quits.
 * **Reader**: Enter / Space page down, then the next message; after the last one the area is done: back to the menu (or the area index it came from), in a scan the next area; Up/Down scroll; keys from prompt 429 in this order: N next, P previous, A again, J jump, G next area (scan), I ignore the rest, T new scan on/off, H set last read here, L back to the index, [ ] thread back / forward, + next reply, R reply, D delete, E edit, F forward, M move (sysop), X export (sysop), K kludges (sysop), Q quit, ? help. Right / Left = next / previous.  D, E, F only for the author or the sysop.  Esc: a pop-up of the commands the caller may use (prompts 431, 432).
-* **Area index** (MSG_INDEX.INI): Up / Down / Home / End, PgUp / Left and PgDn / Right turn the page, Enter opens the area's index, Space tags, S new scan on/off (tagged areas, or this one), N next area with new messages, Ctrl-V view (all / subscribed / unsubscribed, str21), ? help, Q / Esc quit.
+* **Area index** (MSG_INDEX.INI): Up / Down / Home / End, PgUp / Left and PgDn / Right turn the page, Enter as `action_mode` says, Space tags, S new scan on/off (tagged areas, or this one), N next area with new messages, Ctrl-V view (all / subscribed / unsubscribed, str21), ? help, Q / Esc quit.
+  `[Options]` in MSG_INDEX.INI, as in Mystic: `action_mode` = what Enter does
+  on an area: `0` read it (default; it opens at the first new message, and
+  after the last one or Quit the area index is back), `1` make it the current
+  area and go back to the menu, `2` new scan on / off, `3` QWK scan on / off
+  (PB-X has one selection for both). With 1-3 there are no tags and no Ctrl-V.
+  `no_index` = `true`: 0 goes straight to the message, without the list.
+  `all_groups`, `view_mode`, `show_divs`, `new_at_top`, `snap_new`, `sort`,
+  `date_format`, `scan_on`, `scan_off` are used too. The older PB-X key
+  `enter_action` = `list` / `menu` is the same as 0 / 1 and goes first.
 * **Editor**: arrows, Home, End, PgUp, PgDn, Ins, Del, Backspace, Enter, Ctrl-Y delete line, Ctrl-Q quote window (Up/Down, Enter or Space adds the line, Esc closes), Ctrl-Z save, Esc the str7 menu (Continue, Save, Abort, Quote, Help, change suBject).  The first quoted line adds prompt 427 ("On <date>, <name> said the following...") and quoted lines start with the author's initials (` CO> `).
 
 MSG_EDITOR.INI as PB-X reads it: `[Options]` text_attr, quote_attr;

@@ -418,7 +418,7 @@ struct Center
                for(size_t i = 0; i < nums.size(); i++) if(nums[i] >= n) { sel = int(i); break; }
                break;
             }
-            else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, 'A')) { pbx_mc_areas(); return R_QUIT; }
+            else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, 'A')) { if(!fromAreas) pbx_mc_areas(); return R_QUIT; }     /* fromAreas: the area index is waiting for us */
             if(sel < 0) sel = 0;
             if(sel >= int(nums.size())) sel = int(nums.size()) - 1;
             if(sel != old && !redraw)
@@ -430,9 +430,9 @@ struct Center
       }
    }
    /* the list, or straight to the first message (caller setting "msgindex") */
-   int start(int pos)
+   int start(int pos, bool noIndex = false)
    {
-      if(pbx_caller_set(PBX_SET_MSGLIST)) return index(pos);
+      if(!noIndex && pbx_caller_set(PBX_SET_MSGLIST)) return index(pos);
       for(;;)
       {
          atEnd = false;
@@ -443,6 +443,7 @@ struct Center
       }
    }
    bool atEnd = false;
+   bool fromAreas = false;              /* opened by the area index */
    int lastPos = 0;
    bool lastDeleted = false;
 
@@ -1041,6 +1042,22 @@ static void doGroups()
    if(n && std::find(ok.begin(), ok.end(), n) != ok.end()) { user.msgGroup = uint16_t(n); pbx_msggroup_screen(); }
 }
 
+/* the area's messages, from the first new one (none new: the last one).
+   noIndex: straight into the reader (MSG_INDEX.INI no_index) */
+static void openArea(int area, bool fromAreas, bool noIndex)
+{
+   Center c;
+   if(!c.load(area) || !pbx_mc_can_read(c.ma)) { io << S_MC_AREA_NO_ACCESS; return; }
+   if(c.nums.empty()) { io << S_MC_EMPTY_AREA; io << S_PRESS_ENTER_TO_CONTINUE; return; }
+   long lr = c.lastRead();
+   int start = int(c.nums.size()) - 1;
+   for(size_t i = 0; i < c.nums.size(); i++) if(c.nums[i] > lr) { start = int(i); break; }
+   c.fromAreas = fromAreas;
+   if(fromAreas) c.start(start, noIndex); else c.index(start);
+   pbx_mc_cls();
+}
+void pbx_mc_open_area(int area, bool noIndex) { openArea(area, true, noIndex); }
+
 void pbx_mc_areas()
 {
    pbx_mc_area_index();
@@ -1053,17 +1070,7 @@ void pbx_msgcenter(char *data)
    int area = areaArg(d);
    LOG(2, "Message center: %s", mode.c_str());
    if(mode.empty() || mode == "read") doRead(area);
-   else if(mode == "list")
-   {
-      Center c;
-      if(!c.load(area) || !pbx_mc_can_read(c.ma)) { io << S_MC_AREA_NO_ACCESS; return; }
-      if(c.nums.empty()) { io << S_MC_EMPTY_AREA; io << S_PRESS_ENTER_TO_CONTINUE; return; }
-      long lr = c.lastRead();
-      int start = int(c.nums.size()) - 1;
-      for(size_t i = 0; i < c.nums.size(); i++) if(c.nums[i] > lr) { start = int(i); break; }
-      c.index(start);
-      pbx_mc_cls();
-   }
+   else if(mode == "list") openArea(area, false, false);
    else if(mode == "scan") doScan(1, false, "");
    else if(mode == "scanall") doScan(2, false, "");
    else if(mode == "scanme") doScan(2, true, "");

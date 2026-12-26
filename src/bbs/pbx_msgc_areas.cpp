@@ -11,7 +11,7 @@
  * str13 (browse prompt), str15 (group divider), str16 (calculating), str25.
  * Line fields: &1 area name, &2 network (echo tag), &3 total, &4 new,
  * &5 last post date, &6 tagged areas, &7 scan on/off, &8 new to you.
- * Keys: arrows / PgUp / PgDn / Home / End move, Enter reads (as "list"),
+ * Keys: arrows / PgUp / PgDn / Home / End move, Enter as action_mode says,
  * Space tags, Ctrl-V view mode (all / subscribed / unsubscribed), S toggles
  * the new scan of the area, N next area with new messages, ? help, Q / Esc quit.
  *
@@ -188,9 +188,18 @@ void pbx_mc_area_index()
    bool sortName = ini.flag("options", "sort", true);
    std::string dfmt = ini.get("options", "date_format", "DD NNN YYYY");
    std::string scanOn = ini.get("options", "scan_on", "ON"), scanOff = ini.get("options", "scan_off", "OFF");
-   /* PB-X: Enter on an area: "menu" = make it the current area and go back
-      to the menu (Mystic's MA; the default), "list" = open its message list */
-   bool enterList = lowerS(ini.get("options", "enter_action", "menu")) == "list";
+   /* Enter on an area, as Mystic: 0 read it, 1 make it the current area and go
+      back to the menu, 2 new scan on/off, 3 QWK scan on/off (in PB-X the same
+      selection as 2).  Other than 0: no tags and no Ctrl-V.  PB-X's older
+      enter_action = list | menu still works and goes first */
+   int action = ini.num("options", "action_mode", 0);
+   if(action < 0 || action > 3) action = 0;
+   {
+      std::string e = lowerS(ini.get("options", "enter_action", ""));
+      if(e == "list") action = 0; else if(e == "menu") action = 1;
+   }
+   const bool noIndex = ini.flag("options", "no_index", false);
+   int stay = 0;                                             /* the area the bar goes back to */
    int x1 = 3, y1 = 5, x2 = 78, y2 = 18, at = -1;
    ini.coord("Coord1", x1, y1, at);
    ini.coord("Coord2", x2, y2, at);
@@ -249,6 +258,8 @@ void pbx_mc_area_index()
       int sel = 0;
       for(size_t i = 0; i < rows.size(); i++) if(rows[i].area) { sel = int(i); break; }
       if(snap) for(size_t i = 0; i < rows.size(); i++) if(rows[i].area && rows[i].fresh) { sel = int(i); break; }
+      if(stay) for(size_t i = 0; i < rows.size(); i++) if(rows[i].area == stay) { sel = int(i); break; }
+      stay = 0;
       int top = 0, height = std::max(1, y2 - y1 + 1);
 
       bool tmpl = pbx_mc_screen(screen.c_str());
@@ -316,14 +327,14 @@ void pbx_mc_area_index()
          else if(k == MK_END) { sel = int(rows.size()) - 1; if(sel >= 0 && !rows[size_t(sel)].area) step(-1); }
          else if(k == 'q' || k == 'Q' || k == MK_ESC) { pbx_mc_cls(); return; }
          else if(k == '?') { pbx_mc_help(help.c_str()); rebuild = true; }
-         else if(k == ' ' && sel < int(rows.size()) && rows[size_t(sel)].area)
+         else if(k == ' ' && action == 0 && sel < int(rows.size()) && rows[size_t(sel)].area)
          {
             int a = rows[size_t(sel)].area;
             if(tagged.count(a)) tagged.erase(a); else tagged.insert(a);
             step(1);
             redraw = true;
          }
-         else if(k == 22)                                  /* Ctrl-V: view mode */
+         else if(k == 22 && action == 0)                            /* Ctrl-V: view mode */
          {
             std::string s = str(21, "ASU |#V#2#26#9# View Mode #-,S-All Subscribed Bases,U-All Unsubscribed Bases,A-All Message Bases,-#");
             size_t sp = s.find(' ');
@@ -335,7 +346,7 @@ void pbx_mc_area_index()
             if(c == 'A') view = 0; else if(c == 'S') view = 1; else if(c == 'U') view = 2;
             rebuild = true;
          }
-         else if(ku == 'S' && sel < int(rows.size()) && rows[size_t(sel)].area)
+         else if((ku == 'S' || (k == 13 && action >= 2)) && sel < int(rows.size()) && rows[size_t(sel)].area)
          {
             std::vector<int> which;
             if(tagged.empty()) which.push_back(rows[size_t(sel)].area); else which.assign(tagged.begin(), tagged.end());
@@ -347,8 +358,9 @@ void pbx_mc_area_index()
          else if(k == 13 && sel < int(rows.size()) && rows[size_t(sel)].area)
          {
             user.msgArea = uint16_t(rows[size_t(sel)].area);
-            if(!enterList) { pbx_mc_cls(); return; }
-            pbx_msgcenter((char *)"list");
+            if(action == 1) { pbx_mc_cls(); return; }
+            pbx_mc_open_area(user.msgArea, noIndex);
+            stay = user.msgArea;
             rebuild = true;
          }
          if(sel != old && !redraw)
