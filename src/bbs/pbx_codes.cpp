@@ -189,15 +189,15 @@ mysticValue(int a, int b, std::string& v)
       case 'I'*256+'L': v = onoff(user.uFlags & UFLAG_HIDDEN); break;
       case 'K'*256+'T': v = num(long(user.kbToday)); break;
       case 'L'*256+'O': v = datestr(user.lastDate); break;
-      case 'M'*256+'B': { MsgArea ma; v = ma.read(user.msgArea) ? (char *)ma.name : (char *)S_AREA_NONE; } break;
+      case 'M'*256+'B': { MsgArea ma; v = ma.read(pbx_msg_area()) ? (char *)ma.name : (char *)S_AREA_NONE; } break;
       case 'M'*256+'D': v = curmenu; break;
       case 'M'*256+'E': v = "0"; break;
       case 'M'*256+'F': v = "0"; break;
       case 'M'*256+'G': case 'M'*256+'S': v = groupName("MGROUPS.PB", user.msgGroup); break;
       case 'M'*256+'L': case 'U'*256+'M': v = "Off"; break;
-      case 'M'*256+'N': { MsgArea ma; v = ma.read(user.msgArea) && ma.msgKind != MSG_LOCAL ? (char *)ma.tag : ""; } break;
+      case 'M'*256+'N': { MsgArea ma; v = ma.read(pbx_msg_area()) && ma.msgKind != MSG_LOCAL ? (char *)ma.tag : ""; } break;
       case 'M'*256+'P': v = num(long(user.msgsPosted)); break;
-      case 'M'*256+'T': { MsgArea ma; v = ma.read(user.msgArea) ? num(ma.numMsgs()) : "0"; } break;
+      case 'M'*256+'T': { MsgArea ma; v = ma.read(pbx_msg_area()) ? num(ma.numMsgs()) : "0"; } break;
       case 'M'*256+'U': case 'M'*256+'W': v = "0"; break;
       case 'N'*256+'A': v = num(activeUsers()); break;
       case 'N'*256+'D': v = num(node_number); break;
@@ -712,6 +712,8 @@ static void pushKey(char k)
 }
 
 int pbx_yn_answer = -1;
+int pbx_shown_area = 0;                    /* the message area being read, listed or written in (0 = the caller's own) */
+int pbx_msg_area() { return pbx_shown_area > 0 ? pbx_shown_area : user.msgArea; }
 bool pbx_paused = false;                   /* a |PA pause ran (a help screen that waits by itself) */                      /* |#Y: the next Yes/No question's answer */
 
 /* |#V#style#x#y#header#K-text,K-text,...#  pop-up lightbar list; the hotkey goes to the input */
@@ -989,15 +991,15 @@ pbx_mci(const char *s, bool file)
          case 'F'*256+'K': v = "0"; break;
          case 'F'*256+'N': v = user_firstname; break;
          case 'G'*256+'N': v = user.sex == 2 ? "Ms." : "Mr."; break;
-         case 'H'*256+'M': { MsgArea ma; v = ma.read(user.msgArea) ? num(ma.highMsg()) : "0"; } break;
+         case 'H'*256+'M': { MsgArea ma; v = ma.read(pbx_msg_area()) ? num(ma.highMsg()) : "0"; } break;
          case 'I'*256+'L': v = "0"; break;
          case 'K'*256+'R': case 'N'*256+'R': v = user.kbDownloaded ? num(long(user.kbUploaded * 100 / user.kbDownloaded)) + "%" : "0%"; break;
          case 'L'*256+'C': v = datestr(user.lastDate); break;
          case 'L'*256+'F': io << '\n'; return 3;
          case 'L'*256+'N': { std::string n = user.name; size_t sp = n.rfind(' '); v = sp == std::string::npos ? "" : n.substr(sp + 1); } break;
          case 'L'*256+'O': v = user.city; break;
-         case 'M'*256+'#': v = num(user.msgArea); break;
-         case 'M'*256+'B': { MsgArea ma; v = ma.read(user.msgArea) ? (char *)ma.name : ""; } break;
+         case 'M'*256+'#': v = num(pbx_msg_area()); break;
+         case 'M'*256+'B': { MsgArea ma; v = ma.read(pbx_msg_area()) ? (char *)ma.name : ""; } break;
          case 'M'*256+'L': case 'T'*256+'L': v = num(timer.left()); break;
          case 'M'*256+'O': v = num(timer.online()); break;
          case 'M'*256+'R': v = "0"; break;

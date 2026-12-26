@@ -1009,7 +1009,7 @@ for(;;)
          case 'Y': {
                    static char name[sizeof(((MsgArea*)0)->name) + 1];   // PB-X: ma is gone when str is shown
                    MsgArea ma;
-                   if(ma.read(user.msgArea))
+                   if(ma.read(pbx_msg_area()))
                      str = strcpy(name, ma.name);
                    else
                      str = S_AREA_NONE;
@@ -1024,11 +1024,11 @@ for(;;)
                    } break;
          case '0': {
                     MsgArea ma;
-                    ma.read(user.msgArea);
+                    ma.read(pbx_msg_area());
                     str = form("%ld",ma.numMsgs());
                    }
                    break;
-         case '1': str = form("%d",user.msgArea); break;
+         case '1': str = form("%d",pbx_msg_area()); break;
          case '2': str = form("%d",user.fileArea); break;
          // PB-X: the RemoteAccess codes ProBoard didn't have
          case '$': {                                           // callers today (BINLOG.PB)

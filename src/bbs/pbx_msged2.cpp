@@ -759,6 +759,7 @@ static long postWith(int area, Message *orig, const std::string& presetTo)
 {
    MsgArea ma;
    if(!ma.read(area)) return 0;
+   PbxShownArea shown(area);                                 /* |MB = where the message goes */
    if(!pbx_mc_can_write(ma)) { io << S_MC_NO_POST_ACCESS; pbx_mc_key(); return 0; }
    if(ma.msgKind == MSG_NET && !orig && presetTo.empty())   /* new netmail: ProBoard's own questions (address) */
    {

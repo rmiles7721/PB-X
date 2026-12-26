@@ -324,6 +324,7 @@ enum { R_QUIT, R_NEXTAREA, R_LIST, R_NEXTMSG, R_PREVMSG };
 
 struct Center
 {
+   PbxShownArea shown;                  /* |MB in the screens = this area */
    int area = 0;
    MsgArea ma;
    std::vector<long> nums;              /* the messages being read */
@@ -337,6 +338,7 @@ struct Center
    {
       area = a;
       if(!ma.read(a)) return false;
+      pbx_shown_area = a;
       nums = pbx_mc_numbers(a);
       return true;
    }
@@ -742,6 +744,7 @@ int pbx_mc_read_one(int area, long num, bool& deleted)
    deleted = false;
    if(!c.ma.read(area)) return 0;
    c.area = area;
+   pbx_shown_area = area;
    c.nums = { num };
    c.single = c.mailbox = c.filtered = true;
    int r = c.reader(0);

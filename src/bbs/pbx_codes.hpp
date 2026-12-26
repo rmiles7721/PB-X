@@ -52,3 +52,16 @@ struct PbxBox
    unsigned char keep = 7;
    std::vector<std::vector<unsigned short>> saved;
 };
+
+/* the area that |MB |MN |MT |HM and @<Y> show: the one being read, not the
+   caller's current area (the mailbox, "read new", an area from the list) */
+extern int pbx_shown_area;
+int pbx_msg_area();
+struct PbxShownArea
+{
+   int was;
+   explicit PbxShownArea(int area = 0) : was(pbx_shown_area) { if(area > 0) pbx_shown_area = area; }
+   ~PbxShownArea() { pbx_shown_area = was; }
+   PbxShownArea(const PbxShownArea&) = delete;
+   PbxShownArea& operator=(const PbxShownArea&) = delete;
+};
