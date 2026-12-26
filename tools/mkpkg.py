@@ -28,6 +28,8 @@ src = {'SRC/' + os.path.basename(x): rd(x) for x in (A + 'weather/weather.cpp', 
 f.update(src); f['SRC/BUILD.TXT'] = b'The files as in github.com/rmiles7721/PB-X, where the build files are.\r\n'; pack('SSWEPB11', f)
 f = base('TGRELAY'); f.update(exe('TGRELAY.DLL')); f['TGRELAY.SET'] = rd(A + 'tgrelay/TGRELAY.SET'); del src['SRC/weather.cpp']; f.update(src); f['SRC/tgrelay.cpp'] = rd(A + 'tgrelay/tgrelay.cpp')
 f['SRC/BUILD.TXT'] = b'The files as in github.com/rmiles7721/PB-X, where the build files are.\r\n'; pack('SSTGPB10', f)
+f = base('DIALUP'); f.update(exe('DIALUP.DLL')); f['DIALUP.SET'] = rd(A + 'dialup/DIALUP.SET'); f['DIALUP/DIALUP.INI'] = rd(A + 'dialup/DIALUP.INI'); f['SRC/dialup.cpp'] = rd(A + 'dialup/dialup.cpp'); f['SRC/pbx_addon.h'] = src['SRC/pbx_addon.h']
+f['SRC/BUILD.TXT'] = b'The files as in github.com/rmiles7721/PB-X, where the build files are.\r\n'; pack('SSDIAL10', f)
 if ext:
     f = base('NEWS'); f['NEWS.PEX'] = rd(ext + '/NEWS.PEX'); f['NEWSBG.ANS'] = rd(ext + '/NEWSBG.ANS'); f['SRC/NEWS.C'] = rd(R + '/tools/pexsdk/shadowscope/NEWS.C')
     f['NEWS.TXT'] = b'|15Welcome\r\n|07This is the news board. Replace this text with your own.\r\n'; pack('SSNWPB12', f)

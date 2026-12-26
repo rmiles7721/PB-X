@@ -237,7 +237,11 @@ node_main(int argc,char *argv[])
       io.init(port,baud);
 
    if(baud)
+   {
       LOG("Incoming call at %ld bps",baud);
+      std::string id = pbx_session_console ? pbx_session_console->dialupId() : "";
+      if(!id.empty()) LOG("Caller ID: %s", id.c_str());
+   }
    else
       LOG("Local login");
 

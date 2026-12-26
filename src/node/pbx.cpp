@@ -228,8 +228,9 @@ main(int argc, char **argv)
                fprintf(stderr, "pbx: rlogin from %s - not in TrustedHosts\n", peer.c_str());
          }
       }
+      static std::string bps = "-B" + std::to_string(t->dialupSpeed() ? t->dialupSpeed() : 38400);
       conn.reset(t);
-      pbArgs.push_back((char *)"-B38400");
+      pbArgs.push_back((char *)bps.c_str());
    }
    else
    {

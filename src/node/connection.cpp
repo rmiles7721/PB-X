@@ -163,7 +163,7 @@ TerminalConnection::readKey()
 
 enum : unsigned char {
    IAC = 255, DONT = 254, DO = 253, WONT = 252, WILL = 251, SB = 250, SE = 240,
-   OPT_BINARY = 0, OPT_ECHO = 1, OPT_SGA = 3, OPT_TTYPE = 24, OPT_NAWS = 31
+   OPT_BINARY = 0, OPT_ECHO = 1, OPT_SGA = 3, OPT_LOCATION = 23, OPT_TTYPE = 24, OPT_NAWS = 31, OPT_SPEED = 32
 };
 
 TelnetConnection::TelnetConnection(intptr_t s) : sock(s)
@@ -223,6 +223,9 @@ TelnetConnection::negotiate()
    fill(300);
    while(fill(50)) {}
 }
+
+bool
+TelnetConnection::thisComputer() const { return peerName.compare(0, 4, "127.") == 0 || peerName == "::1"; }
 
 static const unsigned short cp437_hi[128] = {
    0x00C7, 0x00FC, 0x00E9, 0x00E2, 0x00E4, 0x00E0, 0x00E5, 0x00E7,
@@ -454,6 +457,14 @@ TelnetConnection::feed(unsigned char c)
       {
          tstate = T_DATA;
          /* refuse what we didn't offer; accept what we asked for */
+         /* a program on this computer that answers a modem (the DIALUP
+            add-on, SEXPOTS) says the caller's speed and caller ID */
+         if(tcmd == WILL && (c == OPT_SPEED || c == OPT_LOCATION) && thisComputer())
+         {
+            const unsigned char r[] = { IAC, DO, c, IAC, SB, OPT_SPEED, 1, IAC, SE };
+            send((const char *)r, c == OPT_SPEED ? 9 : 3);
+            return;
+         }
          bool ours = (c == OPT_ECHO || c == OPT_SGA || c == OPT_BINARY || c == OPT_NAWS);
          if(tcmd == DO && !ours)
          {
@@ -470,7 +481,7 @@ TelnetConnection::feed(unsigned char c)
 
       case T_SB:
          if(c == IAC) { tstate = T_SBIAC; return; }
-         sb += char(c);
+         if(sb.size() < 256) sb += char(c);
          return;
 
       case T_SBIAC:
@@ -481,6 +492,16 @@ TelnetConnection::feed(unsigned char c)
             {
                cols = ((unsigned char)sb[1] << 8) | (unsigned char)sb[2];
                rows = ((unsigned char)sb[3] << 8) | (unsigned char)sb[4];
+            }
+            if(sb.size() > 2 && (unsigned char)sb[0] == OPT_SPEED && sb[1] == 0 && thisComputer())
+            {
+               long n = atol(sb.c_str() + 2);
+               if(n >= 75 && n <= 115200) dialSpeed = n;
+            }
+            if(sb.size() > 1 && (unsigned char)sb[0] == OPT_LOCATION && thisComputer())
+            {
+               dialId.clear();
+               for(size_t i = 1; i < sb.size() && dialId.size() < 60; i++) if((unsigned char)sb[i] >= ' ') dialId += sb[i];
             }
             return;
          }

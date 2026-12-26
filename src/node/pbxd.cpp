@@ -1054,7 +1054,8 @@ answer(Service& svc, intptr_t ls)
          svc.calls++;
          return;
       }
-      if(floodCalls > 0 && why != "allow list")
+      const bool ownPc = hostOnly.compare(0, 4, "127.") == 0 || hostOnly == "::1";      /* this computer (dial-up callers come from here): never banned */
+      if(floodCalls > 0 && why != "allow list" && !ownPc)
       {
          static std::map<std::string, std::deque<time_t>> recent;
          time_t now = time(nullptr);

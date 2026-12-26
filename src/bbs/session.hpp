@@ -41,6 +41,8 @@ public:
    /* PB-X: rlogin from a trusted host (PBX.INI [RLogin] TrustedHosts):
       a known user name logs in without a password */
    virtual bool        rloginTrusted()    { return false; }
+   /* PB-X: a dial-up caller's caller ID (number and name), if known */
+   virtual std::string dialupId()         { return ""; }
    virtual int         termCols()       { return 80; }
    virtual int         termRows()       { return 24; }
    /* PB-X: a PETSCII (Commodore) caller - text is turned into PETSCII on

@@ -1,5 +1,6 @@
 SSBTPB11.ZIP  ANTIBOT - bot check before login (PEX)
 SSTBBG10.ZIP  BBSGUIDE - Telnet BBS Guide browser
+SSDIAL10.ZIP  DIALUP - callers with a modem or a serial cable
 SSDLST10.ZIP  DOORLIST - lightbar door list (PEX)
 SSDCNT10.ZIP  DOORSTAT - door play counter
 SSELKB10.ZIP  ELSIEKB - AI chat door (Python)

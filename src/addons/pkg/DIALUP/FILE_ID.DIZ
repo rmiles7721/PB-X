@@ -1,0 +1,10 @@
+DIALUP 1.0 - modem callers for PB-X
+(ProBoard fork), add-on DLL
+
+Answers modems, or a serial cable, and
+gives each call a node. Caller ID and
+caller's speed, 1 to many lines, any
+Hayes modem. 32/64 bit, GPL, with
+source. After the idea of Synchronet's
+SEXPOTS by Rob Swindell.
+By Captain Obvious, Shadowscope BBS

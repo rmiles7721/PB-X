@@ -169,6 +169,8 @@ endif()
 if(UNIX)
   add_test(NAME weather COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/addon/run_weather_test.py $<TARGET_FILE:weather> ${CMAKE_SOURCE_DIR}/src/addons/weather ${PBX_TEST_DIR}/weather)
   set_tests_properties(weather PROPERTIES TIMEOUT 60)
+  add_test(NAME dialup COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/addon/run_dialup_test.py $<TARGET_FILE:dialup> ${CMAKE_SOURCE_DIR}/src/addons/dialup ${PBX_TEST_DIR}/dialup)
+  set_tests_properties(dialup PROPERTIES TIMEOUT 120)
 endif()
 
 add_executable(smoke_scr smoke_scr.cpp)

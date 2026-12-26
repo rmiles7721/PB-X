@@ -17,6 +17,7 @@ make; the last screen of the install says which.
 |---|---|---|---|---|
 | ANTIBOT | [SSBTPB11.ZIP](SSBTPB11.ZIP) | PEX | Bot check before login | `BotCheck = ANTIBOT` under `[Login]` in PBX.INI |
 | BBSGUIDE | [SSTBBG10.ZIP](SSTBBG10.ZIP) | DLL | Telnet BBS Guide browser | a list, `DATA\TBG.BBI` (Mystic format; not included) |
+| DIALUP | [SSDIAL10.ZIP](SSDIAL10.ZIP) | DLL | Callers with a modem or a serial cable | The modem's port |
 | DOORLIST | [SSDLST10.ZIP](SSDLST10.ZIP) | PEX | Lightbar door list |  |
 | DOORSTAT | [SSDCNT10.ZIP](SSDCNT10.ZIP) | DLL | Door play counter |  |
 | ELSIEKB | [SSELKB10.ZIP](SSELKB10.ZIP) | Python | AI chat door that knows your board | an AI service; see its .DOC |

@@ -30,4 +30,5 @@ Sample for a mailer that calls a batch file with the socket and the node:
 What needs pbxd: scheduled events, MRC and messages between boards, MQTT, the
 background part of add-ons, SSH, TLS and web callers.  `pbxtoss`, `pbxbink`,
 `pbxqwk`, `pbxnews` and `pbxmail` can be run from the Windows Task Scheduler.
-PB-X has no dial-up support.
+PB-X itself has no dial-up support; the add-on DIALUP answers modems and joins
+them to the telnet port ([ADDONS.md](ADDONS.md)).

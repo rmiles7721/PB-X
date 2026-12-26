@@ -150,3 +150,17 @@ Menu function 60 with data `WEATHER` fetches at once.
 
 Test: `tests/addon/run_weather_test.py` (ctest `weather`), against a pretend
 Open-Meteo.
+
+## DIALUP - modems and serial cables (src/addons/dialup)
+
+Runs in pbxd: a thread for each line sets the modem up, answers it, and joins the
+call to a telnet port (PB-X's own unless `Host`/`Port` say otherwise). Settings:
+`ADDONS\DIALUP\DIALUP.INI`, `[Dialup]` for line 1 and what all lines share,
+`[Line 2]` and so on for what is different. Manual: `src/addons/pkg/DIALUP/DIALUP.DOC`.
+
+It offers the telnet options TERMINAL SPEED (32) and SEND LOCATION (23: caller ID),
+as Synchronet's SEXPOTS does. A node takes these from this computer (127.0.0.1,
+::1) only: the speed becomes the caller's speed, the caller ID goes to its log. So
+SEXPOTS can be used with PB-X too. pbxd's flood ban leaves this computer out.
+
+Test: `tests/addon/run_dialup_test.py` (ctest `dialup`), with a pretend modem.

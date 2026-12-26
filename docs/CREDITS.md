@@ -16,6 +16,7 @@ John Riley and the ProBoard Development Ninja Team.
 | Husky smapi, huskylib | The Husky Developers Team | see the source files | message bases |
 | binkd | Dmitry Maloff and others | GPLv2 or later | `pbxbinkd` |
 | SEXYZ | Rob Swindell (Synchronet); ZModem code from zmtx/zmrx by Jacques Mattheij, with Stephen Hurd | GPLv2 or later | X/Y/ZModem |
+| SEXPOTS (idea only) | Rob Swindell (Synchronet) | GPLv2 or later | How the DIALUP add-on passes speed and caller ID on; no code taken |
 | QuickJS | Fabrice Bellard, Charlie Gordon, Ben Noordhuis, Saúl Ibarra Corretgé | MIT | JavaScript doors |
 | libx86emu | SciTech Software, David Mosberger-Tang, Egbert Eich, SUSE (Steffen Winterfeldt) | MIT style, below | `pbxdos` |
 | Frotz | Stefan Jokisch, Galen Hazelwood, David Griffith, Alembic Petrofsky, Jim Dunleavy | GPLv2 or later | `pbxz` |

@@ -18,7 +18,7 @@ M = {'SS8BAL10': 'MAGIC8 - Magic 8 Ball', 'SSDCNT10': 'DOORSTAT - door play coun
  'SSNDLS10': 'NODELIST - node list browser', 'SSSATT10': 'SATTRACK - satellite tracker (Python)', 'SSTBBG10': 'BBSGUIDE - Telnet BBS Guide browser',
  'SSTZON10': 'TIMEZONE - world times', 'SSAFK11': 'RCSAFK - idle timer with away screens', 'SSLOGM10': 'LOGINMSG - tells who logged on, not for invisible callers',
  'SSJSDB10': 'SSJSONDB - score database for Synchronet JavaScript doors (Python)', 'SSNFAN20': 'NEWFANN - new files announcer (Python)', 'SSGATE11': 'GATEKEEP - bot check with random letters (PEX)',
- 'SSWEPB11': 'WEATHER - weather bar and forecast', 'SSTGPB10': 'TGRELAY - Telegram relay and logon posts', 'SSNWPB12': 'NEWS - news board (PEX)', 'SSZMPB10': 'PBXZ - Z-machine games, with Zork I',
+ 'SSDIAL10': 'DIALUP - callers with a modem or a serial cable', 'SSWEPB11': 'WEATHER - weather bar and forecast', 'SSTGPB10': 'TGRELAY - Telegram relay and logon posts', 'SSNWPB12': 'NEWS - news board (PEX)', 'SSZMPB10': 'PBXZ - Z-machine games, with Zork I',
  'SSBTPB11': 'ANTIBOT - bot check before login (PEX)', 'SSLIPB12': 'ONELINER - one-liner wall (PEX)', 'SSNEWU11': 'NEWUSERS - new users list',
  'SSTDIH11': 'TDIH - this day in history', 'SSTOPC12': 'TOPCALL - top users screen', 'SSNDPB11': "NODES - who's online (PEX)",
  'SSLCPB12': 'LASTCALL - last callers (PEX)', 'SSSYST10': 'SYSTOOLS - sysop tools (Python)', 'SSELKB10': 'ELSIEKB - AI chat door (Python)'}

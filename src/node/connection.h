@@ -89,6 +89,11 @@ public:
    void setRaw(const std::string& name, int c, int r) { rlogin = true; proto = name; if(c > 0) cols = c; if(r > 0) rows = r; }
    void setProtocol(const std::string& name) { proto = name; }
 
+   /* PB-X: a dial-up caller, joined to this port by the DIALUP add-on (or
+      SEXPOTS) on this computer: the modem's speed, 0 = not one, and caller ID */
+   long dialupSpeed() const { return dialSpeed; }
+   std::string dialupId() override { return dialId; }
+
    /* PB-X: an rlogin caller (RFC 1282): no telnet commands; the client
       first sends \0 client-user \0 server-user \0 terminal/speed \0 */
    bool rloginHandshake();
@@ -115,6 +120,9 @@ private:
    bool        rlogin = false;      /* also set for raw (SSH) callers: no IAC handling */
    std::string proto;               /* "ssh", "telnet-tls", "websocket" (pbxd relays) */
    std::string rUser, rTerm, rClient;
+   long        dialSpeed = 0;
+   std::string dialId;
+   bool thisComputer() const;
    bool rTrusted = false;
    int         u8need = 0;        /* UTF-8 typing: bytes still to come */
    unsigned    u8cp = 0;

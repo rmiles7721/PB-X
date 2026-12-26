@@ -1,0 +1,30 @@
+; Settings screen in pbxcfg, Add-ons (DIALUP)
+File=ADDONS\DIALUP\DIALUP.INI
+Section=Dialup
+Item = Enabled;Answer calls;yes;No
+Item = Device;Port of line 1 (COM1 ...);text;
+Item = Type;Modem or cable;Modem,Cable;Modem
+Item = Speed;Speed computer to modem;number;115200
+Item = Init;Modem commands before each call;text;AT&F|ATE0V1Q0S0=0&C1&D2
+Item = Rings;Answer at ring (0 = the modem does);number;1
+Item = Answer;Answer command;text;ATA
+Item = CallerID;Caller ID;yes;No
+Item = CallerIDInit;Caller ID command;text;AT+VCID=1
+Item = AnswerWait;Seconds to connect;number;60
+Item = MinSpeed;Slowest caller (0 = all);number;0
+Item = ReInit;Set up again after (minutes);number;60
+Item = Carrier;Carrier signal (DCD);yes;Yes
+Item = RTSCTS;Hardware flow control;yes;Yes
+Item = Hangup;Hang-up command;text;ATH
+Item = Settle;Wait after CONNECT (ms);number;1000
+Item = Host;Other BBS address (empty = this);text;
+Item = Port;Its port (empty = PB-X's telnet);text;
+Item = Telnet;It is a telnet server;yes;Yes
+Item = DownText;Text when the BBS is down;text;
+Item = Debug;Modem's words in the log;yes;No
+Section=Line 2
+Item = Device;Port of line 2;text;
+Section=Line 3
+Item = Device;Port of line 3;text;
+Section=Line 4
+Item = Device;Port of line 4;text;

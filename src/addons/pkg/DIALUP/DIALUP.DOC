@@ -1,0 +1,68 @@
+  DIALUP 1.0  -  modem callers for PB-X (add-on DLL)
+  --------------------------------------------------
+  by Captain Obvious, Shadowscope BBS  (bbs.shadowscope.com)   Dec 2026
+
+  WHAT IT DOES
+  PB-X answers calls from the network only.  DIALUP looks after your modems:
+  it sets them up, answers the phone, and joins each call to PB-X's telnet
+  port on the same computer.  The caller gets a node like everybody else:
+  menus, doors and file transfers are the same.  It also takes a computer that
+  is joined with a null-modem cable.
+
+  NEEDS
+  PB-X of 26 December 2026 or later with its telnet server on, and a modem
+  that takes AT commands, on a serial port or a USB adapter.  A modem on an
+  internet phone line (VoIP) works badly; turn echo cancelling and compression
+  off there and expect low speeds.
+
+  INSTALL
+  1. Copy the DLL for your PB-X (WIN32 or WIN64) and DIALUP.SET into ADDONS,
+     and the folder DIALUP into ADDONS.  (pbxcfg, Add-ons, "Get add-ons from
+     GitHub" does this for you.)
+  2. pbxcfg, Add-ons: choose DIALUP, "Load it", then "Its settings":
+     Port of line 1 = COM1 (Windows' Device Manager shows the number), and
+     Answer calls = Yes.
+  3. Restart pbxd (R in its window).  Its log says
+        dial-up: line 1: ready on COM1, answers after 1 ring
+
+  SETTINGS (ADDONS\DIALUP\DIALUP.INI has them all, with a line about each)
+  Init      Sent before each call, several commands with | between them.
+            The one that is there suits most modems.  The parts that matter:
+            &C1 the carrier signal follows the call, &D2 dropping DTR hangs up,
+            hardware flow control on (US Robotics: use AT&F1 for AT&F).
+  Speed     Computer to modem.  Leave it at 115200 unless the modem is older:
+            38400 or 19200 for 14400 and slower ones, 2400 for a 2400.
+  Rings     0 when you put S0=1 in Init and the modem answers by itself.
+  Caller ID Needs a modem and a phone line that have it.  It comes after the
+            first ring, so the phone is answered at the second.  The number and
+            name are in pbxd's log and the node's log.
+  Type      Cable = no modem.  With a full null-modem cable the caller's
+            program raising DTR is the call.  For a three-wire cable set
+            Carrier = No and RTSCTS = No: the first key is the call then.
+  More lines: a section [Line 2], [Line 3] ... with its Device; anything else
+            that is different can be there too.
+
+  GOOD TO KNOW
+  - Modem callers come from 127.0.0.1 in the logs, all of them.  Don't put
+    that address in DENYLIST.TXT.
+  - The caller's own speed is what PB-X shows, and what it uses for the time a
+    download takes.
+  - No ANSI yet?  An old computer's terminal that can't answer the ANSI test
+    gets plain text, as it always did.
+  - It answers people, not mailers: FidoNet mail over the phone isn't done.
+  - If nothing happens, set Debug = Yes.  Everything said to and by the modem
+    is in pbxd's log then.
+  - Linux: DIALUP.so; Device = ttyS0 or ttyUSB0, and the user pbxd runs as
+    must be in the group dialout.
+
+  TESTED with a pretend modem (a program that answers AT commands), not with a
+  real phone line yet.  If your modem needs something else, tell me and send
+  the log with Debug = Yes.
+
+  THANKS
+  SEXPOTS, Rob Swindell's program that does this for Synchronet
+  (www.synchro.net), showed the way: passing the speed and the caller ID on
+  as telnet options.  The code in DIALUP is its own.
+
+  LICENCE
+  GPL 3.  Source in SRC and at github.com/rmiles7721/PB-X.
