@@ -407,7 +407,7 @@ class Converter:
         if code == 'FL': return [(31, 'X')]
         if code == 'FD': return [(32, '*')]
         if code == 'FU': return [(33, '')]
-        if code == 'FS': return [(35, '')]
+        if code == 'FS': return [(35, '*')]
         if code == 'FV': return [(34, '')]
         if code == 'FN': return [(37, 'X' if U == 'C' else '*')]
         if code in ('QL', 'QD', 'QC'): return [(68, '')]
@@ -423,7 +423,7 @@ class Converter:
             return []
         if code == 'GX' and re.search(r'(?i)\\vbase\\vbaseloop', u):   # vbase file browser MPL
             warn('GX vbaseloop (file browser) -> select file area (54) + list files (31)')
-            return [(54, '*'), (31, 'X')]
+            return [(54, '* /FG=0'), (31, 'X')]
         if code in ('DD', 'D3', 'DS', 'DX') and 'MSGREAD.BAT' in U:   # Mystic's "who's reading" ping (does nothing on PB-X)
             s.stats['dropped msgread.bat'] += 1; return []
         if code == 'GX' and U.split()[:1] == ['OZAREA']:   # Oz themes' area picker MPL
