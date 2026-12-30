@@ -25,6 +25,9 @@
 /*   P (as X)                    runs when the category is opened      */
 /*   access: s<level> and f<flags>, e.g. s25fA                         */
 /*   a name of "-" is an empty row                                     */
+/* A DOORLIST.DAT in the theme's TXTFILES is used instead, for a theme */
+/* whose menus have the doors on other keys (doorlist_theme.py).       */
+/*                                                                     */
 /* DOORLIST.INI in the theme's TXTFILES: colours, positions and words  */
 /* (Mystic's file); BGCATS / BGGAMES name the two background screens.  */
 /*                                                                     */
@@ -875,7 +878,10 @@ main( int argc, char *argv[] )
      i = strlen( datfile );
      if ( i && datfile[ i - 1 ] != '\\' ) strcat( datfile, "\\" );
      strcat( datfile, "DOORLIST.DAT" );
-     f = fopen( datfile, "rt" );
+     ThemeFile( tmp, "DOORLIST.DAT" );        /* a theme with its own list */
+     f = fopen( tmp, "rt" );
+     if ( f ) strcpy( datfile, tmp );
+     else f = fopen( datfile, "rt" );
      if ( f == NULL ) { Log( 1, "DOORLIST: %s is missing", datfile );  return 1; }
      fclose( f );
      ReadIni();
