@@ -202,6 +202,7 @@ show_users_online(char *data)
       CLEAR_OBJECT(uo);
       f.read(&uo,sizeof(uo));
       bool invis = !uo.name[0] && uo.readAny(i+1);          // PB-X: only for the sysop
+      bool hide = cfg.discrete && !strcmpl(uo.name,cfg.sysopname);      // PB-X: by the real name with /H too
       if(uo.name[0] && handles)
       {
          User x;
@@ -212,7 +213,7 @@ show_users_online(char *data)
          }
       }
 
-      if(uo.name[0] && (strcmpl(uo.name,cfg.sysopname) || !cfg.discrete))
+      if(uo.name[0] && !hide && (strcmpl(uo.name,cfg.sysopname) || !cfg.discrete))
             pbx_say((char *)S_ONLINE_ROW, { std::to_string(i+1), uo.name, uo.city }), io << (invis ? S_INVISIBLE_STATUS : status[(uo.status<=0)?(-uo.status):1]) << '\n';
          else pbx_say((char *)S_ONLINE_ROW_FREE, { std::to_string(i+1) }), io << S_USER_ONLINE_NO_USER_ONLINE << '\n';
       }

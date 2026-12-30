@@ -56,7 +56,7 @@ Shows all users right away. Options in the item's data, alone or together:
 
 | Data | |
 |------|---|
-| `/H` | handles instead of real names |
+| `/H` | handles instead of real names (the name of who has no handle) |
 | `/S` | first asks for a text to search for, as ProBoard does; Enter = everyone |
 
 ## TIMER

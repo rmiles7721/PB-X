@@ -71,6 +71,7 @@ bool pbx_good_address(const std::string& a);
 bool pbx_account_locked();                           /* says so; the call must end */
 int  pbx_wrong_password();                           /* 0 again, 1 locked, 2 new password by email */
 void pbx_right_password();
+std::string pbx_shown_name(const char *name);         /* pbx_nodemsg.cpp: a user's handle, or the name without one */
 void pbx_logout_alert();                             /* pbx_nodemsg.cpp */
 void pbx_2fa_menu(char *data);                       /* pbx_2fa.cpp: function 85 */
 int  pbx_count_wrong_password();

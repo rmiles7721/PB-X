@@ -17,7 +17,7 @@ The add-on exports one function, `pbx_addon_entry()`, which returns a
 |-------|-----------|------|
 | `load(host)` | pbxd and every node | after loading; `host` has the paths, the log, PBX.INI values and (on a node) the caller |
 | `start()` / `stop()` | pbxd | a background service on the add-on's own threads (stop must end them) |
-| `event(name, arg)` | node | `"logon"` and `"logoff"`, arg = user name |
+| `event(name, arg)` | node | `"logon"` and `"logoff"`, arg = the user's real name; for anything others see, use `user_text("alias")` |
 | `run(args)` | node | menu function 60 (Run SDK file) with data `NAME args` when there is no `NAME.PEX` |
 | `unload()` | both | last; finish any threads |
 

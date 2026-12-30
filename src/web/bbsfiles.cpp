@@ -263,7 +263,7 @@ void uploadRefused(const S& temp, const S& dir, const S& list, const S& name, co
 int uploadStore(const S& temp, const S& dir, const S& list, const S& name, std::vector<S> desc, const S& tags, long long size, const char *how)
 {
    PbxHoldCfg hold = pbx_hold_cfg();
-   if(cfg.addUploaderName) desc.push_back(S("[Uploader: ") + user.name + "]");
+   if(cfg.addUploaderName) desc.push_back(S("[Uploader: ") + (user.alias[0] ? user.alias : user.name) + "]");
    if(!tags.empty()) desc.push_back(tags);
    bool held = hold.on && user.level < hold.level;
    if(held)

@@ -4,7 +4,7 @@
  *   83 (no data)        asks which node (0 = everybody) and the text
  *   83 <node>;<text>    sends <text> to that node, 0 = everybody online, as
  *                       Mystic's NS does; &1 in the text = the sender's
- *                       name, &2 = the sender's node (e.g. login notices:
+ *                       handle (the name without one), &2 = the sender's node (e.g. login notices:
  *                       "0;&1 just logged in on node &2")
  * Messages wait in <data>\NODEMSG\<node>.TXT and are shown when the caller
  * on that node gets to the next menu (prompt 472 from a person, 473 for a
@@ -49,13 +49,24 @@ node_online(int node, std::string& name)
    return uo.name[0] != 0;
 }
 
+/* what other callers see of a user: the handle, or the name without one.  name is
+   the real name, as ONLINE.PRO has it */
+std::string
+pbx_shown_name(const char *name)
+{
+   if(user_recnr >= 0 && !stricmp(name, user.name)) return user.alias[0] ? user.alias : user.name;
+   User x;
+   if(name[0] && x.search((char *)name) && x.alias[0]) return x.alias;
+   return name;
+}
+
 static std::string
 fill(const std::string& t)
 {
    std::string o;
    for(size_t i = 0; i < t.size(); i++)
    {
-      if(t[i] == '&' && i + 1 < t.size() && t[i + 1] == '1') { o += user.name; i++; continue; }
+      if(t[i] == '&' && i + 1 < t.size() && t[i + 1] == '1') { o += pbx_shown_name(user.name); i++; continue; }
       if(t[i] == '&' && i + 1 < t.size() && t[i + 1] == '2') { o += std::to_string(node_number); i++; continue; }
       o += t[i];
    }
@@ -70,7 +81,7 @@ put(int n, char kind, const std::string& text)
    if(!f) return;
    std::string t = text;
    for(char& c : t) if(c == '\r' || c == '\n' || c == '\t') c = ' ';
-   fprintf(f, "%c\t%s\t%d\t%s\n", kind, user.name, node_number, t.c_str());
+   fprintf(f, "%c\t%s\t%d\t%s\n", kind, pbx_shown_name(user.name).c_str(), node_number, t.c_str());
    fclose(f);
 }
 
@@ -113,7 +124,7 @@ pbx_node_message(char *data)
       io << S_NS_NO_NODE;
       return;
    }
-   if(n != 0 && !pbx_user_available(nm.c_str())) { pbx_say((char *)S_USER_UNAVAILABLE, { nm }); return; }
+   if(n != 0 && !pbx_user_available(nm.c_str())) { pbx_say((char *)S_USER_UNAVAILABLE, { pbx_shown_name(nm.c_str()) }); return; }
    io << S_NS_ASK_TEXT;
    char t[200] = "";
    io.read(t, 70, 0);
@@ -142,7 +153,7 @@ from_person(const std::string& name, int node, const std::string& text)
    io << "\n";
    if(k != 0 && k != 1) return;
    std::string nm;
-   if(!node_online(node, nm) || nm != name)      /* gone, or somebody else is there now */
+   if(!node_online(node, nm) || pbx_shown_name(nm.c_str()) != name)      /* gone, or somebody else is there now */
    {
       pbx_mc_info({ std::to_string(node) });
       io << S_NS_NO_NODE;
