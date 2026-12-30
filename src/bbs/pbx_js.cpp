@@ -1884,6 +1884,8 @@ SOCKFN(sock_recvline)
 }
 SOCKFN(sock_poll)
    int tmo = argc > 0 ? (int)(jsInt(ctx, argv[0], 0) * 1000) : 0;
+   /* poll(t, true) asks whether it can send, as Synchronet's http.js does before each line: sends block here, so yes */
+   if(argc > 1 && JS_ToBool(ctx, argv[1])) return JS_NewInt32(ctx, js->s >= 0 && js->connected);
    if(!js->rbuf.empty()) return JS_NewInt32(ctx, 1);
    if(js->s < 0) return JS_NewInt32(ctx, 0);
    return JS_NewInt32(ctx, jsplat_wait(js->s, tmo));
@@ -2336,7 +2338,7 @@ static void setupGlobals(JSContext *ctx, const std::string& script)
    str(ctx, j, "exec_file", baseName(script));
    str(ctx, j, "exec_path", script);
    JS_SetPropertyStr(ctx, j, "load_path_list", JS_NewArray(ctx));
-   fn(ctx, j, "gc", con_noop, 0);
+   fn(ctx, j, "gc", con_noop, 0); fn(ctx, j, "flatten_string", con_noop, 1);
    fn(ctx, j, "on_exit", js_on_exit, 1);
    JS_SetPropertyStr(ctx, g, "js", j);
 
