@@ -18,6 +18,7 @@
 #include "proboard.hpp"
 #include "session.hpp"
 #include "pbx_lang.hpp"
+#include "pbx_mrctext.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_msgc_ini.hpp"
 #include "pbx_net.hpp"
@@ -64,7 +65,7 @@ struct Chat
    S stBbs = "0", stRooms = "0", stAct = "0";
    int latency = 0, mentions = 0, scroll = 0, textCol = 7, nickCol = 11, clock = 24, bannerNo = 0;
    bool hub = false, done = false, shield = false;
-   time_t bannerAt = 0;
+   time_t bannerAt = 0, hereAt = 0, usersAt = 0, bannersAt = 0;
    S clockShown;
    /* the screen */
    bool themed = false;
@@ -154,7 +155,23 @@ struct Chat
    }
 
    /* ---- drawing */
-   S typedPart() const { size_t w = size_t(fIn.len - 1); return input.size() > w ? input.substr(input.size() - w) : input; }
+   /* the hub's commands with a password in them, as Mystic's client: where it is (0 = none) */
+   static size_t secretAt(const S& t)
+   {
+      size_t p = t.find(' ');
+      S c = up(t.substr(0, p));
+      if(p == S::npos || t.empty() || t[0] != '/') return 0;
+      if(c == "/IDENTIFY" || c == "/REGISTER" || c == "/ROOMPASS") return p + 1;
+      if((c == "/UPDATE" || c == "/ROOMCONFIG") && up(t.substr(p + 1, 9)) == "PASSWORD ") return p + 10;
+      return 0;
+   }
+   S typedPart() const
+   {
+      S t = input;
+      if(size_t p = secretAt(t)) for(; p < t.size(); p++) if(t[p] != ' ') t[p] = '*';
+      size_t w = size_t(fIn.len - 1);
+      return t.size() > w ? t.substr(t.size() - w) : t;
+   }
    void drawInput()
    {
       if(themed)
@@ -312,11 +329,9 @@ struct Chat
    }
 
    /* ---- sending */
-   void send(const S& to, const S& ext, const S& toRoom, const S& body)
+   void send(const S& to, const S& ext, const S& toRoom, const S& body, const S& fromRoom = S())
    {
-      S b;
-      for(char c : body) if(c != '~' && (unsigned char)c >= 32) b += c;
-      S l = me + "~~" + room + "~" + to + "~" + ext + "~" + toRoom + "~" + b + "~\n";
+      S b = mrc_ascii(body), l = me + "~~" + (fromRoom.empty() ? room : fromRoom) + "~" + to + "~" + ext + "~" + toRoom + "~" + b + "~\n";
       if(sock >= 0 && !pbx_tcp_send(sock, l.data(), l.size())) lost();
    }
    void server(const S& t) { send("SERVER", "", room, t); }
@@ -335,9 +350,20 @@ struct Chat
       PbxSettings st; st.load(syspath);
       S v = st.get("MRC", "SendIP", "No");
       if(!v.empty() && toupper((unsigned char)v[0]) == 'Y') { S ip = pbx_session_console ? pbx_session_console->peerAddress() : S(); if(!ip.empty()) server("USERIP:" + ip); }
+      server("BBSMETA: SecLevel(" + std::to_string(user.level) + ") SysOp(" + st.get("MRC", "InfoSysop", "Sysop") + ")");
       server("BANNERS");
       server("NEWROOM::" + room);
+      server("USERLIST");
+      hereAt = usersAt = bannersAt = time(nullptr);
       send("CLIENT", "", room, "LATENCY");
+   }
+   /* what the hub wants to hear again and again: it takes a silent caller for gone */
+   void beat(time_t now)
+   {
+      if(!hub) return;
+      if(now - hereAt >= 60)     { hereAt = now;    server("IAMHERE"); }
+      if(now - usersAt >= 20)    { usersAt = now;   server("USERLIST"); }
+      if(now - bannersAt >= 480) { bannersAt = now; server("BANNERS"); }
    }
    void join(S r, bool tell)
    {
@@ -349,6 +375,7 @@ struct Chat
       if(tell) send("NOTME", "", room, fillKeep(S_MRC_LEAVESROOM, me));
       room = r; topic.clear(); users.clear();
       if(tell) { send("NOTME", "", room, fillKeep(S_MRC_JOINSROOM, me)); say(S_MRC_NOWIN, { room }); }
+      server("USERLIST");
       drawStatus(); drawInput();
    }
    void direct(const S& who, const S& text)
@@ -385,7 +412,7 @@ struct Chat
             if(v.size() > 3) { stBbs = v[0]; stRooms = v[1]; stAct = v[3]; drawStatus(); drawInput(); }
             return;
          }
-         if(cmd == "BANNER") { if(banners.size() < 50) banners.push_back(arg); return; }
+         if(cmd == "BANNER") { if(banners.size() < 50 && std::find(banners.begin(), banners.end(), arg) == banners.end()) banners.push_back(arg); return; }
          if(!mine) return;
          if(cmd == "ROOMTOPIC")
          {
@@ -396,7 +423,7 @@ struct Chat
          if(cmd == "USERROOM") { room = lo(arg); drawStatus(); drawInput(); return; }
          if(cmd == "USERLIST") { users.clear(); for(S& u : split(arg, ',')) if(!trim(u).empty()) users.push_back(trim(u)); drawStatus(); drawInput(); return; }
          if(msg == "HELLO") { server("IAMHERE"); return; }
-         if(cmd == "USERNICK") { if(!arg.empty()) { me = arg; say(S_MRC_NEWNICK, { me }); } return; }
+         if(cmd == "USERNICK") { if(!arg.empty() && up(to) == up(me)) { me = arg; say(S_MRC_NEWNICK, { me }); } return; }
          if(cmd == "TERMINATE") { say(S_MRC_TERMINATED, { arg }); done = true; return; }
          if(!toRoom.empty() && up(toRoom) != up(room)) return;
          show(msg);
@@ -434,7 +461,7 @@ struct Chat
          else if(cmd == "PING") a = "PING " + r;
          else if(cmd == "CLIENTINFO") a = "CLIENTINFO VERSION TIME PING CLIENTINFO";
          else return;
-         send(from, "", "ctcp_echo_channel", "[CTCP-REPLY] " + me + " " + a);
+         send(from, "", "ctcp_echo_channel", "[CTCP-REPLY] " + me + " " + a, "ctcp_echo_channel");
       }
       else if(typ == "[CTCP-REPLY]" && up(to) == up(me)) { S who = word(r); say(S_MRC_CTCP, { who, r }); }
    }
@@ -478,7 +505,7 @@ struct Chat
       {
          S t = word(rest), k = rest.empty() ? S("VERSION") : up(rest);
          if(t.empty()) { say(S_MRC_USAGE_CTCP); return; }
-         send(t == "*" || t[0] == '#' ? S() : t, "", "ctcp_echo_channel", "[CTCP] " + me + " " + t + " " + k);
+         send(t == "*" || t[0] == '#' ? S() : t, "", "ctcp_echo_channel", "[CTCP] " + me + " " + t + " " + k, "ctcp_echo_channel");
       }
       else if(c == "/SET") set(rest);
       else if(c == "/THEME") { set("THEME " + rest); }
@@ -512,7 +539,7 @@ struct Chat
       S t = trim(input);
       input.clear(); hist = -1;
       if(t.empty()) { drawInput(); return; }
-      if(history.empty() || history.back() != t) history.push_back(t);
+      if(!secretAt(t) && (history.empty() || history.back() != t)) history.push_back(t);
       if(scroll) { scroll = 0; drawStatus(); drawChat(); }
       if(t[0] == '/') command(t);
       else if(!hub) say(S_MRC_HUBDOWN);
@@ -550,7 +577,7 @@ struct Chat
       if(k >= 32 && k < 256 && k != '~' && input.size() < 140)
       {
          input += char(k);
-         if(int(input.size()) < fIn.len && !(input.size() % 10 == 0)) { io << char(k); io.flush(); }
+         if(int(input.size()) < fIn.len && !(input.size() % 10 == 0) && !secretAt(input)) { io << char(k); io.flush(); }
          else drawInput();
       }
    }
@@ -567,8 +594,10 @@ pbx_mrc(char *data)
    if(on.empty() || toupper((unsigned char)on[0]) != 'Y') { pbx_say(S_MRC_OFF, {}); return; }
    if(!ansi_mode) { pbx_say(S_MRC_NEEDANSI, {}); return; }
    Chat c;
-   S n = user.alias[0] ? S(user.alias) : S(user.name);
-   for(char ch : n) if((unsigned char)ch >= 32 && ch != '~' && ch != '|' && ch != ',') c.me += ch == ' ' ? '_' : ch;
+   S n = trim(user.alias);                                 /* never the real name: every board on the network sees it */
+   if(n.empty()) n = "Caller " + std::to_string(node_number);
+   for(char ch : mrc_ascii(n)) if(ch != '|' && ch != ',' && c.me.size() < 30) c.me += ch == ' ' ? '_' : ch;
+   if(c.me.empty()) c.me = "Caller_" + std::to_string(node_number);        /* nothing left of the handle */
    if(up(c.me) == "SERVER" || up(c.me) == "CLIENT" || up(c.me) == "NOTME") c.me += "_";
    int port = atoi(st.get("MRC", "LocalPort", "5005").c_str());
    c.sock = pbx_tcp_connect("127.0.0.1", port);
@@ -606,6 +635,7 @@ pbx_mrc(char *data)
          }
       }
       time_t now = time(nullptr);
+      c.beat(now);
       if(!c.banners.empty() && now - c.bannerAt >= 10)
       {
          c.bannerAt = now;

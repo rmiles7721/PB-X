@@ -206,6 +206,8 @@ add_test(NAME import_login COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/post/run_
 if(NOT WIN32)
   add_test(NAME public_names COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/node/run_public_names_test.py $<TARGET_FILE:pbxd> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/public_names)
   set_tests_properties(public_names PROPERTIES TIMEOUT 120)
+  add_test(NAME mrc COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/node/run_mrc_test.py $<TARGET_FILE:pbxd> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/mrc)
+  set_tests_properties(mrc PROPERTIES TIMEOUT 180)
 endif()
 add_test(NAME userlist COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_userlist_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:pbximport> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> $<TARGET_FILE:tgrelay> ${CMAKE_CURRENT_SOURCE_DIR}/addon/mock_telegram.py ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/userlist)
 set_tests_properties(userlist PROPERTIES TIMEOUT 90)
