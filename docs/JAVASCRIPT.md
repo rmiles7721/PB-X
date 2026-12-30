@@ -50,9 +50,9 @@ gttrivia, for example, needs `sbbsdefs.js` and the files that one requires
 - **bbs**: `node_num`, `online`, `time_left`, `sys_status`, `logon_time`, `exec`, `log_str`, `atcode`, `mods`, `nodesync`, `hangup`.
 - **user**: `number`, `alias`, `name`, `handle`, `location`, `comment`, `phone`, `gender`, `birthdate`, `ip_address`, `is_sysop`, `security.level`, `stats.*`, `compare_ars`.
 - **system**: `name`, `operator`, `location`, `qwk_id`, `version*`, `platform`, `nodes`, the `*_dir` folders, `datestr`, `timestr`, `secondstr`, `matchuser`, `username`, `timer`.
-- **js**: `global`, `exec_dir` (the script's folder), `startup_dir`, `exec_file`, `terminated`, `on_exit`, `gc`.
+- **js**: `global`, `exec_dir` (the script's folder), `startup_dir`, `exec_file`, `terminated`, `on_exit`, `gc`, `flatten_string` (does nothing).
 - **File** class: `open`, `close`, `read`, `readln`, `readAll`, `write`, `writeln`, `writeAll`, `readBin`, `writeBin`, `truncate`, `remove`, `flush`, `position`, `length`, `eof`, `exists`, `date`, and the .ini functions `iniGetValue`, `iniSetValue`, `iniGetSections`, `iniGetKeys`, `iniGetObject`, `iniGetAllObjects`, `iniSetObject`, `iniRemoveKey`, `iniRemoveSection`.
-- **Socket** class (TCP client): `connect`, `send`, `sendline`, `recv`, `recvline`, `poll`, `close`, `is_connected`, `data_waiting`, `nread`, `error`.
+- **Socket** class (TCP client): `connect`, `send`, `sendline`, `recv`, `recvline`, `poll` (`poll(t, true)`: can it send), `close`, `is_connected`, `data_waiting`, `nread`, `error`.
 - **Global functions**:
   - Loading and control: `load([scope,] file, args...)` (with a scope object the file gets its own global, and its definitions end up on the scope), `require`, `exit`, `log`, `alert`.
   - Text: `format`, `printf`, `print`, `write`, `writeln`, `strftime`, `truncsp`, `truncstr`, `ascii`, `strip_ctrl`, `strip_exascii`, `word_wrap`, `base64_encode`, `base64_decode`.
