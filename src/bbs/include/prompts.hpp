@@ -1275,5 +1275,12 @@
 #define K_AV_FIND pb_lang[ 820 ].hotkeys
 #define S_MAILMON_NOTICE pb_lang[ 821 ].s
 #define S_ENTER_FILE_GROUP pb_lang[ 822 ].s
+#define S_MRC_MENTIONS pb_lang[ 823 ].s
+#define S_MRC_MENTION pb_lang[ 824 ].s
+#define S_MRC_NOMENTIONS pb_lang[ 825 ].s
+#define S_MRC_NAMES_HEAD pb_lang[ 826 ].s
+#define S_MRC_NAMES_ROW pb_lang[ 827 ].s
+#define S_MRC_NAMES_MORE pb_lang[ 828 ].s
+#define S_MRC_NAMES_SET pb_lang[ 829 ].s
 #define S_QUOTE_LINE                                         pb_lang[ 630 ].s
 #define K_QUOTE_LINE                                         pb_lang[ 630 ].hotkeys

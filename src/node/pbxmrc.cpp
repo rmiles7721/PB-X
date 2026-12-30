@@ -3,7 +3,8 @@
  *
  * The protocol is that of the Mystic client 1.3.7 (mrc_client.py and .mps by
  * StackFault / Phenom Productions, after Gryphon's), checked against
- * Synchronet's 1.3.5 too: one line a packet,
+ * Synchronet's 1.3.5 and ANetBBS's (github.com/anetonline/ANetBBS, MIT) too:
+ * one line a packet,
  *    FromUser~FromBBS~FromRoom~ToUser~MsgExt~ToRoom~Text~
  * after "BBSNAME~PLATFORM/OS.CPU/VERSION", where VERSION is the protocol's:
  * the hub refuses old ones (OLDVERSION) and closes.  Written for PB-X.
@@ -94,15 +95,17 @@ static std::vector<std::string> fields(const std::string& l)
    return v;
 }
 static std::string clean(const std::string& s) { return mrc_ascii(s); }      /* no field or line ends in a field */
-/* a packet for the debug log: no passwords (the commands Mystic's client masks) */
+/* a packet for the debug log.  A command for the hub shows its first word only, unless it is one
+   of ours (WORD:value): a password can follow identify, register, roompass ..., also mistyped */
 static std::string forLog(const std::string& l)
 {
    std::vector<std::string> f = fields(l);
    if(f.size() < 7 || f[3] != "SERVER") return l;
-   std::string c = f[6].substr(0, f[6].find(' '));
-   for(const char *p : { "IDENTIFY", "REGISTER", "ROOMPASS", "UPDATE", "ROOMCONFIG" })
-      if(!strcasecmp(c.c_str(), p)) return f[0] + "~" + f[1] + "~" + f[2] + "~SERVER~~~" + c + " (not shown)~";
-   return l;
+   for(const char *p : { "IAMHERE:", "TERMSIZE:", "USERIP:", "BBSMETA:", "NEWROOM:", "NEWTOPIC:", "IMALIVE:", "CAPABILITIES:", "INFO" })
+      if(!f[6].compare(0, strlen(p), p)) return l;
+   const size_t b = f[6].find_first_not_of(' '), e = b == std::string::npos ? b : f[6].find_first_of(" :", b);
+   if(e == std::string::npos) return l;
+   return f[0] + "~" + f[1] + "~" + f[2] + "~SERVER~~~" + f[6].substr(b, e - b) + " (not shown)~";
 }
 
 static void toNode(Node& n, const std::string& line)
@@ -141,6 +144,8 @@ static void run(Cfg c)
    std::string sentLine;
    long long statsAt = 0;
    bool toldUpdate = false;
+   bool ready = false;                       /* the hub said HELLO and knows who we are: callers may talk */
+   time_t helloBy = 0;
    int latency = 0;
    auto ms = [] { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000; };
    auto all = [&](const std::string& l) { for(Node& n : nodes) if(n.s >= 0) toNode(n, l); };
@@ -148,6 +153,7 @@ static void run(Cfg c)
       const long long lasted = (long long)(time(nullptr) - since);
       const int w = retry.ended(lasted);
       hub.reset();
+      ready = false;
       nextTry = time(nullptr) + w;
       say("MRC: %s after %lld seconds - trying again in %d seconds", why.c_str(), lasted, w);
       all("SERVER~~~CLIENT~~~PBXHUB:0~");
@@ -162,6 +168,19 @@ static void run(Cfg c)
       toHub("CLIENT~" + c.name + "~~SERVER~" + to + "~" + ext + "~" + t + "~");
    };
    auto client = [&](Node& n, const std::string& t) { toNode(n, "SERVER~~~CLIENT~" + c.name + "~~" + t + "~"); };
+   /* who we are; before it the hub can't match a caller's name to this board */
+   auto announce = [&] {
+      if(!c.web.empty())    server("INFOWEB:" + c.web, "ALL");
+      if(!c.telnet.empty()) server("INFOTEL:" + c.telnet, "ALL");
+      if(!c.ssh.empty())    server("INFOSSH:" + c.ssh, "ALL");
+      if(!c.sysop.empty())  server("INFOSYS:" + c.sysop, "ALL");
+      if(!c.desc.empty())   server("INFODSC:" + c.desc, "ALL");
+      server("IMALIVE:" + c.name);
+      server(std::string("CAPABILITIES:MCI CTCP") + (c.tls ? " SSL" : "") + " GOODBYE USERROOM");
+      if(!hub) return;
+      ready = true;
+      all("SERVER~~~CLIENT~~~PBXHUB:1~");      /* who is chatting says so again */
+   };
 
    while(!g_stop && !refused)
    {
@@ -182,14 +201,8 @@ static void run(Cfg c)
             const char *os = sizeof(void *) == 8 ? "Linux.x64" : "Linux.x86";
 #endif
             toHub(c.name + "~PB-X/" + os + "/" MRC_PROTOCOL);
-            if(!c.web.empty())    server("INFOWEB:" + c.web, "ALL");
-            if(!c.telnet.empty()) server("INFOTEL:" + c.telnet, "ALL");
-            if(!c.ssh.empty())    server("INFOSSH:" + c.ssh, "ALL");
-            if(!c.sysop.empty())  server("INFOSYS:" + c.sysop, "ALL");
-            if(!c.desc.empty())   server("INFODSC:" + c.desc, "ALL");
-            server("IMALIVE:" + c.name);
-            server(std::string("CAPABILITIES:MCI CTCP") + (c.tls ? " SSL" : ""));
-            if(hub) all("SERVER~~~CLIENT~~~PBXHUB:1~");      /* who is chatting says so again */
+            ready = false;
+            helloBy = time(nullptr) + 10;
          }
          else
          {
@@ -220,7 +233,7 @@ static void run(Cfg c)
 #endif
                Node n; n.s = s; n.last = now;
                nodes.push_back(n);
-               client(nodes.back(), std::string("PBXHUB:") + (hub ? "1" : "0"));
+               client(nodes.back(), std::string("PBXHUB:") + (ready ? "1" : "0"));
                client(nodes.back(), "STATS:" + stats);
             }
          }
@@ -249,7 +262,7 @@ static void run(Cfg c)
                if(strcasecmp(n.user.c_str(), f[0].c_str())) continue;     /* one name for each caller */
                if(f[3] == "CLIENT" && f[6] == "LATENCY") { client(n, "LATENCY:" + std::to_string(latency)); continue; }
                if(f[3] == "CLIENT" && f[6] == "STATS")   { client(n, "STATS:" + stats); continue; }
-               toHub(f[0] + "~" + c.name + "~" + f[2] + "~" + f[3] + "~" + f[4] + "~" + f[5] + "~" + f[6] + "~");
+               if(ready) toHub(f[0] + "~" + c.name + "~" + f[2] + "~" + f[3] + "~" + f[4] + "~" + f[5] + "~" + f[6] + "~");
                if(f[3] == "SERVER" && f[6] == "LOGOFF") n.user = "\1gone";
             }
          }
@@ -258,7 +271,7 @@ static void run(Cfg c)
          if(nodes[i].s < 0)
          {
             /* hung up in the chat: tell the hub */
-            if(!nodes[i].user.empty() && nodes[i].user[0] != 1) toHub(nodes[i].user + "~" + c.name + "~~SERVER~" + c.name + "~~LOGOFF~");
+            if(ready && !nodes[i].user.empty() && nodes[i].user[0] != 1) toHub(nodes[i].user + "~" + c.name + "~~SERVER~" + c.name + "~~LOGOFF~");
             nodes.erase(nodes.begin() + long(i));
          }
          else i++;
@@ -274,13 +287,15 @@ static void run(Cfg c)
             break;
          }
          lastIn = time(nullptr);
-         pbx_dbg("mrc < %s", l.c_str());
+         pbx_dbg("mrc < %s", forLog(l).c_str());
          if(l == sentLine && sentAt) { latency = int(std::min(9999LL, ms() - sentAt)); sentAt = 0; all("SERVER~~~CLIENT~~~LATENCY:" + std::to_string(latency) + "~"); }
          std::vector<std::string> f = fields(l);
          if(f.size() < 7) continue;
          if(f[0] == "SERVER")
          {
             const std::string& m = f[6];
+            if(m == "HELLO" && !ready) { announce(); continue; }
+            if(m == "GOODBYE") { say("MRC: the hub said goodbye and closes the connection"); continue; }
             if(!strcasecmp(m.c_str(), "ping")) { server("IMALIVE:" + c.name); continue; }
             if(!m.compare(0, 6, "STATS:"))
             {
@@ -307,7 +322,8 @@ static void run(Cfg c)
          }
          all(l);
       }
-      if(hub && now - lastStats >= 20) { lastStats = now; statsAt = ms(); server("STATS"); }
+      if(hub && !ready && now >= helloBy) announce();         /* no HELLO: say it anyway */
+      if(ready && now - lastStats >= 20) { lastStats = now; statsAt = ms(); server("STATS"); }
       if(hub && now - lastIn > 180) drop("nothing from the hub for 3 minutes, connection closed");
    }
    if(hub && !refused) server("SHUTDOWN");
