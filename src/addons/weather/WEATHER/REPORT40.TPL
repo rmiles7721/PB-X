@@ -1,7 +1,8 @@
 ; The full weather screen for 40 columns, two pages.  See REPORT80.TPL.
 @width 38
+; the ^E after {rule}: no "More" prompt, only @pause
 @clear
-{c:line}{rule}
+{c:line}{rule}
 {c:banner} {name}{fill}{date} {time} {c:end}
 {c:line}{rule}
  {c:hi}{s_now}{tempc} {c:rvalue}{cond}

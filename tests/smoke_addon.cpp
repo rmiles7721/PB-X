@@ -3,7 +3,7 @@
  * [Addons]) the way pbxd and pbx do, and drives them:
  *
  *   smoke_addon <system folder> start <seconds>     pbxd: start(), wait, stop
- *   smoke_addon <system folder> event <name> <arg>  node: event()
+ *   smoke_addon <system folder> event <name> <arg> [handle]  node: event()
  *   smoke_addon <system folder> run <name> <args>   node: run()
  *
  * Prints the host log lines.  Exit 0 if every named add-on loaded.
@@ -27,6 +27,14 @@ h_setting(const char *sec, const char *key, char *out, int size)
    snprintf(out, size, "%s", v.c_str());
    return (int)v.size();
 }
+static std::string g_handle;
+static int PBX_ADDON_CALL
+h_user_text(const char *what, char *out, int size)
+{
+   std::string v = !strcmp(what, "alias") ? g_handle : "";
+   snprintf(out, size, "%s", v.c_str());
+   return (int)v.size();
+}
 static void PBX_ADDON_CALL h_write(const char *t) { printf("caller: %s", t); }
 
 int
@@ -44,7 +52,10 @@ main(int argc, char **argv)
    h.program = what == "start" ? "pbxd" : "pbx";
    h.log = h_log;
    h.setting = h_setting;
-   if(what != "start") h.write = h_write;
+   if(what != "start") { h.write = h_write; h.user_text = h_user_text; }
+   if(what == "event" && argc > 5) g_handle = argv[5];
+   h.api = PBX_ADDON_API;
+   h.size = sizeof h;
 
    PbxAddons a;
    a.loadAll(g_st, h);

@@ -24,9 +24,9 @@ telegram_chat = -100123
 bbs_name = Test BBS
 logon_text = {user} logged on to {bbs}
 logoff_text = {user} logged off
-skip_users = Skip Me
+skip_users = Skip Me, Hidden Handle
 tags = #bbs
-max_per_day = 3
+max_per_day = 4
 CFG
 # one old line (dropped by tidy), one new
 mkdir -p "$D/tgchat"
@@ -57,18 +57,22 @@ grep -q '"Old"' "$D/tgchat/chat.log" && fail "old line not tidied"
 grep -q '"Kept"' "$D/tgchat/chat.log" || fail "new line lost"
 [ "$(cat "$D/TGRELAY.OFF")" = 46 ] || fail "offset $(cat "$D/TGRELAY.OFF")"
 
-# node: logon / logoff / skipped user / CP437 name / text / daily limit
+# node: logon / logoff by handle / no handle / skipped name and handle / CP437 name / text / daily limit
 printf 'Jos\202 Test' > "$D/name.txt"
-"$SMOKE" "$D" event logon "$(cat "$D/name.txt")" >/dev/null
-"$SMOKE" "$D" event logoff "Claude Test" >/dev/null
-"$SMOKE" "$D" event logon "Skip Me" >/dev/null
+"$SMOKE" "$D" event logon "Real Name" "$(cat "$D/name.txt")" >/dev/null
+"$SMOKE" "$D" event logoff "Real Name" "Claude Test" >/dev/null
+"$SMOKE" "$D" event logon "Real Name" >/dev/null
+"$SMOKE" "$D" event logon "Skip Me" "Some Handle" >/dev/null
+"$SMOKE" "$D" event logon "Real Name" "Hidden Handle" >/dev/null
 "$SMOKE" "$D" run tgrelay TEXT hello there >/dev/null
-"$SMOKE" "$D" event logoff "Over Limit" >/dev/null
+"$SMOKE" "$D" event logoff "Real Name" "Over Limit" >/dev/null
 cat "$D/mock/sent.txt"
 grep -qx -- '-100123|José Test logged on to Test BBS #bbs' "$D/mock/sent.txt" || fail "logon post"
 grep -qx -- '-100123|Claude Test logged off #bbs' "$D/mock/sent.txt" || fail "logoff post"
+grep -qx -- '-100123|A caller logged on to Test BBS #bbs' "$D/mock/sent.txt" || fail "no handle"
+grep -q "Real Name" "$D/mock/sent.txt" "$D/TGRELAY.LOG" && fail "a real name went out"
 grep -qx -- '-100123|hello there #bbs' "$D/mock/sent.txt" || fail "text post"
-grep -q "Skip Me\|Over Limit" "$D/mock/sent.txt" && fail "skip / limit"
+grep -q "Skip Me\|Some Handle\|Hidden Handle\|Over Limit" "$D/mock/sent.txt" && fail "skip / limit"
 grep -q "daily limit reached" "$D/TGRELAY.LOG" || fail "limit not logged"
 grep -q TESTTOKEN "$D/TGRELAY.LOG" "$D/start.out" && fail "token in a log"
 echo "TGRELAY test passed"

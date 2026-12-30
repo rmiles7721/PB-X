@@ -14,7 +14,9 @@
  *   - Posts (in each node): "X logged on / off" to the group, as
  *     bbspost.py logon/logoff, with bbspost.cfg's settings: post_logon,
  *     post_logoff, logon_text, logoff_text ({user} {bbs} {time}),
- *     skip_users, tags, max_per_day, telegram_enabled.
+ *     skip_users, tags, max_per_day, telegram_enabled.  {user} is the
+ *     caller's handle, never the real name: without a handle it is
+ *     "A caller".  skip_users may have handles and real names.
  *   - Menu: ProBoard function 60 "TGRELAY TEXT <message>" posts a message
  *     (like "bbspost.py text").
  *
@@ -70,7 +72,7 @@
 #  define MKDIR(p) mkdir(p, 0775)
 #endif
 
-static const char *VERSION = "1.0";
+static const char *VERSION = "1.1";
 
 static const PbxHost *H = nullptr;
 static std::string    g_dataDir, g_cfgPath, g_chatLog, g_apiBase, g_logPath;
@@ -288,19 +290,24 @@ postText(const std::string& textUtf8)
       logf(true, "post FAILED (%s): %s", err.c_str(), text.c_str());
 }
 
-/* logon / logoff post, as bbspost.py */
+/* logon / logoff post, as bbspost.py.  The real name is only for skip_users:
+   it must not get into a post or the log */
 static void
-postEvent(const std::string& kind, const std::string& userCp437)
+postEvent(const std::string& kind, const std::string& handleCp437, const std::string& nameCp437)
 {
    auto cfg = loadCfg();
    if(!yes(get(cfg, ("post_" + kind).c_str(), "yes"))) return;
-   std::string user = trim(cp437_to_utf8(userCp437));
-   std::string lu = lower(user);
+   std::string user = trim(cp437_to_utf8(handleCp437));
+   std::string lu = lower(user), ln = lower(trim(cp437_to_utf8(nameCp437)));
+   if(user.empty()) user = "A caller";
    std::string skip = get(cfg, "skip_users");
    std::stringstream ss(skip);
    std::string one;
    while(std::getline(ss, one, ','))
-      if(!trim(one).empty() && lower(trim(one)) == lu) return;
+   {
+      one = lower(trim(one));
+      if(!one.empty() && (one == lu || one == ln)) return;
+   }
    std::string tpl = get(cfg, (kind + "_text").c_str(), "{user}");
    char hm[8];
    time_t now = time(nullptr);
@@ -524,8 +531,11 @@ a_event(const char *name, const char *arg)
    if(!g_postsOn || !name) return;
    std::string kind = name;
    if(kind != "logon" && kind != "logoff") return;
-   std::string user = arg ? arg : "";
-   postLater([kind, user] { postEvent(kind, user); });
+   std::string real = arg ? arg : "";
+   char handle[128] = "";
+   if(H && PBX_HOST_HAS(H, user_text) && H->user_text("alias", handle, sizeof handle) < 0) handle[0] = 0;
+   std::string user = handle;
+   postLater([kind, user, real] { postEvent(kind, user, real); });
 }
 
 static int PBX_ADDON_CALL

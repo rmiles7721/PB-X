@@ -59,9 +59,11 @@ files, so the "Chat on Telegram" door (`tgchat.py`) works unchanged:
   `Days` is dropped at start and daily.  The offset is kept in
   `DATA\TGRELAY.OFF`.  Telegram lets only ONE program read a bot: never run
   this and `tgrelay.py` with the same bot at the same time (409).
-* **Posts** (nodes): "X logged on/off" with bbspost.cfg's settings
+* **Posts** (nodes): "X logged on/off", X being the caller's handle ("A caller"
+  without one, never the real name), with bbspost.cfg's settings
   (`telegram_enabled`, `post_logon`, `post_logoff`, `logon_text`,
-  `logoff_text` with `{user}` `{bbs}` `{time}`, `skip_users`, `tags`,
+  `logoff_text` with `{user}` `{bbs}` `{time}`, `skip_users` (handles or
+  real names), `tags`,
   `max_per_day`; counter `DATA\TGPOST.CNT`).  Posts run on a thread and give
   up after 15 seconds, so the node never waits for the network.
 * **Menu**: function 60, data `TGRELAY TEXT <message>` posts a message.

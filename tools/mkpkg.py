@@ -27,7 +27,7 @@ for x in os.listdir(A + 'weather/WEATHER'): f['WEATHER/' + x] = rd(A + 'weather/
 src = {'SRC/' + os.path.basename(x): rd(x) for x in (A + 'weather/weather.cpp', A + 'tgrelay/http.cpp', A + 'tgrelay/http.hpp', A + 'tgrelay/minijson.hpp', R + '/src/addon/pbx_addon.h')}
 f.update(src); f['SRC/BUILD.TXT'] = b'The files as in github.com/rmiles7721/PB-X, where the build files are.\r\n'; pack('SSWEPB11', f)
 f = base('TGRELAY'); f.update(exe('TGRELAY.DLL')); f['TGRELAY.SET'] = rd(A + 'tgrelay/TGRELAY.SET'); del src['SRC/weather.cpp']; f.update(src); f['SRC/tgrelay.cpp'] = rd(A + 'tgrelay/tgrelay.cpp')
-f['SRC/BUILD.TXT'] = b'The files as in github.com/rmiles7721/PB-X, where the build files are.\r\n'; pack('SSTGPB10', f)
+f['SRC/BUILD.TXT'] = b'The files as in github.com/rmiles7721/PB-X, where the build files are.\r\n'; pack('SSTGPB11', f)
 f = base('DIALUP'); f.update(exe('DIALUP.DLL')); f['DIALUP.SET'] = rd(A + 'dialup/DIALUP.SET'); f['DIALUP/DIALUP.INI'] = rd(A + 'dialup/DIALUP.INI'); f['SRC/dialup.cpp'] = rd(A + 'dialup/dialup.cpp'); f['SRC/pbx_addon.h'] = src['SRC/pbx_addon.h']
 f['SRC/BUILD.TXT'] = b'The files as in github.com/rmiles7721/PB-X, where the build files are.\r\n'; pack('SSDIAL10', f)
 def addon(n, z, files=(), more=()):

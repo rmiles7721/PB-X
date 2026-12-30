@@ -44,7 +44,7 @@ def check(ok, what):
 check(a.load(C.byref(h)) == 0, 'load'); check(a.run(b'') == 0, 'run %s' % said)
 json.dump(W, open(work + '/weather.json', 'w'))
 R = open(work + '/TXTFILES/REN.ANS', 'rb').read()
-check(R[:1] == b'\f' and R.count(b'\r\n') > 20 and b'\x0b]006\x01' in R, 'report'); check(b'Villa Rica, GA' in R and b'41' in R, 'values')
+check(b'\x05' in R.split(b'\r\n')[0] and b'\x05' in open(work + '/TXTFILES/PEN.ANS', 'rb').read().split(b'\r\n')[0], 'no More prompt'); check(R[:1] == b'\f' and R.count(b'\r\n') > 20 and b'\x0b]006\x01' in R, 'report'); check(b'Villa Rica, GA' in R and b'41' in R, 'values')
 for f in os.listdir(work + '/TXTFILES'):
     d = open(work + '/TXTFILES/' + f, 'rb').read()
     p = re.sub(rb'\x1b\[[0-9;]*[mH]|\f|\x05', b'', d).replace(b'\x0b]006\x01', b'\r\n')
