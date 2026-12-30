@@ -20,12 +20,32 @@ to start in, empty = the caller's own room, else `[MRC] Room`).
 Mystic's MRC themes work unchanged: put `mrctheme-<name>.<size>.ini` and
 `mrc-<name>.<width>.ans` in the theme's `TXTFILES`.  Callers choose with
 `/theme`.  Without them the screen is made from the prompts MRC_TOP, MRC_BOTTOM
-and MRC_INPUT; all other texts are prompts 640-664.  See PROMPTS.md.
+and MRC_INPUT; all other texts are prompts 640-664 and 823-829.  See PROMPTS.md.
+
+The names of who is in the room: a Mystic theme shows them in its own place
+(`NICKTL`, `NICKBL`).  Without a theme they have a column at the right, on
+screens of 100 columns or more; `/set names off` gives that room to the chat.
 
 ## What callers can type
 `/?` shows it.  Unknown commands go to the hub (`/motd`, `/identify`,
 `/register`, `/roompass` ...).  Settings made with `/set` are kept for each
 caller, apart from `pin`.
+
+* `/mentions` lists where the caller's name was said since the last look.
+* `/dlchatlog` sends what was said in this visit as a text file, MRCCHAT.TXT.
+  It is made for the download and deleted after it; the board keeps no chat log.
+  The board's download hours count here too.
+
+A room name keeps its capitals: `MyRoom` and `myroom` are two rooms.
+
+## Registered names and "Invalid trust"
+A handle can be registered on the hub with `/register password`.  The hub then
+wants `/identify password` before that handle may join a room.  It remembers it,
+as far as known for 30 days, for **handle + board name + the board's Internet
+address**; so it asks again after `BBSName` or the address has changed.  Until
+then it says "Invalid trust for this connection", and the topic stays empty.
+After a successful `/identify` PB-X joins the room again by itself, and the hub
+sends the topic.
 
 Text from other boards is shown with its colours only; no other code in it runs.
 The chat does not send a caller's name before the caller joins it.
@@ -33,8 +53,9 @@ The chat does not send a caller's name before the caller joins it.
 A caller goes by his handle, never his real name; without a handle he is
 `Caller_<node>`.  Names have 30 characters at most.  MRC is ASCII: accented
 letters go out without the accent.  What is typed after `/identify`,
-`/register`, `/roompass`, `/update password` and `/roomconfig password` shows
-as stars and stays out of the debug log.
+`/register`, `/roompass`, `/update password` and `/roomconfig password`, also
+behind `/quote`, shows as stars.  The debug log has only the first word of what
+a caller sends to the hub as a command, and the chat log has none of it.
 
 ## When the hub refuses or is gone
 pbxd waits 5 seconds, then twice as long each time, 15 minutes at most.  Only a
@@ -50,11 +71,15 @@ pbxd reports the protocol version it follows, **1.3.7**, not PB-X's own (it is
 `MRC_PROTOCOL` in `src/node/pbxmrc.cpp`).  The hub takes only the current
 version and the one before.  Compared with Mystic's client 1.3.7 and
 Synchronet's 1.3.5: handshake, INFO*, IMALIVE, CAPABILITIES (SSL only with TLS),
-STATS, SHUTDOWN; for each caller IAMHERE (every minute), TERMSIZE, BBSMETA (his
+STATS, SHUTDOWN; for each caller IAMHERE (every minute: ACTIVE, or AWAY after 10
+minutes without a key), TERMSIZE, BBSMETA (his
 level and `InfoSysop`), USERIP (only with SendIP), USERLIST (every 20 seconds),
 BANNERS, NEWROOM, NEWTOPIC, LOGOFF; from the hub HELLO, PING, USERROOM, USERNICK,
-ROOMTOPIC, TERMINATE, OLDVERSION, NEWUPDATE; CTCP VERSION, TIME, PING, CLIENTINFO.
-Not there: Mystic's own screens for the mentions list, the chat log download and
-the list of names beside the chat.  The hub doesn't see any of those.
+ROOMTOPIC, TERMINATE, GOODBYE, OLDVERSION, NEWUPDATE; CTCP VERSION, TIME, PING, CLIENTINFO.
+pbxd says who the board is only after the hub's HELLO (or 10 seconds without
+one), and callers can talk from then on.
+
+The names, the mentions list, the chat log and the order of the first lines
+follow ANetBBS's MRC client (github.com/anetonline/anetbbs, MIT licence).
 
 `tests/node/run_mrc_test.py` runs all this against a pretend hub.

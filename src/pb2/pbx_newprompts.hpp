@@ -292,7 +292,7 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 661, "MRC_COLOR", 7, 15, 0, 2, "", "|&1You write in this colour now." },
    { 662, "MRC_NOTHEME", 7, 15, 0, 2, "", "|12There is no chat theme |15|&1|12 for your screen size." },
    { 663, "MRC_SETTINGS", 7, 15, 0, 2, "", "|11/set |07textcolor |15|&1|07  nickcolor |15|&2|07  clock |15|&3|07  shield |15|&4|07  theme |15|&5|07  pin |15|&6|07  room |15|&7" },
-   { 664, "MRC_HELP", 7, 15, 0, 2, "", "|15/join|07 room  |15/who|07  |15/rooms|07  |15/bbses|07  |15/topic|07 text  |15/me|07 action|CR|15/t|07 name text = private  |15/r|07 text = answer it  |15/b|07 text = everywhere|CR|15/set|07 your settings  |15/theme|07 name  |15/twit|07 add/del name  |15/ctcp|07 name version|CR|15/cls  /motd  /version  /identify /register|07 password  |15/quit|07 [text]|CR|07PgUp PgDn = scroll, Up Down = earlier lines, Left Right = colour, Tab = name" },
+   { 664, "MRC_HELP", 7, 15, 0, 2, "", "|15/join|07 room  |15/who|07  |15/rooms|07  |15/bbses|07  |15/topic|07 text  |15/me|07 action|CR|15/t|07 name text = private  |15/r|07 text = answer it  |15/b|07 text = everywhere|CR|15/set|07 your settings  |15/theme|07 name  |15/twit|07 add/del name  |15/ctcp|07 name version|CR|15/cls  /mentions  /dlchatlog  /set names|07 on/off  |15/motd  /version|CR|15/identify /register|07 password  |15/quit|07 [text]|CR|07PgUp PgDn = scroll, Up Down = earlier lines, Left Right = colour, Tab = name" },
    { 665, "MSP_RECEIVED", 7, 15, 0, 2, "", "|CR|CR|14Message from |15|&1|14 at |15|&2|14:|CR|07|&3|CR|PA" },
    { 666, "MSP_OFF", 7, 15, 0, 2, "", "|CR|12Messages to other boards aren't available.|CR|PA" },
    { 667, "MSP_HEAD", 7, 15, 0, 2, "", "|CL|CR |15Send a message to another board|CR|CR" },
@@ -451,9 +451,16 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 820, "AV_FIND", 7, 15, 15, 1, "", "|07Find: |15" },
    { 821, "MAILMON_NOTICE", 12, 15, 0, 0, "", "|CR|12  *** NOTICE ***|CR|CR|07  All incoming and outgoing e-mail and netmail on this board are monitored|CR|07  by AI for illegal and dangerous subjects.  I am not partial to monitoring|CR|07  anyone's privacy, but there should be little expectation of privacy when|CR|07  you are a guest in my house.|CR" },   /* shown on entering the Mailbox (82); a themed MAILMON screen overrides */
    { 822, "ENTER_FILE_GROUP", 15, 14, 11, 1, "", "Select File Group: " },   /* function 76 and /FG of 54: the question; message groups keep 350 */
+   { 823, "MRC_MENTIONS", 7, 15, 0, 2, "", "|11Your name was mentioned |15|&1|11 times:" },
+   { 824, "MRC_MENTION", 7, 15, 0, 2, "", "|08|&1 |03#|&2 |15|&3" },
+   { 825, "MRC_NOMENTIONS", 7, 15, 0, 2, "", "|11Nobody has mentioned your name since you last looked." },
+   { 826, "MRC_NAMES_HEAD", 7, 15, 0, 2, "", "|08\xB3|11Names |15|$R13|&1" },
+   { 827, "MRC_NAMES_ROW", 7, 15, 0, 2, "", "|08\xB3|07|$R19|&1" },
+   { 828, "MRC_NAMES_MORE", 7, 15, 0, 2, "", "|08\xB3+|$R18|&1" },
+   { 829, "MRC_NAMES_SET", 7, 15, 0, 2, "", "|11Names beside the chat: |15|&1|11.  Without a chat theme they need 100 columns." },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 823;                  /* 0 .. 822: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 830;                  /* 0 .. 829: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

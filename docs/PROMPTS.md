@@ -364,3 +364,10 @@ screen, month names, and what add-ons print (they have their own settings).
 | 820 | AV_FIND | / in the files: what to look for |
 | 821 | MAILMON_NOTICE | mail monitoring notice, on entering the mailbox |
 | 822 | ENTER_FILE_GROUP | the question under the file groups (76, and 54 with /FG); message groups use 350 |
+| 823 | MRC_MENTIONS | /mentions: &1 how many |
+| 824 | MRC_MENTION | one of them: &1 time &2 room &3 name; the text follows |
+| 825 | MRC_NOMENTIONS | /mentions, none |
+| 826 | MRC_NAMES_HEAD | names beside the chat, 20 wide: &1 how many |
+| 827 | MRC_NAMES_ROW | one name |
+| 828 | MRC_NAMES_MORE | &1 more that don't fit |
+| 829 | MRC_NAMES_SET | /set names |
