@@ -80,6 +80,18 @@ grep -q "X-Env-To: <ann@example.com>" relay/$R || fail "reply to REPLYADDR"
 grep -q "^In-Reply-To: <t-Hello-Captain@example.com>" relay/$R || fail "In-Reply-To"
 grep -q "Thanks Ann" relay/$R || fail "reply text"
 grep -q "^From: Night Owl <night.owl@test.bbs>" relay/$R && grep -q "X-Env-From: <night.owl@test.bbs>" relay/$R || fail "reply From"
+# a second reply hangs on the first (no TO-ADDR: written by a door, or by an older pbx)
+N0=$(ls relay | wc -l)
+"$SN" reply "$D/pb" 1 $N "Captain Obvious" "One more thing"
+# to somebody who isn't here: the writer hears it, once
+"$SN" bbsmail "$D/pb" 1 "Captain Obvious" "Nobody Special" "Lost" "x"
+"$SN" bbsmail "$D/pb" 1 "Captain Obvious" "Plain Jane" "Not lost" "x"
+"$MAIL" -D"$D/pb" send > /dev/null 2>&1; "$MAIL" -D"$D/pb" send > /dev/null 2>&1
+[ $(ls relay | wc -l) -eq $((N0 + 1)) ] || fail "second reply not sent, or sent twice"
+R=$(ls -t relay/*.eml | head -1)
+grep -q "One more thing" $R && grep -q "X-Env-To: <ann@example.com>" $R && grep -q "^In-Reply-To: <t-Hello-Captain@example.com>" $R || fail "second reply"
+[ $("$SN" dump "$D/pb" 1 | grep -c "to=\[Captain Obvious\] subj=\[Not delivered: Lost\]") -eq 1 ] || fail "notice for mail to nobody"
+"$SN" dump "$D/pb" 1 | grep -q "Not delivered: Not lost" && fail "notice for local mail"
 # without a handle of their own nothing goes out, and the writer hears why
 N1=$(ls relay | wc -l)
 "$SN" bbsmail "$D/pb" 1 "Plain Jane" "ann@example.com" "Hi" "From Jane"

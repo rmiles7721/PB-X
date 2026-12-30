@@ -4,6 +4,7 @@
 #include <string.h>
 #include "proboard.hpp"
 #include "pbx_prompt.hpp"
+#include "pbx_msgc.hpp"
 
 void
 replymsg(Message& orgmsg)
@@ -182,6 +183,8 @@ if(!access("MSGTMP",0))
 
   msg.postDate.today();
   msg.postTime.now();
+
+  pbx_mail_reply_to(msg, orgmsg);
 
   long nr=msg.add();
 

@@ -93,21 +93,6 @@ std::string mailDir()
    return d + "MAIL/";
 }
 
-/* a kludge of a message ("REPLYADDR"), from the base's own kludges or ^A lines in the text */
-std::string kludge(Message& m, const char *name)
-{
-   std::vector<std::string> kl;
-   std::string want = std::string(name) + ":";
-   if(m.msgBase()->readKludges(m, kl))
-   {
-      for(auto& k : kl) if(!strnicmp(k.c_str(), want.c_str(), want.size())) return trimS(k.substr(want.size()));
-      return "";
-   }
-   for(const std::string& l : pbx_mc_text(m, true, 400))
-      if(l.size() > 1 && l[0] == '@' && !strnicmp(l.c_str() + 1, want.c_str(), want.size())) return trimS(l.substr(1 + want.size()));
-   return "";
-}
-
 std::string fmtDate(Date d)
 {
    char b[16];
@@ -144,7 +129,7 @@ std::vector<MailItem> collect(bool sent, bool all = false)   /* all: every mail,
          MailItem it;
          it.area = a;
          it.num = n;
-         it.type = email ? (kludge(m, sent ? "TO-ADDR" : "REPLYADDR").empty() && !strchr(sent ? m.to : m.from, '@') ? 'E' : 'I')
+         it.type = email ? (pbx_mc_kludge(m, sent ? "TO-ADDR" : "REPLYADDR").empty() && !strchr(sent ? m.to : m.from, '@') ? 'E' : 'I')
                          : net ? 'N' : 'P';
          it.who = all ? (std::string(m.from) + " > " + m.to) : std::string(sent ? m.to : m.from);
          it.subj = m.subj;
