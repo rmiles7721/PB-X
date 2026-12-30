@@ -13,6 +13,12 @@ first screen, categories, games with type / author / description, `/` search.
 * `DLCATS.ANS`, `DLGAMES.ANS` in TXTFILES - the backgrounds.
   `TRANSPARENT=1` lets the art show behind the text.
 
+* `DOORLIST.DAT` in the theme's TXTFILES is used instead of the one in `DATA`:
+  for a theme whose door menus have the doors on other keys (sorted by their
+  Spanish names, say).  `tools/mystic2pbx/doorlist_theme.py` makes it from
+  `DATA\DOORLIST.DAT` and the menus; run it again when either changes, or the
+  list starts the wrong doors.
+
 `tools/mystic2pbx/doorlist2pbx.py` makes DOORLIST.DAT from Mystic's
 `doors.dat`; run again, it keeps the entries already there and adds new ones.
 
