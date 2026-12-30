@@ -44,6 +44,7 @@
 #include "pbx_hold.hpp"
 #include "pbx_callerset.hpp"
 #include "bbsdata.hpp"
+#include "pbx_public.hpp"
 #include "bbsfiles.hpp"
 #include "ansiscreen.hpp"
 #include "template.hpp"
@@ -75,7 +76,7 @@ static std::atomic<bool> g_stop(false);
 
 static struct
 {
-   S name, host, root, pages, key, logFile, termName;
+   S name, sysop, host, root, pages, key, logFile, termName;
    bool guestLists = true, loginTls = true, messages = true, files = true, post = true, termFirst = false;
    int level = 0, sessionMinutes = 60, perPage = 40, linesPerPage = 100;
    int emailArea = 0;
@@ -188,7 +189,7 @@ static S pageFile(const S& name)
 static void page(Resp& r, const S& name, Vars& v, Session *se)
 {
    v["bbs"] = g.name;
-   v["sysop"] = U(cfg.sysopname);
+   v["sysop"] = g.sysop;
    v["page"] = name;
    {
       static const std::map<S, S> under = { { "areas", "messages" }, { "list", "messages" }, { "read", "messages" }, { "post", "messages" }, { "fileareas", "files" }, { "search", "files" }, { "upload", "files" }, { "signup", "login" }, { "code", "login" }, { "callers", "home" } };
@@ -934,6 +935,25 @@ static S sizeText(long long n)
    return b;
 }
 
+/* the files of an area with the uploaders' handles: lists from before have real names */
+static std::vector<Entry> shownFiles(FileArea& fa, std::map<S, S>& known)
+{
+   std::vector<Entry> v = fileList(fa);
+   auto fix = [&](S& l)
+   {
+      static const S head = "[Uploader: ";
+      size_t a = l.find(head), b = a == S::npos ? a : l.find(']', a);
+      if(b == S::npos) return;
+      a += head.size();
+      S n = bbs_trim(l.substr(a, b - a));
+      auto k = known.find(n);
+      if(k == known.end()) k = known.emplace(n, pbx_public_name(n.c_str())).first;
+      l.replace(a, b - a, k->second);
+   };
+   for(Entry& e : v) { fix(e.desc); for(S& l : e.more) fix(l); }
+   return v;
+}
+
 static void fileVars(Vars& x, FileArea& fa, int area, const Entry& e)
 {
    x["area"] = std::to_string(area);
@@ -984,7 +1004,8 @@ static void filesPage(const Req& q, Resp& r, Session *se, int area)
 {
    FileArea fa;
    if(!fa.read(area) || !canGet(fa)) { message(r, 404, text("NoSuchArea"), se); return; }
-   std::vector<Entry> e = fileList(fa);
+   std::map<S, S> known;
+   std::vector<Entry> e = shownFiles(fa, known);
    Vars v;
    v["area"] = std::to_string(area);
    v["name"] = U(bbs_trim(fa.name));
@@ -1008,13 +1029,14 @@ static void searchPage(const Req& q, Resp& r, Session *se)
       PbxQuery query;
       query.parse(utf8_to_cp437_web(w));
       int hits = 0;
+      std::map<S, S> known;
       auto start = std::chrono::steady_clock::now();
       for(int a = 1; a <= FileArea::highAreaNum() && hits < 200; a++)
       {
          FileArea fa;
          if(!fa.read(a) || !canGet(fa)) continue;
          if(std::chrono::steady_clock::now() - start > std::chrono::seconds(8)) { v["cut"] = "1"; break; }
-         for(const Entry& e : fileList(fa))
+         for(const Entry& e : shownFiles(fa, known))
          {
             S t = e.name + " " + e.desc;
             for(const S& l : e.more) t += " " + l;
@@ -1298,8 +1320,7 @@ static void accountPage(const Req& q, Resp& r, Session *se, const S& id)
       S what = q.arg("what");
       User u;
       if(!u.read(user_recnr) || !same(u.name, se->user)) { message(r, 500, text("Failed"), se); return; }
-      bool online = false;
-      for(const BbsRow& o : bbs_online()) if(o.size() > 1 && (same(user.name, o[1]) || (user.alias[0] && same(user.alias, o[1])))) online = true;
+      bool online = bbs_is_online(user.name);
       auto passwordRight = [&] {
          if(tooMany(q.peer)) { err = text("TooManyLogins"); return false; }
          if(u.checkPassword(utf8_to_cp437_web(q.arg("password")).c_str())) return true;
@@ -1657,6 +1678,10 @@ int main(int argc, char **argv)
    auto get = [&](const char *k, const char *d) { return bbs_trim(st.get("Web", k, d)); };
    g.key = key;
    g.name = get("Title", "");
+   {
+      User s;                                               /* the sysop's handle; the name in pbxcfg when it isn't a user's, or without one */
+      g.sysop = U(s.search(cfg.sysopname) && same(s.name, S(cfg.sysopname)) && s.alias[0] ? s.alias : cfg.sysopname);
+   }
    if(g.name.empty()) g.name = cfg.bbsname[0] ? U(cfg.bbsname) : "PB-X BBS";
    g.host = get("HostName", "");
    g.termName = get("TelnetAddress", "");

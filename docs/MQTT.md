@@ -36,8 +36,8 @@ The protocol is MQTT 3.1.1.
 | Topic (after BaseTopic) | Entity | Where it comes from |
 |---|---|---|
 | server | Server: Online / Offline | Offline is the "last will": the broker sends it if pbxd stops |
-| node/N | Node N | pbxd's nodes and ONLINE.PRO: `{"node","user","active","action","location","service","since"}`; user is "Waiting for caller", "Logging in", the caller's name or "Logging off" |
-| online | Callers Online | `{"count","callers":[names]}` |
+| node/N | Node N | pbxd's nodes and ONLINE.PRO: `{"node","user","active","action","location","service","since"}`; user is "Waiting for caller", "Logging in", the caller's handle ("A caller" without one, never the real name) or "Logging off" |
+| online | Callers Online | `{"count","callers":[handles]}` |
 | last_caller | Last Caller | `{"user","time","node"}` when a caller logs on |
 | last_logoff | Last Logoff | the same, when a caller leaves |
 | stats/total_calls | Total Calls | TIMELOG.PRO |

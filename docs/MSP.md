@@ -15,6 +15,8 @@ pbxcfg, PB-X Settings, Networks, Instant messages (PBX.INI):
 
 Callers use menu function 93 (data = a host, or empty for the list).  A message
 that comes in is shown at the caller's next menu, like a node message (prompt
-MSP_RECEIVED).  Invisible callers aren't listed and can't be written to.  One
+MSP_RECEIVED).  The active users list has handles, and a
+message goes to a handle or a node number. A caller without a handle is "A caller"
+there and can only be written to by node. Invisible callers aren't listed and can't be written to.  One
 address can send 6 messages a minute.  The board name a message gives can be
 made up; the address behind it can't.

@@ -32,6 +32,7 @@
 #include "connection.h"
 #include "pbx_dbglog.hpp"
 #include "pb_lib.hpp"
+#include "pbx_public.hpp"
 #include <thread>
 #include "pbx_settings.hpp"
 #include "pbx_python.hpp"
@@ -1922,8 +1923,16 @@ mqttTick()
    MqttWeb web;
    for(const Service& s : services)
       if((s.name == "websocket" || s.name == "websocket-tls" || s.name == "web" || s.name == "web-tls") && (s.sock >= 0 || s.sock6 >= 0)) web.on = true;
+   static std::map<int, std::pair<std::string, std::string>> shown;     /* node -> real name, handle: looked up once a call */
+   auto handle = [&](const Node& n, const char *name) -> const std::string&
+   {
+      auto& s = shown[n.number];
+      if(s.first != name) s = { name, pbx_public_name(name) };
+      return s.second;
+   };
    for(const Node& n : nodes)
    {
+      if(!n.busy) shown.erase(n.number);
       MqttNode m;
       m.num = n.number;
       m.busy = n.busy;
@@ -1933,8 +1942,8 @@ mqttTick()
       if(n.busy)
       {
          OnlineRec r;
-         if(readOnline(n.number, r) && r.name[0] && r.status != -2) { m.user = r.name; m.location = r.city; m.action = "Online"; }
-         if(readOnline(n.number, r, false) && r.name[0] && r.status != -2) { MspUser u; u.node = n.number; u.name = r.name; u.action = "Online"; u.since = n.since; on.push_back(u); }
+         if(readOnline(n.number, r) && r.name[0] && r.status != -2) { m.user = handle(n, r.name); m.location = r.city; m.action = "Online"; }
+         if(readOnline(n.number, r, false) && r.name[0] && r.status != -2) { MspUser u; u.node = n.number; u.name = handle(n, r.name); u.action = "Online"; u.since = n.since; on.push_back(u); }
          if(n.service == "websocket" || n.service == "websocket-tls" || n.service == "web") web.callers++;
       }
       v.push_back(m);
@@ -2054,6 +2063,8 @@ main(int argc, char **argv)
          int mv = pbx_move_user_files(c.msgpath);
          if(mv > 0) logLine("the user files are now in DATA (they were in %s)", c.msgpath);
          if(mv < 0) logLine("!the user files can't be moved from %s to DATA: they stay there", c.msgpath);
+         pbx_set_old_user_dir(c.msgpath);
+         _User::setDir(c.msgpath);                          /* for pbx_public_name */
          if(pbx_encrypt_passwords) std::thread([]{
             long n = pbx_encrypt_all_passwords(c.msgpath);
             if(n) pbx_logf(PBXL_NORMAL, "%ld password(s) encrypted in the user files", n);

@@ -81,6 +81,11 @@ ends the web logins in other browsers.
 
 Invisible callers are never on the pages or in the pictures.
 
+Callers are shown by their handle: who's online, last callers, tops, the uploader
+of a file, the sysop at the foot of the page. One without a handle is "A caller";
+the real name is only on the caller's own account page. Messages show the names
+they were written under, which each message area's own setting decides.
+
 ## Uploading
 
 "Upload a file" on the page Files.  The same rules as on the BBS (docs/UPLOADS.md):

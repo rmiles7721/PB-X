@@ -12,6 +12,7 @@
 #include "session.hpp"
 #include "pbx_platform.h"
 #include "bbsdata.hpp"
+#include "pbx_public.hpp"
 #ifdef _WIN32
 #  include <direct.h>
 #  define chdir _chdir
@@ -121,8 +122,10 @@ std::vector<BbsRow> bbs_last_callers(int max)
       if(f.read(&b, sizeof b) != sizeof b) break;
       std::string name = fixed(b.name, sizeof b.name);
       if(name.empty() || (b.uflags & UFLAG_HIDDEN)) continue;
-      v.push_back({ name, fixed(b.city, sizeof b.city), two("%02d:%02d", b.timeIn[0], b.timeIn[1]), dateStr(b.date),
-                    std::to_string(b.node), fixed(b.alias, sizeof b.alias), two("%02d:%02d", b.timeOut[0], b.timeOut[1]), std::to_string(i + 1) });
+      std::string alias = fixed(b.alias, sizeof b.alias);
+      if(alias.empty()) alias = pbx_public_name(name.c_str());
+      v.push_back({ alias, fixed(b.city, sizeof b.city), two("%02d:%02d", b.timeIn[0], b.timeIn[1]), dateStr(b.date),
+                    std::to_string(b.node), alias, two("%02d:%02d", b.timeOut[0], b.timeOut[1]), std::to_string(i + 1) });
    }
    return v;
 }
@@ -157,9 +160,17 @@ std::vector<BbsRow> bbs_online()
       std::string p = bbs_host(bbs_dos + "USERDOES." + std::to_string(node));
       if(bbs_read_file(p, doing)) { doing = doing.substr(0, doing.find_first_of(std::string("\r\n\0", 3))); doing = bbs_trim(doing.substr(0, 60)); }
       const char *st = o.status == UO_SHELLING ? "in a door" : o.status == UO_BUSY ? "busy" : o.status == UO_CHATTING || o.status > 0 ? "chatting" : "";
-      v.push_back({ std::to_string(node), name, fixed(o.city, sizeof o.city), doing.empty() ? st : doing, st });
+      v.push_back({ std::to_string(node), pbx_public_name(name.c_str()), fixed(o.city, sizeof o.city), doing.empty() ? st : doing, st });
    }
    return v;
+}
+
+bool bbs_is_online(const char *name)
+{
+   File f(FileName(syspath, "ONLINE.PRO"));
+   user_online o;
+   if(f.opened()) while(f.read(&o, sizeof o) == sizeof o) if(o.status != UO_OFFLINE && !stricmp(fixed(o.name, sizeof o.name).c_str(), name)) return true;
+   return false;
 }
 
 std::vector<BbsRow> bbs_top_doors(int max)
@@ -203,7 +214,7 @@ std::vector<BbsRow> bbs_top_users(const std::string& what, int max)
       if(!strcmpl(u.name, cfg.sysopname)) continue;
       long c = what == "posters" ? long(u.msgsPosted) : what == "uploaders" ? long(u.kbUploaded) : what == "downloaders" ? long(u.kbDownloaded) :
                what == "online" ? long(u.totalTimeUsed) : long(u.timesCalled);
-      if(c > 0) r.push_back({ fixed(u.name, sizeof u.name), fixed(u.city, sizeof u.city), c });
+      if(c > 0) r.push_back({ u.alias[0] ? fixed(u.alias, sizeof u.alias) : PBX_NO_HANDLE, fixed(u.city, sizeof u.city), c });
    }
    std::stable_sort(r.begin(), r.end(), [](const Row& a, const Row& b) { return a.n > b.n; });
    std::vector<BbsRow> v;

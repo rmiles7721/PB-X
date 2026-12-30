@@ -6,8 +6,9 @@ shutil.rmtree(D, ignore_errors=True)
 os.makedirs(D)
 B = D + '/pb'
 subprocess.check_call([SN, 'setup', B], stdout=subprocess.DEVNULL)
-subprocess.check_call([SN, 'adduser', B, 'Joe Caller', 'secret', '50'], stdout=subprocess.DEVNULL)
+subprocess.check_call([SN, 'adduser', B, 'Joe Caller', 'secret', '50', 'Road Runner'], stdout=subprocess.DEVNULL)
 subprocess.check_call([SN, 'adduser', B, 'Low Level', 'pw3', '0'], stdout=subprocess.DEVNULL)
+subprocess.check_call([SN, 'adduser', B, 'Joe Sysop', 'pw4', '255', 'Boss'], stdout=subprocess.DEVNULL)
 os.makedirs(B + '/WEB')
 shutil.copytree(SRC + '/pages', B + '/WEB/PAGES')
 shutil.copytree(SRC + '/www', B + '/WEB/WWW')
@@ -15,11 +16,17 @@ with open(B + '/PBX.INI', 'a') as f:
     f.write('\n[Web]\nEnabled = Yes\nTitle = Test <Board>\nSignUp = Yes\nSignUpsPerDay = 2\nMaxUploadMB = 1\nUploadArea = 1\n[NewUsers]\nAskEmail = Yes\n[Uploads]\nVirusScan = None\n')
 os.makedirs(B + '/F1')
 open(B + '/F1/GAME.ZIP', 'wb').write(bytes(range(256)) * 1000)
-open(B + '/F1/FILES.BBS', 'wb').write(b'GAME.ZIP  [12] A game\r\n + with \x01 more\r\nGONE.ZIP  Not here\r\n')
+open(B + '/F1/FILES.BBS', 'wb').write(b'GAME.ZIP  [12] A game\r\n + with \x01 more\r\n + [Uploader: Joe Caller]\r\n + [Uploader: Low Level]\r\n + [Uploader: Road Runner]\r\nGONE.ZIP  Not here\r\n')
 z = lambda t, n: t.encode().ljust(n, b'\0')
 open(B + '/FILECFG.PRO', 'wb').write(z('Games', 80) + z('', 80) + z('C:\\PB\\F1\\', 80) + struct.pack('<H4sBhhBB4sBB4sB2s', 10, b'', 0, 0, 0, 0, 0, b'\0' * 4, 1, 0, b'', 1, b''))
 open(B + '/LIMITS.PRO', 'wb').write(struct.pack('<Hhhh6sHBHHhh3s', 0, 60, 300, 0, b'', 0, 0, 0, 0, 0, 60, b''))
 c = bytearray(open(B + '/CONFIG.PRO', 'rb').read()); c[1675:1717] = b'\xff' * 42; c[422:424] = b'\x32\0'; open(B + '/CONFIG.PRO', 'wb').write(c)   # downloads at any time
+# on now and last callers: with a handle, without one, one who is gone
+online = lambda n: z(n, 36) + z('Here', 16) + struct.pack('<Hh8s', 0, 2 if n else 0, b'')
+def binlog(name, alias): return bytes([30, 12, 126, 10, 0, 0, 10, 5, 0]) + z(name, 36) + z('Here', 26) + z('', 26) + struct.pack('<iHiiHHI', 0, 1, 0, 0, 0, 50, 0) + z(alias, 36) + bytes(45)
+for d in (B, B + '/DATA'):
+    if os.path.isdir(d): open(d + '/ONLINE.PRO', 'wb').write(online('Joe Caller') + online('Low Level')); open(d + '/BINLOG.PB', 'wb').write(binlog('Joe Caller', '') + binlog('Low Level', '') + binlog('Gone Person', '') + binlog('Old Friend', 'Oldie'))
+REAL = ('Joe Caller', 'Low Level', 'Gone Person', 'Old Friend', 'Joe Sysop')
 s = socket.socket(); s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]; s.close()
 p = subprocess.Popen([WEB, '-D' + B, '-P%d' % port], env=dict(os.environ, PBXWEB_KEY='k3y'))
 fails = 0
@@ -43,6 +50,8 @@ try:
         except OSError: time.sleep(.1)
     st, t, h = req('GET', '/')
     check(st == 200 and 'Test &lt;Board&gt;' in t, 'front page')
+    for page in ('/', '/callers'):
+        t = req('GET', page)[1]; check('Road Runner' in t and 'A caller' in t and 'Oldie' in t and 'sysop Boss' in t and not [n for n in REAL if n in t], 'handles only, not logged in: ' + page)
     try: req('GET', '/', key='wrong'); check(False, 'answers without the key')
     except http.client.HTTPException: pass
     except OSError: pass
@@ -67,6 +76,13 @@ try:
     check('MSGID: fake' in t, 'no kludge lines from the web')
     check(req('GET', '/messages/9999')[0] == 404 and req('GET', '/files/9999')[0] == 404, 'unknown areas')
     st, t, h = req('GET', '/files/1'); check('/files/1/GAME.ZIP' in t and 'A game' in t and '[12]' not in t and '/files/1/GONE.ZIP' not in t, 'file list')
+    check(t.count('[Uploader: Road Runner]') == 2 and '[Uploader: A caller]' in t and not [n for n in REAL[1:] if n in t], "the uploaders' handles")
+    check('GAME.ZIP' not in req('GET', '/files/search?q=%22Low+Level%22')[1].split('</form>')[-1], 'no search by real name')
+    t = req('GET', '/callers')[1]; check('Road Runner' in t and not [n for n in REAL[1:] if n in t], 'handles only, logged in')
+    k = re.search(r'name="csrf" value="(\w+)"', req('GET', '/account')[1]).group(1)
+    check(req('POST', '/account', {'what': 'city', 'city': 'Elsewhere', 'csrf': k})[0] != 303 and 'Elsewhere' not in req('GET', '/account')[1], 'no change while that caller is on the BBS')
+    for d in (B, B + '/DATA'):
+        if os.path.exists(d + '/ONLINE.PRO'): os.remove(d + '/ONLINE.PRO')
     check('GAME.ZIP' in req('GET', '/files/search?q=game')[1], 'file search')
     st, t, h = req('GET', '/files/1/GAME.ZIP'); check(st == 200 and h['Content-Length'] == '256000' and 'attachment' in h['Content-Disposition'], 'download ' + str(st) + re.sub('<[^>]+>', '', t)[-200:])
     check(req('GET', '/files/1/GAME.ZIP')[0] == 403, 'daily limit')
