@@ -15,7 +15,7 @@
 
 struct MailCfg
 {
-   std::string domain;                  // user.name@<domain>
+   std::string domain;                  // handle@<domain>
    int         mailArea = 0;            // PB-X message area that holds email
    int         minLevel = 0;            // users below this level have no address
    int         smtpPort = 0, pop3Port = 0;
@@ -91,7 +91,16 @@ std::string mail_local_part(const std::string& name);         // "Captain Obviou
 /* the BBS user an address or name stands for (exact name, alias or local part); "" if none */
 std::string mail_find_user(const std::string& who);
 bool        mail_check_password(const std::string& user, const std::string& pw);
-std::string mail_address_of(const std::string& userName);     // "captain.obvious@domain"
+/* how a user (name or handle) appears in Internet mail: the handle (CP437) and its address, never the
+   real name.  The board itself, and a sysop without a handle: the BBS name, postmaster@domain.
+   false + err (for the user to read): no handle, or its address isn't theirs alone */
+struct MailIdentity { std::string name, addr; };
+bool        mail_identity(const std::string& who, MailIdentity& id, std::string& err);
+/* the same address for the user's own eyes; without a handle the one of the real name */
+std::string mail_address_of(const std::string& userName);
+std::string mail_mailbox(const std::string& cp437Name, const std::string& addr);     // "Name <address>" for a header line
+/* a message from user's mail program: From becomes the handle, our users in To, Cc, ... too (nothing without a handle) */
+void        mail_use_handles(std::vector<std::string>& lines, const std::string& user);
 
 /* ---- the message area ----------------------------------------------- */
 struct BbsMail
@@ -105,6 +114,11 @@ struct BbsMail
    std::vector<std::string> text;       // CP437 lines
    std::string kludge(const char *name) const;
 };
+
+/* who wrote m, for somebody outside; local: a message without REPLYADDR was written on this BBS */
+std::string mail_from_name(const BbsMail& m, bool local);
+/* "Not delivered" from the mail system to user */
+void mail_not_delivered(const std::string& user, const std::string& to, const std::string& subj, const std::string& why, const std::vector<std::string>& text);
 
 /* a received Internet message into the mail area for user (lines as received) */
 bool mail_deliver(const std::vector<std::string>& rfc, const std::string& user, std::string& err);

@@ -108,6 +108,18 @@ main(int argc, char **argv)
       printf("user %s %s\n", u.name, ok ? "added" : "NOT added");
       return ok ? 0 : 1;
    }
+   if(cmd == "bbsmail" && argc > 7)      /* bbsmail DIR AREA FROM TO SUBJ TEXT */
+   {
+      FILE *f = fopen("MSGTMP", "wb"); fprintf(f, "%s\r\n", argv[7]); fclose(f);
+      Message m;
+      if(!m.setArea(atoi(argv[3]))) return 1;
+      snprintf(m.from, sizeof m.from, "%s", argv[4]);
+      snprintf(m.to, sizeof m.to, "%s", argv[5]);
+      snprintf(m.subj, sizeof m.subj, "%s", argv[6]);
+      m.postDate.today(); m.postTime.now();
+      m.attr = MSGATTR_PRIVATE | MSGATTR_LOCAL;
+      return m.add() > 0 ? 0 : 1;
+   }
    if(cmd == "netmail" && argc > 7)      /* netmail DIR AREA TO Z:N/F[.P] SUBJ TEXT */
    {
       FILE *f = fopen("MSGTMP", "wb"); fprintf(f, "%s\r\n", argv[7]); fclose(f);

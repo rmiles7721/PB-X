@@ -47,7 +47,7 @@ F turns forwarding of new mail to the caller's own address on (prompt 457,
 
 `MAILBOX`: `|!1` top line of the list (and its column), `|!2` bottom line,
 `|!3` where the cursor goes on quit; `|&1` folder name (446 / 447), `|&2`
-messages, `|&3` new ones, `|&4` the caller's e-mail address, `|&5` the
+messages, `|&3` new ones, `|&4` the caller's e-mail address (of the handle; `-` without one), `|&5` the
 forwarding address (empty: off).  List lines: prompts 443 / 444 (`|&1`
 mark, `|&2` from (Sent: to), `|&3` subject, `|&4` date, `|&5` new mark,
 `|&6` number, `|&7` area).  `MAILBOXH`: help.  Without MAILBOX PB-X draws a

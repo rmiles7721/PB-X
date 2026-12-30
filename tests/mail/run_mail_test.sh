@@ -7,7 +7,10 @@ fail() { echo "FAIL: $*"; [ -f "$D/pb/MAIL/PBXMAIL.LOG" ] && cat "$D/pb/MAIL/PBX
 rm -rf "$D"; mkdir -p "$D/relay"
 "$SN" setup "$D/pb"
 "$SN" adduser "$D/pb" "Joe Sysop" secret 100
-"$SN" adduser "$D/pb" "Captain Obvious" pw2 30
+"$SN" adduser "$D/pb" "Captain Obvious" pw2 30 "Night Owl"
+"$SN" adduser "$D/pb" "Plain Jane" pw4 30
+"$SN" adduser "$D/pb" "Copy Cat" pw5 30 "night.owl"
+"$SN" adduser "$D/pb" "Odd Name" pw6 30 'Zap, "X" <z>'
 "$SN" adduser "$D/pb" "Low Level" pw3 5
 SP=$((22000 + $$ % 3000)); PP=$((SP + 1)); RP=$((SP + 2)); SUB=$((SP + 4)); SMTPS=$((SP + 5)); POP3S=$((SP + 6))
 IMAPP=$((SP + 7)); IMAPS=$((SP + 8)); SPAMD=$((SP + 9)); CLAMD=$((SP + 10)); RSPAMD=$((SP + 11)); JMAPS=$((SP + 12)); JMAPP=$((SP + 13))
@@ -57,7 +60,10 @@ $C pop $SP $PP || fail pop
 $C submit $SP $PP || fail submit
 sleep 2
 ls relay
-grep -q "X-Env-From: <captain.obvious@test.bbs>" relay/relay-1.eml || fail "relayed envelope"
+grep -q "X-Env-From: <night.owl@test.bbs>" relay/relay-1.eml || fail "relayed envelope"
+grep -q "^From: Night Owl <night.owl@test.bbs>" relay/relay-1.eml || fail "relayed From"
+grep -q "^Cc: Night Owl <night.owl@test.bbs>" relay/relay-1.eml || fail "own address in Cc"
+grep -q "^Reply-To: .*cap@home.example" relay/relay-1.eml || fail "Reply-To elsewhere kept"
 grep -q "X-Env-To: <friend@example.com>" relay/relay-1.eml || fail "relayed to"
 grep -q "^Subject: Out we go" relay/relay-1.eml || fail "relayed subject"
 grep -q "Sent from a mail program" relay/relay-1.eml || fail "relayed body"
@@ -73,6 +79,35 @@ R=$(ls relay | sort | tail -1)
 grep -q "X-Env-To: <ann@example.com>" relay/$R || fail "reply to REPLYADDR"
 grep -q "^In-Reply-To: <t-Hello-Captain@example.com>" relay/$R || fail "In-Reply-To"
 grep -q "Thanks Ann" relay/$R || fail "reply text"
+grep -q "^From: Night Owl <night.owl@test.bbs>" relay/$R && grep -q "X-Env-From: <night.owl@test.bbs>" relay/$R || fail "reply From"
+# without a handle of their own nothing goes out, and the writer hears why
+N1=$(ls relay | wc -l)
+"$SN" bbsmail "$D/pb" 1 "Plain Jane" "ann@example.com" "Hi" "From Jane"
+"$SN" bbsmail "$D/pb" 1 "Copy Cat" "ann@example.com" "Hi" "From the cat"
+"$MAIL" -D"$D/pb" send > send3.txt 2>&1 || true
+[ $(ls relay | wc -l) -eq $N1 ] || fail "mail without a handle went out"
+"$SN" dump "$D/pb" 1 > area5.txt
+grep -q "to=\[Plain Jane\] subj=\[Not delivered" area5.txt && grep -q "You need a handle" area5.txt || fail "no handle: notice"
+grep -q "to=\[Copy Cat\] subj=\[Not delivered" area5.txt && grep -q "The handle night.owl can't be used" area5.txt || fail "same handle address: notice"
+# odd characters in a handle; the sysop has none here: the BBS and postmaster (e-mail validation codes)
+"$SN" bbsmail "$D/pb" 1 "Odd Name" "ann@example.com" "Hi" "From Zap"
+"$SN" netmail "$D/pb" 1 "newuser@example.com" 0:0/0 "Your code" "123456" > /dev/null
+"$MAIL" -D"$D/pb" send > /dev/null 2>&1
+python3 - <<'PY' || fail "odd handle, sysop"
+import glob, email
+from email import policy
+seen = {}
+for f in glob.glob('relay/*.eml'):
+    env, _, rest = open(f, 'rb').read().split(b'\n', 2)
+    m = email.message_from_bytes(rest, policy=policy.default)
+    a = m['From'].addresses[0]
+    seen[m.get_payload(decode=True).decode().strip()] = (a.display_name, a.addr_spec, env)
+assert seen['From Zap'][:2] == ('Zap, "X" (z)', 'zap.x.z@test.bbs') and b'<zap.x.z@test.bbs>' in seen['From Zap'][2], seen
+assert seen['123456'][:2] == ('Test BBS', 'postmaster@test.bbs') and b'<postmaster@test.bbs>' in seen['123456'][2], seen
+PY
+$C handles $SP $PP || fail handles
+"$MAIL" -D"$D/pb" users > users.txt; cat users.txt
+grep -q "^Captain Obvious *night.owl@test.bbs" users.txt && grep -q "^Plain Jane *(no handle" users.txt || fail "users list"
 # a permanent failure bounces back to the writer
 "$SN" netmail "$D/pb" 1 "bounce@example.com" 0:0/0 "Will bounce" "x" > /dev/null
 "$MAIL" -D"$D/pb" send > send2.txt 2>&1 || true
@@ -130,6 +165,7 @@ F=$(grep -l "X-Env-To: <cap@home.example>" relay/*.eml | tail -1)
 TOK=$(sed -n 's/^X-Env-From: <reply-\([0-9a-f]*\)@test.bbs>/\1/p' "$F")
 [ -n "$TOK" ] || fail "reply token"
 grep -q "attachment; filename=\"note.txt\"" "$F" || fail "attachment forwarded"
+grep -q '^From: "Ann Example via test.bbs"' "$F" || fail "an Internet writer keeps the name"
 # other message numbers (a base made anew): nothing goes twice, and the answer still finds its message
 renumber() { python3 - "$1" <<'PY'
 import glob, struct, sys
@@ -155,7 +191,7 @@ N0=$(ls relay | wc -l)
 grep -q "refused: not Captain Obvious's own address" fetch2.txt || fail "reply from a stranger refused"
 R=$(ls -t relay/*.eml | head -1)
 [ $(ls relay | wc -l) -eq $((N0 + 1)) ] || fail "reply not sent on (or sent twice)"
-grep -q "X-Env-From: <captain.obvious@test.bbs>" $R && grep -q "X-Env-To: <ann@example.com>" $R || fail "reply envelope"
+grep -q "X-Env-From: <night.owl@test.bbs>" $R && grep -q "^From: Night Owl <night.owl@test.bbs>" $R && grep -q "X-Env-To: <ann@example.com>" $R || fail "reply envelope"
 python3 - $R <<'PY' || fail "reply text"
 import sys, email
 m = email.message_from_bytes(open(sys.argv[1], 'rb').read().split(b'\n', 2)[2])
@@ -164,12 +200,19 @@ assert 'My answer from home.' in t and 'original text' not in t, t
 assert m['In-Reply-To'] == '<fwd2@example.com>', m['In-Reply-To']
 PY
 renumber -40; cp ptr.keep pb/MAIL/FORWARD.PTR
+# BBS email that is forwarded: the writer's handle, or none
+"$SN" bbsmail "$D/pb" 1 "Odd Name" "Captain Obvious" "Fwd odd" "x"
+"$SN" bbsmail "$D/pb" 1 "Plain Jane" "Captain Obvious" "Fwd jane" "x"
+"$MAIL" -D"$D/pb" forward > fw4.txt 2>&1; cat fw4.txt
+F=$(grep -l "^Subject: Fwd odd" relay/*.eml); grep -q '^From: "Zap, ..X.. (z) via test.bbs"' "$F" || fail "forwarded writer's handle"
+F=$(grep -l "^Subject: Fwd jane" relay/*.eml); grep -q '^From: "A caller via test.bbs"' "$F" || fail "forwarded writer without a handle"
 $C imap $SP $PP || fail imap
 python3 "$HERE/jmap_client.py" $JMAPS $JMAPP || fail jmap
 sleep 2
 JR=$(grep -l "Subject: Sent by JMAP" relay/*.eml | head -1)
 [ -n "$JR" ] || fail "JMAP mail relayed"
 grep -q "X-Env-To: <jfriend@example.com>" $JR || fail "JMAP envelope"
+grep -q "X-Env-From: <night.owl@test.bbs>" $JR && grep -q "^From: Night Owl <night.owl@test.bbs>" $JR || fail "JMAP From"
 grep -q "^Bcc:" $JR && fail "JMAP Bcc sent"
 grep -q 'filename="note.txt"' $JR || fail "JMAP attachment"
 # Rspamd (for the catch-all fetch): reject -> BBS-Rejected, spam -> tagged
@@ -192,4 +235,13 @@ PY
 "$MAIL" -D"$D/pb" purge > purge.txt 2>&1; cat purge.txt
 grep -q "old attachment(s) removed" purge.txt || fail "purge"
 [ ! -e pb/MAILATT/1_*/stuff.zip ] || fail "old attachment file kept"
+# no real name left the board, in any header, envelope or line pbxmail wrote
+python3 - <<'PY' || fail "a real name went out"
+import glob, email, re, sys
+bad = re.compile(rb'captain.?obvious|plain.?jane|odd.?name|copy.?cat|joe.?sysop', re.I)
+for f in glob.glob('relay/*.eml'):
+    d = open(f, 'rb').read(); m = email.message_from_bytes(d.split(b'\n', 2)[2])
+    t = d + b''.join(p.get_payload(decode=True) or b'' for p in m.walk() if not p.is_multipart())
+    if bad.search(t): print(f, bad.findall(t)); sys.exit(1)
+PY
 echo "pbxmail email 2 test passed"

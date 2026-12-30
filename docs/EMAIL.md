@@ -1,6 +1,15 @@
 # PB-X email (pbxmail)
 
-`pbxmail` is PB-X's mail server, working the way Synchronet's mail server does. Every BBS user at level `MinLevel` or above has an address, `<name>@<Domain>`. In the address, spaces become dots: "Captain Obvious" is `captain.obvious@shadowscope.com`.
+`pbxmail` is PB-X's mail server, working the way Synchronet's mail server does. Every BBS user at level `MinLevel` or above has an address, `<handle>@<Domain>`. In the address, spaces become dots: the handle "Night Owl" is `night.owl@shadowscope.com`.
+
+**Internet mail shows the handle, never the real name:**
+
+- The From name and the address are the handle, on mail written on the BBS, in a mail program (whatever name the program is set up with) and on emailed replies. Forwarded BBS email says "Night Owl via ...", or "A caller via ..." without a handle.
+- Mail **to** `real.name@<Domain>` still arrives, as it always did. When two callers would have the same address, it belongs to the one who comes first in the user list.
+- A caller without a handle, or whose handle's address belongs to another caller, can't send mail to the Internet: the writer gets a "Not delivered" message that says why, and a mail program is told at once. They do receive mail, and mail between BBS users works.
+- A sysop without a handle, and the board itself, send as the BBS's name from `postmaster@<Domain>`. Mail to that address goes to the sysop.
+- `pbxmail users` lists every address, and who has none.
+- What a caller writes in the text, such as a signature, goes out as it is.
 
 Mail for users goes into the email message area. Users read it on the BBS or in a mail program over POP3 or IMAP. Mail written on the BBS to an Internet address goes out through the relay (your web host).
 
@@ -112,7 +121,7 @@ VirusHost       = 127.0.0.1:3310
   - a reply to an Internet message: it goes to that message's `REPLYADDR`, with `In-Reply-To`.
 
   Mail between BBS users stays local.
-- **From mail programs.** Users log in on port 587 or 465 and send. Mail for BBS users is delivered here. Other mail is queued and sent exactly as the program wrote it, attachments included. A copy also shows in the email area as sent mail.
+- **From mail programs.** Users log in on port 587 or 465 and send. Mail for BBS users is delivered here. Other mail is queued and sent as the program wrote it, attachments included; only the From line, and callers' addresses in To, Cc and Reply-To, become handles. A copy also shows in the email area as sent mail.
 - **Failures.** A permanent refusal, or `GiveUpHours` of failures, sends the writer a "Not delivered" message on the BBS.
 
 ### Direct delivery (no relay)
@@ -158,7 +167,7 @@ Nothing is signed until the key exists. `DKIM` = `Direct` (default: only mail de
   - `\Seen` is ProBoard's "received" flag, so reading in a mail program also marks it read on the BBS. `\Answered` and `\Flagged` are kept in `DATA\MAIL\IMAP\<user>.FLG`.
   - IMAP IDLE tells the program about new mail right away.
   - Folders can't be created. A copy saved to Sent is accepted and dropped, because the BBS already has it.
-- **Logging in.** The user name can be the BBS name, the alias, the address, or the part of the address before the @. The password is the BBS password. With `LoginNeedsTLS = Yes`, logins only work on encrypted connections (STARTTLS/STLS, or ports 465, 993 and 995).
+- **Logging in.** The user name can be the BBS name, the handle, either address (handle or real name), or the part before the @. The password is the BBS password. With `LoginNeedsTLS = Yes`, logins only work on encrypted connections (STARTTLS/STLS, or ports 465, 993 and 995).
 
 ## JMAP (RFC 8620 / RFC 8621)
 
@@ -173,7 +182,7 @@ JMAP is the newer JSON-over-HTTPS way to read and send mail.
 - **Sending** (EmailSubmission).
   - Mail to BBS users is delivered here; other mail is queued for the relay.
   - The Bcc line is taken out.
-  - You can only send as your own address (`forbiddenFrom`).
+  - You can only send as your own address (`forbiddenFrom`), and to the Internet only with a handle (`forbiddenToSend`).
 - **Methods.**
   - Supported: Core/echo; Mailbox/get, /query, /changes; Email/get, /query, /set, /import, /changes; Thread/get, /changes; SearchSnippet/get; Identity/get, /changes; EmailSubmission/get, /query, /set, /changes. Result references (`#ids`) work.
   - A `/changes` call from an older state answers `cannotCalculateChanges`, and the client fetches again.
@@ -188,7 +197,7 @@ Captain Obvious = captain@gmail.com
 
 - **What's forwarded.** New mail for that user is sent to their own address, attachments included, from `reply-<token>@<Domain>`. This covers BBS email, Internet email, and netmail when `ForwardNetmailArea` is set. The BBS keeps its copy.
 - **Replies.** A reply to that address is only accepted from the user's own address, and the quoted original is cut off. It goes back the way the message came:
-  - Internet email: from the user's BBS address to the writer.
+  - Internet email: from the user's BBS address (the handle) to the writer.
   - BBS email: to the writer on the BBS.
   - Netmail: a netmail that pbxtoss sends.
 - **Tokens.** They're kept 120 days in `DATA\MAIL\TOKENS.TXT`.
@@ -220,7 +229,7 @@ Email server, "Who may send netmail by email"):
 |---|---|
 | `PBXMAIL.LOG` | the log |
 | `QUEUE.TXT` | when each unsent message was first tried |
-| `OUT_<n>.EML` | messages from mail programs, sent as they are |
+| `OUT_<n>.EML` | messages from mail programs, waiting to go out |
 | `FORWARD.TXT` | who gets forwarding, and where |
 | `FORWARD.PTR` | how far forwarding has got in each area |
 | `TOKENS.TXT` | reply tokens |

@@ -84,6 +84,8 @@ dump(const V& v, std::string& o)
 }
 static std::string dumps(const V& v) { std::string o; dump(v, o); return o; }
 
+static std::string ownName(const std::string& user);
+
 /* UTF-8 that JSON can carry (bad bytes -> '?') */
 static std::string
 clean(const std::string& s)
@@ -776,7 +778,7 @@ Jmap::call(const std::string& name, V args, const std::string& callId, const std
       {
          V r = O(), l = A(), idn = O();
          idn.o["id"] = S("I1");
-         idn.o["name"] = S(clean(cp437_to_utf8(st.user)));
+         idn.o["name"] = S(clean(cp437_to_utf8(ownName(st.user))));
          idn.o["email"] = S(mail_address_of(st.user));
          idn.o["replyTo"] = Null(); idn.o["bcc"] = Null();
          idn.o["textSignature"] = S(""); idn.o["htmlSignature"] = S("");
@@ -1224,13 +1226,22 @@ Jmap::destroyEmail(const std::string& id)
    return false;
 }
 
+/* the name on mail from this user: the handle */
+static std::string
+ownName(const std::string& user)
+{
+   MailIdentity id;
+   std::string err;
+   return mail_identity(user, id, err) ? id.name : user;
+}
+
 /* an Email/set create object -> an RFC 5322 message */
 std::string
 Jmap::buildRfc(const V& c, std::string& err)
 {
    std::string h;
    V from = c["from"];
-   if(from.type != V::Array || from.a.empty()) { V f = A(), x = O(); x.o["name"] = S(clean(cp437_to_utf8(st.user))); x.o["email"] = S(mail_address_of(st.user)); f.a.push_back(x); from = f; }
+   if(from.type != V::Array || from.a.empty()) { V f = A(), x = O(); x.o["name"] = S(clean(cp437_to_utf8(ownName(st.user)))); x.o["email"] = S(mail_address_of(st.user)); f.a.push_back(x); from = f; }
    h += "From: " + encodeAddrs(from) + "\r\n";
    for(auto f : { std::make_pair("to", "To"), std::make_pair("cc", "Cc"), std::make_pair("bcc", "Bcc"), std::make_pair("replyTo", "Reply-To") })
       if(c[f.first].type == V::Array && !c[f.first].a.empty()) h += std::string(f.second) + ": " + encodeAddrs(c[f.first]) + "\r\n";
@@ -1456,15 +1467,16 @@ Jmap::submissionSet(const V& a, const std::string& callId)
       if(it == all.end()) { ncr.o[x.first] = errorResp("invalidProperties", "emailId"); continue; }
       std::shared_ptr<Info> in = st.info(*it);
       /* only as yourself (RFC 8621 7.5.1 forbiddenFrom) */
-      std::string me = lower(mail_address_of(st.user));
+      const std::string me = mail_address_of(st.user);
+      auto mine = [&](const std::string& a) { return a.find('@') != std::string::npos && mail_find_user(a) == st.user; };
       V fromList = addresses(in->art.get("From"));
       bool fromOk = !fromList.a.empty();
-      for(const V& f : fromList.a) if(lower(f["email"].s) != me) fromOk = false;
+      for(const V& f : fromList.a) if(!mine(f["email"].s)) fromOk = false;
       if(!fromOk) { ncr.o[x.first] = errorResp("forbiddenFrom", "You can only send as " + me); continue; }
       std::vector<std::string> rcpts;
       if(c["envelope"].type == V::Object)
       {
-         if(lower(c["envelope"]["mailFrom"]["email"].s) != me) { ncr.o[x.first] = errorResp("forbiddenMailFrom"); continue; }
+         if(!mine(c["envelope"]["mailFrom"]["email"].s)) { ncr.o[x.first] = errorResp("forbiddenMailFrom"); continue; }
          for(const V& t : c["envelope"]["rcptTo"].a) rcpts.push_back(t["email"].s);
       }
       else
@@ -1482,8 +1494,16 @@ Jmap::submissionSet(const V& a, const std::string& callId)
          if(skipping) continue;
          lines.push_back(l);
       }
+      mail_use_handles(lines, st.user);
       bool ok = true, queued = false;
       std::string err;
+      MailIdentity id;
+      if(!mail_identity(st.user, id, err))
+      {
+         bool outside = false;
+         for(const std::string& to : rcpts) if(mail_find_user(to).empty()) outside = true;
+         if(outside) { ncr.o[x.first] = errorResp("forbiddenToSend", err); continue; }
+      }
       for(const std::string& to : rcpts)
       {
          std::string local = mail_find_user(to);

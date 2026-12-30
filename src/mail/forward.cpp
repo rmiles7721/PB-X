@@ -212,13 +212,16 @@ forward_scan()
          t.id = j.id; t.user = trim(j.m.to); t.area = area; t.num = j.m.num; t.created = long(time(NULL));
          t.kind = area != g_mail.mailArea ? 'N' : j.m.kludge("REPLYADDR").empty() ? 'L' : 'I';
          std::string from = std::string(PREFIX) + tok + "@" + g_mail.domain;
+         const std::string writer = mail_from_name(j.m, t.kind != 'N' || (j.m.attr & MSGATTR_LOCAL));
+         MailIdentity own;
+         std::string why;
          const char *what = t.kind == 'N' ? "netmail" : t.kind == 'I' ? "email" : "BBS email";
-         std::string head = "From: " + encode_words(cp437_to_utf8(j.m.from) + " via " + g_mail.domain) + " <" + from + ">\r\n" +
+         std::string head = "From: " + mail_mailbox(writer + " via " + g_mail.domain, from) + "\r\n" +
                             "To: <" + j.to + ">\r\nSubject: " + encode_words(cp437_to_utf8(j.m.subj)) + "\r\n" +
                             "Date: " + format_date(j.m.when > 0 ? j.m.when : time(NULL)) + "\r\n" +
                             "Message-ID: <fwd." + std::string(tok) + "@" + g_mail.domain + ">\r\n";
-         std::vector<std::string> text = { "[" + std::string(what) + " for " + cp437_to_utf8(t.user) + " on " + g_mail.domain +
-                                           " from " + cp437_to_utf8(j.m.from) + " - reply to this email to answer it]", "" };
+         std::vector<std::string> text = { "[" + std::string(what) + (mail_identity(t.user, own, why) ? " for " + cp437_to_utf8(own.name) : "") + " on " + g_mail.domain +
+                                           " from " + cp437_to_utf8(writer) + " - reply to this email to answer it]", "" };
          for(const std::string& l : j.m.text) text.push_back(cp437_to_utf8(l));
          std::string err;
          bool perm;
@@ -297,13 +300,20 @@ forward_handle_reply(const std::vector<std::string>& lines, const std::string& r
       std::vector<std::pair<std::string, std::string>> files;
       mime_walk(a, [&](const MimePart& p) { if(p.attachment && !p.data.empty()) files.push_back({ p.filename.empty() ? "file.bin" : p.filename, p.data }); });
       std::string to = orig.kludge("REPLYADDR");
-      std::string head = "From: " + encode_words(cp437_to_utf8(t.user)) + " <" + mail_address_of(t.user) + ">\r\nTo: <" + to + ">\r\n" +
+      MailIdentity me;
+      if(!mail_identity(t.user, me, err))
+      {
+         mail_log("!reply by email from %s to %s: %s", t.user.c_str(), to.c_str(), err.c_str());
+         mail_not_delivered(t.user, to, subj, err, cp);
+         return false;
+      }
+      std::string head = "From: " + mail_mailbox(me.name, me.addr) + "\r\nTo: <" + to + ">\r\n" +
                          "Subject: " + encode_words(cp437_to_utf8(subj)) + "\r\nDate: " + format_date(time(NULL)) + "\r\n" +
                          "Message-ID: <" + tok + "." + std::to_string(long(time(NULL))) + "@" + g_mail.domain + ">\r\n";
       std::string ref = orig.kludge("RFCID");
       if(!ref.empty()) head += "In-Reply-To: " + ref + "\r\nReferences: " + ref + "\r\n";
       bool perm;
-      ok = smtp_send(mail_address_of(t.user), { to }, mail_mime(head, text, files), err, perm);
+      ok = smtp_send(me.addr, { to }, mail_mime(head, text, files), err, perm);
    }
    else
    {

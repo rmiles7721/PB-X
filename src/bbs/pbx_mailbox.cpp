@@ -71,7 +71,7 @@ std::string emailAddress()
    std::string dom = st.get("Email", "Domain");
    if(dom.empty()) return "";
    std::string s;
-   for(char ch : lowerS(trimS(user.name)))
+   for(char ch : lowerS(trimS(user.alias)))
    {
       if(ch == ' ') ch = '.';
       if(isalnum((unsigned char)ch) || ch == '.' || ch == '_' || ch == '+' || ch == '-') s += ch;
@@ -80,7 +80,7 @@ std::string emailAddress()
    for(char ch : s) if(!(ch == '.' && !o.empty() && o.back() == '.')) o += ch;
    while(!o.empty() && o.back() == '.') o.pop_back();
    while(!o.empty() && o[0] == '.') o.erase(0, 1);
-   return o + "@" + dom;
+   return o.empty() ? "-" : o + "@" + dom;         /* no handle: no address (pbxmail sends nothing without one) */
 }
 
 /* pbxmail's folder (DATA\MAIL\) */

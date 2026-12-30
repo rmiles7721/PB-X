@@ -42,9 +42,29 @@ elif step == 'submit':
     try: s.login('captain.obvious', 'bad'); ok(False, 'bad login accepted')
     except smtplib.SMTPAuthenticationError: pass
     s.login('captain.obvious', 'pw2')
-    s.send_message(msg('Captain Obvious <captain.obvious@test.bbs>', 'friend@example.com', 'Out we go', 'Sent from a mail program.'))
+    m = msg('Captain Obvious <captain.obvious@test.bbs>', 'friend@example.com', 'Out we go', 'Sent from a mail program.')
+    m['Cc'] = 'Captain Obvious <captain.obvious@test.bbs>'; m['Sender'] = 'captain.obvious@test.bbs'; m['Reply-To'] = 'Me <cap@home.example>'
+    s.send_message(m, to_addrs=['friend@example.com'])
     s.send_message(msg('Captain Obvious <captain.obvious@test.bbs>', 'joe.sysop@test.bbs', 'Local one', 'To a BBS user.'))
     s.quit(); print('submit ok')
+elif step == 'handles':
+    # both forms of the address arrive at the same caller; postmaster is the sysop
+    s = smtplib.SMTP('127.0.0.1', sp)
+    for to in ('night.owl@test.bbs', 'captain.obvious@test.bbs', 'postmaster@test.bbs'):
+        s.send_message(msg('Ann Example <ann@example.com>', to, 'For ' + to.split('@')[0], 'x'))
+    s.quit()
+    def subjects(user, pw):
+        p = pop_tls(); p.user(user); p.pass_(pw); r = b'\n'.join(b'\n'.join(p.top(i, 0)[1]) for i in range(1, p.stat()[0] + 1)); p.quit(); return r
+    a = subjects('night.owl', 'pw2'); ok(b'For night.owl' in a and b'For captain.obvious' in a, 'both addresses')
+    ok(b'For postmaster' in subjects('joe.sysop', 'secret'), 'postmaster')
+    ok(b'For night.owl' not in subjects('copy.cat', 'pw5'), 'the other night.owl')
+    # no handle: refused at once for the Internet, fine for a BBS user
+    s = smtplib.SMTP('127.0.0.1', sp); s.starttls(context=ctx()); s.login('plain.jane', 'pw4')
+    try: s.sendmail('plain.jane@test.bbs', ['x@example.com'], 'Subject: x\r\n\r\nx'); ok(False, 'relayed without a handle')
+    except smtplib.SMTPRecipientsRefused as e: ok(b'need a handle' in list(e.recipients.values())[0][1], repr(e))
+    s.sendmail('plain.jane@test.bbs', ['night.owl@test.bbs'], 'From: plain.jane@test.bbs\r\nSubject: Jane here\r\n\r\nx'); s.quit()
+    ok(b'Jane here' in subjects('night.owl', 'pw2'), 'local mail without a handle')
+    print('handles ok')
 elif step == 'tls':
     ctx = ssl.create_default_context(cafile=sys.argv[4]); ctx.check_hostname = False
     s = smtplib.SMTP('127.0.0.1', sp); s.starttls(context=ctx); s.login('joe.sysop', 'secret')
@@ -93,7 +113,7 @@ elif step == 'imap':
     typ, d = m.uid('SEARCH', None, 'SUBJECT', '"Via 465"'); uids = d[0].split(); ok(len(uids) == 1, 'search %r' % d)
     u = uids[0]
     typ, d = m.uid('FETCH', u, '(FLAGS BODYSTRUCTURE ENVELOPE RFC822.SIZE INTERNALDATE)'); print(d)
-    ok(b'"TEXT" "PLAIN"' in d[0] and b'"Via 465"' in d[0] and b'"captain.obvious" "test.bbs"' in d[0], 'fetch meta %r' % d)
+    ok(b'"TEXT" "PLAIN"' in d[0] and b'"Via 465"' in d[0] and b'"night.owl" "test.bbs"' in d[0], 'fetch meta %r' % d)
     ok(b'\\Seen' not in d[0], 'already seen')
     typ, d = m.uid('FETCH', u, '(BODY.PEEK[HEADER.FIELDS (SUBJECT FROM)])'); ok(b'Subject: Via 465' in d[0][1] and b'Date' not in d[0][1], 'header fields %r' % d)
     typ, d = m.uid('FETCH', u, '(BODY[])'); ok(b'Subject: Via 465' in d[0][1], 'BODY[]')
