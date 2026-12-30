@@ -2,6 +2,7 @@
  * pbximport - brings a Mystic BBS 1.12 (A49) board's data into PB-X (docs/IMPORT.md)
  *
  *   pbximport [-D<dir>] users <Mystic's folder> [-n] [--replace] [--offline] [--theme <mystic>=<PB-X>]...
+ *   pbximport [-D<dir>] messages <Mystic's folder> ...       (import_messages.cpp)
  *
  * users: the callers, with their number, statistics, settings, signature, mail
  * forwarding, two-factor key and password.  Mystic's files are only read.
@@ -34,11 +35,12 @@
 #include "pbx_settings.hpp"
 #include "pbx_themes.hpp"
 #include "pbx_version.h"
+#include "pbximport.hpp"
 
 typedef std::string S;
 namespace fs = std::filesystem;
 
-static void
+void
 say(const char *fmt, ...)
 {
    char b[1024];
@@ -51,8 +53,8 @@ say(const char *fmt, ...)
    LOG(1, "%s", b);
 }
 
-static S low(S s) { for(char& c : s) c = char(tolower((unsigned char)c)); return s; }
-static bool there(const S& p) { std::error_code ec; return fs::exists(p, ec); }
+S low(S s) { for(char& c : s) c = char(tolower((unsigned char)c)); return s; }
+bool there(const S& p) { std::error_code ec; return fs::exists(p, ec); }
 
 /* ------------------------------------------- Mystic's users.dat (records.112 RecUser) */
 static const size_t REC = 1536;
@@ -104,6 +106,25 @@ stamp(long n, Date& d, Time *t = nullptr)
 {
    if(n <= 0 || !julian(2440588L + n / 86400, d)) return false;
    if(t) { (*t)[0] = uint8_t(n / 3600 % 24); (*t)[1] = uint8_t(n / 60 % 60); (*t)[2] = uint8_t(n % 60); }
+   return true;
+}
+
+bool
+mystic_names(const S& path, std::vector<MysticName>& v)
+{
+   S d;
+   if(!bbs_read_file(path, d)) { say("!can't read %s", path.c_str()); return false; }
+   if(d.empty() || d.size() % REC) { say("!users.dat isn't Mystic 1.12 A49's: %zu bytes isn't a number of %zu-byte records", d.size(), REC); return false; }
+   for(size_t i = 0; i < d.size() / REC; i++)
+   {
+      MUser m;
+      m.r = (const unsigned char *)d.data() + i * REC;
+      m.id = int(m.i32(0));
+      m.handle = m.str(O_HANDLE, 30);
+      m.real = m.str(O_REAL, 30);
+      if(m.real.empty()) m.real = m.handle;
+      if(!(m.flags() & M_DELETED) && m.id > 0 && m.id <= 32000 && !m.handle.empty()) v.push_back({ m.id, m.handle, m.real });
+   }
    return true;
 }
 
@@ -513,12 +534,14 @@ main(int argc, char **argv)
       if(a.empty() && x.size() > 2 && x[0] == '-' && toupper((unsigned char)x[1]) == 'D') sysDir = x.substr(2);
       else if(!x.empty()) a.push_back(x);
    }
-   if(a.size() < 2 || a[0] != "users")
+   if(a.size() < 2 || (a[0] != "users" && a[0] != "messages"))
    {
       printf("pbximport %s - brings a Mystic BBS 1.12 board's data into PB-X\n"
              "usage: pbximport [-D<PB-X dir>] users <Mystic's folder> [-n] [--replace] [--offline] [--theme <mystic>=<PB-X>]\n"
+             "       pbximport [-D<PB-X dir>] messages <Mystic's folder> [-n] [--make-areas] [--replace] [--offline] [--area <mystic>=<PB-X>]\n"
              "-n only says what it would do.  Mystic's files are only read.\n"
-             "--replace: also when PB-X has users besides the sysop (they go into a backup).\n"
+             "--replace: also when PB-X has users besides the sysop, or messages (they go into a backup).\n"
+             "--make-areas: message areas PB-X doesn't have are made as they are in Mystic.\n"
              "--offline: pbxd is stopped, whoever ONLINE.PRO still shows isn't there.  docs/IMPORT.md\n", PBX_VERSION);
       return a.empty() ? 0 : 2;
    }
@@ -526,7 +549,7 @@ main(int argc, char **argv)
    for(size_t i = 1; i < a.size(); i++) { std::error_code ec; if(a[i][0] != '-' && fs::is_directory(a[i], ec)) a[i] = fs::absolute(a[i], ec).string(); }
    S why;
    if(!bbs_start(sysDir, "", "PBXIMPRT", why)) { fprintf(stderr, "pbximport: %s\n", why.c_str()); return 2; }
-   try { return users(a); }
+   try { return a[0] == "users" ? users(a) : import_messages(a); }
    catch(std::exception& e) { say("!%s", e.what()); }
    catch(PbxExit&) { say("!ended with an error"); }
    return 1;
