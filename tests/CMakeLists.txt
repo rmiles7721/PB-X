@@ -198,6 +198,10 @@ endif()
 
 # pbxpost (ads) and the new files announcer
 add_test(NAME maint COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/post/run_maint_test.py $<TARGET_FILE:pbxmaint> $<TARGET_FILE:smoke_news> ${PBX_TEST_DIR}/maint)
+add_executable(smoke_import smoke_import.cpp)
+target_link_libraries(smoke_import PRIVATE pb2)
+add_test(NAME import COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/post/run_import_test.py $<TARGET_FILE:pbximport> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${PBX_TEST_DIR}/import)
+add_test(NAME import_login COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/post/run_import_login_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:pbximport> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/import_login)
 add_test(NAME post COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/post/run_post_test.py $<TARGET_FILE:pbxpost> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/tools/scripts/newfann.py ${PBX_TEST_DIR}/post)
 
 # pclink: Claude's desktop app works on another computer

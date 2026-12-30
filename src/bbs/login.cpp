@@ -67,7 +67,7 @@ bool pbx_matrix_name_ok( char *name )
 int login()   
 {
      char username[ 36 ];
-     char password[ 16 ];
+     char password[ 26 ];                    // PB-X: 25, as Mystic takes (passwords that came from there)
      int  i;
      bool systempwd_ok    = FALSE;
      bool login_pex_found = FALSE;
@@ -515,7 +515,7 @@ int login()
                io << S_ENTER_PASSWORD;
 
                io.read( password,
-                        15,
+                        25,
                         READMODE_PWD );
 
 
@@ -525,7 +525,7 @@ int login()
 
                     if ( ! user.pwRounds )               // PB-X: from before passwords were encrypted
                     {
-                         user.setPassword( password );
+                         user.setPassword( password, user.myRounds != 0 );   // from Mystic: encrypted in any case
                          pbx_debug_where = "login (password encrypted)";
                          user.write( FALSE );
                     }

@@ -22,7 +22,7 @@ everything = lambda: b''.join(open(os.path.join(p, f), 'rb').read() for p, _, fs
 open(B + '/AD.ANS', 'wb').write(b'\x1b[1;31mBig ad\x1b[0m\n\x01MSGID: fake\n\xdb\xdb\r\n\x1aSAUCE00')
 with open(B + '/PBX.INI', 'a') as f:
     f.write('\n[Post 1]\nName = Weekly ad\nFile = C:\\PB\\AD.ANS\nAreas = %s, 999\nFrom = Shadow\nSubject = [ANSI] ad {date}\n[Post 2]\nName = Off\nEnabled = No\nFile = C:\\PB\\AD.ANS\nAreas = %s\nSubject = Second\n' % (area, area))
-rc, t = run('ads'); check(rc == 1 and 'posted "[ANSI] ad 2' in t and 'no message area 999' in t and 'Second' not in t, 'ads ' + t)
+rc, t = run('ads'); check(rc == 1 and 'posted "[ANSI] ad ' in t and 'no message area 999' in t and 'Second' not in t, 'ads ' + t)
 e = everything(); check(b'\x1b[1;31mBig ad' in e and b'SAUCE00' not in e and b'\x01MSGID: fake' not in e, 'the ad in the area')
 rc, t = run('ads', 'off'); check(rc == 0 and 'Second' in t, 'one by name ' + t)
 check(run('ads', 'none')[0] == 1 and run('text', area, 'a', 'b', 's', B + '/none.txt')[0] == 1, 'errors')

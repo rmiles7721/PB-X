@@ -14,6 +14,7 @@ data only (`LASTREAD.BBS`, the last-read pointers, stays there).
 * **Programs that aren't PB-X's** (old DOS user editors and packers) must be given
   the `DATA` folder. DOOR.SYS names it already.
 * **`pbxadduser`** takes `DATA`; given the message folder it looks in `DATA` itself.
+* **`pbximport`** makes them from a Mystic board's users ([IMPORT.md](IMPORT.md)).
 * **Back to a PB-X from before 24 December 2026:** stop pbxd and move the four files
   back to the message folder first.
 

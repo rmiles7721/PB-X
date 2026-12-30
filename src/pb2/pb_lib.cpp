@@ -364,6 +364,12 @@ static void store_date(uint8_t *raw, const Date& d) { memcpy(raw, &d, 3); }
 struct PbxUserExt { char magic[4]; uint8_t salt[16], hash[32]; uint32_t rounds; char email[61]; uint8_t flags, failed; };
 #pragma pack(pop)
 static_assert(sizeof(PbxUserExt) == 119, "PB-X user data in USERSPB.BBS");
+/* before it: a password that came from Mystic BBS */
+#pragma pack(push, 1)
+struct PbxUserMystic { char magic[4]; uint32_t rounds; uint8_t salt[32], hash[64]; };
+#pragma pack(pop)
+static_assert(sizeof(PbxUserMystic) == 104, "Mystic password in USERSPB.BBS");
+static const size_t MYSTIC_AT = 398 - sizeof(PbxUserExt) - sizeof(PbxUserMystic);
 static const uint32_t PBX_PW_ROUNDS = 200000;
 
 static void
@@ -477,6 +483,14 @@ _User::fromRa(RA2_UsersBBS& ra_, RA2_UsersXiBBS&, RA2_UsersPbBBS& pb_)
    pbxFlags     = x.flags;
    failedLogins = x.failed;
    pbxDirty     = 0;
+   PbxUserMystic y;
+   memcpy(&y, pb.extra + MYSTIC_AT, sizeof y);
+   if(!memcmp(y.magic, "MYS1", 4))
+   {
+      myRounds = y.rounds;
+      memcpy(mySalt, y.salt, sizeof mySalt);
+      memcpy(myHash, y.hash, sizeof myHash);
+   }
 }
 
 void
@@ -596,6 +610,19 @@ _User::toRa(RA2_UsersBBS& ra_, RA2_UsersXiBBS&, RA2_UsersPbBBS& pb_)
       memcpy(x.magic, "PBX1", 4);
       memcpy(pb.extra + sizeof pb.extra - sizeof x, &x, sizeof x);
    }
+   if(pbxDirty & 16)
+   {
+      PbxUserMystic y;
+      memset(&y, 0, sizeof y);
+      if(myRounds)
+      {
+         memcpy(y.magic, "MYS1", 4);
+         y.rounds = myRounds;
+         memcpy(y.salt, mySalt, sizeof y.salt);
+         memcpy(y.hash, myHash, sizeof y.hash);
+      }
+      memcpy(pb.extra + MYSTIC_AT, &y, sizeof y);
+   }
 }
 
 /* ------------------------------------------------------ passwords */
@@ -612,28 +639,77 @@ pw_derive(const char *pw, const uint8_t *salt, uint32_t rounds, uint8_t *out)
    return mbedtls_pkcs5_pbkdf2_hmac_ext(MBEDTLS_MD_SHA256, (const unsigned char *)u.data(), u.size(), salt, 16, rounds, 32, out) == 0;
 }
 
+/* Mystic BBS 1.12: PBKDF2-HMAC-SHA512 over the SHA-512 of the password, 32 bytes
+   of salt, 64 of result.  It takes 25 characters and tells upper from lower case;
+   the upper-cased text counts too, as passwords set while Mystic ignored case. */
+static bool
+mystic_ok(const char *typed, const uint8_t *salt, uint32_t rounds, const uint8_t *want)
+{
+   std::string t(typed, strnlen(typed, 25)), up = t;
+   for(char& ch : up) ch = char(toupper((unsigned char)ch));
+   for(const std::string *p : { &t, &up })
+   {
+      if(p == &up && up == t) break;
+      uint8_t key[64], h[64], diff = 0;
+      if(mbedtls_md(mbedtls_md_info_from_type(MBEDTLS_MD_SHA512), (const unsigned char *)p->data(), p->size(), key) != 0
+         || mbedtls_pkcs5_pbkdf2_hmac_ext(MBEDTLS_MD_SHA512, key, sizeof key, salt, 32, rounds, sizeof h, h) != 0) return false;
+      for(int i = 0; i < 64; i++) diff |= uint8_t(h[i] ^ want[i]);
+      if(!diff) return true;
+   }
+   return false;
+}
+
 bool
 _User::checkPassword(const char *typed) const
 {
-   if(pwRounds)
+   if(!pwRounds && myRounds) return mystic_ok(typed, mySalt, myRounds, myHash);
+   auto same = [this](const char *pw)
    {
-      uint8_t h[32], diff = 0;
-      if(!pw_derive(typed, pwSalt, pwRounds, h)) return false;
-      for(int i = 0; i < 32; i++) diff |= uint8_t(h[i] ^ pwHash[i]);
-      return diff == 0;
-   }
-   if(passWord[0]) return !stricmp(passWord, typed);
-   std::string t = typed;
-   return RaCrc((char *)t.c_str()) == passWordCRC;
+      if(pwRounds)
+      {
+         uint8_t h[32], diff = 0;
+         if(!pw_derive(pw, pwSalt, pwRounds, h)) return false;
+         for(int i = 0; i < 32; i++) diff |= uint8_t(h[i] ^ pwHash[i]);
+         return diff == 0;
+      }
+      if(passWord[0]) return !stricmp(passWord, pw);
+      std::string t = pw;
+      return RaCrc((char *)t.c_str()) == passWordCRC;
+   };
+   if(same(typed)) return true;
+   /* passwords made here have 15 characters at most, and the login used to stop
+      taking keys there: who types a longer one still gets in */
+   return strlen(typed) > 15 && same(std::string(typed, 15).c_str());
 }
 
 void
-_User::setPassword(const char *newpw)
+_User::setMysticPassword(uint32_t rounds, const uint8_t *salt32, const uint8_t *hash64)
+{
+   memset(passWord, 0, sizeof passWord);
+   memset(pwSalt, 0, sizeof pwSalt);
+   memset(pwHash, 0, sizeof pwHash);
+   pwRounds = 0;
+   memcpy(&passWordCRC, hash64 + 60, 4);        /* not a checksum of anything: old programs can't let anybody in with it */
+   passWordCRC = ~passWordCRC;
+   if(!passWordCRC) passWordCRC = 1;
+   myRounds = rounds;
+   memcpy(mySalt, salt32, sizeof mySalt);
+   memcpy(myHash, hash64, sizeof myHash);
+   pbxDirty |= 1 | 16;
+}
+
+void
+_User::setPassword(const char *newpw, bool alwaysEncrypt)
 {
    std::string p = newpw;                       /* newpw may be this->passWord */
-   pbxDirty |= 1;
-   memset(passWord, 0, sizeof passWord);
-   if(pbx_encrypt_passwords && !p.empty())
+   auto noMystic = [this]
+   {
+      if(myRounds) pbxDirty |= 16;
+      myRounds = 0;
+      memset(mySalt, 0, sizeof mySalt);
+      memset(myHash, 0, sizeof myHash);
+   };
+   if((pbx_encrypt_passwords || alwaysEncrypt) && !p.empty())
    {
       mbedtls_entropy_context e;
       mbedtls_entropy_init(&e);
@@ -642,12 +718,25 @@ _User::setPassword(const char *newpw)
       mbedtls_entropy_free(&e);
       if(ok)
       {
-         memcpy(pwSalt, rnd, sizeof pwSalt);
-         memcpy(&passWordCRC, rnd + 16, 4);      /* the old checksum gives a password away: random now */
-         if(!passWordCRC) passWordCRC = 1;
-         if(pw_derive(p.c_str(), pwSalt, PBX_PW_ROUNDS, pwHash)) { pwRounds = PBX_PW_ROUNDS; return; }
+         uint8_t h[32];
+         if(pw_derive(p.c_str(), rnd, PBX_PW_ROUNDS, h))
+         {
+            pbxDirty |= 1;
+            memset(passWord, 0, sizeof passWord);
+            memcpy(pwSalt, rnd, sizeof pwSalt);
+            memcpy(pwHash, h, sizeof pwHash);
+            memcpy(&passWordCRC, rnd + 16, 4);   /* the old checksum gives a password away: random now */
+            if(!passWordCRC) passWordCRC = 1;
+            pwRounds = PBX_PW_ROUNDS;
+            noMystic();
+            return;
+         }
       }
+      if(alwaysEncrypt) return;                 /* it stays as it was: never readable instead */
    }
+   pbxDirty |= 1;
+   memset(passWord, 0, sizeof passWord);
+   noMystic();
    pwRounds = 0;
    memset(pwSalt, 0, sizeof pwSalt);
    memset(pwHash, 0, sizeof pwHash);
@@ -726,8 +815,18 @@ static bool write_rec(const char *dir, const char *fname, long rec, const void *
 /* PB-X: a record without a name that is marked deleted is free (pbxmaint) */
 bool pbx_reuse_users = true;
 
+/* ... but not with this comment: the number was somebody's in Mystic, and doors
+   may still have a player under it (pbximport) */
+static const char RESERVED[] = "(number not used again)";
 static bool
-is_free(const RA2_UsersBBS& r) { return r.Name[0] == 0 && (r.Attribute & 0x01); }
+is_reserved(const RA2_UsersBBS& r_)
+{
+   const PB2_RA2_USERS& r = reinterpret_cast<const PB2_RA2_USERS&>(r_);
+   return (uint8_t)r.Comment[0] == sizeof RESERVED - 1 && !memcmp(r.Comment + 1, RESERVED, sizeof RESERVED - 1);
+}
+
+static bool
+is_free(const RA2_UsersBBS& r) { return r.Name[0] == 0 && (r.Attribute & 0x01) && !is_reserved(r); }
 
 static bool
 zero_user(const char *dir, long rec)
@@ -756,6 +855,19 @@ free_user(const char *dir)
          return zero_user(dir, i) && write_rec(dir, "USERS.BBS", i, &r, sizeof r) ? i : -1;
       }
    return -1;
+}
+
+bool
+pbx_user_reserve(long rec)
+{
+   if(rec < 0 || !zero_user(_User::dir(), rec)) return false;
+   RA2_UsersBBS r;
+   memset(&r, 0, sizeof r);
+   PB2_RA2_USERS& u = reinterpret_cast<PB2_RA2_USERS&>(r);
+   u.Attribute = 0x01;
+   u.Comment[0] = char(sizeof RESERVED - 1);
+   memcpy(u.Comment + 1, RESERVED, sizeof RESERVED - 1);
+   return write_rec(_User::dir(), "USERS.BBS", rec, &r, sizeof r);
 }
 
 bool pbx_user_free(long rec) { return rec >= 0 && rec < _User::numUsers() && zero_user(_User::dir(), rec); }

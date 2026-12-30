@@ -118,12 +118,12 @@ void
 pbx_matrix_check(char *)
 {
    if(!only_matrix(96)) return;
-   char name[36] = "", pw[16] = "";
+   char name[36] = "", pw[26] = "";
    io << S_MATRIX_ASK_NAME;
    io.read(name, 35, READMODE_UPFIRST);
    if(!name[0]) return;
    io << S_MATRIX_ASK_USER_PASSWORD;
-   io.read(pw, 15, READMODE_PWD);
+   io.read(pw, 25, READMODE_PWD);
    User u;
    bool found = u.search(name) || (cfg.allowalias && u.search(name, TRUE, FALSE, TRUE));
    if(!found || (u.uFlags & UFLAG_DELETED) || !u.checkPassword(pw))
