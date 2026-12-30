@@ -329,7 +329,7 @@ select_filegroup(char *)
 
    int groupnum = 0;
 
-   io << '\n' << S_ENTER_GROUP_NUMBER;
+   io << '\n' << S_ENTER_FILE_GROUP;
 
    if(io.read(groupnum,3) < 0) return;
 

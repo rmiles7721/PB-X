@@ -1274,5 +1274,6 @@
 #define S_AV_FIND pb_lang[ 820 ].s
 #define K_AV_FIND pb_lang[ 820 ].hotkeys
 #define S_MAILMON_NOTICE pb_lang[ 821 ].s
+#define S_ENTER_FILE_GROUP pb_lang[ 822 ].s
 #define S_QUOTE_LINE                                         pb_lang[ 630 ].s
 #define K_QUOTE_LINE                                         pb_lang[ 630 ].hotkeys
