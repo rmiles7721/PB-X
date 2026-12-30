@@ -110,7 +110,11 @@ main(int argc, char **argv)
       for(long r = 0; r < n; r++)
       {
          if(!u.read(r) || (u.uFlags & UFLAG_DELETED) || !u.name[0]) continue;
-         printf("%-36s %s%s\n", u.name, mail_address_of(u.name).c_str(), u.level < g_mail.minLevel ? "  (level too low: no mail)" : "");
+         MailIdentity id;
+         std::string why;
+         bool ok = mail_identity(u.name, id, why);
+         printf("%-36s %s%s\n", u.name, ok ? id.addr.c_str() : u.alias[0] ? "(the handle can't be an address, or another caller has it: no Internet mail out)" : "(no handle: no Internet mail out)",
+                u.level < g_mail.minLevel ? "  (level too low: no mail)" : "");
       }
       return 0;
    }

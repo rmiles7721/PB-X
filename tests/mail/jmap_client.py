@@ -28,7 +28,7 @@ ok(c.getresponse().status == 403, 'plain HTTP login refused (LoginNeedsTLS)')
 s, sess, _ = req('GET', '/.well-known/jmap')
 ok(s == 200 and 'urn:ietf:params:jmap:mail' in sess['capabilities'], 'session')
 A = sess['primaryAccounts']['urn:ietf:params:jmap:mail']
-ok(sess['username'] == 'captain.obvious@test.bbs' and A in sess['accounts'], 'account')
+ok(sess['username'] == 'night.owl@test.bbs' and A in sess['accounts'], 'account')
 ok(sess['apiUrl'].startswith('https://127.0.0.1:%d/' % HP), 'apiUrl ' + sess['apiUrl'])
 # request errors
 s, d, _ = req('POST', '/jmap/api/', {'using': ['urn:x:nope'], 'methodCalls': []})

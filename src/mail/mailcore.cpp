@@ -5,6 +5,7 @@
 #include "pbx_dbglog.hpp"
 #include "mailcore.hpp"
 #include "article.hpp"
+#include "ftnaddr.hpp"
 #include "netconn.hpp"
 #include "proboard.hpp"
 #include "msgbase.hpp"
@@ -18,6 +19,8 @@
 MailCfg g_mail;
 std::mutex g_pbLock;
 static std::mutex g_logLock;
+bool forward_is_reply_address(const std::string& addr);                                      /* forward.cpp */
+bool netmail_gate_address(const std::string& address, std::string& name, FtnAddr& to);      /* netmailgate.cpp */
 
 void
 mail_log(const char *fmt, ...)
@@ -142,12 +145,6 @@ mail_local_part(const std::string& name)
    return o;
 }
 
-std::string
-mail_address_of(const std::string& userName)
-{
-   return mail_local_part(userName) + "@" + g_mail.domain;
-}
-
 static std::string
 cstr(const char *s, size_t n)
 {
@@ -155,8 +152,29 @@ cstr(const char *s, size_t n)
    return trim(r);
 }
 
-std::string
-mail_find_user(const std::string& who0)
+struct MailUser { std::string name, alias; bool mailbox; };     /* mailbox: may have mail (level, not a guest) */
+
+static std::vector<MailUser>
+readUsers()
+{
+   std::vector<MailUser> v;
+   std::lock_guard<std::mutex> g(g_pbLock);
+   long n = User::numUsers();
+   User u;
+   for(long r = 0; r < n; r++)
+   {
+      if(!u.read(r) || (u.uFlags & UFLAG_DELETED)) continue;
+      MailUser m = { cstr(u.name, sizeof u.name), cstr(u.alias, sizeof u.alias),
+                     u.level >= g_mail.minLevel && u.level != 0 && !(u.uFlags & UFLAG_GUEST) };
+      if(!m.name.empty()) v.push_back(m);
+   }
+   return v;
+}
+
+static const char POSTMASTER[] = "postmaster";                /* the sysop's (RFC 5321 4.5.1) */
+
+static std::string
+findUser(const std::vector<MailUser>& users, const std::string& who0)
 {
    std::string who = trim(who0);
    if(who.size() > 1 && who[0] == '<' && who.back() == '>') who = who.substr(1, who.size() - 2);
@@ -166,26 +184,185 @@ mail_find_user(const std::string& who0)
    {
       if(lower(who.substr(at + 1)) != g_mail.domain) return "";
       lp = lower(who.substr(0, at));
+      if(lp == POSTMASTER) { lp.clear(); who = trim(cfg.sysopname); }
    }
-   std::lock_guard<std::mutex> g(g_pbLock);
-   long n = User::numUsers();
-   User u;
-   for(long r = 0; r < n; r++)
+   for(const MailUser& u : users)
    {
-      if(!u.read(r)) continue;
-      if(u.uFlags & UFLAG_DELETED) continue;
-      if(u.level < g_mail.minLevel || u.level == 0 || (u.uFlags & UFLAG_GUEST)) continue;
-      std::string nm = cstr(u.name, sizeof u.name), al = cstr(u.alias, sizeof u.alias);
-      if(nm.empty()) continue;
+      if(!u.mailbox) continue;
       if(!lp.empty())
       {
-         if(mail_local_part(nm) == lp || (!al.empty() && mail_local_part(al) == lp)) return nm;
+         if(mail_local_part(u.name) == lp || (!u.alias.empty() && mail_local_part(u.alias) == lp)) return u.name;
       }
-      else if(!strcasecmp_pbx(nm.c_str(), who.c_str()) || (!al.empty() && !strcasecmp_pbx(al.c_str(), who.c_str())) ||
-              mail_local_part(nm) == lower(who))
-         return nm;
+      else if(!strcasecmp_pbx(u.name.c_str(), who.c_str()) || (!u.alias.empty() && !strcasecmp_pbx(u.alias.c_str(), who.c_str())) ||
+              mail_local_part(u.name) == lower(who) || (!u.alias.empty() && mail_local_part(u.alias) == lower(who)))
+         return u.name;
    }
    return "";
+}
+
+std::string
+mail_find_user(const std::string& who)
+{
+   return findUser(readUsers(), who);
+}
+
+/* the users as they were a few seconds ago at most: a mail program lists hundreds of messages at a time */
+static std::vector<MailUser>
+recentUsers()
+{
+   static std::mutex m;
+   static std::vector<MailUser> v;
+   static time_t at = 0;
+   std::lock_guard<std::mutex> g(m);
+   time_t now = time(NULL);
+   if(!at || now < at || now - at > 5) { v = readUsers(); at = now; }
+   return v;
+}
+
+bool
+mail_identity(const std::string& who0, MailIdentity& id, std::string& err)
+{
+   const std::string who = trim(who0);
+   auto same = [](const std::string& a, const std::string& b) { return !a.empty() && !strcasecmp_pbx(a.c_str(), b.c_str()); };
+   const std::vector<MailUser> users = recentUsers();
+   const MailUser *u = nullptr;
+   for(const MailUser& x : users) if(same(x.name, who)) { u = &x; break; }
+   if(!u) for(const MailUser& x : users) if(same(x.alias, who)) { u = &x; break; }
+   const std::string sysop = trim(cfg.sysopname), bbs = trim(cfg.bbsname);
+   if(u && !u->alias.empty())
+   {
+      id.name = u->alias;
+      id.addr = mail_local_part(u->alias) + "@" + g_mail.domain;
+      std::string owner = findUser(users, id.addr), gate;
+      FtnAddr net;
+      if(id.addr[0] != '@' && id.addr.compare(0, sizeof POSTMASTER, std::string(POSTMASTER) + "@") != 0 &&
+         !forward_is_reply_address(id.addr) && (owner.empty() ? !u->mailbox : owner == u->name) && !netmail_gate_address(id.addr, gate, net)) return true;
+      err = "The handle " + u->alias + " can't be used as an email address, or another caller's address is the same. Ask the sysop to change it.";
+   }
+   else if(u) err = "You need a handle to send Internet email: it goes out under the handle, not the real name. Ask the sysop to set one.";
+   else err = "The writer, " + who + ", isn't a user here.";
+   /* the board itself, and a sysop without a handle */
+   if(same(who, "Mail system") || same(who, bbs) || same(who, sysop) || (u && (same(u->name, sysop) || same(u->alias, sysop))))
+   {
+      id.name = same(who, "Mail system") ? who : bbs.empty() ? g_mail.domain : bbs;
+      id.addr = std::string(POSTMASTER) + "@" + g_mail.domain;
+      return true;
+   }
+   return false;
+}
+
+std::string
+mail_address_of(const std::string& userName)
+{
+   MailIdentity id;
+   std::string err;
+   return mail_identity(userName, id, err) ? id.addr : mail_local_part(userName) + "@" + g_mail.domain;
+}
+
+std::string
+mail_mailbox(const std::string& cp437Name, const std::string& addr)
+{
+   std::string n = cp437_to_utf8(cp437Name), q;
+   bool ascii = true, plain = true;
+   for(char& c : n)
+   {
+      if(c == '<') c = '(';
+      if(c == '>') c = ')';
+      if((unsigned char)c >= 127 || (unsigned char)c < 32) ascii = false;
+      if(!isalnum((unsigned char)c) && !strchr(" !#$%&'*+-/=?^_`{|}~", c)) plain = false;
+      if(c == '"' || c == '\\') q += '\\';
+      q += c;
+   }
+   return (n.empty() ? "" : (!ascii ? encode_words(n) : plain ? n : "\"" + q + "\"") + " ") + "<" + addr + ">";
+}
+
+/* the user an address of ours belongs to, as others may see them; false: not ours, or no handle */
+static bool
+identityOfAddress(const std::string& addr, MailIdentity& id)
+{
+   size_t at = addr.rfind('@');
+   if(at == std::string::npos || lower(trim(addr.substr(at + 1))) != g_mail.domain) return false;
+   std::string u = findUser(recentUsers(), addr), err;
+   return !u.empty() && mail_identity(u, id, err);
+}
+
+void
+mail_use_handles(std::vector<std::string>& lines, const std::string& user)
+{
+   MailIdentity me;
+   std::string err;
+   if(!mail_identity(user, me, err)) return;
+   std::vector<std::string> out;
+   size_t i = 0;
+   bool from = false;
+   while(i < lines.size() && !lines[i].empty())
+   {
+      size_t e = i + 1;
+      std::string field = lines[i];
+      while(e < lines.size() && !lines[e].empty() && (lines[e][0] == ' ' || lines[e][0] == '\t')) field += lines[e++];
+      size_t colon = field.find(':');
+      std::string name = lower(trim(field.substr(0, colon)));
+      bool keep = true;
+      if(name == "from")
+      {
+         if(!from) out.push_back("From: " + mail_mailbox(me.name, me.addr));
+         from = true; keep = false;
+      }
+      else if(name == "sender" || name == "x-sender" || name == "x-x-sender" || name == "autocrypt") keep = false;      /* they name the account */
+      else if(colon != std::string::npos &&
+              (name == "to" || name == "cc" || name == "reply-to" || name == "disposition-notification-to" || name == "return-receipt-to" ||
+               name == "errors-to" || name == "return-path" || name == "resent-from" || name == "resent-sender" || name == "resent-to" || name == "resent-cc"))
+      {
+         /* our users in the list: handle and handle address */
+         std::string v = field.substr(colon + 1), list, cur;
+         bool quoted = false, changed = false;
+         int depth = 0;
+         auto one = [&]
+         {
+            std::string x = trim(cur), n, a;
+            cur.clear();
+            if(x.empty()) return;
+            mail_name_addr(x, n, a);
+            MailIdentity id;
+            if(identityOfAddress(a, id)) { x = mail_mailbox(id.name, id.addr); changed = true; }
+            list += (list.empty() ? "" : ",\r\n ") + x;
+         };
+         for(size_t k = 0; k < v.size(); k++)
+         {
+            char c = v[k];
+            if(c == '\\' && k + 1 < v.size()) { cur += c; cur += v[++k]; continue; }
+            if(c == '"') quoted = !quoted;
+            if(!quoted && c == '(') depth++;
+            if(!quoted && c == ')' && depth) depth--;
+            if(c == ',' && !quoted && !depth) { one(); continue; }
+            cur += c;
+         }
+         one();
+         if(changed)
+         {
+            std::string all = field.substr(0, colon) + ": " + list;
+            for(size_t p = 0; p < all.size(); ) { size_t q = all.find("\r\n", p); out.push_back(all.substr(p, q == std::string::npos ? q : q - p)); if(q == std::string::npos) break; p = q + 2; }
+            keep = false;
+         }
+      }
+      if(keep) out.insert(out.end(), lines.begin() + i, lines.begin() + e);
+      i = e;
+   }
+   if(!from) out.push_back("From: " + mail_mailbox(me.name, me.addr));
+   out.insert(out.end(), lines.begin() + i, lines.end());
+   lines.swap(out);
+}
+
+std::string
+mail_from_name(const BbsMail& m, bool local)
+{
+   MailIdentity id;
+   std::string err, ra = m.kludge("REPLYADDR");
+   size_t at = ra.rfind('@');
+   if(!ra.empty() && lower(ra.substr(at == std::string::npos ? 0 : at + 1)) != g_mail.domain) return m.from;   /* from the Internet */
+   if(!ra.empty()) return identityOfAddress(ra, id) ? id.name : "A caller";
+   if(!local) return m.from;
+   return mail_identity(m.from, id, err) ? id.name : "A caller";
 }
 
 bool
@@ -575,12 +752,15 @@ std::string mail_mime(const std::string& head, const std::vector<std::string>& t
 std::string
 mail_to_rfc(const BbsMail& m, const std::string& toAddr)
 {
-   std::string fromAddr = m.kludge("REPLYADDR");
-   if(fromAddr.empty()) fromAddr = mail_address_of(m.from);
+   /* our own users by their handle; one without a handle keeps the name, but that mail doesn't leave the BBS */
+   MailIdentity from = { m.from, m.kludge("REPLYADDR") }, to = { m.to.find('@') == std::string::npos ? m.to : "", toAddr }, id2;
+   std::string why;
+   if(from.addr.empty()) { if(!mail_identity(m.from, from, why)) from = { m.from, mail_address_of(m.from) }; }
+   else if(identityOfAddress(from.addr, id2)) from = id2;
+   if(identityOfAddress(toAddr, id2)) to = id2;
    std::string r;
-   r += "From: " + encode_words(cp437_to_utf8(m.from)) + " <" + fromAddr + ">\r\n";
-   std::string toName = m.to.find('@') == std::string::npos ? m.to : "";
-   r += "To: " + (toName.empty() ? "" : encode_words(cp437_to_utf8(toName)) + " ") + "<" + toAddr + ">\r\n";
+   r += "From: " + mail_mailbox(from.name, from.addr) + "\r\n";
+   r += "To: " + mail_mailbox(to.name, to.addr) + "\r\n";
    r += "Subject: " + encode_words(cp437_to_utf8(m.subj)) + "\r\n";
    r += "Date: " + format_date(m.when > 0 ? m.when : time(NULL)) + "\r\n";
    std::string id = m.kludge("RFCID");
@@ -805,6 +985,17 @@ saveQueue(const std::map<long, time_t>& q)
    }
 }
 
+void
+mail_not_delivered(const std::string& user, const std::string& to, const std::string& subj, const std::string& why, const std::vector<std::string>& text)
+{
+   std::vector<std::string> b = { "Your mail to " + to + " could not be delivered:", "", why, "", "--- your message ---" };
+   b.insert(b.end(), text.begin(), text.end());
+   std::string err;
+   std::lock_guard<std::mutex> g(g_pbLock);
+   if(writeBbs("Mail system", user, "Not delivered: " + subj, time(NULL), MSGATTR_PRIVATE, { "CHRS: CP437 2" }, b, err) < 1)
+      mail_log("!notice to %s: %s", user.c_str(), err.c_str());
+}
+
 int
 mail_send_queue()
 {
@@ -866,14 +1057,19 @@ mail_send_queue()
          data = d;
          haveRaw = true;
       }
-      if(!local.empty())
+      std::vector<std::string> lines;
+      size_t i = 0;
+      while(i < data.size()) { size_t e = data.find("\r\n", i); lines.push_back(data.substr(i, e - i)); if(e == std::string::npos) break; i = e + 2; }
+      MailIdentity me;
+      if(haveRaw)                                    /* the mail program put its own From: there */
       {
-         std::vector<std::string> lines;
-         size_t i = 0;
-         while(i < data.size()) { size_t e = data.find("\r\n", i); lines.push_back(data.substr(i, e - i)); if(e == std::string::npos) break; i = e + 2; }
-         ok = mail_deliver(lines, local, err);
+         mail_use_handles(lines, m.from);
+         data.clear();
+         for(const std::string& l : lines) data += l + "\r\n";
       }
-      else ok = smtp_send(mail_address_of(m.from), { to }, data, err, permanent);
+      if(!local.empty()) ok = mail_deliver(lines, local, err);
+      else if(!mail_identity(m.from, me, err)) { ok = false; permanent = true; }      /* never the real name: back to the writer */
+      else ok = smtp_send(me.addr, { to }, data, err, permanent);
       if(!q.count(m.num)) q[m.num] = time(NULL);
       bool giveUp = !ok && (permanent || time(NULL) - q[m.num] > g_mail.giveUpHours * 3600L);
       if(ok || giveUp)
@@ -888,17 +1084,7 @@ mail_send_queue()
       else
       {
          mail_log("!#%ld to %s: %s%s", m.num, to.c_str(), err.c_str(), giveUp ? " - given up" : " - will retry");
-         if(giveUp)
-         {
-            std::string e2;
-            std::lock_guard<std::mutex> g(g_pbLock);
-            writeBbs("Mail system", m.from, "Not delivered: " + m.subj, time(NULL), MSGATTR_PRIVATE,
-                     { "CHRS: CP437 2" }, [&] {
-                        std::vector<std::string> b = { "Your mail to " + to + " could not be delivered:", "", err, "",
-                                                       "--- your message ---" };
-                        for(const std::string& l : m.text) b.push_back(l);
-                        return b; }(), e2);
-         }
+         if(giveUp) mail_not_delivered(m.from, to, m.subj, err, m.text);
       }
    }
    saveQueue(q);

@@ -188,7 +188,12 @@ smtpSession(long long sock, std::string peer, int mode)
          else if(!local.empty()) { rcpt.push_back({ to, local }); c.writeLine("250 2.1.5 OK"); }
          else if(netmail_gate_address(to, who, net)) { rcpt.push_back({ to, "\1netmail" }); c.writeLine("250 2.1.5 OK"); }
          else if(!authUser.empty() && to.find('@') != std::string::npos)
-         { rcpt.push_back({ to, "" }); c.writeLine("250 2.1.5 OK, will relay"); }
+         {
+            MailIdentity me;
+            std::string why;
+            if(!mail_identity(authUser, me, why)) c.writeLine("550 5.7.1 " + why);
+            else { rcpt.push_back({ to, "" }); c.writeLine("250 2.1.5 OK, will relay"); }
+         }
          else if(to.find('@') != std::string::npos && lower(to.substr(to.rfind('@') + 1)) == g_mail.domain)
             c.writeLine("550 5.1.1 No such user here");
          else c.writeLine("554 5.7.1 Relaying denied (log in first)");
@@ -240,6 +245,8 @@ smtpSession(long long sock, std::string peer, int mode)
          }
          std::string err;
          bool all = true, queued = false, refused = false;
+         std::vector<std::string> ours = lines;       /* the netmail gate (DKIM) and replies to forwarded mail need it as it came */
+         if(!authUser.empty()) mail_use_handles(ours, authUser);
          for(auto& r : rcpt)
          {
             if(r.second == "\1netmail")
@@ -250,7 +257,7 @@ smtpSession(long long sock, std::string peer, int mode)
                continue;
             }
             bool good = r.second == "\1reply" ? (forward_handle_reply(lines, r.first), true) :
-                        r.second.empty() ? mail_queue_outgoing(lines, authUser, r.first, err) : mail_deliver(lines, r.second, err);
+                        r.second.empty() ? mail_queue_outgoing(ours, authUser, r.first, err) : mail_deliver(ours, r.second, err);
             if(!good) { all = false; mail_log("!SMTP %s: %s", r.first.c_str(), err.c_str()); }
             if(r.second.empty()) queued = true;
          }
