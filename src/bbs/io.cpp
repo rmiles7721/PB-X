@@ -1146,6 +1146,8 @@ for(;;)
 
 #pragma warn .def
 
+bool (*pbx_wait_check)() = nullptr;
+
 byte
 fossilio::wait()
 {
@@ -1182,6 +1184,7 @@ fossilio::wait()
 
     if(inputbuffer.pollnext()) goto redo;
     timer.checkinactivity();
+    if(pbx_wait_check && pbx_wait_check()) return 0;
     pbx_idle();
    }
 
@@ -1278,8 +1281,10 @@ fossilio::read(char *s,int max,byte mode)
 
 
  i=0;
- while((k=wait())!=13)
+ bool (*const check)() = pbx_wait_check;          // PB-X: only while nothing is typed yet
+ while(pbx_wait_check = i ? nullptr : check, (k=wait())!=13)
     {
+     if(!k && check && !i) break;
      if(k==27 || k==10 || k==9) continue;
      if(k==8)
        {
@@ -1308,6 +1313,7 @@ fossilio::read(char *s,int max,byte mode)
               }
     }
 
+   pbx_wait_check = check;
    io << '\r';
    s[i]='\0';
 

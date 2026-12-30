@@ -22,7 +22,8 @@ W write (pop-up, prompts 450 / 451: L local email, N netmail, I Internet
 email), D delete, F forwarding on / off, Q quit, ? help (screen MAILBOXH), A
 attachments (ProBoard's personal-files download).  Arrows / PgUp / PgDn /
 Home / End move, Enter reads with the Message Center's reader (ANSIMRD);
-N / P in the reader go through the whole mailbox.
+N / P in the reader go through the whole mailbox, and Q (or Esc) goes back to
+the list, on the same mail.
 
 ## Sending
 
@@ -58,9 +59,11 @@ plain list.
 
 ## You've got mail
 
-During the call, when a menu is shown (at most once a minute), new mail to
-the caller in the email area or a netmail area since the call began shows
-prompt 462 (`|&1` from, `|&2` how many).  Put `|AU<sound>|` in it for a
+New mail to the caller since the call began shows prompt 462 (`|&1` from,
+`|&2` how many): Internet email, mail from other callers, netmail, and private
+messages in the local areas.  PB-X looks every 15 seconds, also while a menu
+waits for a key; the menu is then shown again.  Somebody in a door, the editor,
+a chat or a list sees it at the next menu.  A sender on this BBS is shown by handle.  Put `|AU<sound>|` in it for a
 sound (Shadowscope: `|AUyouGotmail|`).
 
 ## Long Internet addresses

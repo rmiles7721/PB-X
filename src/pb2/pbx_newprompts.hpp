@@ -89,7 +89,7 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 459, "MB_FWD_OFF",         7, 15,  0, 0, "",       "|CR|07Forwarding is off.|CR|PA" },
    { 460, "MB_NO_EMAIL",        7, 15,  0, 0, "",       "|CR|12You don't have an e-mail address on this BBS.|CR|PA" },
    { 461, "MB_ATTACH_ASK",      7, 15, 15, 1, "YN",     "|CR|09Attach a file to this mail? " },
-   { 462, "MB_YOU_GOT_MAIL",    7, 15,  0, 0, "",       "|CR|14You've got mail from |15|&1|14!  |07(|&2 new)|CR|PA" },   /* during the call, at the next menu; |AU<sound>| plays a sound */
+   { 462, "MB_YOU_GOT_MAIL",    7, 15,  0, 0, "",       "|CR|14You've got mail from |15|&1|14!  |07(|&2 new)|CR|PA" },   /* during the call, at a menu; |AU<sound>| plays a sound */
    { 463, "MC_NO_PERSONAL",     7, 15,  0, 0, "",       "|CR|13There are no new messages.|CR|CR|PA" },   /* function 82 personal found nothing (Mystic personalscan) */
    { 464, "MC_DRAFTS_ASK",      7, 15, 15, 1, "YN",     "|CR|14You have |15|&1|14 saved draft message(s).  |07Review them now? " },   /* Mystic 532-537: 82 drafts /SCAN */
    { 465, "MC_NO_DRAFTS",       7, 15,  0, 0, "",       "|CR|07You have no saved draft messages.|CR|PA" },

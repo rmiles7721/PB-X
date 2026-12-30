@@ -350,11 +350,24 @@ void pbx_mailbox(const std::string& data)
    bool sent = arg == "sent";
    std::string keys = S_MB_KEYS;
    auto K = [&](int k, int i) { return k < 256 && i < int(keys.size()) && toupper(k) == toupper((unsigned char)keys[size_t(i)]); };
-   int sel = 0;
-   bool first = true;
+   int sel = 0, top = 0;
+   bool first = true, find = false;
+   MailItem at;                                        /* the mail the bar was on, when find is set */
    for(;;)
    {
       std::vector<MailItem> v = collect(sent, monitor);
+      if(find)                                         /* back on the same mail: more can have come, and numbers change when a base is packed */
+      {
+         int hit = -1;
+         for(int i = 0; i < int(v.size()); i++)
+         {
+            const MailItem& x = v[size_t(i)];
+            if(x.area != at.area || x.sortKey != at.sortKey || x.who != at.who || x.subj != at.subj) continue;
+            if(hit < 0 || x.num == at.num) hit = i;
+         }
+         if(hit >= 0) { top += hit - sel; sel = hit; }
+         find = false;
+      }
       long fresh = 0;
       for(auto& it : v) if(it.fresh) fresh++;
       if(first && !sent && fresh && !monitor && !pbx_caller_set(PBX_SET_MAILLIST))   /* straight to the new mail, the oldest first */
@@ -365,8 +378,9 @@ void pbx_mailbox(const std::string& data)
             bool del = false;
             int r = pbx_mc_read_one(v[size_t(i)].area, v[size_t(i)].num, del);
             sel = i;
-            if(r == 3) { pbx_mc_cls(); return; }
-            if(r == 0 && !del) break;
+            at = v[size_t(i)];
+            find = !del;
+            if(r == 3 || (r == 0 && !del)) break;      /* to the list */
          }
          first = false;
          continue;
@@ -385,7 +399,8 @@ void pbx_mailbox(const std::string& data)
          pbx_say((char *)S_MB_HEAD, { (char *)(sent ? S_MB_FOLDER_SENT : S_MB_FOLDER_INBOX), std::to_string(v.size()), std::to_string(fresh), emailAddress() });
       }
       if(y2 < y1) y2 = y1;
-      int rows = y2 - y1 + 1, top = 0;
+      int rows = y2 - y1 + 1;
+      top = std::max(0, std::min(top, int(v.size()) - rows));
       if(sel >= int(v.size())) sel = int(v.size()) - 1;
       if(sel < 0) sel = 0;
       if(v.empty())
@@ -409,7 +424,7 @@ void pbx_mailbox(const std::string& data)
          else if(k == MK_PGDN) sel += rows;
          else if(k == MK_HOME) sel = 0;
          else if(k == MK_END) sel = int(v.size()) - 1;
-         else if(k == 9 || k == MK_LEFT || k == MK_RIGHT) { sent = !sent; sel = 0; rebuild = true; }
+         else if(k == 9 || k == MK_LEFT || k == MK_RIGHT) { sent = !sent; sel = top = 0; rebuild = true; }
          else if(K(k, 3) || k == MK_ESC) { pbx_mc_goto(1, yq); pbx_mc_cls(); return; }
          else if(K(k, 4)) { pbx_mc_help("MAILBOXH"); rebuild = true; }
          else if(K(k, 0) && !monitor) { send(); rebuild = true; }
@@ -432,7 +447,8 @@ void pbx_mailbox(const std::string& data)
                v[size_t(sel)].fresh = false;
                if(r == 1 && sel + 1 < int(v.size())) { sel++; continue; }
                if(r == 2 && sel > 0) { sel--; continue; }
-               if(r == 3) { pbx_mc_cls(); return; }
+               at = v[size_t(sel)];                    /* quitting the reader goes back to the list, where it was */
+               find = !del;
                break;
             }
             rebuild = true;
@@ -448,36 +464,80 @@ void pbx_mailbox(const std::string& data)
    }
 }
 
-/* "You've got mail" (prompt 462): new mail to the caller in the email area or
-   a netmail area since the call began, checked at most once a minute when a
-   menu is shown */
-void pbx_mail_notify()
+/* "You've got mail" (prompt 462): new mail to the caller since the call began,
+   Internet email and mail from other callers: the email area, the netmail
+   areas and private messages in the local ones.  Looked for every 15 seconds,
+   also while a menu waits for a key (menu.cpp); told once, at the menu */
+namespace
 {
-   static std::map<int, long> seen;
-   static time_t last = 0;
-   time_t now = time(nullptr);
-   if(user_recnr < 0 || now - last < 60) return;
-   bool first = last == 0;
-   last = now;
+struct MailSeen { long hi = 0; dword at = 0; };                /* the newest message looked at, and when it came */
+std::vector<std::string> g_newMail;                            /* who sent them */
+
+std::vector<int> mailAreas()
+{
+   static std::vector<int> v;
+   static long level = -1;
+   if(level == long(user.level)) return v;                     /* a new level can open areas */
+   level = long(user.level);
+   v.clear();
    int ea = mailArea();
-   long count = 0;
-   std::string from;
    for(int a = 1; a <= MsgArea::highAreaNum(); a++)
    {
       MsgArea ma;
-      if(!ma.read(a) || (a != ea && ma.msgKind != MSG_NET) || !pbx_mc_can_read(ma)) continue;
-      long hi = ma.highMsg();
-      long was = seen.count(a) ? seen[a] : hi;
-      seen[a] = hi;
-      if(first || hi <= was) continue;
-      for(long n : pbx_mc_numbers(a, was))
-      {
-         if(n <= was) continue;
-         Message m;
-         if(m.read(n, a) && m.readAccess() && pbx_mc_to_me(m) && !pbx_mc_from_me(m)) { count++; from = m.from; }
-      }
+      if(!ma.read(a) || !pbx_mc_can_read(ma)) continue;
+      if(a == ea || ma.msgKind == MSG_NET || (ma.msgKind == MSG_LOCAL && ma.msgType != MSG_PUB && ma.msgType != MSG_TOALL)) v.push_back(a);
    }
-   if(!count) return;
+   return v;
+}
+
+void lookForMail()
+{
+   static std::map<int, MailSeen> seen;
+   static time_t last = 0;
+   time_t now = time(nullptr);
+   if(user_recnr < 0 || (now >= last && now - last < 15)) return;
+   last = now;
+   int ea = mailArea();
+   for(int a : mailAreas())
+   {
+      MsgArea ma;
+      if(!ma.read(a)) continue;
+      Message m;
+      long hi = ma.highMsg();
+      dword at = hi > 0 && m.read(hi, a) ? m.arrived : 0;
+      auto it = seen.find(a);
+      if(it == seen.end()) { seen[a].hi = hi; seen[a].at = at; continue; }      /* the first look: mail from before is the login scan's */
+      MailSeen& was = it->second;
+      if(hi == was.hi && (at == was.at || !at)) continue;
+      /* the numbers change when a base is packed: then the time it came tells what is new */
+      bool same = was.hi <= 0 || (hi > was.hi && (!was.at || (m.read(was.hi, a) && m.arrived == was.at)));
+      if(same || was.at)
+         for(long n : pbx_mc_new_to_me(a, same ? was.hi : 0))
+         {
+            if(!m.read(n, a) || (m.attr & MSGATTR_RECEIVED) || (!same && m.arrived <= was.at)) continue;
+            if(a != ea && ma.msgKind == MSG_LOCAL && !(m.attr & MSGATTR_PRIVATE)) continue;
+            if(pbx_mc_from_me(m) && (m.attr & MSGATTR_LOCAL)) continue;
+            bool here = ma.msgKind == MSG_LOCAL && pbx_mc_kludge(m, "REPLYADDR").empty();
+            g_newMail.push_back(here ? pbx_shown_name(m.from) : std::string(m.from));
+         }
+      was.hi = hi;
+      was.at = std::max(was.at, at);
+   }
+}
+} // namespace
+
+bool pbx_mail_waiting()
+{
+   lookForMail();
+   return !g_newMail.empty();
+}
+
+void pbx_mail_notify()
+{
+   if(!pbx_mail_waiting()) return;
+   long count = long(g_newMail.size());
+   std::string from = g_newMail.back();
+   g_newMail.clear();
    pbx_mc_info({ from, std::to_string(count) });
    io << S_MB_YOU_GOT_MAIL;
    LOG(2, "You've got mail: %ld new", count);

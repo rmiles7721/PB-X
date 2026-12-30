@@ -69,9 +69,9 @@ try:
         time.sleep(1); a.sendall(b'Answer %d\r\x1a' % n); until(b'Reading Messages')
         check(saved(1 + n), 'reply %d saved' % n)
     # changing a reply that hasn't gone out yet keeps where it goes
-    a.sendall(b'Q'); until(b'PICK-ONE:'); mailbox(); a.sendall(b'\t'); until(b'Sent'); time.sleep(.5); a.sendall(b'\r'); check(until(b'Answer 2') != b'', 'the second reply in Sent')
+    a.sendall(b'Q'); until(b'Inbox|Sent'); time.sleep(.5); a.sendall(b'Q'); until(b'PICK-ONE:'); mailbox(); a.sendall(b'\t'); until(b'Sent'); time.sleep(.5); a.sendall(b'\r'); check(until(b'Answer 2') != b'', 'the second reply in Sent')
     time.sleep(.5); a.sendall(b'E'); time.sleep(1); a.sendall(b'\x1a'); check(until(b'Message saved') != b'' and 'prev' in dump() and saved(3), 'the second reply edited')
-    until(b'Reading Messages'); a.sendall(b'Q'); until(b'PICK-ONE:'); mailbox(); a.sendall(b'\r'); check(until(b'How are you') != b'', 'back at the original')
+    until(b'Reading Messages'); a.sendall(b'Q'); until(b'Inbox|Sent'); time.sleep(.5); a.sendall(b'Q'); until(b'PICK-ONE:'); mailbox(); a.sendall(b'\r'); check(until(b'How are you') != b'', 'back at the original')
     # the web site: a third one
     procs.append(subprocess.Popen([WEB, '-D' + B, '-P%d' % web], env=dict(os.environ, PBXWEB_KEY='k3y'))); atexit.register(procs[-1].kill); wait(web)
     cookie = ''

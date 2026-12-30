@@ -760,7 +760,7 @@ menu_collect(char first, int mode, int fixedLen, MenuItem **items, int numitems,
    return buf;
 }
 
-/* wait for a key for up to ms (-1 = none came) */
+/* wait for a key for up to ms (-1 = none came, -2 = mail came) */
 static int
 menu_key_within(long ms)
 {
@@ -772,6 +772,7 @@ menu_key_within(long ms)
       io.flush();
       byte k = io.readkey();
       if(k) return k;
+      if(!pbx_matrix_on && pbx_mail_waiting()) return -2;
       if(long(clockdiff(start)) * 1000L / 18L >= ms) return -1;
       timer.checkinactivity();
       std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -1203,6 +1204,7 @@ menu_processor()
              c = menu_key_within(secs * 1000L);
              if(c < 0 || strchr(hotkeys, toupper(c))) break;
           }
+          if(c == -2) { io << "\n\xFF"; continue; }        // PB-X: "You've got mail", then the menu again
           if(c < 0)
           {
              io << "\n\xFF";
@@ -1221,7 +1223,13 @@ menu_processor()
        }
     }
 
-    if(!stack_mode) k = prekey >= 0 ? char(prekey) : io.wait(hotkeys);
+    if(!stack_mode)
+    {
+       if(!pbx_matrix_on) pbx_wait_check = pbx_mail_waiting;
+       k = prekey >= 0 ? char(prekey) : io.wait(hotkeys);
+       pbx_wait_check = nullptr;
+       if(!k) { io << "\n\xFF"; continue; }                // PB-X: "You've got mail", then the menu again
+    }
 
     if(k==';') io << "> ";
 
@@ -1235,7 +1243,10 @@ menu_processor()
          comstack.clear();
 
          char command[60];
+         if(!pbx_matrix_on) pbx_wait_check = pbx_mail_waiting;
          io.read(command,59,READMODE_NOFIELD);
+         pbx_wait_check = nullptr;
+         if(!command[0] && !pbx_matrix_on && pbx_mail_waiting()) { io << "\n\xFF"; continue; }   // PB-X: "You've got mail", then the menu again
          if(!command[0]) { command[0]='\r'; command[1]=0; }
          io << "\n\xFF";
          k=toupper(command[0]);

@@ -50,9 +50,11 @@ bool pbx_mystic_editor(const std::string& to, std::string& subj, const std::vect
 int  pbx_mc_read_one(int area, long num, bool& deleted);   /* 0 list, 1 next, 2 previous, 3 quit */
 bool pbx_mc_to_me(Message& m);
 bool pbx_mc_from_me(Message& m);
+std::vector<long> pbx_mc_new_to_me(int area, long after);   /* the messages to the caller past "after" that they may read */
 void pbx_mailbox(const std::string& data);           /* pbx_mailbox.cpp: mode "mailbox" */
 bool pbx_mc_mandatory(MsgArea& ma);
-void pbx_mail_notify();                              /* "You've got mail" at the next menu (prompt 462) */
+void pbx_mail_notify();                              /* "You've got mail" (prompt 462), at a menu */
+bool pbx_mail_waiting();                             /* new mail to tell about: looks every 15 seconds */
 
 void pbx_msgcenter(char *data);                      /* menu function 82 */
 
