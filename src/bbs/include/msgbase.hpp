@@ -57,6 +57,11 @@ class MsgBase
    /* PB-X: the message's FTN kludges kept outside its text ("MSGID: ...",
       "SEEN-BY: ...", no ^A); false if this base type keeps them in the text */
    virtual bool readKludges(Message&, std::vector<std::string>&)               { return false; }
+
+   /* PB-X: from the base's name index alone, the messages after number 'after'
+      that may be to the caller (name or handle); the header still has to be
+      checked.  false: this base type has no such index */
+   virtual bool maybeToUser(MsgArea&, long /*after*/, std::vector<long>&)      { return false; }
   };
 
 /* PB-X: kludge lines ("TO-ADDR: x") the next Message::add() puts in front of the text */
@@ -204,6 +209,7 @@ class JamMsgBase : public MsgBase
    long msgNum(MsgArea&,long id);
    long msgId (MsgArea&,long num);
    bool readKludges(Message&, std::vector<std::string>&);
+   bool maybeToUser(MsgArea&, long after, std::vector<long>&);
   };
 
 

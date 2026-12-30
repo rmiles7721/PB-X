@@ -197,14 +197,16 @@ bool pbx_mc_in_group(MsgArea& ma, int group)
    return false;
 }
 
-/* the message numbers in an area (in order) */
-std::vector<long> pbx_mc_numbers(int area)
+/* the message numbers in an area (in order), all of them or those past "after".
+   Reads a header for each: ask only for what is needed, areas can be big */
+std::vector<long> pbx_mc_numbers(int area, long after)
 {
    std::vector<long> v;
    Message m;
    if(!m.setArea(area)) return v;
    long n = m.msgArea->lowMsg();
    if(n < 1) n = 1;
+   if(n <= after) n = after + 1;
    long high = m.msgArea->highMsg();
    for(int guard = 0; n <= high && guard < 2000000; guard++)
    {
@@ -296,6 +298,17 @@ bool toMe(Message& m)
 {
    return !strcmpl(m.to, user.name) || (user.alias[0] && !strcmpl(m.to, user.alias));
 }
+/* the messages to the caller past "after" that they may read */
+std::vector<long> newToMe(int area, long after)
+{
+   std::vector<long> maybe, v;
+   Message m;
+   if(!m.setArea(area)) return v;
+   if(!m.msgBase()->maybeToUser(*m.msgArea, after, maybe)) maybe = pbx_mc_numbers(area, after);
+   for(long n : maybe)
+      if(n > after && m.read(n, area) && m.readAccess() && toMe(m)) v.push_back(n);
+   return v;
+}
 bool fromMe(Message& m)
 {
    return !strcmpl(m.from, user.name) || (user.alias[0] && !strcmpl(m.from, user.alias));
@@ -347,12 +360,17 @@ struct Center
    bool mailbox = false;                /* the mailbox: the receiver may delete too */
    long high = 0;
 
-   bool load(int a)
+   bool open(int a)                     /* without the message numbers */
    {
       area = a;
       if(!ma.read(a)) return false;
       pbx_shown_area = a;
-      nums = pbx_mc_numbers(a);
+      return true;
+   }
+   bool load(int a, long after = 0)
+   {
+      if(!open(a)) return false;
+      nums = pbx_mc_numbers(a, after);
       return true;
    }
    long lastRead() { return ma.lastRead(user_recnr); }
@@ -938,8 +956,8 @@ static void doMandatory()
       Center c;
       if(!c.ma.read(a) || !pbx_mc_can_read(c.ma) || !pbx_mc_mandatory(c.ma)) continue;
       if(c.ma.lastRead(user_recnr) >= c.ma.highMsg()) continue;
-      if(!c.load(a)) continue;
-      long lr = c.lastRead();
+      long lr = c.ma.lastRead(user_recnr);
+      if(!c.load(a, lr)) continue;
       std::vector<long> fresh;
       for(long n : c.nums) if(n > lr) fresh.push_back(n);
       if(fresh.empty()) continue;
@@ -977,15 +995,15 @@ static void doScan(int scope, bool toMeOnly, const std::string& search, const st
       if(search.empty() && c.ma.lastRead(user_recnr) >= c.ma.highMsg()) continue;
       pbx_mc_info({ (char *)c.ma.name });
       io << S_MC_SCANNING_AREA;
-      if(!c.load(a)) continue;
-      long lr = c.lastRead();
+      long lr = c.ma.lastRead(user_recnr);
       std::vector<long> keep;
-      for(long n : c.nums)
+      if(toMeOnly) { if(!c.open(a)) continue; keep = newToMe(a, lr); }
+      else if(!c.load(a, search.empty() ? lr : 0)) continue;
+      for(long n : c.nums)                              /* none with toMeOnly */
       {
          if(search.empty() && n <= lr) continue;
          Message m;
          if(!c.readMsg(m, n)) continue;
-         if(toMeOnly && !toMe(m)) continue;
          if(!find.empty())
          {
             bool ok = lower(m.from).find(find) != std::string::npos || lower(m.to).find(find) != std::string::npos
@@ -1104,12 +1122,7 @@ void pbx_msgcenter(char *data)
          if(!ma.read(a) || !pbx_mc_can_read(ma)) continue;
          long lr = ma.lastRead(user_recnr);
          if(lr >= ma.highMsg()) continue;
-         for(long x : pbx_mc_numbers(a))
-         {
-            if(x <= lr) continue;
-            Message m;
-            if(m.read(x, a) && m.readAccess() && toMe(m)) n++;
-         }
+         n += long(newToMe(a, lr).size());
       }
       if(n > 0)
       {
