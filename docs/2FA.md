@@ -14,3 +14,4 @@ pbxcfg: PB-X Settings > Two-factor login.
 - **At login**, after the password: prompt 482, three tries (483 each wrong one), then the caller is hung up and it's logged. Not asked for rlogin (BBS links, door servers) or at the local console.
 - The key is in `DATA\USERX\<user record + 1>.INI` (`TwoFactorKey`); a sysop can remove that line to reset a caller who lost their phone.
 - QR codes: Nayuki's QR Code generator (src/ext/qrcodegen, MIT).
+- Keys of a Mystic board's callers come over with `pbximport` ([IMPORT.md](IMPORT.md)).

@@ -68,7 +68,7 @@ enterPwd(IntT mode, Window& w, IntT x, IntT y, ChrT attr, AnyP data)
    }
    else
    {
-      if(user->pwRounds)                        // PB-X: encrypted
+      if(user->pwRounds || user->myRounds)                        // PB-X: encrypted
       {
          w.direct(x,y,attr,"(encrypted)     ");
       }

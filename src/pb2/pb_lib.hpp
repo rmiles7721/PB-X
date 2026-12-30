@@ -305,6 +305,7 @@ const uint8_t SEX_FEMALE      = 2;
 /* PB-X: removed users (pbxmaint): their record is free, and the next new user gets it */
 extern bool pbx_reuse_users;
 bool pbx_user_free(long rec);
+bool pbx_user_reserve(long rec);        // a record without a user that new users never get (its number was somebody's in Mystic)
 long pbx_users_trim();
 extern void (*pbx_user_write_hook)(const char *name, const char *oldname, long record, bool append);   // PB-X debug
 
@@ -416,14 +417,20 @@ struct _User
    char         email[61];
    uint8_t      pbxFlags;          // PBXU_xxx
    uint8_t      failedLogins;      // wrong passwords since the last good login
-   uint8_t      pbxDirty;          // 1 password, 2 email, 4 flags, 8 failedLogins
-   bool         hasPassword    () const { return pwRounds || passWord[0] || passWordCRC; }
+   uint8_t      pbxDirty;          // 1 password, 2 email, 4 flags, 8 failedLogins, 16 Mystic's password
+   bool         hasPassword    () const { return pwRounds || myRounds || passWord[0] || passWordCRC; }
    bool         checkPassword  ( const char *typed ) const;
-   void         setPassword    ( const char *newpw );
+   void         setPassword    ( const char *newpw , bool alwaysEncrypt = false );
+   void         setMysticPassword( uint32_t rounds , const uint8_t *salt32 , const uint8_t *hash64 );   // pbximport
    void         setEmail       ( const char *addr );
    void         setPbxFlag     ( uint8_t flag , bool on );
    void         setFailedLogins( int n );
-   uint8_t      extra[274];
+   /* the password as Mystic BBS stored it (docs/IMPORT.md), until the caller's
+      first login here; also in the free space of the USERSPB.BBS record */
+   uint8_t      mySalt[32];
+   uint8_t      myHash[64];
+   uint32_t     myRounds;          // 0: none
+   uint8_t      extra[174];
 };
 const uint8_t PBXU_LOCKED   = 0x01;     // locked after too many wrong passwords, or by the sysop
 const uint8_t PBXU_VERIFIED = 0x02;     // the e-mail address was confirmed with a code
