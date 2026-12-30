@@ -7,6 +7,7 @@
  * Copyright (C) 2026 PB-X contributors.  GPL 3.
  */
 #include "pbxmsp.hpp"
+#include "pbx_public.hpp"
 #include "pbx_settings.hpp"
 #include "pbx_netaddr.hpp"
 #include <atomic>
@@ -103,6 +104,7 @@ std::string message(const std::string& in, const std::string& peer)
    {
       std::string n = u.name;
       for(char& c : n) if(c == '.' || c == '_') c = ' ';
+      if(!to.empty() && u.name == PBX_NO_HANDLE) continue;            /* only by node */
       if(to.empty() ? u.node != node : strcasecmp(n.c_str(), to.c_str()) != 0) continue;
       std::string fn = g_data + "NODEMSG/" + std::to_string(u.node) + ".TXT";
       if(FILE *f = fopen(fn.c_str(), "ab"))

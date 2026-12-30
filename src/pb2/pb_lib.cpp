@@ -31,6 +31,7 @@
 #include <ctype.h>
 
 #include "pb_lib.hpp"
+#include "pbx_public.hpp"
 #include "pb2_users.h"
 
 /* ================================================================== */
@@ -1036,6 +1037,18 @@ _User::findAlias(char *spec)
       return String(u.name);
 
    return String("");
+}
+
+/* PB-X: what people outside the board see of a user (web site, MQTT, MSP): never
+   the real name */
+std::string
+pbx_public_name(const char *name)
+{
+   _User u;
+   if(!name || !name[0]) return "";
+   if(u.search((char *)name) && !stricmp(u.name, name)) return u.alias[0] ? u.alias : PBX_NO_HANDLE;
+   if(u.search((char *)name, true, false, true) && !stricmp(u.alias, name)) return u.alias;      /* it is a handle */
+   return PBX_NO_HANDLE;                                                                          /* a user who is gone */
 }
 
 void
