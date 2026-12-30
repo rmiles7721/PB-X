@@ -1,10 +1,12 @@
 /*
  * pbxmrc.cpp - PB-X: Multi Relay Chat hub connection (see pbxmrc.hpp)
  *
- * The protocol is that of the Mystic client (mrc_client.py 1.3 by
- * StackFault / Phenom Productions, after Gryphon's): one line a packet,
+ * The protocol is that of the Mystic client 1.3.7 (mrc_client.py and .mps by
+ * StackFault / Phenom Productions, after Gryphon's), checked against
+ * Synchronet's 1.3.5 too: one line a packet,
  *    FromUser~FromBBS~FromRoom~ToUser~MsgExt~ToRoom~Text~
- * after "BBSNAME~PLATFORM/OS.CPU/VERSION".  Written for PB-X.
+ * after "BBSNAME~PLATFORM/OS.CPU/VERSION", where VERSION is the protocol's:
+ * the hub refuses old ones (OLDVERSION) and closes.  Written for PB-X.
  *
  * Copyright (C) 2026 PB-X contributors.  GPL 3.
  */
@@ -12,7 +14,7 @@
 #include "netconn.hpp"
 #include "pbx_settings.hpp"
 #include "pbx_dbglog.hpp"
-#include "pbx_version.h"
+#include "pbx_mrctext.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cstdarg>
@@ -35,6 +37,11 @@ typedef int socklen_t;
 #include <unistd.h>
 #define closesock close
 #endif
+
+/* The MRC protocol this client follows - not PB-X's own version.  Raise it only
+   after comparing this file and pbx_mrc.cpp with the reference client of that
+   version (docs/MRC.md, "Protocol"). */
+#define MRC_PROTOCOL "1.3.7"
 
 namespace {                                  /* pbxd.cpp has a Node of its own */
 std::mutex g_mx;
@@ -86,10 +93,16 @@ static std::vector<std::string> fields(const std::string& l)
    }
    return v;
 }
-static std::string clean(std::string s)      /* no field or line ends in a field */
+static std::string clean(const std::string& s) { return mrc_ascii(s); }      /* no field or line ends in a field */
+/* a packet for the debug log: no passwords (the commands Mystic's client masks) */
+static std::string forLog(const std::string& l)
 {
-   s.erase(std::remove_if(s.begin(), s.end(), [](char c) { return c == '~' || (unsigned char)c < 32; }), s.end());
-   return s;
+   std::vector<std::string> f = fields(l);
+   if(f.size() < 7 || f[3] != "SERVER") return l;
+   std::string c = f[6].substr(0, f[6].find(' '));
+   for(const char *p : { "IDENTIFY", "REGISTER", "ROOMPASS", "UPDATE", "ROOMCONFIG" })
+      if(!strcasecmp(c.c_str(), p)) return f[0] + "~" + f[1] + "~" + f[2] + "~SERVER~~~" + c + " (not shown)~";
+   return l;
 }
 
 static void toNode(Node& n, const std::string& line)
@@ -120,26 +133,37 @@ static void run(Cfg c)
    }
    std::vector<Node> nodes;
    std::unique_ptr<NetConn> hub;
-   time_t nextTry = 0, lastIn = 0, lastStats = 0;
-   int wait = 5;
+   time_t nextTry = 0, lastIn = 0, lastStats = 0, since = 0;
+   MrcRetry retry;
+   bool refused = false;                     /* the hub won't have this version: calling again is no use */
    std::string stats = "0 0 0 0";
    long long sentAt = 0;
    std::string sentLine;
+   long long statsAt = 0;
+   bool toldUpdate = false;
    int latency = 0;
    auto ms = [] { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000; };
+   auto all = [&](const std::string& l) { for(Node& n : nodes) if(n.s >= 0) toNode(n, l); };
+   auto drop = [&](const std::string& why) {
+      const long long lasted = (long long)(time(nullptr) - since);
+      const int w = retry.ended(lasted);
+      hub.reset();
+      nextTry = time(nullptr) + w;
+      say("MRC: %s after %lld seconds - trying again in %d seconds", why.c_str(), lasted, w);
+      all("SERVER~~~CLIENT~~~PBXHUB:0~");
+   };
    auto toHub = [&](const std::string& l) {
       if(!hub) return;
+      pbx_dbg("mrc > %s", forLog(l).c_str());
       sentLine = l; sentAt = ms();
-      if(!hub->writeAll(l + "\n")) { say("MRC: connection lost"); hub.reset(); nextTry = time(nullptr) + wait; }
-      pbx_dbg("mrc > %s", l.c_str());
+      if(!hub->writeAll(l + "\n")) drop("connection lost");
    };
    auto server = [&](const std::string& t, const char *to = "", const std::string& ext = "") {
       toHub("CLIENT~" + c.name + "~~SERVER~" + to + "~" + ext + "~" + t + "~");
    };
-   auto all = [&](const std::string& l) { for(Node& n : nodes) if(n.s >= 0) toNode(n, l); };
    auto client = [&](Node& n, const std::string& t) { toNode(n, "SERVER~~~CLIENT~" + c.name + "~~" + t + "~"); };
 
-   while(!g_stop)
+   while(!g_stop && !refused)
    {
       time_t now = time(nullptr);
       if(!hub && now >= nextTry)
@@ -149,8 +173,7 @@ static void run(Cfg c)
          if(h->open(c.host, c.port, c.tls, 10, c.tls && c.verify && !c.ca.empty(), c.ca))
          {
             hub = std::move(h);
-            wait = 5;
-            lastIn = now;
+            lastIn = since = time(nullptr);
             lastStats = 0;
             say("MRC: connected to %s port %d%s", c.host.c_str(), c.port, c.tls ? " (TLS)" : "");
 #ifdef _WIN32
@@ -158,21 +181,21 @@ static void run(Cfg c)
 #else
             const char *os = sizeof(void *) == 8 ? "Linux.x64" : "Linux.x86";
 #endif
-            toHub(c.name + "~PB-X/" + os + "/" PBX_VERSION);
+            toHub(c.name + "~PB-X/" + os + "/" MRC_PROTOCOL);
             if(!c.web.empty())    server("INFOWEB:" + c.web, "ALL");
             if(!c.telnet.empty()) server("INFOTEL:" + c.telnet, "ALL");
             if(!c.ssh.empty())    server("INFOSSH:" + c.ssh, "ALL");
             if(!c.sysop.empty())  server("INFOSYS:" + c.sysop, "ALL");
             if(!c.desc.empty())   server("INFODSC:" + c.desc, "ALL");
             server("IMALIVE:" + c.name);
-            server("CAPABILITIES:MCI CTCP SSL");
-            all("SERVER~~~CLIENT~~~PBXHUB:1~");      /* who is chatting says so again */
+            server(std::string("CAPABILITIES:MCI CTCP") + (c.tls ? " SSL" : ""));
+            if(hub) all("SERVER~~~CLIENT~~~PBXHUB:1~");      /* who is chatting says so again */
          }
          else
          {
-            if(wait == 5 || wait >= 300) say("MRC: can't reach %s port %d: %s", c.host.c_str(), c.port, h->error().c_str());
-            nextTry = now + wait;
-            wait = std::min(300, wait * 2);
+            const int w = retry.failed();
+            if(w == MrcRetry::FIRST || w == MrcRetry::LONGEST) say("MRC: can't reach %s port %d: %s", c.host.c_str(), c.port, h->error().c_str());
+            nextTry = time(nullptr) + w;
          }
       }
 
@@ -247,10 +270,7 @@ static void run(Cfg c)
          hub->setTimeout(5);
          if(!hub->readLine(l))
          {
-            say("MRC: connection to the hub ended (%s)", hub->error().c_str());
-            hub.reset();
-            nextTry = time(nullptr) + 5;
-            all("SERVER~~~CLIENT~~~PBXHUB:0~");
+            drop("connection to the hub ended (" + hub->error() + ")");
             break;
          }
          lastIn = time(nullptr);
@@ -262,16 +282,35 @@ static void run(Cfg c)
          {
             const std::string& m = f[6];
             if(!strcasecmp(m.c_str(), "ping")) { server("IMALIVE:" + c.name); continue; }
-            if(!m.compare(0, 6, "STATS:")) stats = m.substr(6);
-            if(!m.compare(0, 11, "OLDVERSION:")) say("MRC: the hub says this client version is too old (%s)", m.c_str() + 11);
-            if(!m.compare(0, 10, "NEWUPDATE:")) continue;
+            if(!m.compare(0, 6, "STATS:"))
+            {
+               stats = m.substr(6);
+               if(statsAt) { latency = int(std::min(9999LL, ms() - statsAt)); statsAt = 0; all("SERVER~~~CLIENT~~~LATENCY:" + std::to_string(latency) + "~"); }
+            }
+            /* the hub gave a caller another name: from now on he sends with that one */
+            if(!m.compare(0, 9, "USERNICK:") && !f[3].empty())
+               for(Node& n : nodes) if(n.s >= 0 && m.size() > 9 && !strcasecmp(n.user.c_str(), f[3].c_str())) n.user = clean(m.substr(9));
+            if(!m.compare(0, 11, "OLDVERSION:"))
+            {
+               /* the chat's port closes too: callers read that the chat isn't running, not that it comes back */
+               say("MRC: STOPPED - the hub says our protocol version %s is too old (it names %s).  PB-X needs an update; no more tries until pbxd starts again",
+                   MRC_PROTOCOL, m.c_str() + 11);
+               refused = true;
+               break;
+            }
+            if(!m.compare(0, 10, "NEWUPDATE:"))
+            {
+               if(!toldUpdate) say("MRC: the hub knows a newer protocol version, %s (this is %s) - it still works", m.c_str() + 10, MRC_PROTOCOL);
+               toldUpdate = true;
+               continue;
+            }
          }
          all(l);
       }
-      if(hub && now - lastStats >= 20) { lastStats = now; server("STATS"); }
-      if(hub && now - lastIn > 180) { say("MRC: nothing from the hub for 3 minutes - connecting again"); hub.reset(); nextTry = now; }
+      if(hub && now - lastStats >= 20) { lastStats = now; statsAt = ms(); server("STATS"); }
+      if(hub && now - lastIn > 180) drop("nothing from the hub for 3 minutes, connection closed");
    }
-   if(hub) server("SHUTDOWN");
+   if(hub && !refused) server("SHUTDOWN");
    for(Node& n : nodes) if(n.s >= 0) closesock(int(n.s));
    closesock(ls);
 }
@@ -288,7 +327,7 @@ void mrc_start(const std::string& sysDir)
    Cfg c;
    c.name = clean(st.get(M, "BBSName"));
    for(char& ch : c.name) if(ch == ' ') ch = '_';
-   if(c.name.empty()) { say("MRC: [MRC] BBSName is empty - chat is off"); return; }
+   if(c.name.size() < 5 || c.name.size() > 40) { say("MRC: [MRC] BBSName must have 5 to 40 characters - chat is off"); return; }
    c.host = st.get(M, "Host", "mrc.bottomlessabyss.net");
    std::string v = st.get(M, "TLS");
    c.tls = v.empty() || strchr("YyTt1", v[0]);

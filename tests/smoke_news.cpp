@@ -95,7 +95,7 @@ main(int argc, char **argv)
       printf("posted #%ld\n", n);
       return n > 0 ? 0 : 1;
    }
-   if(cmd == "adduser" && argc > 5)      /* adduser DIR NAME PASSWORD LEVEL [HANDLE] */
+   if(cmd == "adduser" && argc > 5)      /* adduser DIR NAME PASSWORD LEVEL [HANDLE [ansi]] */
    {
       User u;
       u.newUser();
@@ -104,6 +104,7 @@ main(int argc, char **argv)
       u.passWordCRC = RaCrc(argv[4]);
       u.level = (uint16_t)atoi(argv[5]);
       if(argc > 6) snprintf(u.alias, sizeof u.alias, "%s", argv[6]);
+      if(argc > 7) u.uFlags |= UFLAG_ANSI;
       bool ok = u.write(TRUE);
       printf("user %s %s\n", u.name, ok ? "added" : "NOT added");
       return ok ? 0 : 1;
