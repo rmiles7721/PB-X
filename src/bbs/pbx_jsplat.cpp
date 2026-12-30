@@ -28,6 +28,17 @@ typedef int sock_t;
 #  define sockClose ::close
 #endif
 
+/* Windows sockets must be started once per program.  pbx.exe has done it by
+   the time a door runs; pbxjs (background scripts) had not, so every name
+   lookup failed: "Error: -1 connecting to TCP port 10088 on server localhost" */
+static void netUp()
+{
+#ifdef _WIN32
+   static bool started = false;
+   if(!started) { WSADATA w; started = WSAStartup(MAKEWORD(2, 2), &w) == 0; }
+#endif
+}
+
 static int waitSock(sock_t s, bool write, int ms)
 {
    fd_set fs; FD_ZERO(&fs); FD_SET(s, &fs);
@@ -38,6 +49,7 @@ static int waitSock(sock_t s, bool write, int ms)
 
 intptr_t jsplat_connect(const char *host, int port, int timeoutMs, int *error)
 {
+   netUp();
    addrinfo hints, *res = nullptr;
    memset(&hints, 0, sizeof hints);
    hints.ai_family = AF_UNSPEC; hints.ai_socktype = SOCK_STREAM;
@@ -192,6 +204,7 @@ void jsplat_close(intptr_t s) { tlsEnd(s); sockClose((sock_t)s); }
 /* a listening socket (Socket.bind + listen); -1 = failed */
 intptr_t jsplat_listen(const char *addr, int port, int backlog, int *boundPort)
 {
+   netUp();
    sockaddr_in a;
    memset(&a, 0, sizeof a);
    a.sin_family = AF_INET;
@@ -246,6 +259,7 @@ bool jsplat_peer(intptr_t s, bool local, std::string& host, int& port)
 
 std::string jsplat_resolve(const std::string& host, int *error)
 {
+   netUp();
    addrinfo hints, *res = nullptr;
    memset(&hints, 0, sizeof hints);
    hints.ai_family = AF_UNSPEC;
@@ -258,6 +272,7 @@ std::string jsplat_resolve(const std::string& host, int *error)
 
 std::string jsplat_reverse(const std::string& ip)
 {
+   netUp();
    addrinfo hints, *res = nullptr;
    memset(&hints, 0, sizeof hints);
    hints.ai_flags = AI_NUMERICHOST;
