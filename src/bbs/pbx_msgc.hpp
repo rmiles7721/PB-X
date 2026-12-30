@@ -70,6 +70,12 @@ void pbx_node_message(char *data);                   /* pbx_nodemsg.cpp: functio
 void pbx_node_message_check();                       /* at the menu: waiting node messages */
 void pbx_validate_email(char *data);                 /* pbx_emailval.cpp: function 84 (Mystic -V [level]) */
 bool pbx_email_validated();
+/* Internet email is for callers with a verified address (PBX.INI [Email] VerifiedOnly); the sysop always may */
+bool pbx_internet_mail_ok();
+bool pbx_internet_mail_ask();                        /* the same; if not, says why and offers to verify the address now */
+bool pbx_internet_address(const std::string& to);    /* an address that isn't on this BBS */
+/* would this mail (to, or as a reply to orig) go to the Internet? */
+bool pbx_mail_leaves(int area, const std::string& to, Message *orig);
 void pbx_email_from_userx();
 void pbx_set_email(const std::string& a);
 bool pbx_good_address(const std::string& a);

@@ -58,6 +58,8 @@ replymsg(Message& orgmsg)
          }
       }
 
+    if(pbx_mail_leaves(msg.areaNum(), msg.to, &orgmsg) && !pbx_internet_mail_ask()) return;
+
     io << "\n\n" << S_SHOW_MESSAGE_SUBJECT(msg.subj);
 
     io << "\n\n" << S_DO_YOU_WANT_TO_CHANGE_THE_SUBJECT;

@@ -244,7 +244,9 @@ static S text(const char *name)
       }
    }
    auto it = t.find(lower(name));
-   return it == t.end() ? S(name) : it->second;
+   if(it != t.end()) return it->second;
+   if(!strcmp(name, "NotVerified")) return "Internet mail is only for callers with a verified email address. Verify yours on the BBS, then send this again. Mail to other callers here works without it.";      /* a TEXTS.INI from before */
+   return name;
 }
 
 static void redirect(Resp& r, const S& to) { r.code = 303; r.extra += "Location: " + to + "\r\n"; r.body.clear(); }
@@ -878,6 +880,7 @@ static void postPage(const Req& q, Resp& r, Session *se, int area)
    if(subj.empty()) { form(text("NoSubjectGiven")); return; }
    std::vector<S> lines = wrap(utf8_to_cp437_web(q.arg("text")));
    if(lines.empty()) { form(text("NoText")); return; }
+   if(pbx_mail_leaves(target, to, isReply ? &orig : nullptr) && !pbx_internet_mail_ok()) { form(text("NotVerified")); return; }
    if(!email && !net && to.find('@') != S::npos) { form(text("NotAnEmailArea")); return; }
 
    Message msg(target);

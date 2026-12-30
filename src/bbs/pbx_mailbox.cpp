@@ -80,7 +80,7 @@ std::string emailAddress()
    for(char ch : s) if(!(ch == '.' && !o.empty() && o.back() == '.')) o += ch;
    while(!o.empty() && o.back() == '.') o.pop_back();
    while(!o.empty() && o[0] == '.') o.erase(0, 1);
-   return o.empty() ? "-" : o + "@" + dom;         /* no handle: no address (pbxmail sends nothing without one) */
+   return o.empty() || !pbx_internet_mail_ok() ? "-" : o + "@" + dom;         /* no handle, or not verified: no address (pbxmail sends nothing without them) */
 }
 
 /* pbxmail's folder (DATA\MAIL\) */
@@ -201,6 +201,7 @@ void forwarding()
       if(io.ask(0)) { setForward(""); io << S_MB_FWD_OFF; }
       return;
    }
+   if(!pbx_internet_mail_ask()) return;                       /* turning it off always works */
    std::string a = trimS(pbx_mc_ask(S_MB_FWD_ASK, 70, ""));
    if(a.empty()) return;
    if(a.find('@') == std::string::npos || a.find(' ') != std::string::npos) { io << S_MB_BAD_ADDRESS; return; }
@@ -293,6 +294,7 @@ void send()
    else
    {
       if(emailAddress().empty()) { io << S_MB_NO_EMAIL; return; }
+      if(!pbx_internet_mail_ask()) return;
       to = trimS(pbx_mc_ask(S_MB_ASK_ADDRESS, 50, ""));   /* PB-X: 50 (longer than the 35 of Message.to: TO-ADDR kludge) */
       if(to.empty()) return;
       if(to.find('@') == std::string::npos || to.find(' ') != std::string::npos) { io << S_MB_BAD_ADDRESS; return; }

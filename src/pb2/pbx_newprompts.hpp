@@ -458,9 +458,12 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 827, "MRC_NAMES_ROW", 7, 15, 0, 2, "", "|08\xB3|07|$R19|&1" },
    { 828, "MRC_NAMES_MORE", 7, 15, 0, 2, "", "|08\xB3+|$R18|&1" },
    { 829, "MRC_NAMES_SET", 7, 15, 0, 2, "", "|11Names beside the chat: |15|&1|11.  Without a chat theme they need 100 columns." },
+   { 830, "MB_NOT_VERIFIED", 7, 15, 0, 0, "", "|CR|CR|12Internet email is only for callers with a verified email address.|CR|07To verify yours, a code is mailed to it, and you type the code here.|CR|07Mail to other callers on this BBS works without it.|CR" },
+   { 831, "MB_VERIFY_ASK", 7, 15, 15, 1, "YN", "|CR|09Verify your email address now? " },   /* under 830; the questions of function 84 follow */
+   { 832, "EV_OWN_ADDRESS", 7, 15, 0, 0, "", "|CR|12That address is on this BBS.  Give your own address somewhere else.|CR|PA" },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 830;                  /* 0 .. 829: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 833;                  /* 0 .. 832: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

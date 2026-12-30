@@ -109,6 +109,15 @@ main(int argc, char **argv)
       printf("user %s %s\n", u.name, ok ? "added" : "NOT added");
       return ok ? 0 : 1;
    }
+   if(cmd == "verify" && argc > 3)       /* verify DIR NAME [ADDRESS]: the email address is confirmed; ADDRESS - = not any more */
+   {
+      User u;
+      if(!u.search(argv[3])) return 1;
+      const bool on = argc < 5 || strcmp(argv[4], "-");
+      if(on) u.setEmail(argc > 4 ? argv[4] : "own@home.example");
+      u.setPbxFlag(PBXU_VERIFIED, on);
+      return u.write(FALSE) ? 0 : 1;
+   }
    if(cmd == "bbsmail" && argc > 7)      /* bbsmail DIR AREA FROM TO SUBJ TEXT */
    {
       FILE *f = fopen("MSGTMP", "wb"); fprintf(f, "%s\r\n", argv[7]); fclose(f);

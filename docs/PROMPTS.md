@@ -371,3 +371,6 @@ screen, month names, and what add-ons print (they have their own settings).
 | 827 | MRC_NAMES_ROW | one name |
 | 828 | MRC_NAMES_MORE | &1 more that don't fit |
 | 829 | MRC_NAMES_SET | /set names |
+| 830 | MB_NOT_VERIFIED | Internet email refused: the caller's address isn't verified |
+| 831 | MB_VERIFY_ASK | ... verify it now? (Yes: function 84's questions) |
+| 832 | EV_OWN_ADDRESS | function 84: the address given is one of this BBS |

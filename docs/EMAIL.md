@@ -25,6 +25,7 @@ pbxmail [-D<dir>] fetch      fetch the catch-all mailbox once
 pbxmail [-D<dir>] forward    forward new mail once
 pbxmail [-D<dir>] purge      remove attachments older than AttachKeepDays
 pbxmail [-D<dir>] users      list every user's address
+pbxmail [-D<dir>] held       list mail kept for users without a verified address
 pbxmail [-D<dir>] dkimkey    make the DKIM key, show its DNS record
 pbxmail [-D<dir>] dkimcheck  is the record in DNS, and right?
 ```
@@ -42,6 +43,9 @@ pbxcfg: Shift-F5 Internet & FidoNet > Email server (three screens).
 Domain          = shadowscope.com
 MailArea        = 1            ; the message area that holds email
 MinLevel        = 25           ; users below this level have no address
+VerifiedOnly    = Yes          ; Internet mail only for users with a verified email address
+HeldDays        = 90           ; mail from the Internet for the others is kept this long (0 = until they verify)
+VerifiedLevel   = 0            ; the level a user is raised to when the address is verified (0 = as menu function 84 says)
 
 ; servers (0 or missing = off)
 SmtpPort        = 25           ; mail from other servers (STARTTLS)
@@ -92,6 +96,23 @@ SpamSubjectTag  = [SPAM]
 VirusFilter     = ClamAV       ; None / ClamAV (clamd)
 VirusHost       = 127.0.0.1:3310
 ```
+
+## Who may use Internet email
+
+With `VerifiedOnly = Yes` (the default) only a user whose own email address is **verified** (menu function 84, EMAILVAL.md) can send mail to the Internet or receive it. The security level doesn't count. The sysop, and the board itself, always can: the verification codes go out as the sysop's mail.
+
+Mail between users of the BBS never needs it, also when it is written in a mail program or to `handle@<Domain>`. So the email area can be open to every level that may write personal mail, for example 20, and `MinLevel` can be the same.
+
+**Sending**, for a user without a verified address:
+
+- In the mailbox, a reply, a draft or a new message to an Internet address: the BBS says why (prompt 830) and offers to verify the address right there (831). The same goes for turning forwarding on. The web site says so on the form.
+- A mail program gets the reason at once (SMTP 550, JMAP `forbiddenToSend`).
+- However else such a message got into the email area (QWK, a door, a script): pbxmail doesn't send it, and the writer gets it back in a "Not delivered" message with the reason. It isn't sent later either, when the address is verified.
+- Nothing is forwarded to their own address, and an emailed reply comes back to them on the BBS as "Not delivered".
+
+**Receiving**: mail from the Internet for such a user isn't refused or lost. It is kept in `DATA\MAIL\HELD\`, after the spam and virus checks, and the user gets one message on the BBS that says email is waiting and how to get it. Within ten seconds after the address is verified pbxmail delivers all of it. What nobody claims within `HeldDays` is removed, with a line in the log. `pbxmail held` lists what is kept, and for whom.
+
+`pbxmail users` shows who isn't verified. Users brought over by pbximport whose address was verified in Mystic are verified here too.
 
 ## Mail coming in
 
@@ -232,6 +253,7 @@ Email server, "Who may send netmail by email"):
 | `PBXMAIL.LOG` | the log |
 | `QUEUE.TXT` | when each unsent message was first tried |
 | `OUT_<n>.EML` | messages from mail programs, waiting to go out |
+| `HELD\*.EML` | mail from the Internet for users without a verified address |
 | `FORWARD.TXT` | who gets forwarding, and where |
 | `FORWARD.PTR` | how far forwarding has got in each area |
 | `TOKENS.TXT` | reply tokens |

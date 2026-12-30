@@ -10,12 +10,14 @@
 #include "proboard.hpp"
 #include "msgbase.hpp"
 #include "pbx_platform.h"
+#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
 #include <dirent.h>
 #include <set>
+#include <unistd.h>
 
 MailCfg g_mail;
 std::mutex g_pbLock;
@@ -56,6 +58,8 @@ MailCfg::load(const PbxSettings& st, const std::string& dataDir, std::string& er
    mailArea = atoi(st.get(E, "MailArea", "0").c_str());
    netmailFrom = st.getAll(E, "NetmailFrom");
    minLevel = atoi(st.get(E, "MinLevel", "0").c_str());
+   verifiedOnly = yes(st.get(E, "VerifiedOnly"), true);
+   heldDays = atoi(st.get(E, "HeldDays", "90").c_str());
    smtpPort = atoi(st.get(E, "SmtpPort", "0").c_str());
    pop3Port = atoi(st.get(E, "Pop3Port", "0").c_str());
    submissionPort = atoi(st.get(E, "SubmissionPort", "0").c_str());
@@ -153,7 +157,8 @@ cstr(const char *s, size_t n)
    return trim(r);
 }
 
-struct MailUser { std::string name, alias; bool mailbox; };     /* mailbox: may have mail (level, not a guest) */
+/* mailbox: may have mail (level, not a guest).  verified: the email address is, or it is the sysop.  since: first call, yyyymmdd */
+struct MailUser { std::string name, alias; bool mailbox, verified; long since; };
 
 static std::vector<MailUser>
 readUsers()
@@ -166,7 +171,10 @@ readUsers()
    {
       if(!u.read(r) || (u.uFlags & UFLAG_DELETED)) continue;
       MailUser m = { cstr(u.name, sizeof u.name), cstr(u.alias, sizeof u.alias),
-                     u.level >= g_mail.minLevel && u.level != 0 && !(u.uFlags & UFLAG_GUEST) };
+                     u.level >= g_mail.minLevel && u.level != 0 && !(u.uFlags & UFLAG_GUEST),
+                     u.email[0] && (u.pbxFlags & PBXU_VERIFIED), u.firstDate.year() * 10000L + u.firstDate.month() * 100L + u.firstDate.day() };
+      const std::string sysop = trim(cfg.sysopname);
+      if(!sysop.empty() && (!strcasecmp_pbx(m.name.c_str(), sysop.c_str()) || !strcasecmp_pbx(m.alias.c_str(), sysop.c_str()))) m.verified = true;
       if(!m.name.empty()) v.push_back(m);
    }
    return v;
@@ -220,15 +228,48 @@ recentUsers()
    return v;
 }
 
+static const MailUser *
+userNamed(const std::vector<MailUser>& users, const std::string& who)
+{
+   if(who.empty()) return nullptr;
+   for(const MailUser& x : users) if(!strcasecmp_pbx(x.name.c_str(), who.c_str())) return &x;
+   for(const MailUser& x : users) if(!strcasecmp_pbx(x.alias.c_str(), who.c_str())) return &x;
+   return nullptr;
+}
+
+bool
+mail_internet_ok(const std::string& who0, std::string& why)
+{
+   if(!g_mail.verifiedOnly) return true;
+   const std::string who = trim(who0);
+   const std::vector<MailUser> users = readUsers();
+   if(const MailUser *u = userNamed(users, who))
+   {
+      if(u->verified) return true;
+      why = "Internet email is only for callers with a verified email address, and yours isn't verified yet. "
+            "On the BBS, verify your email address: a code is mailed to it, and you type the code there. Then send this mail again. "
+            "Mail to other callers here works without that.";
+      return false;
+   }
+   for(const std::string& x : { std::string("Mail system"), trim(cfg.bbsname), trim(cfg.sysopname) })
+      if(!x.empty() && !strcasecmp_pbx(x.c_str(), who.c_str())) return true;
+   why = "The writer, " + who + ", isn't a user here.";
+   return false;
+}
+
+bool
+mail_sender(const std::string& who, MailIdentity& id, std::string& err)
+{
+   return mail_internet_ok(who, err) && mail_identity(who, id, err);
+}
+
 bool
 mail_identity(const std::string& who0, MailIdentity& id, std::string& err)
 {
    const std::string who = trim(who0);
    auto same = [](const std::string& a, const std::string& b) { return !a.empty() && !strcasecmp_pbx(a.c_str(), b.c_str()); };
    const std::vector<MailUser> users = recentUsers();
-   const MailUser *u = nullptr;
-   for(const MailUser& x : users) if(same(x.name, who)) { u = &x; break; }
-   if(!u) for(const MailUser& x : users) if(same(x.alias, who)) { u = &x; break; }
+   const MailUser *u = userNamed(users, who);
    const std::string sysop = trim(cfg.sysopname), bbs = trim(cfg.bbsname);
    if(u && !u->alias.empty())
    {
@@ -638,6 +679,155 @@ mail_deliver(const std::vector<std::string>& rfc, const std::string& user, std::
    n = writeBbs(utf8_to_cp437(fromName), user, utf8_to_cp437(subj), when, MSGATTR_PRIVATE, kl, text, err);
    if(n > 0) mail_log("delivered mail from %s to %s (#%ld)", fromAddr.c_str(), user.c_str(), n);
    return n > 0;
+}
+
+/* ---- mail from the Internet for users who can't have it yet: MAIL\HELD\<time>_<n>.EML, the message as it came
+   after a first line "X-PBX-Held-For: <the user's first call> <user name>" */
+static const char HELD_FOR[] = "X-PBX-Held-For: ";
+static std::mutex g_heldLock;
+
+static std::vector<std::string>
+heldFiles()
+{
+   std::vector<std::string> v;
+   if(DIR *d = opendir((g_mail.workDir + "/HELD").c_str()))
+   {
+      while(struct dirent *e = readdir(d))
+      {
+         std::string n = e->d_name;
+         if(n.size() > 4 && !strcasecmp_pbx(n.substr(n.size() - 4).c_str(), ".EML")) v.push_back(n);
+      }
+      closedir(d);
+   }
+   std::sort(v.begin(), v.end());
+   return v;
+}
+
+/* the first line of a held message: whose it is */
+static bool
+heldFor(const std::string& line, long& since, std::string& user)
+{
+   const size_t n = sizeof HELD_FOR - 1;
+   if(line.compare(0, n, HELD_FOR) != 0) return false;
+   size_t sp = line.find(' ', n);
+   if(sp == std::string::npos) return false;
+   since = atol(line.c_str() + n);
+   user = trim(line.substr(sp + 1));
+   return !user.empty();
+}
+
+static std::vector<std::string>
+readLines(const std::string& path, bool firstOnly)
+{
+   std::vector<std::string> v;
+   FILE *f = fopen(path.c_str(), "rb");
+   if(!f) return v;
+   std::string l;
+   int c;
+   while((c = fgetc(f)) != EOF)
+   {
+      if(c != '\n') { l += char(c); continue; }
+      if(!l.empty() && l.back() == '\r') l.pop_back();
+      v.push_back(l);
+      l.clear();
+      if(firstOnly) break;
+   }
+   if(!l.empty()) v.push_back(l);
+   fclose(f);
+   return v;
+}
+
+bool
+mail_receive(const std::vector<std::string>& rfc, const std::string& user, std::string& err)
+{
+   std::string why;
+   if(mail_internet_ok(user, why)) return mail_deliver(rfc, user, err);
+   const std::vector<MailUser> users = readUsers();
+   const MailUser *u = userNamed(users, user);
+   if(!u) { err = why; return false; }
+   std::lock_guard<std::mutex> g(g_heldLock);
+   const std::string dir = g_mail.workDir + "/HELD";
+   pbx_mkdir(dir.c_str());
+   bool told = false;                               /* one notice, however many are waiting */
+   for(const std::string& n : heldFiles())
+   {
+      long since;
+      std::string who;
+      std::vector<std::string> l = readLines(dir + "/" + n, true);
+      if(!l.empty() && heldFor(l[0], since, who) && since == u->since && who == u->name) { told = true; break; }
+   }
+   static int serial = 0;
+   char fn[64];
+   std::string base;
+   do { snprintf(fn, sizeof fn, "/%010ld_%05d", long(time(NULL)), ++serial); base = dir + fn; }
+   while(access((base + ".EML").c_str(), 0) == 0);
+   FILE *f = fopen((base + ".TMP").c_str(), "wb");
+   if(!f) { err = "can't write in " + dir; return false; }
+   fprintf(f, "%s%ld %s\r\n", HELD_FOR, u->since, u->name.c_str());
+   for(const std::string& l : rfc) { fwrite(l.data(), 1, l.size(), f); fwrite("\r\n", 1, 2, f); }
+   bool ok = !ferror(f);
+   if(fclose(f) != 0) ok = false;
+   if(!ok || rename((base + ".TMP").c_str(), (base + ".EML").c_str()) != 0) { remove((base + ".TMP").c_str()); err = "can't write in " + dir; return false; }
+   mail_log("mail for %s is kept: the email address isn't verified", user.c_str());
+   if(!told)
+   {
+      std::vector<std::string> t = { "Somebody sent you email from the Internet.  It is kept for you, but only",
+                                     "callers with a verified email address can read and send Internet email.", "",
+                                     "Verify your email address here on the BBS: a code is mailed to it, and you",
+                                     "type the code.  A moment later your mail is in your mailbox." };
+      if(g_mail.heldDays > 0) t.push_back("It is kept for " + std::to_string(g_mail.heldDays) + " days.");
+      t.push_back("");
+      t.push_back("Mail from other callers here always arrives.  You get this message once,");
+      t.push_back("even when more email is waiting.");
+      std::string e2;
+      std::lock_guard<std::mutex> g2(g_pbLock);
+      if(writeBbs("Mail system", u->name, "Internet email is waiting for you", time(NULL), MSGATTR_PRIVATE, { "CHRS: CP437 2" }, t, e2) < 1)
+         mail_log("!notice to %s: %s", user.c_str(), e2.c_str());
+   }
+   return true;
+}
+
+int
+mail_release_held(bool list)
+{
+   std::lock_guard<std::mutex> g(g_heldLock);
+   static std::set<std::string> delivered;          /* a file that can't be removed isn't delivered again */
+   const std::vector<std::string> files = heldFiles();
+   if(files.empty()) return 0;
+   const std::vector<MailUser> users = readUsers();
+   int n = 0;
+   for(const std::string& name : files)
+   {
+      const std::string path = g_mail.workDir + "/HELD/" + name;
+      if(delivered.count(name)) { if(remove(path.c_str()) == 0) delivered.erase(name); continue; }
+      std::vector<std::string> l = readLines(path, true);
+      long since = 0;
+      std::string who;
+      if(l.empty() || !heldFor(l[0], since, who)) continue;
+      const MailUser *u = userNamed(users, who);
+      if(u && (u->name != who || u->since != since)) u = nullptr;      /* somebody else took the name later */
+      if(u && (u->verified || !g_mail.verifiedOnly))
+      {
+         std::string err;
+         l = readLines(path, false);
+         if(l.empty()) continue;
+         l.erase(l.begin());
+         if(!mail_deliver(l, u->name, err)) { mail_log("!kept mail for %s: %s", who.c_str(), err.c_str()); continue; }
+         delivered.insert(name);
+         if(remove(path.c_str()) == 0) delivered.erase(name);
+         n++;
+         continue;
+      }
+      const long days = (long(time(NULL)) - atol(name.c_str())) / 86400;
+      if(g_mail.heldDays > 0 && days >= g_mail.heldDays)
+      {
+         mail_log("mail kept for %s for %ld days is removed: the email address was never verified", who.c_str(), days);
+         remove(path.c_str());
+         continue;
+      }
+      if(list) printf("%-36s %ld day(s)%s\n", who.c_str(), days, u ? "" : "  (not a user any more)");
+   }
+   return n;
 }
 
 bool
@@ -1099,7 +1289,7 @@ mail_send_queue()
          for(const std::string& l : lines) data += l + "\r\n";
       }
       if(!local.empty()) ok = mail_deliver(lines, local, err);
-      else if(!mail_identity(m.from, me, err)) { ok = false; permanent = true; }      /* never the real name: back to the writer */
+      else if(!mail_sender(m.from, me, err)) { ok = false; permanent = true; }      /* not verified, or no handle (never the real name): back to the writer */
       else ok = smtp_send(me.addr, { to }, data, err, permanent);
       if(!q.count(m.num)) q[m.num] = time(NULL);
       bool giveUp = !ok && (permanent || time(NULL) - q[m.num] > g_mail.giveUpHours * 3600L);

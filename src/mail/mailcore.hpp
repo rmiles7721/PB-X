@@ -18,6 +18,8 @@ struct MailCfg
    std::string domain;                  // handle@<domain>
    int         mailArea = 0;            // PB-X message area that holds email
    int         minLevel = 0;            // users below this level have no address
+   bool        verifiedOnly = true;     // Internet mail, in and out, only for users with a verified email address
+   int         heldDays = 90;           // mail from the Internet for the others is kept this long (0 = until they verify)
    int         smtpPort = 0, pop3Port = 0;
    int         submissionPort = 0;      // 587: mail programs send here (STARTTLS, log in first) - RFC 6409
    int         smtpsPort = 0;           // 465: the same with TLS from the start - RFC 8314
@@ -96,6 +98,11 @@ bool        mail_check_password(const std::string& user, const std::string& pw);
    false + err (for the user to read): no handle, or its address isn't theirs alone */
 struct MailIdentity { std::string name, addr; };
 bool        mail_identity(const std::string& who, MailIdentity& id, std::string& err);
+/* may this user (name or handle) send and receive Internet mail ([Email] VerifiedOnly)?  The board itself and
+   the sysop always may (the verification codes go out that way).  false + why, for the user to read */
+bool        mail_internet_ok(const std::string& who, std::string& why);
+/* who as the writer of mail to the Internet: allowed to, and the identity it goes out under */
+bool        mail_sender(const std::string& who, MailIdentity& id, std::string& err);
 /* the same address for the user's own eyes; without a handle the one of the real name */
 std::string mail_address_of(const std::string& userName);
 std::string mail_mailbox(const std::string& cp437Name, const std::string& addr);     // "Name <address>" for a header line
@@ -122,6 +129,10 @@ void mail_not_delivered(const std::string& user, const std::string& to, const st
 
 /* a received Internet message into the mail area for user (lines as received) */
 bool mail_deliver(const std::vector<std::string>& rfc, const std::string& user, std::string& err);
+/* the same for mail that comes from the Internet: a user without a verified address doesn't get it, it is kept in
+   MAIL\HELD and the user is told; mail_release_held delivers it once the address is verified */
+bool mail_receive(const std::vector<std::string>& rfc, const std::string& user, std::string& err);
+int  mail_release_held(bool list = false);              /* list: print what is still kept */
 /* a message written by user (authenticated SMTP) to an Internet address: queued in the area */
 bool mail_queue_outgoing(const std::vector<std::string>& rfc, const std::string& user, const std::string& to, std::string& err);
 /* the messages in the mail area for user (POP3) */

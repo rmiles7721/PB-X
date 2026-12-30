@@ -8,6 +8,7 @@
  *   pbxmail [-D<dir>] server     SMTP + POP3, the send queue (run from pbxd [Services])
  *   pbxmail [-D<dir>] send       send the queue once
  *   pbxmail [-D<dir>] users      list the users' addresses
+ *   pbxmail [-D<dir>] held       mail kept for users without a verified address
  *   pbxmail [-D<dir>] checkmx <domain>   what direct delivery would do (MX, DANE, MTA-STS)
  *   pbxmail [-D<dir>] dkimkey | dkimcheck   the DKIM key and its DNS record (dkim.cpp)
  *
@@ -67,7 +68,7 @@ main(int argc, char **argv)
       else if(a.size() > 2 && a[0] == '-' && a[1] == 'S') sysDos = a.substr(2);
       else if(a == "-h" || a == "-?" || a == "/?")
       {
-         printf("pbxmail - PB-X mail server\nusage: pbxmail [-D<dir>] server | send | fetch | forward | purge | users | checkmx <domain> | dkimkey | dkimcheck\n"
+         printf("pbxmail - PB-X mail server\nusage: pbxmail [-D<dir>] server | send | fetch | forward | purge | users | held | checkmx <domain> | dkimkey | dkimcheck\n"
                 "settings: PBX.INI [Email]; see docs/EMAIL.md\n");
          return 0;
       }
@@ -113,8 +114,10 @@ main(int argc, char **argv)
          MailIdentity id;
          std::string why;
          bool ok = mail_identity(u.name, id, why);
-         printf("%-36s %s%s\n", u.name, ok ? id.addr.c_str() : u.alias[0] ? "(the handle can't be an address, or another caller has it: no Internet mail out)" : "(no handle: no Internet mail out)",
-                u.level < g_mail.minLevel ? "  (level too low: no mail)" : "");
+         const bool verified = mail_internet_ok(u.name, why);
+         printf("%-36s %s%s%s\n", u.name, ok ? id.addr.c_str() : u.alias[0] ? "(the handle can't be an address, or another caller has it: no Internet mail out)" : "(no handle: no Internet mail out)",
+                u.level < g_mail.minLevel ? "  (level too low: no mail)" : "",
+                verified ? "" : "  (address not verified: no Internet mail)");
       }
       return 0;
    }
@@ -128,6 +131,7 @@ main(int argc, char **argv)
    if(command == "dkimkey") return dkim_make_key();
    if(command == "dkimcheck") return dkim_check();
    if(command == "send") { int n = mail_send_queue(); mail_log("%d message(s) sent", n); return 0; }
+   if(command == "held") { int n = mail_release_held(true); mail_log("%d kept message(s) delivered", n); return 0; }
    if(command == "purge") { mail_purge_attachments(); return 0; }
    if(command == "forward") { int n = forward_scan(); mail_log("%d message(s) forwarded", n); return 0; }
    if(command == "fetch") { int n = mail_fetch(); mail_log("%d message(s) fetched", n); return n < 0 ? 1 : 0; }
@@ -152,7 +156,7 @@ main(int argc, char **argv)
       }
       if(!g_mail.imapHost.empty() && now - lastFetch >= g_mail.imapPoll) { lastFetch = now; mail_fetch(); }
       if(now - lastPurge >= 3600) { lastPurge = now; mail_purge_attachments(); direct_check_ca(); }
-      if(now - lastForward >= 10) { lastForward = now; forward_scan(); }
+      if(now - lastForward >= 10) { lastForward = now; mail_release_held(); forward_scan(); }
       if(access(stop.c_str(), 0) == 0) { remove(stop.c_str()); g_mailStop = true; }
    });
    mail_log("pbxmail stopped");

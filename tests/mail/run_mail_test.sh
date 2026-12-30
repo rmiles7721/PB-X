@@ -12,6 +12,8 @@ rm -rf "$D"; mkdir -p "$D/relay"
 "$SN" adduser "$D/pb" "Copy Cat" pw5 30 "night.owl"
 "$SN" adduser "$D/pb" "Odd Name" pw6 30 'Zap, "X" <z>'
 "$SN" adduser "$D/pb" "Low Level" pw3 5
+"$SN" adduser "$D/pb" "Una Verified" pw7 30 "Newbie"
+for U in "Captain Obvious" "Plain Jane" "Copy Cat" "Odd Name"; do "$SN" verify "$D/pb" "$U"; done
 SP=$((22000 + $$ % 3000)); PP=$((SP + 1)); RP=$((SP + 2)); SUB=$((SP + 4)); SMTPS=$((SP + 5)); POP3S=$((SP + 6))
 IMAPP=$((SP + 7)); IMAPS=$((SP + 8)); SPAMD=$((SP + 9)); CLAMD=$((SP + 10)); RSPAMD=$((SP + 11)); JMAPS=$((SP + 12)); JMAPP=$((SP + 13))
 export MAIL_CA="$D/cert.pem" MAIL_PORTS="$SUB $SMTPS $POP3S" MAIL_IMAP="$IMAPP $IMAPS"

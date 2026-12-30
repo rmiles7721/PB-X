@@ -238,7 +238,7 @@ mail_fetch()
       bool ok = false;
       std::string err;
       for(const std::string& u : users)
-         if(mail_deliver(ls, u, err)) ok = true;
+         if(mail_receive(ls, u, err)) ok = true;
          else mail_log("!fetch: %s: %s", u.c_str(), err.c_str());
       if(!ok) { mail_log("!fetch: uid %s left in %s (will retry)", uid.c_str(), g_mail.imapFolder.c_str()); continue; }
       im.move(uid, done);
