@@ -311,7 +311,7 @@ void pbx_mc_area_index(const std::string& style)
          long lr = ma.lastRead(user_recnr), hi = ma.highMsg();
          if(hi > lr)
          {
-            std::vector<long> nums = pbx_mc_numbers(a);
+            std::vector<long> nums = pbx_mc_numbers(a, lr);
             for(long n : nums) if(n > lr)
             {
                r.fresh++;

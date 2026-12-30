@@ -962,6 +962,31 @@ JamMsgBase::scanMail(MessageIndex *msgidx,word maxmsgs)
    return index;
 }
 
+/* PB-X: the .JDX has the CRC of every message's To name: 8 bytes a message
+   instead of its header, so a big area takes no time */
+bool
+JamMsgBase::maybeToUser(MsgArea& ma, long after, std::vector<long>& out)
+{
+   if(!openArea(ma) || !readHeader())
+      return false;
+
+   const dword name_crc  = JamCrc(user.name);
+   const dword alias_crc = user.alias[0] ? JamCrc(user.alias) : name_crc;
+
+   long num = long(jamHeader->baseMsgNum);
+   if(after >= num) num = after + 1;
+
+   f_jdx.flush();          /* not what was read before another node wrote */
+   f_jdx.seek((num - long(jamHeader->baseMsgNum)) * long(sizeof(JamIndex)));
+
+   JamIndex idx;
+   for(; f_jdx.read(&idx, sizeof(JamIndex)) == sizeof(JamIndex); num++)
+      if(idx.crc32 != dword(-1) && (idx.crc32 == name_crc || idx.crc32 == alias_crc))
+         out.push_back(num);
+
+   return true;
+}
+
 long
 JamMsgBase::lastRead(MsgArea& ma,long)
 {

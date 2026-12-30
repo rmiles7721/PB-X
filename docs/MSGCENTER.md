@@ -30,7 +30,7 @@ Everything is outside the program, per theme (language):
 | `list` | the index of the area, on the first new message |
 | `areas` | the message areas: `areas index` = the area index with a bar (MSG_INDEX), `areas list` = Mystic's "Message Base Listing": numbers and a question; the one chosen becomes the current area. Without a word: PBX.INI `[Messages] AreaList` = Index (default) or List, `AreaColumns` 1 or 2 (pbxcfg: PB-X Settings, Login ...). The list shows the caller's group. Screens SA_HEAD and SA_ASK of the theme, or prompts 809-811 |
 | `groups` | numbered group list (prompts 434, 435) |
-| `personal` | for the login sequence: counts new messages to the caller in every area; with any, prompt 442 ("You have N new personal message(s). Read them now?", Yes = `scanme`); with none, nothing is shown |
+| `personal` | for the login sequence: counts new messages to the caller in every area; with any, prompt 442 ("You have N new personal message(s). Read them now?", Yes = `scanme`); with none, nothing is shown. In JAM areas it finds them by the name CRCs in the `.JDX` file, from the caller's last-read mark on, so its time doesn't grow with the size of the areas |
 | `post` | To / Subject, then the editor (new netmail uses ProBoard's own questions for the address) |
 | `scan` | new messages in the areas of the caller's group that are in the caller's new scan |
 | `scanall` | the same in every group |

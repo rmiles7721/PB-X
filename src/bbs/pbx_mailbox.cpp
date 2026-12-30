@@ -483,7 +483,7 @@ void pbx_mail_notify()
       long was = seen.count(a) ? seen[a] : hi;
       seen[a] = hi;
       if(first || hi <= was) continue;
-      for(long n : pbx_mc_numbers(a))
+      for(long n : pbx_mc_numbers(a, was))
       {
          if(n <= was) continue;
          Message m;

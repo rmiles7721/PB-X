@@ -23,7 +23,7 @@ int  pbx_mc_popup(const char *title, const std::string& items, int style = 1, in
 bool pbx_mc_can_read(MsgArea& ma);
 bool pbx_mc_can_write(MsgArea& ma);
 bool pbx_mc_in_group(MsgArea& ma, int group);
-std::vector<long> pbx_mc_numbers(int area);
+std::vector<long> pbx_mc_numbers(int area, long after = 0);   /* after: only the ones past this number */
 std::vector<std::string> pbx_mc_text(Message& m, bool kludges, int width);
 
 void pbx_mc_copy(Message& m, int toArea, bool move);
