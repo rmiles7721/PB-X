@@ -1,7 +1,8 @@
 # Bringing a Mystic board into PB-X
 
 `pbximport` reads the files of a Mystic BBS 1.12 (A49) board and writes PB-X's.
-It never writes to Mystic's folder. So far it does the **users**.
+It never writes to Mystic's folder. It does the **users** first and then the
+**messages** ([below](#messages)).
 
     pbximport -DC:\PB users C:\mystic -n          say what it would do
     pbximport -DC:\PB users C:\mystic             do it
@@ -76,7 +77,7 @@ becomes the default one, with a note.
 * **Access flags**: the letters mean other things in PB-X. It says how many users
   have some.
 * The answers to Mystic's **optional questions**.
-* **Last-read marks** (see below) and Mystic's login history.
+* Mystic's login history. (Last-read marks come with the messages.)
 * Users marked **deleted**.
 * A **birth date in the future** is left empty.
 
@@ -85,14 +86,68 @@ only when two users share one.
 
 **Handles.** "Allow alias" in pbxcfg must be on for callers to log in with their handle.
 
-## For the message import
+# Messages
 
-* A user's number (`PermIdx` in Mystic) is PB-X's record + 1. Import the users first.
-* `LASTREAD.BBS` goes by record, and the `.JLR` files of JAM bases have marks by user. The
-  user import touches neither, so start with clean ones: marks left by test
-  users would go to whoever has their number now.
-* Keep `pbxmail` stopped while old mail comes in, or callers with forwarding on get
-  all of it by email.
+    pbximport -DC:\PB messages C:\mystic --make-areas -n     say what it would do
+    pbximport -DC:\PB messages C:\mystic --make-areas        do it
+    pbximport -DC:\PB messages C:\mystic --make-areas --replace    ... again, with newer ones
 
-Tests: ctest `import` (files) and `import_login` (a login in the real `pbx`). All users
-in them are made up.
+Import the **users first**: mail and last-read marks go by them. Stop pbxd and
+every other PB-X program (pbxmail, pbxtoss), and on moving day Mystic too. It needs
+`data\mbases.dat`, `data\users.dat`, `mystic.dat` and the message files (`msgs`); a copy
+of these does as well.
+
+Both boards keep messages in JAM files. Each area is written anew for PB-X. All
+new files are complete and read back before the first old one moves, so
+when something isn't right nothing is changed.
+
+## Which area is which
+
+By **echo tag**, never by number. The callers' mail goes to `PBX.INI [Email] MailArea`,
+netmail to `FTN.INI NetmailArea`, Mystic's DUPES to `DupeArea`, areas without a tag to the one
+with the same **name**. `--area "mystic=pbx"` says it by hand (tag, file or name = tag or name).
+
+* **`--make-areas`** makes the areas PB-X doesn't have as they are in Mystic: name, tag,
+  levels, limits, origin line, real names or handles, and a group for each network (local
+  ones: Local Bases). Of an access string the level counts: `s25(g1|g3)` is 25 (Mystic's `g`
+  only asks which group the caller is looking at). One that says more than that, such as one
+  user or a "not", gets a note with the level it has now; 255 when there is none.
+  Without it those areas are listed as NOT brought over.
+* **Our address** in an area is looked up in PB-X's address list. When it isn't there
+  yet there is a note: bring the network settings over ([FTN.md](FTN.md)), then run the import again
+  before anybody posts. Links and `AREAS.BBS` are not made here.
+* **Limits** (*Kill after*, *Max*) that are stricter in PB-X are set to Mystic's, or the next
+  `pbxmaint` would clean away what has just come over.
+* PB-X areas that Mystic doesn't have are listed and not touched.
+
+## What happens to a message
+
+* The text and the control lines (MSGID, REPLY, SEEN-BY ...) stay as they are, and so
+  do its **number**, dates and reply links.
+* **Every message is marked as sent.** Neither `pbxtoss scan` nor pbxmail sends one of them. The
+  pointers of news, QWK networks and mail forwarding for these areas start
+  anew, which means "nothing old", and waiting email of the old area is put away.
+* The **dupe list** gets the echomail and netmail of the last `DupeDays` days, so a hub that sends old
+  mail again is recognised. Older echomail is recognised by its MSGID in the area.
+* **Private mail** and netmail to a caller go to the real name, because PB-X's mail
+  works by that; Mystic has the handle there. In public areas names stay as they are.
+  The writer's handle becomes the real name only in a mail area that is set to real names.
+* All of the mail and netmail is private. Echomail isn't, also when a sender marked it so.
+* **Last-read marks** come over for every user.
+* Deleted messages stay behind. A message dated in the future gets the day it
+  came. Subjects are cut at 65 characters, names at 35. Files attached to messages don't come over.
+
+It prints a line for each area with the counts, and never a word out of a message.
+
+## Again, and back
+
+`--replace` is needed when these areas have messages. All of them come from Mystic again;
+**what was written in PB-X in between goes into the backup, not into the new area**.
+
+The backup is `DATA\MSGBAK\<date>`: the old message files (`<area>.JHR` ...), the
+list of areas, and `AREAS.TXT`, which says where each was. To go back, stop
+pbxd and put them there again. Backups of earlier imports are as big as the messages; delete them
+when all is well.
+
+Tests: ctest `import` (users), `import_login` (a login in the real `pbx`) and `import_msgs`. All
+people and messages in them are made up.
