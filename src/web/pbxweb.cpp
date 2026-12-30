@@ -902,6 +902,7 @@ static void postPage(const Req& q, Resp& r, Session *se, int area)
    fclose(f);
    pbx_add_signature("MSGTMP");
    if(to.find('@') != S::npos && to.size() > sizeof msg.to - 1) pbx_msg_add_kludges.push_back("TO-ADDR: " + to);
+   else if(isReply) pbx_mail_reply_to(msg, orig);
    msg.postDate.today();
    msg.postTime.now();
    long nr = msg.add();

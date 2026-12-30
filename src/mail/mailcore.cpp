@@ -15,6 +15,7 @@
 #include <cstring>
 #include <ctime>
 #include <dirent.h>
+#include <set>
 
 MailCfg g_mail;
 std::mutex g_pbLock;
@@ -999,7 +1000,15 @@ mail_not_delivered(const std::string& user, const std::string& to, const std::st
 int
 mail_send_queue()
 {
-   std::vector<BbsMail> out;
+   std::vector<BbsMail> out, lost;
+   const std::vector<MailUser> users = readUsers();
+   auto isUser = [&](const std::string& n)
+   {
+      for(const char *x : { "sysop", "all" }) if(!strcasecmp_pbx(n.c_str(), x)) return true;
+      if(!strcasecmp_pbx(n.c_str(), trim(cfg.sysopname).c_str())) return true;
+      for(const MailUser& u : users) if(!strcasecmp_pbx(n.c_str(), u.name.c_str()) || !strcasecmp_pbx(n.c_str(), u.alias.c_str())) return true;
+      return false;
+   };
    {
       std::lock_guard<std::mutex> g(g_pbLock);
       MsgArea ma;
@@ -1016,23 +1025,45 @@ mail_send_queue()
             address of the message this one answers */
          std::string to = m.kludge("TO-ADDR");
          if(to.empty() && m.to.find('@') != std::string::npos) to = m.to;
-         if(to.empty() && m.prev > 0)
+         /* a second reply hangs on the first one, not on the message it answers: go back up the chain.  Only for new
+            mail: one that has been lying here for longer isn't sent, or reported, all of a sudden */
+         const bool fresh = time(NULL) - m.when < g_mail.giveUpHours * 3600L;
+         std::set<long> seen;
+         for(long up = m.prev; to.empty() && up > 0 && seen.insert(up).second && (fresh || seen.size() == 1); )
          {
             Message p;
-            if(p.read(m.prev, g_mail.mailArea))
+            if(!p.read(up, g_mail.mailArea)) break;
+            BbsMail pm;
+            mail_load_bbs(p, pm);
+            std::string ra = pm.kludge("REPLYADDR");
+            if(!ra.empty() && !strcasecmp_pbx(pm.from.c_str(), m.to.c_str()))
             {
-               BbsMail pm;
-               mail_load_bbs(p, pm);
-               std::string ra = pm.kludge("REPLYADDR");
-               if(!ra.empty() && !strcasecmp_pbx(pm.from.c_str(), m.to.c_str())) to = ra;
+               to = ra;
                std::string pid = pm.kludge("RFCID");
                if(!pid.empty()) m.kludges.push_back("IN-REPLY-TO: " + pid);
             }
+            up = pm.prev;
          }
-         if(to.empty()) continue;                    /* local mail between BBS users */
+         if(to.empty())
+         {
+            if(fresh && !m.to.empty() && !isUser(m.to)) lost.push_back(m);
+            continue;                                /* else local mail between BBS users */
+         }
          m.kludges.push_back("TO-ADDR: " + to);
          out.push_back(m);
       }
+   }
+   for(const BbsMail& m : lost)                      /* nobody here by that name, and no address: the writer should know */
+   {
+      mail_log("!#%ld from %s: no user \"%s\", and no Internet address", m.num, m.from.c_str(), m.to.c_str());
+      {
+         std::lock_guard<std::mutex> g(g_pbLock);
+         Message msg;
+         if(!msg.read(m.num, g_mail.mailArea)) continue;
+         msg.setFlag(MSGATTR_SENT);                  /* told once */
+         msg.msgBase()->close();
+      }
+      mail_not_delivered(m.from, m.to, m.subj, "There is no user with that name here, and no Internet address to send it to.", m.text);
    }
    if(out.empty()) return 0;
    std::map<long, time_t> q = loadQueue();

@@ -744,6 +744,31 @@ static int pbx_email_area()
 std::vector<std::string> pbx_g_resume_text;        /* the text of a draft being resumed */
 static std::string g_resumeTo, g_resumeSubj;
 static bool g_resuming = false;
+/* a kludge of a message, from the base's own kludges or ^A lines in the text */
+std::string pbx_mc_kludge(Message& m, const char *name)
+{
+   std::vector<std::string> kl;
+   std::string want = std::string(name) + ":";
+   if(m.msgBase()->readKludges(m, kl))
+   {
+      for(auto& k : kl) if(!strnicmp(k.c_str(), want.c_str(), want.size())) return trimS(k.substr(want.size()));
+      return "";
+   }
+   for(const std::string& l : pbx_mc_text(m, true, 400))
+      if(l.size() > 1 && l[0] == '@' && !strnicmp(l.c_str() + 1, want.c_str(), want.size())) return trimS(l.substr(1 + want.size()));
+   return "";
+}
+
+void pbx_mail_reply_to(Message& reply, Message& orig)
+{
+   const int area = pbx_email_area();
+   if(area <= 0 || reply.areaNum() != area || orig.areaNum() != area || stricmp(trimS(reply.to).c_str(), trimS(orig.from).c_str())) return;
+   std::string to = pbx_mc_kludge(orig, "REPLYADDR"), id = pbx_mc_kludge(orig, "RFCID");
+   if(to.empty()) return;
+   pbx_msg_add_kludges.push_back("TO-ADDR: " + to);
+   if(!id.empty()) pbx_msg_add_kludges.push_back("IN-REPLY-TO: " + id);
+}
+
 void pbx_mc_post_draft(int area, Message *orig, const std::string& subj, const std::string& to)
 {
    g_resumeTo = to; g_resumeSubj = subj; g_resuming = true;
@@ -824,6 +849,7 @@ static long postWith(int area, Message *orig, const std::string& presetTo)
       is kept whole in a TO-ADDR kludge (pbxmail sends to that) */
    if(to.find('@') != std::string::npos && to.size() > sizeof msg.to - 1)
       pbx_msg_add_kludges.push_back("TO-ADDR: " + to);
+   else if(orig) pbx_mail_reply_to(msg, *orig);
    strncpy(msg.subj, subj.c_str(), sizeof msg.subj - 1);
    msg.postDate.today();
    msg.postTime.now();
@@ -846,6 +872,11 @@ void pbx_mc_edit(int area, Message& m)
    if(!pbx_mystic_editor(m.to, subj, {}, "", "", true)) return;
    Message copy(&m, m.areaNum());
    strncpy(copy.subj, subj.c_str(), sizeof copy.subj - 1);
+   for(const char *k : { "TO-ADDR", "IN-REPLY-TO" })        /* where an Internet email goes */
+   {
+      std::string v = pbx_mc_kludge(m, k);
+      if(!v.empty()) pbx_msg_add_kludges.push_back(std::string(k) + ": " + v);
+   }
    m.remove();
    copy.add();
    unlink("MSGTMP");

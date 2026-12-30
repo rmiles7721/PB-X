@@ -120,9 +120,11 @@ VirusHost       = 127.0.0.1:3310
   - a `TO-ADDR` kludge,
   - a reply to an Internet message: it goes to that message's `REPLYADDR`, with `In-Reply-To`.
 
+  A reply written on the BBS or the web site carries the address and the Message-ID itself (`TO-ADDR`, `IN-REPLY-TO`), so it goes out even when the original is deleted first, and so does every further reply. For one without them (a door's), pbxmail goes back up the reply chain; not for mail older than `GiveUpHours`.
+
   Mail between BBS users stays local.
 - **From mail programs.** Users log in on port 587 or 465 and send. Mail for BBS users is delivered here. Other mail is queued and sent as the program wrote it, attachments included; only the From line, and callers' addresses in To, Cc and Reply-To, become handles. A copy also shows in the email area as sent mail.
-- **Failures.** A permanent refusal, or `GiveUpHours` of failures, sends the writer a "Not delivered" message on the BBS.
+- **Failures.** A permanent refusal, or `GiveUpHours` of failures, sends the writer a "Not delivered" message on the BBS. So does a new message to a name that no user has and that has no Internet address.
 
 ### Direct delivery (no relay)
 

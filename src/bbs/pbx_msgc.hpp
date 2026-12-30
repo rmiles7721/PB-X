@@ -26,6 +26,11 @@ bool pbx_mc_in_group(MsgArea& ma, int group);
 std::vector<long> pbx_mc_numbers(int area, long after = 0);   /* after: only the ones past this number */
 std::vector<std::string> pbx_mc_text(Message& m, bool kludges, int width);
 
+std::string pbx_mc_kludge(Message& m, const char *name);      /* the value of one ("REPLYADDR"), "" = none */
+/* before msg.add(): the reply to an Internet email carries the address it goes to, so pbxmail can send
+   it whatever becomes of the original or how many replies it has */
+void pbx_mail_reply_to(Message& reply, Message& orig);
+
 void pbx_mc_copy(Message& m, int toArea, bool move);
 void pbx_mc_areas();
 void pbx_mc_open_area(int area, bool noIndex);       /* the area index opens an area's messages */
