@@ -109,7 +109,9 @@ with the same **name**. `--area "mystic=pbx"` says it by hand (tag, file or name
 
 * **`--make-areas`** makes the areas PB-X doesn't have as they are in Mystic: name, tag,
   levels, limits, origin line, real names or handles, and a group for each network (local
-  ones: Local Bases). An access string that is more than a level becomes 255, with a note.
+  ones: Local Bases). Of an access string the level counts: `s25(g1|g3)` is 25 (Mystic's `g`
+  only asks which group the caller is looking at). One that says more than that, such as one
+  user or a "not", gets a note with the level it has now; 255 when there is none.
   Without it those areas are listed as NOT brought over.
 * **Our address** in an area is looked up in PB-X's address list. When it isn't there
   yet there is a note: bring the network settings over ([FTN.md](FTN.md)), then run the import again

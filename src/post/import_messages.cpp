@@ -420,16 +420,67 @@ move_away(const S& path, const S& bak)
    return !ec;
 }
 
-/* the level in an access string: "s25" = 25, "" = 0.  Anything else can't be said
-   with a level: only the sysop, and level < 0 tells so */
-static int
-acs_level(const S& a)
+/* The lowest level that an access string of Mystic's lets in: "s25" = 25, "" = 0,
+   "s25(g1|g3)" = 25.  "g3" asks whether the caller has chosen message group 3: PB-X
+   shows an area in its own groups, so that is no matter of access and counts as true.
+   | is or, & or nothing is and.  Whatever else there is (one user, a flag, a "not")
+   can't be said with a level: it lets nobody in, and `exact` becomes false */
+struct Acs
 {
-   if(a.empty()) return 0;
-   if(a.size() < 2 || (a[0] != 's' && a[0] != 'S')) return -1;
-   for(size_t i = 1; i < a.size(); i++) if(!isdigit((unsigned char)a[i])) return -1;
-   return std::min(atoi(a.c_str() + 1), 65535);
-}
+   enum { NOBODY = 65535 };
+   const S& a;
+   size_t i = 0;
+   bool exact = true;
+
+   explicit Acs(const S& s) : a(s) {}
+   void blanks() { while(i < a.size() && a[i] == ' ') i++; }
+   int any()                                            /* x|y|z */
+   {
+      int l = all();
+      for(blanks(); i < a.size() && a[i] == '|'; blanks()) { i++; l = std::min(l, all()); }
+      return l;
+   }
+   int all()                                            /* xyz */
+   {
+      int l = 0;
+      bool some = false;
+      for(blanks(); i < a.size() && a[i] != '|' && a[i] != ')'; blanks())
+      {
+         if(a[i] == '&') { i++; continue; }
+         l = std::max(l, one());
+         some = true;
+      }
+      if(!some) { exact = false; return NOBODY; }
+      return l;
+   }
+   int one()
+   {
+      const char c = char(tolower((unsigned char)a[i++]));
+      if(c == '(')
+      {
+         const int l = any();
+         if(i < a.size() && a[i] == ')') { i++; return l; }
+         exact = false;
+         return NOBODY;
+      }
+      if(c == '!') { exact = false; blanks(); if(i < a.size()) one(); return NOBODY; }
+      const size_t d = i;
+      long n = 0;
+      for(; i < a.size() && isdigit((unsigned char)a[i]); i++) n = std::min(n * 10 + (a[i] - '0'), 65535L);
+      if(c == 's' && i > d) return int(n);
+      if(c == 'g' && i > d) return 0;
+      exact = false;
+      return NOBODY;
+   }
+   int level()
+   {
+      blanks();
+      if(i == a.size()) return 0;
+      const int l = any();
+      if(i < a.size()) { exact = false; return NOBODY; }        /* a ")" too many */
+      return l;
+   }
+};
 
 static void fill(char *to, size_t size, const S& s) { memset(to, 0, size); memcpy(to, s.data(), std::min(s.size(), size - 1)); }
 
@@ -582,13 +633,19 @@ import_messages(const std::vector<S>& a)
       auto address = [&](int n) { FtnAddr x; const size_t o = 2373 + size_t(n - 1) * 8; if(n >= 1 && n <= 50 && mc.size() >= 4573) { x.zone = word(o); x.net = word(o + 2); x.node = word(o + 4); x.point = word(o + 6); } return x; };
       auto domain = [&](int n) { return n >= 1 && n <= 50 && mc.size() >= 4573 ? pstr(mc, 2823 + size_t(n - 1) * 9, 8) : S(); };
       auto akaOf = [&](const FtnAddr& x) { for(size_t i = 0; i < fc.akas.size(); i++) if(x.zone && fc.akas[i].zone == x.zone && fc.akas[i].net == x.net && fc.akas[i].node == x.node && fc.akas[i].point == x.point) return int(i); return -1; };
+      std::set<size_t> newGroups;
       auto group = [&](const S& name, int level) -> int
       {
          size_t i = 0, hole = groups.size();
          for(; i < groups.size(); i++)
          {
             S g(groups[i].name, strnlen(groups[i].name, sizeof groups[i].name));
-            if(low(bbs_trim(g)) == low(name)) return int(i) + 1;
+            if(low(bbs_trim(g)) == low(name))
+            {
+               /* a group made here is open to whoever may read one of its areas */
+               if(newGroups.count(i) && level < groups[i].level) groups[i].level = uint16_t(level);
+               return int(i) + 1;
+            }
             if(g.empty() && hole == groups.size()) hole = i;
          }
          if(hole >= 255) return 0;
@@ -597,6 +654,7 @@ import_messages(const std::vector<S>& a)
          fill(g.name, sizeof g.name, name);
          g.level = uint16_t(level);
          if(hole == groups.size()) groups.push_back(g); else groups[hole] = g;
+         newGroups.insert(hole);
          groupsNew = true;
          say("new group %d: %s", int(hole) + 1, name.c_str());
          return int(hole) + 1;
@@ -620,7 +678,13 @@ import_messages(const std::vector<S>& a)
          m.msgBaseType = MSGBASE_JAM;
          m.flags = b.flags & MB_REALNAMES ? 0 : 3;
          int lv[3];
-         for(int k = 0; k < 3; k++) { lv[k] = acs_level(b.acs[k]); if(lv[k] < 0) { say("note: %s: access \"%s\" can't be said with a level: 255 for now", b.name.c_str(), b.acs[k].c_str()); lv[k] = 255; } }
+         for(int k = 0; k < 3; k++)
+         {
+            Acs s(b.acs[k]);
+            lv[k] = s.level();
+            if(lv[k] == Acs::NOBODY) lv[k] = 255;
+            if(!s.exact) say("note: %s: access \"%s\" can't be said with a level alone: %d", b.name.c_str(), b.acs[k].c_str(), lv[k]);
+         }
          m.readLevel = uint16_t(lv[0]); m.writeLevel = uint16_t(lv[1]); m.sysopLevel = uint16_t(lv[2] ? lv[2] : 255);
          m.maxMsgs = uint16_t(b.max); m.msgKillDays = uint16_t(b.days);
          S folder = cfg.msgpath[0] ? S(cfg.msgpath) : bbs_dos + "MSGBASE\\", file;
@@ -668,7 +732,6 @@ import_messages(const std::vector<S>& a)
    std::vector<Job> jobs;
    std::map<S, int> paths;
    long there1 = 0;
-   int full = 0;
    for(Base& b : bases)
    {
       if(!b.area) continue;
@@ -680,12 +743,12 @@ import_messages(const std::vector<S>& a)
       if(!p.second) { say("!PB-X's areas %d and %d have the same files", p.first->second, b.area); errors++; }
       In h;
       JamFileHeader fh;
-      if(h.open(with(j.to, ".JHR")) && h.read(0, &fh, sizeof fh) && fh.signature == JAM_SIGNATURE && fh.activeMsgs) { there1 += long(fh.activeMsgs); full++; }
+      if(h.open(with(j.to, ".JHR")) && h.read(0, &fh, sizeof fh) && fh.signature == JAM_SIGNATURE && fh.activeMsgs) { there1 += long(fh.activeMsgs); }
       jobs.push_back(j);
    }
    if(errors) { say("!nothing is changed"); return 1; }
    if(jobs.empty()) { say("!none of Mystic's %zu areas has a partner in PB-X; nothing is changed", bases.size()); return 1; }
-   say("Mystic: %zu areas; %zu have their partner in PB-X, where %d of those hold %ld messages now", bases.size(), jobs.size(), full, there1);
+   say("Mystic: %zu areas; %zu have their partner in PB-X, with %ld messages in them now", bases.size(), jobs.size(), there1);
    if(there1 && !replace)
    {
       say("!these areas aren't empty.  With --replace the messages in them go into a backup and Mystic's come instead%s", dry ? "" : "; nothing is changed");

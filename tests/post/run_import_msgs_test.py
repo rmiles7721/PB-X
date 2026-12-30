@@ -79,7 +79,8 @@ def base(file, msgs, first=1, marks=()):
     for e, d in (('.jhr', hr), ('.jdt', dt), ('.jdx', dx), ('.jlr', b''.join(struct.pack('<IIII', c, u, l, h) for c, u, l, h in marks))): open(p + e, 'wb').write(d)
 PRIV, READ, SENT, LOCAL, ECHO, NET, TL = 4, 8, 0x10, 1, 0x01000000, 0x02000000, 0x00800000
 MB = [mbase(1, 'E-mail', 'email', flags=0x50, limits=(0, 0)), mbase(2, 'General Discussion', 'gendisc'), mbase(3, 'The echo', 'testecho', 1, 'Test.Echo', flags=0x47), mbase(4, 'Netmail', 'netmail', 3, flags=0x57),
-      mbase(5, 'Dupes', 'dupes', tag='DUPES'), mbase(6, 'FSX General', 'fsx_gen', 1, 'FSX_GEN', 2, 6, limits=(9999, 9999), acs=('s25', 's30', 's255')), mbase(7, 'Agora', 'agn_gen', 1, 'AGN_GEN', 3, acs=('s25', 'g3', 's255')), mbase(8, 'Empty one', 'empty')]
+      mbase(5, 'Dupes', 'dupes', tag='DUPES'), mbase(6, 'FSX General', 'fsx_gen', 1, 'FSX_GEN', 2, 6, limits=(9999, 9999), acs=('s25', 's30', 's255')), mbase(7, 'Agora', 'agn_gen', 1, 'AGN_GEN', 3, acs=('s255(g3|s255g1)', 's25(g1|g3)', 's255g3|s255g1')), mbase(8, 'Empty one', 'empty', acs=('s10 & (g1|g2)', '!s20', 's90|u36')),
+      mbase(9, 'Agora open', 'agn_two', 1, 'AGN_TWO', 3, acs=('s25(g12|g1)', 's100(g3|g1', ''))]
 open(M + '/data/mbases.dat', 'wb').write(b''.join(MB)); open(M + '/data/users.dat', 'wb').write(b''.join(USERS))
 MAIL = [msg('Head Honcho', 'mixer', 'Hi Mixer', 'SECRETWORD one\r', LOCAL | PRIV | READ | TL, when=LOC - 900 * DAY), msg('Mixer', 'Head Honcho', 'Re: Hi Mixer', attr=LOCAL | TL, links=(1, 0, 0)), msg('Somebody', 'Long Gone', 'x', attr=LOCAL | PRIV | TL)]
 base('email', MAIL, marks=[(crc('mixer'), 12, 2, 2)])
@@ -117,13 +118,13 @@ os.makedirs(B + '/MAILATT/4_1'); os.makedirs(B + '/MAILATT/44_1')
 was = files()
 rc, t = imp(); check(rc == 3 and '--replace' in t and same(was), 'not empty: ' + t)
 rc, t = imp('--replace', '--make-areas', '-n'); check(rc == 0 and 'nothing changed' in t and same(was), 'dry run: ' + t)
-rc, t = imp('--replace'); check(rc == 0 and t.count('!NOT brought over') == 3 and 'only in PB-X, not touched: 6' in t, 'without new areas: ' + t)
+rc, t = imp('--replace'); check(rc == 0 and t.count('!NOT brought over') == 4 and 'only in PB-X, not touched: 6' in t, 'without new areas: ' + t)
 check(len(glob.glob(B + '/DATA/MSGBAK/*')) == 1 and b'TESTWORD' in rd(glob.glob(B + '/DATA/MSGBAK/*/1.JDT')[0]), 'backup')
 check('TESTWORD' not in str(dump(1)) and 'stays' in str(dump(6)), 'areas not in Mystic stay')
 rp = lambda p: open(B + '/DATA/' + p).read()
 check(rp('NEWS/PBXNEWS.PTR') == '6 other.group 3 4\n' and rp('QWKNET/PBXQWK.PTR') == 'HUB1:6 5 5\n' and rp('MAIL/FORWARD.PTR') == '9 1\n' and not os.path.exists(B + '/DATA/NEWS/A1.IDS') and not os.path.exists(B + '/DATA/MAIL/OUT_1.EML')
       and os.listdir(B + '/MAILATT') == ['44_1'], 'pointers of the gateways, waiting mail, attachments')
-rc, t = imp('--replace', '--make-areas'); check(rc == 0 and 'new areas: 3' in t and 'NOT brought' not in t, 'import: ' + t)
+rc, t = imp('--replace', '--make-areas'); check(rc == 0 and 'new areas: 4' in t and 'NOT brought' not in t, 'import: ' + t)
 for w in ('SECRETWORD', 'Mixer', 'Mia', 'Honcho', 'Hi '): check(w not in t, 'nothing out of a message on the screen: ' + w)
 check(all(rd(f) == b for f, b in src.items()) and len(glob.glob(M + '/**/*', recursive=True)) == len(src) + 2, "Mystic's files are as they were")
 check(not glob.glob(B + '/JAM/*.N*') and not glob.glob(B + '/**/*.new', recursive=True), 'nothing left behind')
@@ -139,11 +140,12 @@ d = dump(2); check(sorted(d) == list(range(70000, 70005)) and all(m[0] & S_ for 
 d = dump(3); check(d[1][2] == 'Mia Mixed' and d[2][2] == 'Mixer', "netmail to a caller by the real name, somebody else's Mixer stays %r" % d)
 A = rd(where('MESSAGES.PB')); rec = [A[i:i + 500] for i in range(0, len(A), 500)]
 f = lambda r, o, n: r[o:o + n].split(b'\0')[0].decode(); h = lambda r, o: struct.unpack_from('<H', r, o)[0]
-check(len(rec) == 9 and [f(r, 4, 81) for r in rec[6:]] == ['FSX General', 'Agora', 'Empty one'], 'new areas')
+check(len(rec) == 10 and [f(r, 4, 81) for r in rec[6:]] == ['FSX General', 'Agora', 'Empty one', 'Agora open'], 'new areas')
+lev = [(h(r, 170), h(r, 180), h(r, 190)) for r in rec[7:]]; check(lev == [(255, 25, 255), (10, 255, 90), (25, 255, 255)], 'levels from access strings %r' % lev)
 x = rec[6]; check(f(x, 308, 61) == 'FSX_GEN' and (h(x, 170), h(x, 180), x[86], x[169], h(x, 262), h(x, 266), h(x, 268)) == (25, 30, 2, 3, 1, 9999, 9999) and f(x, 88, 81).endswith('FSX_GEN') and f(x, 200, 62) == 'Home', 'a new echo area %r' % x)
-x = rec[7]; check(h(x, 180) == 255 and 'g3' in t and '46:1/120' in t and h(x, 262) == 0, 'an access string without a level, an address PB-X lacks')
+x = rec[7]; check(all('access "%s"' % s in t for s in ('!s20', 's90|u36', 's100(g3|g1')) and t.count(': access "') == 3 and '46:1/120' in t and h(x, 262) == 0, 'access strings that are more than a level, an address PB-X lacks')
 check((h(rec[3], 264), h(rec[3], 266), h(rec[3], 268)) == (0, 0, 0), 'the mail area cleans nothing away')
-g = rd(where('MGROUPS.PB')); check([g[i:i + 80].split(b'\0')[0] for i in range(0, len(g), 100)] == [b'fsxnet', b'agoranet', b'Local Bases'] and [r[383 - 1] for r in rec[6:]] == [1, 2, 3], 'groups %r' % [r[380:390] for r in rec[6:]])
+g = rd(where('MGROUPS.PB')); check([g[i:i + 80].split(b'\0')[0] for i in range(0, len(g), 100)] == [b'fsxnet', b'agoranet', b'Local Bases'] and [r[383 - 1] for r in rec[6:]] == [1, 2, 3, 2] and [h(g, i + 80) for i in range(0, len(g), 100)] == [25, 25, 10], 'groups %r' % [r[380:390] for r in rec[6:]])
 d = dump(7); check(sorted(d) == [2] and not d[2][0] & P_ and 'DAMAGED' in t and rd(B + '/FSX_GEN.JLR')[12:] == struct.pack('<I', 2), 'a damaged one, base that starts at 0 %r' % d)
 rc, m = out(PM, '-D' + B, 'messages', '-n'); check('; 0 messages to remove' in m, 'pbxmaint keeps all: ' + m)
 
@@ -163,15 +165,15 @@ out(SN, 'post', B, '2', 'Sam Sysop', 'Brand new', 'new'); rc, t = out(PT, 'scan'
 # ---- again on moving day, with more in it
 E3.append(msg('Al', 'All', 'E9', BODY, ECHO, OLD, '2:250/9 00000009')); base('testecho', E3, first=70000)
 rc, t = imp('--make-areas'); check(rc == 3, 'again: asks for --replace')
-rc, t = imp('--make-areas', '--replace'); d = dump(2); check(rc == 0 and 'new area' not in t and sorted(d) == list(range(70000, 70006)) and d[70005][3] == 'E9' and len(rd(where('MESSAGES.PB'))) == 4500, 'again: ' + t)
+rc, t = imp('--make-areas', '--replace'); d = dump(2); check(rc == 0 and 'new area' not in t and sorted(d) == list(range(70000, 70006)) and d[70005][3] == 'E9' and len(rd(where('MESSAGES.PB'))) == 5000, 'again: ' + t)
 
 # ---- what isn't right stops it, and nothing changes
 was = files()
 p = M + '/msgs/testecho.jhr'; o = rd(p); open(p, 'wb').write(b'XXXX' + o[4:]); rc, t = imp('--replace'); check(rc == 1 and 'nothing is changed' in t and same(was), 'a broken header ' + t); open(p, 'wb').write(o)
 os.rename(M + '/msgs/testecho.jdt', M + '/x'); rc, t = imp('--replace'); check(rc == 1 and same(was), 'a missing file ' + t); os.rename(M + '/x', M + '/msgs/testecho.jdt')
-open(B + '/MESSAGES.PB' if os.path.exists(B + '/MESSAGES.PB') else where('MESSAGES.PB'), 'ab').write(area(10, 'Twice', 2, 2, 'TWICE', 'test.echo')); was = files()
+open(B + '/MESSAGES.PB' if os.path.exists(B + '/MESSAGES.PB') else where('MESSAGES.PB'), 'ab').write(area(11, 'Twice', 2, 2, 'TWICE', 'test.echo')); was = files()
 rc, t = imp('--replace'); check(rc == 1 and 'two PB-X areas' in t and same(was), 'two areas with one tag ' + t)
-rc, t = imp('--replace', '--area', 'test.echo=Twice'); check(rc == 0 and len(dump(10)) == 6, '--area ' + t)
+rc, t = imp('--replace', '--area', 'test.echo=Twice'); check(rc == 0 and len(dump(11)) == 6, '--area ' + t)
 # the last area can't be written (a folder is in the way): all is as it was
 os.remove(where('MESSAGES.PB')); open(B + '/DATA/MESSAGES.PB', 'wb').write(b''.join(rec)); shutil.rmtree(B + '/DATA/MSGBAK')
 open(M + '/data/mbases.dat', 'ab').write(mbase(9, 'Last', 'last')); os.makedirs(B + '/LAST.NDX/x')
