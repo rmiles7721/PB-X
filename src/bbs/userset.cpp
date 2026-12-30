@@ -659,19 +659,32 @@ void
 user_list(char *data)
 {
    bool aliases = FALSE;
+   bool ask = FALSE;                 // PB-X: everyone right away; /S asks for a text to search for first
 
-   char s[40];
+   char s[40] = "";
 
-   if(String(data) == "/H")
-      aliases = TRUE;
+   String param[5];
+   int npara = data ? parse_data(data,param) : 0;
 
-   io << "\f\n" << S_LIST_USERS_TITLE_AND_PROMPT;
+   for(int i=0;i<npara && i<5;i++)
+   {
+      if(!stricmp(param[i],"/H")) aliases = TRUE;
+      if(!stricmp(param[i],"/S")) ask = TRUE;
+   }
 
-   io.read(s,39,READMODE_UPALL);
+   if(ask)
+   {
+      io << "\f\n" << S_LIST_USERS_TITLE_AND_PROMPT;
 
-   LOG(2,"User list requested. Search for \"%s\"",s);
+      io.read(s,39,READMODE_UPALL);
 
-   io << "\n\f";
+      LOG(2,"User list requested. Search for \"%s\"",s);
+
+      io << '\n';
+   }
+   else LOG(2,"User list requested");
+
+   io << '\f';
 
    user.list(s,aliases);
 

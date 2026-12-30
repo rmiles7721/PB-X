@@ -25,9 +25,14 @@ users it stops and asks for `--replace`.
 * **The sysop** made when PB-X was set up gives way to Mystic's user 1, with that
   one's password. pbxcfg's sysop name must be a name or handle in Mystic; there
   is a note when it isn't.
-* **The numbers stay.** Mystic's user 12 is user 12 in PB-X (record 11), so doors that
-  know players by number still find them. Numbers missing in Mystic stay empty
+* **The numbers stay.** Mystic's user 12 is user 12 in PB-X (record 11). Numbers missing in Mystic stay empty
   and no new caller gets them.
+* **Doors that know players by number** can still take them for somebody else. The
+  number Mystic writes in drop files is the user's place in `users.dat` (1, 2, 3
+  ...), not this permanent number, which is what PB-X writes. The two differ for
+  everybody after the first number missing in Mystic. Check such a door before its
+  players use it: its player file may need the new numbers. Doors that go by name or
+  handle aren't affected by this.
 * **A backup comes first**: `DATA\USERBAK\<date>` gets the four user files, `USERX` and
   `FORWARD.TXT`. To go back, stop pbxd and copy the four files and `USERX` to
   `DATA`, and `FORWARD.TXT` to `DATA\MAIL`.

@@ -50,6 +50,15 @@ it needs 80. Without it, doors and calls to other systems (functions 7, 77, 78,
 40 columns; others can switch their terminal to 80. pbxcfg: item editor,
 "Screen columns". Storage: item extra byte 12.
 
+## User list (function 13)
+
+Shows all users right away. Options in the item's data, alone or together:
+
+| Data | |
+|------|---|
+| `/H` | handles instead of real names (the name of who has no handle) |
+| `/S` | first asks for a text to search for, as ProBoard does; Enter = everyone |
+
 ## TIMER
 
 ```

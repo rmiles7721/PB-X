@@ -37,7 +37,7 @@ int main(int argc, char **argv)
       static _Config cfg;
       strcpy(cfg.sysopname, "Sam Sysop"); strcpy(cfg.bbsname, "Test BBS");
       strcpy(cfg.txtpath, "C:\\PB\\TXTFILES\\"); strcpy(cfg.mnupath, "C:\\PB\\MENUS\\"); strcpy(cfg.msgpath, "C:\\PB\\");
-      cfg.max_passinput = 3; cfg.min_passlength = 7; cfg.numnodes = 1; cfg.allowansi = 1; cfg.allowalias = 1; cfg.pwdchar = '*';
+      cfg.max_passinput = 3; cfg.min_passlength = 7; cfg.numnodes = 2; cfg.discrete = 1; cfg.allowansi = 1; cfg.allowalias = 1; cfg.pwdchar = '*';
       FILE *f = fopen((std::string(argv[2]) + "/CONFIG.PRO").c_str(), "wb");
       return !(f && fwrite(&cfg, sizeof cfg, 1, f) == 1 && !fclose(f));
    }

@@ -3,8 +3,9 @@
 ; a line that starts with @days is repeated for each day; {fill} = blanks up to
 ; @width; @pause = the theme's pause prompt; @clear = clear screen
 @width 79
+; the ^E after {rule}: no "More" prompt, only @pause
 @clear
-{c:line}{rule}
+{c:line}{rule}
 {c:banner} {title} {dot} {name}{fill}{updated} {date} {time} {c:end}
 {c:line}{rule}
 {left:44}  {c:hi}{now} {tempc} {c:rvalue}{cond}{right}{c:rlabel}{rtoday}{hi}{hic}{c:rlabel}{lo}{loc}

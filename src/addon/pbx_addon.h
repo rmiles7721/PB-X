@@ -213,7 +213,8 @@ typedef struct PbxAddon
    int  (PBX_ADDON_CALL *start)(void);
    void (PBX_ADDON_CALL *stop)(void);
 
-   /* nodes: something happened.  "logon" / "logoff": arg = user name */
+   /* nodes: something happened.  "logon" / "logoff": arg = the
+      user's real name: for anything others see, use user_text("alias") */
    void (PBX_ADDON_CALL *event)(const char *name, const char *arg);
 
    /* nodes: menu function 60 "NAME args" (no NAME.PEX); returns the

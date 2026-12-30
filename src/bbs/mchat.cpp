@@ -157,7 +157,7 @@ chat_with_node(int node2)
       him.read(node2);
       if(him.name[0] && !pbx_user_available(him.name))
       {
-         pbx_say((char *)S_USER_UNAVAILABLE, { him.name });
+         pbx_say((char *)S_USER_UNAVAILABLE, { pbx_shown_name(him.name) });
          io << '\n' << S_PRESS_ENTER_TO_CONTINUE;
          return;
       }
@@ -233,9 +233,9 @@ split_chat(chatdata& cd, user_online& uo, int node2)
    } me, other;
    me.y1 = 2; me.y2 = half - 1; other.y1 = half + 1; other.y2 = all - 1; me.w = other.w = w;
    pbx_mc_cls();
-   pbx_say((char *)S_CHAT_ME, { user.name }); io.clreol();
+   pbx_say((char *)S_CHAT_ME, { pbx_shown_name(user.name) }); io.clreol();
    pbx_mc_goto(1, half);
-   pbx_say((char *)S_CHAT_OTHER, { him.name[0] ? him.name : "Node " + std::to_string(node2) }); io.clreol();
+   pbx_say((char *)S_CHAT_OTHER, { him.name[0] ? pbx_shown_name(him.name) : "Node " + std::to_string(node2) }); io.clreol();
    io << "\x1b[0m";
    me.show(true);
    io.flush();

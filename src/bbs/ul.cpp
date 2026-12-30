@@ -537,7 +537,7 @@ process_uploads(protocol& p , char *dir , LinkedList<String>& uploads , bool pvt
          std::vector<std::string> lines;
          auto done = [&](const char *list)
          {
-            if(cfg.addUploaderName) lines.push_back(std::string("[Uploader: ") + user.name + "]");
+            if(cfg.addUploaderName) lines.push_back(std::string("[Uploader: ") + (user.alias[0] ? user.alias : user.name) + "]");
             std::string t = pbx_tags(pbx_mc_ask((char *)S_UL_ASK_TAGS, 60, ""));
             if(!t.empty()) lines.push_back(t);
             if(hf == held.end()) { pbx_list_append((char *)FileName(uploadpath, list), (char *)uploads.get(), lines); return; }

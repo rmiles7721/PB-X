@@ -43,11 +43,12 @@ void User::list( char *s,
           }
 
 
+          char *shown = aliases && tuser.alias[ 0 ]  ?  tuser.alias  :  tuser.name;   // PB-X: no handle: the name, not nothing
+
+
           if ( s[ 0 ]  && 
                fuzzy_search( s,
-                             ( aliases 
-                                 ? tuser.alias
-                                 : tuser.name ),
+                             shown,
 
                              75 )  <  0 ) 
           {
@@ -55,11 +56,8 @@ void User::list( char *s,
           }
 
 
-          if ( ! strcmpl( ( aliases 
-                              ? tuser.alias
-                              : tuser.name ),
-                              
-                          cfg.sysopname )  && 
+          if ( ( ! strcmpl( tuser.name, cfg.sysopname )  ||            // PB-X: by the real name with /H too
+                 ( tuser.alias[ 0 ]  &&  ! strcmpl( tuser.alias, cfg.sysopname ) ) )  && 
                           
                cfg.discrete )
           {
@@ -85,7 +83,7 @@ void User::list( char *s,
           pbx_shown_last_call( tuser, rec, ld, lt, calls );
 
           pbx_say( (char *) S_USERLIST_ROW,
-                   { (char *) ( aliases ? tuser.alias : tuser.name ), (char *) tuser.city,
+                   { (char *) shown, (char *) tuser.city,
                      (char *) ( ld[ 1 ] ? form( "%02d %s %02d", ld[ 0 ], months_short[ ld[ 1 ] ], ld[ 2 ] % 100 )
                                                       : form( "--  -  --" ) ),      // never called / unknown
                      (char *) form( "%02d:%02d", lt[ 0 ], lt[ 1 ] ),
