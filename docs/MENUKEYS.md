@@ -1,7 +1,8 @@
 # Menu keys longer than one character, and the TIMER item
 
 PB-X menu items can have keys of up to 8 characters (Mystic's long keys), and
-Mystic's TIMER item.
+Mystic's TIMER item.  Every menu function and item setting:
+[MENU-COMMANDS.md](MENU-COMMANDS.md).
 
 ## Keys
 
