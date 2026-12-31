@@ -13,7 +13,9 @@ def check(ok, what, got=''):
     print(('ok   ' if ok else 'FAIL ') + what + ('' if ok else '  got: %r' % (got,))); fails += not ok
 def diz(name, data, *opt):
     open(name, 'wb').write(data)
-    r = subprocess.run([*EXE, *opt, name], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+    for _ in range(3):                                   # Wine itself crashes now and then when a program with two threads ends
+        r = subprocess.run([*EXE, *opt, name], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+        if r.returncode != -11 or 'WINE' not in os.environ: break
     return r.returncode, r.stdout.decode('cp437').split('\n')[:-1]
 def tar(files, fmt=tarfile.USTAR_FORMAT):
     b = io.BytesIO()
