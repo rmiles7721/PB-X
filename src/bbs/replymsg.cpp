@@ -98,7 +98,7 @@ if(ma.msgKind==MSG_NET)
 
 unlink("MSGTMP");
 
-if(fsed_mode && (ansi_mode || avatar))
+if(pbx_new_message_editor() || (fsed_mode && (ansi_mode || avatar)))
   {
   String quote;
 
@@ -173,7 +173,10 @@ write_msginf( msg.from , msg.to , msg.subj , ma.highMsg()+1 , ma.name , (msg.att
 
 if(pbx_debug_on())
    pbx_debug("reply to #%ld from \"%s\" (returnvalue %d before editor)", long(orgmsg.num), orgmsg.from, int(returnvalue));
-edit_message();
+if(pbx_new_message_editor())                          // PB-X: the same editor as in the message center
+   pbx_edit_new_message(msg.areaNum(), ma.msgKind == MSG_NET, msg.to, msg.subj, sizeof msg.subj, true);
+else
+   edit_message();
 if(pbx_debug_on())
    pbx_debug("reply: after editor MSGTMP %s", access("MSGTMP",0) ? "missing (aborted)" : "exists (saving)");
 

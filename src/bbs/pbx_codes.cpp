@@ -32,6 +32,7 @@
 #include "pbx_anim.hpp"
 #include "pbx_callerset.hpp"
 #include "pbx_msgc.hpp"
+#include "pbx_areaorder.hpp"
 
 /* ------------------------------------------------- input-field codes */
 int pbx_ask_default = -1;           /* |-Y / |-N: the next Yes/No question's default */
@@ -986,7 +987,7 @@ pbx_mci(const char *s, bool file)
          case 'E'*256+'D': v = datestr(user.expDate); break;
          case 'E'*256+'X': { Date e = user.expDate; v = e.ok() ? num(long(e - dd) > 0 ? long(e - dd) : 0) : "0"; } break;
          case 'E'*256+'S': case 'E'*256+'W': v = "0"; break;
-         case 'F'*256+'#': v = num(user.fileArea); break;
+         case 'F'*256+'#': v = num(pbx_area_shown(true, user.fileArea)); break;
          case 'F'*256+'B': { FileArea fa; v = fa.read(user.fileArea) ? (char *)fa.name : ""; } break;
          case 'F'*256+'D': v = datestr(user.firstDate); break;
          case 'F'*256+'K': v = "0"; break;

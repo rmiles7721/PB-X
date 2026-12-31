@@ -24,7 +24,8 @@ The list shows the areas in **your own order**, which is kept apart from the num
 at that place in the list, Alt-M moves the marked areas to where the bar is and Alt-S
 sorts them by name: only the order changes. New areas from echoes and Alt-A come
 last. Scans, file lists and "next area" (`/M=+`, `/F=+`) follow this order; the lists
-callers pick from stay sorted by name. A new area without a name isn't made.
+callers pick from stay sorted by name, and callers see them numbered 1, 2, 3 ... down
+the list (groups too), not with the numbers used here. A new area without a name isn't made.
 
 ## Unsubscribe
 

@@ -595,8 +595,10 @@ int login()
                     {
                          io << '\n';
 
+                         pbx_not_logged_in = true;      // PB-X: no drafts, signature or taglines of this account
                          writemsg( form( "%d /T=Sysop",
                                          cfg.securityboard ) );
+                         pbx_not_logged_in = false;
                     }
 
 

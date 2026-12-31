@@ -56,6 +56,7 @@ static uint32_t baud_start = 0;
 #include "pbx_codes.hpp"
 #include "pbx_settings.hpp"
 #include "pbx_msgc.hpp"
+#include "pbx_areaorder.hpp"
 
 static String align_string(char *s , int width , int alignment);
 
@@ -930,8 +931,8 @@ for(;;)
         case '~':  str = form("%d",download_delay);    break;
         case ':':  str = user.firstDate.format("D MMM CCYY");        break;
         case '\"': str = user.country; break;
-        case '*':  str = form("%d",user.fileGroup); break;
-        case '+':  str = form("%d",user.msgGroup); break;
+        case '*':  str = form("%d",pbx_group_shown(true, user.fileGroup)); break;
+        case '+':  str = form("%d",pbx_group_shown(false, user.msgGroup)); break;
         case '(':  {
                      AreaGroup group;
                      File f(FileName(syspath,"FGROUPS.PB"));
@@ -1030,8 +1031,8 @@ for(;;)
                     str = form("%ld",ma.numMsgs());
                    }
                    break;
-         case '1': str = form("%d",pbx_msg_area()); break;
-         case '2': str = form("%d",user.fileArea); break;
+         case '1': str = form("%d",pbx_area_shown(false, pbx_msg_area())); break;
+         case '2': str = form("%d",pbx_area_shown(true, user.fileArea)); break;
          // PB-X: the RemoteAccess codes ProBoard didn't have
          case '$': {                                           // callers today (BINLOG.PB)
                      File bl(FileName(syspath,"BINLOG.PB"));

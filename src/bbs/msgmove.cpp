@@ -2,6 +2,7 @@
 
 #include <stdlib.h>
 #include "proboard.hpp"
+#include "pbx_areaorder.hpp"
 
 void
 Message::move()
@@ -16,6 +17,8 @@ Message::move()
     io.read(areanum,5);
 
     if(areanum < 1) return;
+
+    areanum = pbx_listed_msgarea(areanum);   // PB-X: the number in the list -> the area's own
 
     if(!ma.read(areanum))
       {

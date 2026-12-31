@@ -29,7 +29,7 @@ Everything is outside the program, per theme (language):
 | `read` | the read question (prompt 400: Forward / New / By you / Yours / Search / Quit), then the index |
 | `list` | the index of the area, on the first new message |
 | `areas` | the message areas: `areas index` = the area index with a bar (MSG_INDEX), `areas list` = Mystic's "Message Base Listing": numbers and a question; the one chosen becomes the current area. Without a word: PBX.INI `[Messages] AreaList` = Index (default) or List, `AreaColumns` 1 or 2 (pbxcfg: PB-X Settings, Login ...). The list shows the caller's group. Screens SA_HEAD and SA_ASK of the theme, or prompts 809-811 |
-| `groups` | numbered group list (prompts 434, 435) |
+| `groups` | the groups by name, numbered 1, 2, 3 ... (prompts 434, 435). An area can be in four groups: a group that every area is in as well gives callers an "all areas" choice |
 | `personal` | for the login sequence: counts new messages to the caller in every area; with any, prompt 442 ("You have N new personal message(s). Read them now?", Yes = `scanme`); with none, nothing is shown. In JAM areas it finds them by the name CRCs in the `.JDX` file, from the caller's last-read mark on, so its time doesn't grow with the size of the areas |
 | `post` | To / Subject, then the editor (new netmail uses ProBoard's own questions for the address) |
 | `scan` | new messages in the areas of the caller's group that are in the caller's new scan |
@@ -185,6 +185,7 @@ The editor checks spelling with Hunspell (src/ext/hunspell) and Mystic's diction
 
 ## Editing text files (for the news)
 
+- Messages written with ProBoard's own functions (27, a message to the sysop after a page or at login, new netmail, replies in the old reader) use this editor too, with drafts, signature and taglines. A sysop with an external editor keeps it (pbxcfg: internal full-screen editor No, and an editor command); callers without ANSI get the line editor. No drafts of netmail, and none for someone whose password was wrong.
 - **82 `edittext [n]`**: the full-screen editor on an empty page, lines of at most n characters. The text is left in `MSGTMP` in the node's folder for the program that asked (NEWS.PEX makes a news item of it); no `MSGTMP` = nothing written.
 - **82 `editfile <file>`**: the full-screen editor on a text file (a name without a path is in the system folder). The old file is kept as `<file>.bak`. Give the menu item a sysop level.
 - **NEWS.PEX** (sysop, level 255, while reading the news): `A` adds an item, `E` asks A)dd news item / E)dit whole file / Q)uit, as Mystic's xq-aboard. Source: `tools/pexsdk/shadowscope/NEWS.C`.
