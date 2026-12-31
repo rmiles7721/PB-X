@@ -45,7 +45,7 @@ gttrivia, for example, needs `sbbsdefs.js` and the files that one requires
   - Output: `print` (Ctrl-A colour codes; `print(text, mode)` as in Synchronet, the mode does nothing), `write`, `writeln`, `crlf`, `clear`, `home`, `cleartoeol`, `clearline`, `gotoxy`, `getxy`, `up`, `down`, `left`, `right`, `center`, `strlen`, `beep`, `flush`.
   - Input: `inkey(mode, ms)`, `getkey`, `getstr`, `getnum`, `getkeys`, `yesno`, `noyes`, `pause`, `ungetstr`.
   - Files: `printfile`, `putmsg` (`P_WORDWRAP`), `ansi`.
-  - Properties: `attributes` (a number or letters such as `"NYH"`), `line_counter`, `screen_rows`, `screen_columns`, `terminal`, `aborted`, `mouse_mode`, `charset`.
+  - Properties: `attributes` (a number or letters such as `"NYH"`), `line_counter`, `screen_rows`, `screen_columns`, `terminal`, `aborted`, `mouse_mode`, `charset`, `autoterm`. `autoterm` and `term_supports()` tell what the caller's terminal has: `USER_ANSI` and `USER_COLOR`, `USER_RIP`, `USER_NO_EXASCII`.
   - Keys come back as Synchronet's `KEY_*` characters: arrows, Home, End, PgUp/PgDn, Ins, Del.
 - **bbs**: `node_num`, `online`, `time_left`, `sys_status`, `logon_time`, `exec`, `log_str`, `atcode`, `mods`, `nodesync`, `hangup`.
 - **user**: `number`, `alias`, `name`, `handle`, `location`, `comment`, `phone`, `gender`, `birthdate`, `ip_address`, `is_sysop`, `security.level`, `stats.*`, `compare_ars`.

@@ -56,8 +56,8 @@ onSignal(int)
    g_mailStop = true;
 }
 
-int
-main(int argc, char **argv)
+static int
+run(int argc, char **argv)
 {
    pbx_log_args(argc, argv);                          /* PB-X: --log=<level> */
    std::string sysDir, sysDos, command;
@@ -162,3 +162,5 @@ main(int argc, char **argv)
    mail_log("pbxmail stopped");
    return ok ? 0 : 1;
 }
+
+int main(int argc, char **argv) { return pbx_tool_main("pbxmail", run, argc, argv); }

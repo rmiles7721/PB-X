@@ -708,6 +708,25 @@ JSFN(con_ungetstr) { UNUSED; std::string s = argc ? jsStr(ctx, argv[0]) : ""; g_
 JSFN(con_noop)    { UNUSED; return JS_UNDEFINED; }
 JSFN(con_true)    { UNUSED; return JS_TRUE; }
 
+/* what the caller's terminal can do, as Synchronet's USER_ flags (userdefs.js).
+   Text goes out as CP437 (a Commodore's is translated afterwards), so never UTF-8 or PETSCII */
+static int termFlags()
+{
+   int f = 0;
+   if(ansi_mode) f |= 1 << 1 | 1 << 2;                    /* USER_ANSI, USER_COLOR */
+   if(rip_mode) f |= 1 << 3;                              /* USER_RIP */
+   if(user.uFlags & UFLAG_NOIBM) f |= 1 << 15;            /* USER_NO_EXASCII */
+   return f;
+}
+/* term_supports(flags): all of them?  term_supports(): the flags */
+JSFN(con_term_supports)
+{
+   UNUSED;
+   if(!argc || JS_IsUndefined(argv[0]) || JS_IsNull(argv[0])) return JS_NewInt32(ctx, termFlags());
+   const uint32_t want = uint32_t(jsInt(ctx, argv[0], 0));
+   return JS_NewBool(ctx, (uint32_t(termFlags()) & want) == want);
+}
+
 /* properties */
 JSFN(con_get_attr)  { UNUSED; return JS_NewInt32(ctx, g_attr); }
 JSFN(con_set_attr)
@@ -2219,7 +2238,7 @@ static void setupGlobals(JSContext *ctx, const std::string& script)
    fn(ctx, c, "ansi", con_ansi, 1);         fn(ctx, c, "ungetstr", con_ungetstr, 1);
    fn(ctx, c, "status", con_noop, 0);       fn(ctx, c, "add_hotspot", con_noop, 0);
    fn(ctx, c, "clear_hotspots", con_noop, 0); fn(ctx, c, "lock_input", con_noop, 0);
-   fn(ctx, c, "handle_ctrlkey", con_noop, 0); fn(ctx, c, "term_supports", con_true, 1);
+   fn(ctx, c, "handle_ctrlkey", con_noop, 0); fn(ctx, c, "term_supports", con_term_supports, 1);
    getset(ctx, c, "attributes", con_get_attr, con_set_attr);
    getset(ctx, c, "line_counter", con_get_lc, con_set_lc);
    getset(ctx, c, "screen_rows", con_get_rows, nullptr);
@@ -2230,7 +2249,7 @@ static void setupGlobals(JSContext *ctx, const std::string& script)
    num(ctx, c, "ctrlkey_passthru", 0);
    num(ctx, c, "mouse_mode", 0);
    num(ctx, c, "inactivity_hangup", 0);
-   num(ctx, c, "autoterm", ansi_mode ? 1 : 0);   /* USER_ANSI */
+   num(ctx, c, "autoterm", termFlags());
    num(ctx, c, "inactivity_warning", 0);
    num(ctx, c, "max_socket_inactivity", 0);
    str(ctx, c, "charset", "CP437");

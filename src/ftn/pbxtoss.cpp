@@ -72,14 +72,7 @@ public:
 };
 
 /* only one pbxtoss at a time: FTN\PBXTOSS.BSY */
-static bool
-busy(const FtnConfig& c, bool take)
-{
-   std::string b = c.workDir + "/PBXTOSS";
-   if(take) return ftn_bso_lock(b);
-   ftn_bso_unlock(b);
-   return true;
-}
+static std::string busyFile(const FtnConfig& c) { return c.workDir + "/PBXTOSS"; }
 
 static int
 cmdToss(FtnConfig& c, const std::string& sysDos, bool doToss, bool doScan, bool scanAll)
@@ -87,7 +80,8 @@ cmdToss(FtnConfig& c, const std::string& sysDos, bool doToss, bool doScan, bool 
    for(const std::string& d : { c.workDir, c.inbound, c.unsecure, c.outbound, c.fileBoxes, c.temp })
       ftn_mkdirs(d);
    g_log = c.logFile;
-   if(!busy(c, true)) { say("pbxtoss is already running (" + c.workDir + "/PBXTOSS.bsy)"); return 3; }
+   FtnLock lock(busyFile(c));
+   if(!lock.ok) { say("pbxtoss is already running (" + c.workDir + "/PBXTOSS.bsy)"); return 3; }
    static QuietConsole console;
    pbx_session_console = &console;
    strcpy(syspath, sysDos.c_str());
@@ -120,7 +114,6 @@ cmdToss(FtnConfig& c, const std::string& sysDos, bool doToss, bool doScan, bool 
                sc.echomail, sc.netmail, sc.attaches, sc.noRoute);
       say(b);
    }
-   busy(c, false);
    return s.badPackets || s.bad || s.badTics || sc.noRoute ? 1 : 0;
 }
 
@@ -216,8 +209,8 @@ cmdDump(const std::vector<std::string>& files, bool verbose)
    return rc;
 }
 
-int
-main(int argc, char **argv)
+static int
+run(int argc, char **argv)
 {
    pbx_log_args(argc, argv);                          /* PB-X: --log=<level> */
    std::string sysDir, sysDos, command;
@@ -307,7 +300,8 @@ main(int argc, char **argv)
    {
       g_log = cfg.logFile;
       for(const std::string& d : { cfg.workDir, cfg.temp }) ftn_mkdirs(d);
-      if(!busy(cfg, true)) { say("pbxtoss is already running (" + cfg.workDir + "/PBXTOSS.bsy)"); return 3; }
+      FtnLock lock(busyFile(cfg));
+      if(!lock.ok) { say("pbxtoss is already running (" + cfg.workDir + "/PBXTOSS.bsy)"); return 3; }
       static QuietConsole console;
       pbx_session_console = &console;
       strcpy(syspath, sysDos.c_str());
@@ -316,7 +310,6 @@ main(int argc, char **argv)
       pbx_session_start(sysDos.c_str());
       int n = ftn_nodelists(cfg, say);
       if(n >= 0) say("nodelists: " + std::to_string(n) + " new");
-      busy(cfg, false);
       return n < 0 ? 1 : 0;
    }
    if(command == "hatch" && args.size() >= 2)
@@ -340,3 +333,5 @@ main(int argc, char **argv)
    fprintf(stderr, "pbxtoss: unknown command %s\n", command.c_str());
    return 2;
 }
+
+int main(int argc, char **argv) { return pbx_tool_main("pbxtoss", run, argc, argv, [](const std::string& s) { say(s); }); }

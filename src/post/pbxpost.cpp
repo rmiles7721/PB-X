@@ -109,7 +109,7 @@ static bool post(const S& areas, const S& from, const S& to, const S& subject, c
    return all;
 }
 
-int main(int argc, char **argv)
+static int run(int argc, char **argv)
 {
    pbx_log_args(argc, argv);
    S sysDir, dosDir;
@@ -197,3 +197,5 @@ int main(int argc, char **argv)
 #endif
    return ok ? 0 : 1;
 }
+
+int main(int argc, char **argv) { return pbx_tool_main("pbxpost", run, argc, argv, [](const std::string& s) { say("%s", s.c_str()); }); }

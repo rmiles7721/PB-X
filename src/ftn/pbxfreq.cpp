@@ -150,8 +150,8 @@ lookup(const std::string& pattern, int level, std::vector<Hit>& out, size_t max)
    }
 }
 
-int
-main(int argc, char **argv)
+static int
+run(int argc, char **argv)
 {
    pbx_log_args(argc, argv);                          /* PB-X: --log=<level> */
    std::string sysDir, sysDos, srif;
@@ -274,3 +274,5 @@ main(int argc, char **argv)
    fclose(rsp);
    return 0;
 }
+
+int main(int argc, char **argv) { return pbx_tool_main("pbxfreq", run, argc, argv, [](const std::string& s) { say("%s", s.c_str()); }); }
