@@ -29,6 +29,8 @@ This is what was added since 26 December 2026.
 - `pbximport` brings the users and messages of a Mystic board into PB-X
 - pbxcfg starts at once, picks groups from a list, and adds many areas to a group in one go
 - Virus scan Yes/No on every file area; a flagged file is only deleted when you asked for that
+- New areas from a FidoNet link can go into up to four groups, picked from a list
+- The web terminal can be shown on other web sites that you list
 - Mass upload: files copied into the file areas go into the lists (`MASSUPLD.PY`)
 - Area numbers are permanent; moving and sorting only changes the order
 - Every program has its version number and the commit it was built from in its file properties
