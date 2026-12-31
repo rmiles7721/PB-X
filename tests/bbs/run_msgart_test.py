@@ -87,7 +87,7 @@ crc = lambda b: zlib.crc32(low(b)) ^ 0xFFFFFFFF
 def base(path, msgs, lastread=None):
     hr = bytearray(struct.pack('<4sIIIII1000x', b'JAM\0', 1, 1, len(msgs), 0xFFFFFFFF, 1)); dx = bytearray(); dt = bytearray()
     for i, (frm, to, subj, text) in enumerate(msgs):
-        sf = b''.join(struct.pack('<HHI', k, 0, len(v)) + v for k, v in ((2, frm), (3, to), (6, subj), (4, b'1:2/3 %08x' % i)))
+        sf = b''.join(struct.pack('<HHI', k, 0, len(v)) + v for k, v in ((2, frm), (3, to), (6, subj), (4, b'1:2/3 %08x' % i), (2001, b'1/2 3 4'), (2002, b'1/2')))
         dx += struct.pack('<II', crc(to), len(hr))
         hr += struct.pack('<4sHH17I', b'JAM\0', 1, 0, len(sf), 0, 0xFFFFFFFF, 0xFFFFFFFF, 0, 0, 0, 1750000000, 0, 1750000000, 1 + i, 0x00800000, 0, len(dt), len(text), 0xFFFFFFFF, 0) + sf
         dt += text
@@ -131,7 +131,7 @@ open(B + '/LIMITS.PRO', 'wb').write(struct.pack('<Hhhh6sHBHHhh3x', 25, 60, 1000,
 subprocess.check_call([SN, 'adduser', B, 'Mia Mixed', 'secret99', '25', '', 'ansi'], **q)
 rec = open(B + '/MESSAGES.PB', 'rb').read(); r = bytearray(rec[:len(rec) // 2]); struct.pack_into('<HH', r, 0, 1, 1); os.makedirs(B + '/JAM', exist_ok=True)
 r[4:85] = b'Pictures'.ljust(81, b'\0'); r[88:169] = b'C:\\PB\\JAM\\A1'.ljust(81, b'\0'); struct.pack_into('<H', r, 170, 0); struct.pack_into('<H', r, 190, 255)
-r2 = bytearray(r); struct.pack_into('<HH', r2, 0, 2, 2); r2[4:85] = b'Long'.ljust(81, b'\0'); r2[88:169] = b'C:\\PB\\JAM\\A2'.ljust(81, b'\0'); r3 = bytearray(r); struct.pack_into('<HH', r3, 0, 3, 3); r3[4:85] = b'Robots'.ljust(81, b'\0'); r3[88:169] = b'C:\\PB\\JAM\\A3'.ljust(81, b'\0'); r2[-1] = 1      # mandatory: always scanned
+r2 = bytearray(r); struct.pack_into('<HH', r2, 0, 2, 2); r2[4:85] = b'Long'.ljust(81, b'\0'); r2[88:169] = b'C:\\PB\\JAM\\A2'.ljust(81, b'\0'); r3 = bytearray(r); struct.pack_into('<HH', r3, 0, 3, 3); r3[4:85] = b'Robots'.ljust(81, b'\0'); r3[88:169] = b'C:\\PB\\JAM\\A3'.ljust(81, b'\0'); r3[270:306] = b'Mia Mixed'.ljust(36, b'\0'); r2[-1] = 1      # she is the third one's sysop: V; mandatory: always scanned
 open(B + '/MESSAGES.PB', 'wb').write(bytes(r + r2 + r3))
 
 def ideal(text):
@@ -140,7 +140,7 @@ def ideal(text):
 
 N = 100; NEW = 61          # the second area: all subjects too long, new from number 61 on, every tenth to the caller
 LONG = [(b'Writer %d with a name that goes on' % n, b'Mia Mixed' if n % 10 == 0 else b'Everybody who reads this area', b'Number %d and a subject that is much longer than the column it is in, really' % n, b'Text of %d\r' % n) for n in range(1, N + 1)]
-ROBOT = [(b'UA9278SWL test robot', (b'ROBERT WOLFE', b'Stephen Atkins')[n % 2], b'Re: test', b'Robot %d\r' % n) for n in range(40)]      # exactly 80 columns, or more, uncut
+ROBOT = [(b'UA9278SWL test robot', (b'ROBERT WOLFE', b'Stephen Atkins')[n % 2], b'Re: test', b'Robot %d\rSEEN-BY: 7/8\r' % n) for n in range(40)]      # exactly 80 columns, or more, uncut
 def session(late, start=b'1\r'):
     base(B + '/JAM/A1', [m[1:] for m in MSGS], len(MSGS) if start != b'1\r' else None); base(B + '/JAM/A2', LONG, NEW - 1); base(B + '/JAM/A3', ROBOT, len(ROBOT))
     a, b = socket.socketpair(); a.settimeout(.05); T = Term(25, late); got = b''
@@ -263,10 +263,64 @@ for late in (os.environ['LATE'] == '1',):
     for T, key in session(late, b'4\r'):
         key(b'\x1b[F'); key(b'\r'); key(b'n'); key(b'y')
         key(b'All\r'); key(b'Mine\r'); key(b'\r'); key(b'Hello there\r')      # not private
-        key(b'\x1a'); key(b'\r'); time.sleep(.3); key(b'')
-        check(menu(T), 'posted: the menu')
+        key(b'\x1a'); time.sleep(.3); key(b'')
+        check(T.text(W1) == 'Hello there' and not menu(T) and not ask(T), 'posted: the caller reads it %r' % T.text(W1))
+        key(b'n'); check(menu(T) and not ask(T), 'then the menu, without asking again')
         hr = open(B + '/JAM/A3.JHR', 'rb').read(); lr = struct.unpack('<IIII', open(B + '/JAM/A3.JLR', 'rb').read()[:16]); check(b'Mine' in hr and lr[3] == 41, 'the message is there and not new to its writer: %r' % (lr[2:],))
     for T, key in session(late):
         key(b'\x1b[H'); key(b'\r'); T.odd.clear(); key(b'r'); key(b'\r'); key(b'\r'); key(b'\x11')
         check(any('> ' + 'A' * 70 in x for x in scr(T)) and any('> ' + 'B' * 70 in x for x in scr(T)) and not any('[A' in x or '[33C' in x for x in scr(T)) and not T.odd, 'a reply quotes what the picture shows %r' % T.odd[:2])
+    print("the caller's own new ones, before the area is left")
+    def write(key, text, private=b'\r'): key(private); key(text + b'\r'); key(b'\x1a'); time.sleep(.3); key(b'')
+    def reply(key, text): key(b'r'); key(b'\r'); write(key, text)          # the subject stays
+    def marked(a): d = open(B + '/JAM/%s.JLR' % a, 'rb').read(); return struct.unpack('<IIII', d[:16])[2:] if d else None
+    for T, key in session(late, b'2\r'):
+        key(b'\x1b[F'); key(b'\r'); reply(key, b'My answer'); check(T.text(W1) == 'Text of 100', 'a scan, a reply to the last one: back at it %r' % T.text(W1))
+        key(b'n'); check(T.text(W1) == 'My answer', 'N: their own one %r' % T.text(W1)); key(b'n'); check(ask(T), 'then the question')
+        key(b'y'); key(b'All\r'); key(b'Second\r'); write(key, b'One more'); check(T.text(W1) == 'One more', 'Yes: that one is read too %r' % T.text(W1))
+        key(b'n'); check(not ask(T) and marked('A2')[1] == 102, 'and the scan goes on, all read: %r' % (marked('A2'),))
+    for k, n in ((b'q', 'Q'), (b'g', 'G')):
+        for T, key in session(late, b'2\r'):
+            key(b'\r'); reply(key, b'My answer'); check(T.text(W1) == 'Text of 61', 'a reply to the first new one')
+            key(k); check(T.text(W1) == 'My answer', n + ': first their own one %r' % T.text(W1)); check(marked('A2')[1] == 61, 'the ones between stay new: %r' % (marked('A2'),))
+            key(k); check(T.text(W1) != 'My answer' and marked('A2')[1] == 61, n + ' again leaves')
+    for T, key in session(late, b'2\r'):
+        key(b'\r'); key(b'q'); check(menu(T), 'nothing written: Q leaves at once')
+    for T, key in session(late, b'2\r'):
+        key(b'e'); key(b'All\r'); key(b'From the list\r'); write(key, b'Listed')
+        rows = [T.text(2 + i) for i in range(ROWS)]; bar = [i for i in range(ROWS) if T.c[2 + i][3][1] and T.c[2 + i][3][1][1] != '0']
+        check(len(bar) == 1 and 'From the list' in rows[bar[0]], 'E in the list: the bar is on the new one %r' % [rows[b] for b in bar]); key(b'\r'); check(T.text(W1) == 'Listed' and marked('A2')[1] == 60, 'read, and the older new ones stay new: %r' % (marked('A2'),))
+    for T, key in session(late, b'3\r'):
+        key(b'\x1b[F'); key(b'\r'); reply(key, b'For you'); was = marked('A2')[1]; key(b'n'); check(T.text(W1) == 'For you', 'the scan for the caller: their answer comes too %r' % T.text(W1)); key(b'n'); check(not ask(T) and T.text(W1) != 'For you', 'and it is done')
+    for T, key in session(late, b'2\r'):
+        key(b'\x1b[F'); key(b'\r'); base(B + '/JAM/A2', LONG + [(b'Someone', b'All', b'Just in', b'Came in meanwhile\r')], 100); key(b'n'); check(T.text(W1) == 'Came in meanwhile', 'one that came in meanwhile is read too %r' % T.text(W1))
+    print('quoting the header lines')
+    for v in (False, True):
+        for T, key in session(late, b'4\r'):
+            key(b'\x1b[F'); key(b'\r')
+            if v: key(b'v'); check(any('@SEEN-BY: 7/8' in x for x in scr(T)) and any('@MSGID: 1:2/3' in x for x in scr(T)), 'V shows them %r' % scr(T)[W1:W2])
+            key(b'r'); key(b'\r'); key(b'\r'); key(b'\x11'); check(any('@MSGID' in x for x in scr(T)) == v and any('SEEN-BY' in x for x in scr(T)) == v, 'V %s: the quote window %r' % (('off', 'on')[v], [x for x in scr(T) if '> ' in x]))
+            for _ in range(14): key(b'\r')
+            key(b'\x1b'); key(b'\x1a'); time.sleep(.3); key(b'')
+            t = open(B + '/JAM/A3.JDT', 'rb').read().split(b'SEEN-BY: 7/8\r')[-1] if not v else open(B + '/JAM/A3.JDT', 'rb').read()[len(b''.join(m[3] for m in ROBOT)):]
+            lines = re.split(rb'[\r\n]+', t); ql = [l for l in lines if re.search(rb'SEEN-BY|PATH:|MSGID', l)]; new = open(B + '/JAM/A3.JHR', 'rb').read().rsplit(b'JAM\0', 1)[-1]
+            check(any(b'Robot 39' in l for l in lines) and len(set(ql)) == (4 if v else 0) and all(re.match(rb' ?\w+> @', l) for l in ql) and b'\x01' not in t and b'1/2 3 4' not in new, 'saved as plain quoted text: %r' % ql[:4])
+    print('colour codes in the text')
+    LONGLINE = b' '.join(b'|%02dword%d' % (9 + i % 6, i) for i in range(40)); W3 = B + '/JAM/A3'
+    CODES = [(b'A writer', b'All', b'Codes', b'|09Blue |15white|07.|UN|CL|CR |32 |9x |1\r Sn> |12red quote\rafter it\r|17|14on blue|16\r' + LONGLINE + b'\r|08dark\r--- Nobody\r')]
+    MB = open(B + '/MESSAGES.PB', 'rb').read(); assert len(MB) == 1500
+    for on in (True, False):
+        open(B + '/MESSAGES.PB', 'wb').write(MB[:-1] + bytes([0 if on else 2]))
+        for T, key in session(late, b''):
+            base(W3, CODES); key(b'4\r'); key(b'\r'); got = [T.text(y) for y in range(W1, W2 + 1)]; at = lambda y, x: T.c[W1 + y][x][1]
+            if on:
+                check(got[:4] == ['Blue white.|UN|CL|CR |32 |9x |1', ' Sn> red quote', 'after it', 'on blue'], 'colours only, no other code does anything: %r' % got[:4])
+                check(at(0, 0) == ('4', '0', (1,)) and at(0, 5) == ('7', '0', (1,)) and at(0, 10) == ('7', '0', ()), 'blue, white, grey: %r' % [at(0, x) for x in (0, 5, 10)])
+                check(at(1, 1)[0] == '3' and at(1, 5)[0] == '1' and at(2, 0) == ('7', '0', ()), 'a quote stays yellow up to its own code, which ends with it: %r' % [at(1, 1), at(1, 5), at(2, 0)])
+                check(at(3, 0) == ('3', '4', (1,)), 'background: %r' % (at(3, 0),)); j = ' '.join(x for x in got[4:] if x).split(' dark')[0]
+                check(j == ' '.join('word%d' % i for i in range(40)) and max(map(len, got)) <= 79, 'the codes take no room when lines are broken: %r' % got[4:9])
+                y = got.index('--- Nobody'); check(at(y - 1, 0) == ('0', '0', (1,)) and at(y, 0) == ('7', '0', ()), 'dark, and the tear line as always'); fr2 = T.text(19) == '-' * 79 and T.text(20) == 'footer' and not T.odd; check(fr2, 'the frame is whole %r' % T.odd[:2])
+                key(b'r'); key(b'\r'); key(b'\r'); key(b'\x11'); check(any('> |09Blue |15white|07.|UN' in x for x in scr(T)), 'a reply quotes the codes as they are')
+            else: check(got[0].startswith('|09Blue |15white|07.|UN') and at(0, 0) == ('7', '0', ()), 'the area says No: as typed %r' % got[0])
+    open(B + '/MESSAGES.PB', 'wb').write(MB)
 print('%d failures' % fails); sys.exit(fails != 0)

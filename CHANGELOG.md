@@ -8,10 +8,16 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - Callers earn badges for calls, messages, files, hours and years; a new one is shown like a node message,
   and menu function 102 lists them. Off until you switch it on ([docs/BADGES.md](docs/BADGES.md))
 - The list of message groups can have a heading of the theme, `MG_HEAD`, and a group's own screen comes on an empty screen
+- Lists of groups start with the group that has everything, "All Message Bases" or "All File Bases"; the rest stay in order of name
 
 **Mail and messages**
 - Message areas of other boards on the fediverse (bbs-rs) and Lemmy communities can be followed into a local area (docs/FEDIVERSE.md)
 - Where the sysop allows it, callers can post and answer in those areas; the post comes from the board's account and names the caller's handle
+- What a caller writes while reading an area or its new messages comes up as the newest one before they leave it,
+  and so does what came in meanwhile. Next, Quit and Next area all show it first; the older new ones stay new
+- With the header lines on (V or K in the reader), a reply can quote them too: `@MSGID`, `@SEEN-BY`, `@PATH`, as plain text
+- Color codes in messages, `|00` to `|31`, are shown as colors, in every area; pbxcfg has a Yes/No for each area ("Color codes").
+  No other code in a message does anything, and replies and the stored text keep the codes as they are
 
 **For the sysop**
 - A page on the web site that shows live who is on and what they do, `/watch`. Off until you switch it on

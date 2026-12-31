@@ -878,7 +878,8 @@ ma_help(int i)
       "Messages will be killed after specified number of days",
       "Messages will be killed when received for specified number of days",
       "Maximum number of messages allowed in this area",
-      "Callers must read new messages here (function 82 mandatory)"
+      "Callers must read new messages here (function 82 mandatory)",
+      "Show color codes in messages, |00 to |31, as colors?  No = as they were typed"
       };
 
    tsw_showfooter(txt[i], BAR_COLOR);
@@ -949,7 +950,8 @@ MsgArea::edit()
          { FRM_INT     , 0 , 0,0 , 0         , 3 , 4 ,  60,15 },
          { FRM_INT     , 0 , 0,0 , 0         , 3 , 4 ,  60,16 },
          { FRM_INT     , 0 , 0,0 , 0         , 4 , 5 ,  60,17 },
-         { FRM_YESNO   , 0 , 0,0 , 0         , 3,  3,   61,8  }    // PB-X: mandatory read
+         { FRM_YESNO   , 0 , 0,0 , 0         , 3,  3,   61,8  },   // PB-X: mandatory read
+         { FRM_YESNO   , 0 , 0,0 , 0         , 3,  3,   61,6  }    // PB-X: color codes
       };
 
 
@@ -1003,6 +1005,8 @@ MsgArea::edit()
    frm[25].value = &maxMsgs;
    pbbool mandatory = (extra[sizeof extra - 1] & 1) ? TRUE : FALSE;   // PB-X: last spare byte, bit 0
    frm[26].value = &mandatory;
+   pbbool codes = (extra[sizeof extra - 1] & 2) ? FALSE : TRUE;       // PB-X: bit 1 = no color codes
+   frm[27].value = &codes;
 
    KEY form_keys[] = { KEY_PGUP , KEY_PGDN, 0 };
 
@@ -1018,7 +1022,7 @@ MsgArea::edit()
                  0x10 );
 
    w.define( frm,
-             27,
+             28,
              0x1B,
              0x4E,
              form_keys,
@@ -1032,7 +1036,7 @@ MsgArea::edit()
           "          Path:                                   Group #2:\n"
           "  Message Kind:                                   Group #3:\n"
           "  Message Type:                                   Group #4:\n"
-          "  Name Options:\n"
+          "  Name Options:                                Color codes:\n"
           "  Message Base:                                 All groups:\n"
           "                                            Mandatory read:\n"
           "    Read Level:          Read Flags:\n"
@@ -1052,6 +1056,7 @@ MsgArea::edit()
    int retval = w.process();
    tsw_cursoroff();
    if(mandatory) extra[sizeof extra - 1] |= 1; else extra[sizeof extra - 1] &= uint8_t(~1);
+   if(codes) extra[sizeof extra - 1] &= uint8_t(~2); else extra[sizeof extra - 1] |= 2;
 
    if(retval == ED_HOT)
       return w.scanHotKey;

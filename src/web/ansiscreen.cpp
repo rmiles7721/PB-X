@@ -282,8 +282,8 @@ void AnsiScreen::feed(const std::string& s0)
             if(n < 24) { bg = n - 16; blink = false; bgRgb = -1; i += 2; continue; }
             if(n < 32) { bg = n - 24 + 8; bgRgb = -1; i += 2; continue; }
          }
-         if(a == 'C' && b == 'R') { x = 0; y++; if(y < maxr) need(y); i += 2; continue; }
-         if(a == 'C' && b == 'L') { csi('J', "2"); i += 2; continue; }
+         if(a == 'C' && b == 'R' && !colorsOnly) { x = 0; y++; if(y < maxr) need(y); i += 2; continue; }
+         if(a == 'C' && b == 'L' && !colorsOnly) { csi('J', "2"); i += 2; continue; }
       }
       put(c);
    }

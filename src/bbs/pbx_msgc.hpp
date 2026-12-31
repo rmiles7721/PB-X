@@ -25,7 +25,7 @@ bool pbx_mc_can_write(MsgArea& ma);
 bool pbx_mc_in_group(MsgArea& ma, int group);
 std::vector<long> pbx_mc_numbers(int area, long after = 0);   /* after: only the ones past this number */
 std::vector<std::string> pbx_mc_text(Message& m, bool kludges, int width);
-std::vector<std::string> pbx_mc_quote(Message& m, int width);     /* what a reply quotes */
+std::vector<std::string> pbx_mc_quote(Message& m, int width, bool kludges = false);     /* what a reply quotes; kludges: the header lines too, with @ in front */
 
 std::string pbx_mc_kludge(Message& m, const char *name);      /* the value of one ("REPLYADDR"), "" = none */
 /* before msg.add(): the reply to an Internet email carries the address it goes to, so pbxmail can send
@@ -40,7 +40,7 @@ void pbx_mc_search_areas(const std::vector<int>& areas, const std::string& text)
 //                          /* pbx_msgc_areas.cpp: MSG_INDEX */
 
 /* pbx_msged2.cpp: posting and the built-in editor */
-void pbx_mc_post(int area, Message *replyTo);        /* asks To / Subject, edits, saves */
+void pbx_mc_post(int area, Message *replyTo, bool kludges = false);        /* asks To / Subject, edits, saves; kludges: they can be quoted too */
 long pbx_mc_post_to(int area, const std::string& to);   /* the mailbox: To already chosen */
 void pbx_edit_text(const std::string& file, int lineWidth);        /* 82 edittext / editfile */
 void pbx_mc_edit(int area, Message& m);              /* edit an existing message (E) */
@@ -60,6 +60,7 @@ bool pbx_mc_from_me(Message& m);
 std::vector<long> pbx_mc_new_to_me(int area, long after);   /* the messages to the caller past "after" that they may read */
 void pbx_mailbox(const std::string& data);           /* pbx_mailbox.cpp: mode "mailbox" */
 bool pbx_mc_mandatory(MsgArea& ma);
+bool pbx_mc_codes(MsgArea& ma);                     /* colour codes in its messages are colours */
 void pbx_mail_notify();                              /* "You've got mail" (prompt 462), at a menu */
 bool pbx_mail_waiting();                             /* new mail to tell about: looks every 15 seconds */
 
