@@ -48,6 +48,7 @@ This is what was added since 26 December 2026.
 - Sound for web callers
 
 **Fixed**
+- Messages that JavaScript doors save keep their line breaks; InterBBS last callers sent one long line that other boards couldn't read
 - A missing file ends a program cleanly instead of crashing it, and no `.bsy` file stays behind
 - pbxd needs far less of the processor when nothing happens
 
