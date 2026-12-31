@@ -817,14 +817,41 @@ void web_failed(const std::string& ip, bool trusted, const char *what)
    if(g_webFails.size() > 5000) g_webFails.clear();
 }
 
-static std::string webHeaders(bool tls)
+std::vector<std::string> web_frame_sites(const std::string& typed, std::vector<std::string>& bad)
 {
-   std::string h = "X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: same-origin\r\n"
+   std::vector<std::string> v;
+   std::string one;
+   for(char c : typed + " ")
+   {
+      if(!strchr(" ,;\t", c)) { one += c; continue; }
+      if(one.empty()) continue;
+      std::string s = lowerStr(one), scheme = "https://";
+      if(s.compare(0, 8, "https://") == 0) s.erase(0, 8);
+      else if(s.compare(0, 7, "http://") == 0) { s.erase(0, 7); scheme = "http://"; }
+      s = s.substr(0, s.find('/'));                          /* a page's address: its site */
+      /* it goes in a header, and * would be everybody: letters, digits, . - and a port only */
+      size_t colon = s.find(':');
+      std::string name = s.substr(0, colon), port = colon == std::string::npos ? "0" : s.substr(colon + 1);
+      bool ok = !name.empty() && isalnum((unsigned char)name[0]) && !port.empty() && port.size() < 6;
+      for(char ch : name) if(!isalnum((unsigned char)ch) && ch != '.' && ch != '-') ok = false;
+      for(char ch : port) if(!isdigit((unsigned char)ch)) ok = false;
+      if(ok) v.push_back(scheme + s); else bad.push_back(one);
+      one.clear();
+   }
+   return v;
+}
+
+/* no page may be shown inside another site's page, except the terminal by the sites under FrameSites */
+static std::string webHeaders(bool tls, const std::string& target = "")
+{
+   std::string by;
+   if(target.substr(0, target.find('?')) == "/terminal") for(const std::string& x : W.frameSites) by += " " + x;
+   std::string h = std::string("X-Content-Type-Options: nosniff\r\n") + (by.empty() ? "X-Frame-Options: DENY\r\n" : "") + "Referrer-Policy: same-origin\r\n"
                    "Permissions-Policy: camera=(), microphone=(), geolocation=()\r\n";
    if(tls && W.hsts) h += "Strict-Transport-Security: max-age=31536000\r\n";
    h += "Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
         "script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'" + (W.host.empty() ? std::string() : (tls ? " wss://" : " ws://") + W.host) +
-        "; media-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'\r\n";
+        "; media-src 'self' data: blob:; frame-ancestors" + (by.empty() ? " 'none'" : by) + "; base-uri 'none'; form-action 'self'\r\n";
    return h;
 }
 
@@ -1067,7 +1094,7 @@ static bool webPass(Stream& st, const WebReq& q, bool tls, const std::string& pe
    }
    bool nobody = q.method == "HEAD" || r.compare(9, 3, "304") == 0;
    if(len < 0 && !nobody) keep = false;
-   out += webHeaders(tls) + (keep ? "Connection: keep-alive\r\n\r\n" : "Connection: close\r\n\r\n");
+   out += webHeaders(tls, q.target) + (keep ? "Connection: keep-alive\r\n\r\n" : "Connection: close\r\n\r\n");
    ok = st.write(out.data(), out.size());
    if(!nobody)
    {

@@ -365,14 +365,14 @@ FidoNet, New areas from links, and in each link New areas.
 | Key | Default | |
 |---|---|---|
 | `CreateAreas` | No | `Yes`: make echomail areas. `Pass-through`: a new echo of an uplink goes in the list without an area: only for the links, not in the BBS. `No`: its mail waits in the bad area |
-| `MsgGroup` | the domain's name | message group; made when it isn't there |
+| `MsgGroup` | the domain's name | message group, or up to four with commas between them: names (made when they aren't there) or numbers of groups that are there, `3,10`. `(network)` = the group with the domain's name, so `(network), All Message Bases` in `[New Areas]` puts every new area in its network's group and in that one. The first is the area's own group (the web shows it there); a group whose name starts with `All ` always goes behind the others. A number without a group is told in the log and left out |
 | `ReadLevel` `WriteLevel` `SysopLevel` | 25 25 255 | the read level also decides who sees the area in lists |
 | `Names` | Auto | the writer's name: `Real name`, `Handle` (always; a caller without one gets the real name), `Handle or real name` (the caller is asked), `Free` (any name). `Auto` = real names in FidoNet (zones 1 to 6), handles in every other network. Can be changed for each area afterwards (F3) |
 | `MaxMsgs` `KillDays` | 0 0 | 0 = keep everything |
 | `MsgFolder` | the message folder | |
 | `Origin` | BBSName | |
 | `CreateFileAreas` | No | make file areas (TIC) |
-| `FileGroup` `FileLevel` | the domain's name, 25 | |
+| `FileGroup` `FileLevel` | the domain's name, 25 | file groups as with `MsgGroup` |
 | `FileFolder` | `FILES` | each area gets its own folder in it |
 
 The new echo goes in AREAS.BBS (FILEECHO.BBS) with the link that sent it.

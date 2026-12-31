@@ -128,6 +128,32 @@ c = Cfg('MA'); c.until('Select Message Area'); c.key(ENT); c.until('Group #1'); 
 check(c.until('Select Message Area Group') and ' 2  FidoNet' in c.text(), 'message area: Space opens its own groups')
 c.key('\x1b[F', ENT); check(c.until(r'Group #1: 2 '), 'and Enter takes one'); c.close()
 
+# 4a. the groups of new areas (FidoNet): a list, numbers, names
+def fini(more=''): write(B + '/FTN.INI', '[FTN]\r\nSysopName = Joe\r\n[New Areas]\r\nCreateAreas = Yes\r\n%s[Link 2:250/2]\r\nName = Up\r\n' % more)
+def fval(sec, key): m = re.search(r'(?ms)^\[%s\]\r\n(.*?)(?=^\[|\Z)' % re.escape(sec), read(B + '/FTN.INI')); m = re.search(r'(?m)^%s\s*= (.*?)\r?$' % key, m[1]); return m and m[1]
+def newAreas(link):
+    c = Cfg('IN'); c.until('FidoNet .tosser'); c.key('F'); c.until('New areas from links')
+    if link: c.key('L'); c.until('2:250/2'); c.key(ENT); c.until('New areas .message')
+    c.key('N'); c.until('in message group'); c.key(DN); return c
+def save(c): c.key(ESC); ok = c.until('Save'); c.key(ENT); c.pump(.5); return c.close() and ok
+for n in ('MGROUPS.PB', 'FGROUPS.PB'):
+    for d in ('/', '/DATA/'): groups(B + d + n, ['All ' + n[0], 'Local', '', 'FidoNet', '#1 games'])
+fini(); c = newAreas(True); check(c.until('Space.*lists the groups'), 'new areas: the help line on the group field'); c.key(' ')
+check(c.until('Message groups of new areas'), 'new areas: Space opens the list'); t = c.text()
+check(all(re.search(r, t) for r in (r"\[ \] +\(the network's own group\)", r'\[ \] +1  All M', r'\[ \] +4  FidoNet')), 'with the network, numbers and names')
+c.key(DN, ' ', DN, DN, ' '); t = c.text(); check('[1]    1  All M' in t and '[2]    4  FidoNet' in t, 'Space marks more than one'); c.key(ENT)
+check(c.until('in message group +: All M, FidoNet'), 'Enter puts the names in the field'); c.key(*[DN] * 10); c.key(' '); check(c.until('File groups of new areas'), 'the file group has its own list'); c.key(DN, DN, ENT)
+check(c.until('in file group +: Local'), 'Enter alone takes the one under the bar'); check(save(c), 'saved'); check((fval('Link 2:250/2', 'MsgGroup'), fval('Link 2:250/2', 'FileGroup')) == ('All M, FidoNet', 'Local'), 'and in the link: %s' % read(B + '/FTN.INI'))
+c = newAreas(True); c.key(' '); check(c.until(r'\[2\] +4  FidoNet') and '[1]    1  All M' in c.text(), 'the list opens with the marks of before'); c.key(' ', ESC); check(c.until('in message group +: All M, FidoNet'), 'Esc changes nothing')
+c.key(' ', ' ', ENT); check(c.until('in message group +: FidoNet '), 'Space takes a mark off'); c.close()
+fini(); c = newAreas(False); c.key('1,4', DN); check(save(c) and fval('New Areas', 'MsgGroup') == 'All M, FidoNet', 'the defaults: 3,10 typed is saved as names: %s' % fval('New Areas', 'MsgGroup'))
+fini(); c = newAreas(False); c.key('1 5', DN); check(save(c) and fval('New Areas', 'MsgGroup') == 'All M, 5', 'also with a space; a name that an INI file cannot hold stays a number: %s' % fval('New Areas', 'MsgGroup'))
+fini(); c = newAreas(False); c.key('New One, Local', DN); check(save(c) and fval('New Areas', 'MsgGroup') == 'New One, Local', 'a new name can be typed, with spaces')
+c = newAreas(False); c.key(' '); check(c.until(r'\[1\] +new  New One'), 'and is in the list as new'); c.close()
+fini(); c = newAreas(False); c.key('1,3', ESC); check(c.until('There is no message group 3'), 'a number without a group is refused'); c.key(' '); c.key('1,2,4,5', DN); check(save(c) and fval('New Areas', 'MsgGroup') == 'All M, Local, FidoNet, 5', 'and can be corrected')
+fini('MsgGroup = My Old Net\r\n'); c = newAreas(False); check(c.until('My Old Net'), 'one name, as before'); c.key(DN, DN); check(c.close() and fval('New Areas', 'MsgGroup') == 'My Old Net', 'stays as it is')
+for d in ('/', '/DATA/'): groups(B + d + 'FGROUPS.PB', ['All File Bases', 'Door games', '', 'Fonts']); groups(B + d + 'MGROUPS.PB', ['Local talk', 'FidoNet'])
+
 # 4b. the language editor
 for p in (B + '/DEFLANG.PB', B + '/DATA/DEFLANG.PB'): shutil.copy(E + 'ENGLISH.PBL', p)
 edit(M + 'MOON.TXT', '"HAND2 ', '"HAND3 '); english = state(E)

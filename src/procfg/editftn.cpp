@@ -36,6 +36,7 @@
 #define Use_DynamicArrayFile
 #include "area.hpp"
 #include "netmail.hpp"
+#include "../ftn/areagroups.hpp"
 
 /* ------------------------------------------------- a line-keeping INI */
 
@@ -200,7 +201,8 @@ struct Ini
 
 /* ------------------------------------------------ a generic settings form */
 
-enum { K_STR, K_YES, K_CHOICE, K_PASS };   /* K_PASS: a K_STR shown as *** */
+enum { K_STR, K_YES, K_CHOICE, K_PASS, K_MGROUPS, K_FGROUPS };   /* K_PASS: a K_STR shown as ***; K_MGROUPS, K_FGROUPS: a K_STR with area groups */
+bool isText(int kind) { return kind != K_YES && kind != K_CHOICE; }
 
 struct Item
 {
@@ -211,6 +213,34 @@ struct Item
    const char *def;             /* as written in the file ("Yes", "StartTLS", "") */
    const char **choices;        /* K_CHOICE */
 };
+
+/* the help line, another one on a field with groups */
+const Item *g_formItems;
+const char *g_formFooter;
+
+void
+formHelp(int i)
+{
+   const int k = g_formItems[i].kind;
+   tsw_showfooter(k == K_MGROUPS || k == K_FGROUPS ? "\x1<Space>\x1 lists the groups, or type 3,10.  Empty: the network's own group" : g_formFooter, BAR_NORM, BAR_HIGH);
+}
+
+/* group numbers that were typed become names.  "" or what is wrong */
+std::string
+checkGroups(char *text, bool files)
+{
+   std::vector<std::string> wrong, names = groupNames(files);
+   const std::string was = trimS(text);
+   std::vector<FtnGroup> g = ftn_groups(was, names, wrong);
+   if(!wrong.empty())
+   {
+      const int n = atoi(wrong[0].c_str());
+      return isdigit((unsigned char)wrong[0][0]) && (n < 1 || n >= (int)names.size() || names[n].empty())
+             ? std::string("There is no ") + (files ? "file" : "message") + " group " + wrong[0] : "An area can be in four groups at most";
+   }
+   if(!was.empty() && was.find_first_not_of("0123456789, ") == std::string::npos) snprintf(text, 256, "%s", ftn_groups_text(g, names).c_str());
+   return "";
+}
 
 /* the form; true if something changed */
 bool
@@ -231,10 +261,12 @@ editItems(Ini& ini, const std::string& sec, const char *title, const Item *it, i
          for(int k = 0; it[i].choices[k]; k++) if(same(cur, it[i].choices[k])) v[i].b = byte(k);
       Field f;
       memset((void *)&f, 0, sizeof f);
-      bool str = it[i].kind == K_STR || it[i].kind == K_PASS;
+      bool str = isText(it[i].kind);
       f.type  = str ? FRM_STRING : it[i].kind == K_YES ? FRM_YESNO : FRM_CHOICE;
       f.value = str ? (void *)v[i].s : (void *)&v[i].b;
       if(it[i].kind == K_PASS) f.flags = FRM_MASK;
+      if(it[i].kind == K_MGROUPS) f.func = pick_mgroups;
+      if(it[i].kind == K_FGROUPS) f.func = pick_fgroups;
       f.data  = it[i].kind == K_CHOICE ? (void *)it[i].choices : NULL;
       f.len   = str ? (it[i].len > 255 ? 255 : it[i].len) : 3;
       f.width = str ? (f.len > 74 - lw - 6 ? 74 - lw - 6 : f.len) : 12;
@@ -248,7 +280,9 @@ editItems(Ini& ini, const std::string& sec, const char *title, const Item *it, i
    int y1 = (25 - h) / 2;
    if(y1 < 1) y1 = 1;
    FormWindow w(3, y1, 77, y1 + h - 1, 0x3F, SHADOW | BRACKETS | CENTERED_X, CHISEL_BORDER, 0x3B, NULL, 0x31);
-   w.define(frm.data(), n, 0x3E, 0x4E);
+   g_formItems = it;
+   g_formFooter = footer;
+   w.define(frm.data(), n, 0x3E, 0x4E, NULL, formHelp);
    w.escKeeps = true;
    w.open();
    w.attrib(0x3F);
@@ -264,24 +298,38 @@ editItems(Ini& ini, const std::string& sec, const char *title, const Item *it, i
    if(n > most) w.viewRows = rows;
    else w << text.c_str();
    tsw_showfooter(footer, BAR_NORM, BAR_HIGH);
-   tsw_cursoron();
-   w.process();
-   tsw_cursoroff();
+   for(bool ok = false; !ok;)
+   {
+      tsw_cursoron();
+      w.process();
+      tsw_cursoroff();
+      ok = true;
+      for(int i = 0; i < n && ok; i++)
+      {
+         if((it[i].kind != K_MGROUPS && it[i].kind != K_FGROUPS) || trimS(v[i].s) == ini.get(sec, it[i].key, it[i].def)) continue;
+         std::string bad = checkGroups(v[i].s, it[i].kind == K_FGROUPS);
+         if(bad.empty()) { w.showField(i); continue; }
+         tsw_showfooter(("\x1" + bad + "\x1   - press a key").c_str(), BAR_NORM, BAR_HIGH);
+         KB.get();
+         w.setField(i);
+         ok = false;
+      }
+   }
 
    /* Esc: if something changed, Save or Cancel (as ProBoard's own screens) */
    std::vector<std::string> nvs(n);
    bool changed = false;
    for(int i = 0; i < n; i++)
    {
-      nvs[i] = it[i].kind == K_STR || it[i].kind == K_PASS ? trimS(v[i].s) : it[i].kind == K_YES ? (v[i].b ? "Yes" : "No") : it[i].choices[v[i].b];
+      nvs[i] = isText(it[i].kind) ? trimS(v[i].s) : it[i].kind == K_YES ? (v[i].b ? "Yes" : "No") : it[i].choices[v[i].b];
       std::string old = ini.get(sec, it[i].key, it[i].def);
-      if(!(it[i].kind == K_STR || it[i].kind == K_PASS ? nvs[i] == old : same(nvs[i], old))) changed = true;
+      if(!(isText(it[i].kind) ? nvs[i] == old : same(nvs[i], old))) changed = true;
    }
    if(!changed || ask_save() != 0) return false;
    for(int i = 0; i < n; i++)
    {
       std::string old = ini.get(sec, it[i].key, it[i].def);
-      if(it[i].kind == K_STR || it[i].kind == K_PASS ? nvs[i] == old : same(nvs[i], old)) continue;
+      if(isText(it[i].kind) ? nvs[i] == old : same(nvs[i], old)) continue;
       ini.set(sec, it[i].key, nvs[i]);
    }
    return true;
@@ -456,7 +504,7 @@ const char *newAreaHow[] = { "No", "Yes", "Pass-through", NULL };
 /* areas made by pbxtoss (src/ftn/autoarea.cpp); a link's own setting wins */
 static const Item g_newAreas[] = {
    { "Make message areas"         , "CreateAreas"    , K_CHOICE, 0 , "No", newAreaHow },
-   { "... in message group"       , "MsgGroup"       , K_STR, 40, "", NULL },
+   { "... in message group"       , "MsgGroup"       , K_MGROUPS, 250, "", NULL },
    { "... level to read, list"    , "ReadLevel"      , K_STR, 5 , "25", NULL },
    { "... level to write"         , "WriteLevel"     , K_STR, 5 , "25", NULL },
    { "... sysop level"            , "SysopLevel"     , K_STR, 5 , "255", NULL },
@@ -466,7 +514,7 @@ static const Item g_newAreas[] = {
    { "... folder"                 , "MsgFolder"      , K_STR, 60, "", NULL },
    { "... origin line"            , "Origin"         , K_STR, 58, "", NULL },
    { "Make file areas"            , "CreateFileAreas", K_YES, 0 , "No", NULL },
-   { "... in file group"          , "FileGroup"      , K_STR, 40, "", NULL },
+   { "... in file group"          , "FileGroup"      , K_FGROUPS, 250, "", NULL },
    { "... level"                  , "FileLevel"      , K_STR, 5 , "25", NULL },
    { "... folder"                 , "FileFolder"     , K_STR, 60, "", NULL },
 };
@@ -484,7 +532,7 @@ editNewAreasOf(Ini& ini, const std::string& sec)
       it[i].def = def[i].c_str();
    }
    return editItems(ini, sec, ("Link " + sec.substr(5) + " - new areas").c_str(), it.data(), g_newAreasN,
-                    "Name Auto: real names in FidoNet, handles elsewhere.  Group empty: the domain");
+                    "Name Auto: real names in FidoNet, handles elsewhere");
 }
 
 void
@@ -2022,6 +2070,7 @@ edit_pbx_menu()
       { "Bans file (DATA\\WEBBANS.TXT)", "BansFile" , K_STR, 70, "", NULL },
       { "Folder: node addresses"     , "NodeAddressFolder", K_STR, 70, "", NULL },
       { "Other names / origins"      , "ExtraOrigins", K_STR, 79, "", NULL },
+      { "Sites showing the terminal" , "FrameSites"  , K_STR, 79, "", NULL },
       { "Log file (LOGS\\WEB.LOG)"   , "LogFile"     , K_STR, 70, "", NULL },
       { "Repeat https errors (min)"  , "TLSFailRepeatMinutes", K_STR, 4, "10", NULL },
       { "Record web terminals"       , "Capture"     , K_YES, 0 , "No", NULL },

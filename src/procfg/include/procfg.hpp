@@ -23,6 +23,8 @@
 
 /*--] Include files [------------------------------------------------------*/
 
+#include <string>
+#include <vector>
 #include <tslib.hpp>
 #include <tswin.hpp>
 #include <pb_lib.hpp>
@@ -178,6 +180,9 @@ KEY   edit_color        (  int, Window&, int, int ,char, void*          );
 void  edit_events       (                                               );
 void  edit_fgroups      (                                               );
 void  edit_mgroups      (                                               );
+KEY   pick_mgroups      (int,Window&,int,int,char,void *                );   // PB-X: Space on a field of 256 characters with groups
+KEY   pick_fgroups      (int,Window&,int,int,char,void *                );
+std::vector<std::string> groupNames(int fa);
 void  edit_language     (  char *                                       );
 void  edit_limits       (                                               );
 void  edit_macros       (                                               );
