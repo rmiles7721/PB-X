@@ -174,6 +174,7 @@ struct aka
   int16_t point;
 
   int read(int n);
+  int ofArea(const _MsgArea& ma);   // PB-X: the address of a message area as it is on disk now
   };
 
 

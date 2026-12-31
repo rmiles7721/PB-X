@@ -223,7 +223,7 @@ void Message::addOrigin()
 
      if ( msgArea->msgKind == MSG_NET )
      {
-          a.read( msgArea->aka );
+          a.ofArea( *msgArea );
 
           // PB-X: one netmail area serves every network: our address in
           //       the destination's zone (same net if we have one there),
@@ -233,7 +233,7 @@ void Message::addOrigin()
                aka  k;
                int  best = -1;
 
-               for ( int i = 0 ; i < 100 && k.read( i ) == 0 && k.zone ; i++ )
+               for ( int i = 0 ; i < 100 && k.read( i ) == 0 ; i++ )
                {
                     int score = ( k.zone == destZone ? 2 : 0 ) + ( k.zone == destZone && k.net == destNet ? 1 : 0 );
 
@@ -272,14 +272,16 @@ void Message::addOrigin()
      if ( msgArea->msgKind == MSG_ECHO  || 
           msgArea->msgKind == MSG_PVTECHO )
      {
-          a.read( msgArea->aka );
+          a.ofArea( *msgArea );
 
           origZone   = destZone  = a.zone;
           origNet    = destNet   = a.net;
           origNode   = destNode  = a.node;
           origPoint  = destPoint = a.point;
 
-          echo_area = TRUE;
+          // PB-X: no address, no origin line: pbxtoss keeps the message until
+          //       the area has one, and writes the line then
+          echo_area = a.zone != 0;
      }
 
 

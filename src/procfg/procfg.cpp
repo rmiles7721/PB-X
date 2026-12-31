@@ -18,6 +18,7 @@
 #endif
 #include <tswin.hpp>
 #include "procfg.hpp"
+#include "area.hpp"
 #include <string>
 #include <vector>
 #include "pbx_textfiles.hpp"
@@ -358,7 +359,7 @@ aka_select(int mode,Window& w,int x,int y,char attr,void *data)
       if(a < num_aka)
          sprintf(s,"%d:%d/%d.%d",akas[a].zone,akas[a].net,akas[a].node,akas[a].point);
       else
-         sprintf(s,"(AKA #%d - none)",a);
+         strcpy(s,"(none: not sent)");
 
       w.direct(x,y,attr,form("%-20.20s",s));
    }
@@ -796,6 +797,81 @@ commit_begin()
    for(int i = 0; i < 5; i++) g_disk[i] = now_bytes(i);
 }
 
+/* PB-X: AKA.PRO as it is on disk (another pbxcfg may have changed it) */
+void
+akas_load()
+{
+   File f;
+   num_aka = 0;
+   if(f.open(FileName(syspath, "AKA.PRO")))
+      while(num_aka < MAX_AKA && f.read(&akas[num_aka], sizeof(aka)) == sizeof(aka)) num_aka++;
+   f.close();
+   g_disk[3] = now_bytes(3);
+}
+
+bool
+akas_changed()
+{
+   return now_bytes(3) != g_disk[3];
+}
+
+/* PB-X: write AKA.PRO.  A message area has the NUMBER of its address, so the areas
+   go along: was[i] = the number address i had on disk, -1 = new.  An area whose
+   address is gone has none (PBX_NO_AKA).  In between, areas that change have none
+   either, so nobody posts with another network's address.  "" = done. */
+std::string
+akas_save(const int *was)
+{
+   const int oldn = int(g_disk[3].size() / sizeof(aka));
+   const aka *old = (const aka *)g_disk[3].data();
+   std::vector<int> to(size_t(oldn), int(PBX_NO_AKA));
+   for(int i = 0; i < oldn; i++)
+   {
+      for(int k = 0; k < num_aka; k++) if(was[k] == i) to[size_t(i)] = k;
+      if(to[size_t(i)] == PBX_NO_AKA && old[i].zone)     /* the same address is there twice, or came back */
+         for(int k = num_aka - 1; k >= 0; k--) if(!memcmp(&old[i], &akas[k], sizeof(aka))) to[size_t(i)] = k;
+   }
+
+   MsgArea ma;
+   std::vector<std::pair<int, int>> todo;                /* area, new number */
+   std::vector<int> before;
+   std::string all;
+   const int n = ma.numAreas();
+   for(int i = 1; i <= n; i++)
+   {
+      if(!ma.read(i)) return "Can't read MESSAGES.PB";
+      all.append((const char *)static_cast<_MsgArea *>(&ma), sizeof(_MsgArea));
+      if(ma.aka == PBX_NO_AKA) continue;
+      int k = ma.aka < oldn ? to[ma.aka] : int(PBX_NO_AKA);   /* a number past the end mustn't become a new address */
+      /* only echo areas go by it; the others start from the main address again */
+      if(k == PBX_NO_AKA && ma.msgKind != MSG_ECHO && ma.msgKind != MSG_PVTECHO) k = 0;
+      if(k != ma.aka) { todo.push_back({ i, k }); before.push_back(ma.aka); }
+   }
+   auto put = [&](size_t t, int k) { return ma.read(todo[t].first) && (ma.aka = uint16_t(k), ma.write(todo[t].first)); };
+   auto file = [&](const char *name, const char *ext, const std::string& d)
+   {
+      File f;
+      bool ok = f.open(FileName(syspath, name, ext), fmode_create) && f.write((void *)d.data(), unsigned(d.size())) == int(d.size());
+      f.close();
+      return ok;
+   };
+
+   if(!todo.empty() && !file("MESSAGES", ".BAK", all)) return "Can't write MESSAGES.BAK";
+   bool ok = true;
+   for(size_t t = 0; ok && t < todo.size(); t++) ok = put(t, PBX_NO_AKA);
+   if(ok) ok = file("AKA", ".BAK", g_disk[3]) && file("AKA", ".PRO", now_bytes(3));
+   if(!ok)
+   {
+      bool back = file("AKA", ".PRO", g_disk[3]);
+      if(back) for(size_t t = 0; t < todo.size(); t++) back = put(t, before[t]) && back;
+      return back ? "Can't write AKA.PRO or MESSAGES.PB: nothing is changed" : "Can't write AKA.PRO or MESSAGES.PB. Put AKA.BAK and MESSAGES.BAK back";
+   }
+   g_disk[3] = now_bytes(3);
+   for(size_t t = 0; t < todo.size(); t++) ok = put(t, todo[t].second) && ok;
+   pbx_logf(PBXL_NORMAL, "settings saved: AKA.PRO, %d message area(s) changed with it", int(todo.size()));
+   return ok ? "" : "Can't write MESSAGES.PB: some areas have no address now. Their old settings are in MESSAGES.BAK";
+}
+
 /* PB-X: the main menu; also used by the search (search.cpp) */
 static menu_item mainmenu[]=
    {
@@ -989,7 +1065,7 @@ main(int argc,char *argv[])
 
    p        = new protocol[MAX_PROTOCOL];
    limit    = new limits  [MAX_LIMITS  ];
-   akas     = new aka     [MAX_AKA     ];
+   akas     = new aka     [MAX_AKA     ]();
    events   = new event   [MAX_EVENT   ];
 
    memset(akas,0,sizeof(aka));
@@ -1161,7 +1237,7 @@ main(int argc,char *argv[])
    fn(syspath,"AKA.PRO");
    if(f.open(fn))
    {
-      for(num_aka=0;;num_aka++)
+      for(num_aka=0;num_aka<MAX_AKA;num_aka++)
          if(f.read(&akas[num_aka],sizeof(aka))!=sizeof(aka))
             break;
 
