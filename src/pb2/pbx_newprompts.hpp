@@ -89,7 +89,7 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 459, "MB_FWD_OFF",         7, 15,  0, 0, "",       "|CR|07Forwarding is off.|CR|PA" },
    { 460, "MB_NO_EMAIL",        7, 15,  0, 0, "",       "|CR|12You don't have an e-mail address on this BBS.|CR|PA" },
    { 461, "MB_ATTACH_ASK",      7, 15, 15, 1, "YN",     "|CR|09Attach a file to this mail? " },
-   { 462, "MB_YOU_GOT_MAIL",    7, 15,  0, 0, "",       "|CR|14You've got mail from |15|&1|14!  |07(|&2 new)|CR|PA" },   /* during the call, at the next menu; |AU<sound>| plays a sound */
+   { 462, "MB_YOU_GOT_MAIL",    7, 15,  0, 0, "",       "|CR|14You've got mail from |15|&1|14!  |07(|&2 new)|CR|PA" },   /* during the call, at a menu; |AU<sound>| plays a sound */
    { 463, "MC_NO_PERSONAL",     7, 15,  0, 0, "",       "|CR|13There are no new messages.|CR|CR|PA" },   /* function 82 personal found nothing (Mystic personalscan) */
    { 464, "MC_DRAFTS_ASK",      7, 15, 15, 1, "YN",     "|CR|14You have |15|&1|14 saved draft message(s).  |07Review them now? " },   /* Mystic 532-537: 82 drafts /SCAN */
    { 465, "MC_NO_DRAFTS",       7, 15,  0, 0, "",       "|CR|07You have no saved draft messages.|CR|PA" },
@@ -458,9 +458,12 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 827, "MRC_NAMES_ROW", 7, 15, 0, 2, "", "|08\xB3|07|$R19|&1" },
    { 828, "MRC_NAMES_MORE", 7, 15, 0, 2, "", "|08\xB3+|$R18|&1" },
    { 829, "MRC_NAMES_SET", 7, 15, 0, 2, "", "|11Names beside the chat: |15|&1|11.  Without a chat theme they need 100 columns." },
+   { 830, "MB_NOT_VERIFIED", 7, 15, 0, 0, "", "|CR|CR|12Internet email is only for callers with a verified email address.|CR|07To verify yours, a code is mailed to it, and you type the code here.|CR|07Mail to other callers on this BBS works without it.|CR" },
+   { 831, "MB_VERIFY_ASK", 7, 15, 15, 1, "YN", "|CR|09Verify your email address now? " },   /* under 830; the questions of function 84 follow */
+   { 832, "EV_OWN_ADDRESS", 7, 15, 0, 0, "", "|CR|12That address is on this BBS.  Give your own address somewhere else.|CR|PA" },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 830;                  /* 0 .. 829: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 833;                  /* 0 .. 832: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

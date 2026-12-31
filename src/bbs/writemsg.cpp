@@ -6,6 +6,7 @@
 #include <string.h>
 #include "proboard.hpp"
 #include "pbx_prompt.hpp"
+#include "pbx_msgc.hpp"
 
 void
 writemsg(char *data)
@@ -171,6 +172,8 @@ if(!msg.to[0])
   }
 
 if(!strcmpl(msg.to,"Sysop")) strcpy(msg.to,ma.sysop);
+
+if(pbx_mail_leaves(msg.areaNum(), msg.to, nullptr) && !pbx_internet_mail_ask()) return;
 
 if(to_specified)
    io << '\n' << S_WRITE_MSG_TO << msg.to;

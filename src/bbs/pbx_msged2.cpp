@@ -769,6 +769,13 @@ void pbx_mail_reply_to(Message& reply, Message& orig)
    if(!id.empty()) pbx_msg_add_kludges.push_back("IN-REPLY-TO: " + id);
 }
 
+bool pbx_mail_leaves(int area, const std::string& to, Message *orig)
+{
+   if(area <= 0 || area != pbx_email_area()) return false;
+   if(to.find('@') != std::string::npos) return pbx_internet_address(to);
+   return orig && orig->areaNum() == area && !stricmp(trimS(to).c_str(), trimS(orig->from).c_str()) && pbx_internet_address(pbx_mc_kludge(*orig, "REPLYADDR"));
+}
+
 void pbx_mc_post_draft(int area, Message *orig, const std::string& subj, const std::string& to)
 {
    g_resumeTo = to; g_resumeSubj = subj; g_resuming = true;
@@ -806,6 +813,16 @@ static long postWith(int area, Message *orig, const std::string& presetTo)
    std::string to = g_resuming ? g_resumeTo : orig ? orig->from : !presetTo.empty() ? presetTo : trimS(pbx_mc_ask(S_MC_ASK_TO, target == pbx_email_area() ? 50 : 35, ""));
    if(to.empty()) to = (ta.msgType == MSG_PVT) ? "" : "All";
    if(to.empty()) { io << S_MC_POST_ABORTED; pbx_mc_key(); return 0; }
+   if(pbx_mail_leaves(target, to, orig) && !pbx_internet_mail_ask())
+   {
+      if(g_resuming)                                         /* the draft stays */
+      {
+         g_draftArea = area; g_draftTo = to; g_draftReply = orig ? orig->num : 0;
+         save_draft(g_resumeSubj, pbx_g_resume_text);
+         pbx_g_resume_text.clear();
+      }
+      return 0;
+   }
    if((orig || !presetTo.empty()) && !g_resuming) { io << S_MC_ASK_TO; pbx_mc_raw(to); io << "\r\n"; }
    std::string subj = g_resuming ? g_resumeSubj : trimS(pbx_mc_ask(S_MC_ASK_SUBJECT, 63, orig ? orig->subj : ""));
    if(subj.empty()) { io << S_MC_POST_ABORTED; pbx_mc_key(); return 0; }

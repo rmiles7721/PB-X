@@ -141,6 +141,11 @@ forward_scan()
 {
    std::map<std::string, std::string> fw = forwards();
    if(fw.empty()) return 0;
+   for(auto it = fw.begin(); it != fw.end(); )          /* a copy to the Internet: not without a verified address.  The mail counts as seen, */
+   {                                                    /* so none of it is sent later, all at once */
+      std::string why;
+      if(mail_internet_ok(it->first, why)) ++it; else it = fw.erase(it);
+   }
    std::vector<int> areas = { g_mail.mailArea };
    if(g_mail.forwardNetmailArea > 0) areas.push_back(g_mail.forwardNetmailArea);
    struct Ptr { long last = 0; unsigned long id = 0, came = 0; };
@@ -294,6 +299,12 @@ forward_handle_reply(const std::vector<std::string>& lines, const std::string& r
    for(auto& l : text) cp.push_back(utf8_to_cp437(l));
    std::string err;
    bool ok;
+   if(t.kind != 'I' && !mail_internet_ok(t.user, err))      /* it came by Internet email */
+   {
+      mail_log("reply by email from %s to %s refused: the email address isn't verified", t.user.c_str(), orig.from.c_str());
+      mail_not_delivered(t.user, orig.from, subj, err, cp);
+      return false;
+   }
    if(t.kind == 'I')
    {
       /* out to the Internet writer, from the user's BBS address, with any files */
@@ -301,7 +312,7 @@ forward_handle_reply(const std::vector<std::string>& lines, const std::string& r
       mime_walk(a, [&](const MimePart& p) { if(p.attachment && !p.data.empty()) files.push_back({ p.filename.empty() ? "file.bin" : p.filename, p.data }); });
       std::string to = orig.kludge("REPLYADDR");
       MailIdentity me;
-      if(!mail_identity(t.user, me, err))
+      if(!mail_sender(t.user, me, err))
       {
          mail_log("!reply by email from %s to %s: %s", t.user.c_str(), to.c_str(), err.c_str());
          mail_not_delivered(t.user, to, subj, err, cp);

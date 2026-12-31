@@ -191,7 +191,7 @@ smtpSession(long long sock, std::string peer, int mode)
          {
             MailIdentity me;
             std::string why;
-            if(!mail_identity(authUser, me, why)) c.writeLine("550 5.7.1 " + why);
+            if(!mail_sender(authUser, me, why)) c.writeLine("550 5.7.1 " + why);
             else { rcpt.push_back({ to, "" }); c.writeLine("250 2.1.5 OK, will relay"); }
          }
          else if(to.find('@') != std::string::npos && lower(to.substr(to.rfind('@') + 1)) == g_mail.domain)
@@ -257,7 +257,8 @@ smtpSession(long long sock, std::string peer, int mode)
                continue;
             }
             bool good = r.second == "\1reply" ? (forward_handle_reply(lines, r.first), true) :
-                        r.second.empty() ? mail_queue_outgoing(ours, authUser, r.first, err) : mail_deliver(ours, r.second, err);
+                        r.second.empty() ? mail_queue_outgoing(ours, authUser, r.first, err) :
+                        authUser.empty() ? mail_receive(ours, r.second, err) : mail_deliver(ours, r.second, err);
             if(!good) { all = false; mail_log("!SMTP %s: %s", r.first.c_str(), err.c_str()); }
             if(r.second.empty()) queued = true;
          }

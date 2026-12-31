@@ -311,7 +311,8 @@ std::vector<long> newToMe(int area, long after)
 }
 bool fromMe(Message& m)
 {
-   return !strcmpl(m.from, user.name) || (user.alias[0] && !strcmpl(m.from, user.alias));
+   if(strcmpl(m.from, user.name) && (!user.alias[0] || strcmpl(m.from, user.alias))) return false;
+   return (m.attr & MSGATTR_LOCAL) || pbx_mc_kludge(m, "REPLYADDR").empty();      /* Internet mail that came in from somebody with the same name isn't the caller's */
 }
 
 /* one comma-separated word of a prompt (status words) */
@@ -785,6 +786,7 @@ int pbx_mc_read_one(int area, long num, bool& deleted)
 }
 bool pbx_mc_to_me(Message& m)   { return toMe(m); }
 bool pbx_mc_from_me(Message& m) { return fromMe(m); }
+std::vector<long> pbx_mc_new_to_me(int area, long after) { return newToMe(area, after); }
 
 /* ------------------------------------------------- pop-up box (|#V style) */
 int pbx_mc_popup(const char *title, const std::string& items, int style, int px, int py)

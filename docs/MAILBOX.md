@@ -22,14 +22,17 @@ W write (pop-up, prompts 450 / 451: L local email, N netmail, I Internet
 email), D delete, F forwarding on / off, Q quit, ? help (screen MAILBOXH), A
 attachments (ProBoard's personal-files download).  Arrows / PgUp / PgDn /
 Home / End move, Enter reads with the Message Center's reader (ANSIMRD);
-N / P in the reader go through the whole mailbox.
+N / P in the reader go through the whole mailbox, and Q (or Esc) goes back to
+the list, on the same mail.
 
 ## Sending
 
 * **L** asks for the BBS user (prompt 452), then Subject and the editor.
 * **N** is ProBoard's own netmail writing in the first netmail area (it asks
   the address).
-* **I** asks for the address (453, at most 35 characters), then Subject and
+* **I** needs a verified email address of the caller's own (830, 831; EMAIL.md
+  "Who may use Internet email"), as does turning forwarding on.  It asks for
+  the address (453, at most 50 characters), then Subject and
   the editor; pbxmail sends it through the relay.
 
 Mail written here is private.  After saving, prompt 461 offers to attach
@@ -47,7 +50,8 @@ F turns forwarding of new mail to the caller's own address on (prompt 457,
 
 `MAILBOX`: `|!1` top line of the list (and its column), `|!2` bottom line,
 `|!3` where the cursor goes on quit; `|&1` folder name (446 / 447), `|&2`
-messages, `|&3` new ones, `|&4` the caller's e-mail address (of the handle; `-` without one), `|&5` the
+messages, `|&3` new ones, `|&4` the caller's e-mail address (of the handle; `-` without one, or while
+the caller's own address isn't verified), `|&5` the
 forwarding address (empty: off).  List lines: prompts 443 / 444 (`|&1`
 mark, `|&2` from (Sent: to), `|&3` subject, `|&4` date, `|&5` new mark,
 `|&6` number, `|&7` area).  `MAILBOXH`: help.  Without MAILBOX PB-X draws a
@@ -55,9 +59,11 @@ plain list.
 
 ## You've got mail
 
-During the call, when a menu is shown (at most once a minute), new mail to
-the caller in the email area or a netmail area since the call began shows
-prompt 462 (`|&1` from, `|&2` how many).  Put `|AU<sound>|` in it for a
+New mail to the caller since the call began shows prompt 462 (`|&1` from,
+`|&2` how many): Internet email, mail from other callers, netmail, and private
+messages in the local areas.  PB-X looks every 15 seconds, also while a menu
+waits for a key; the menu is then shown again.  Somebody in a door, the editor,
+a chat or a list sees it at the next menu.  A sender on this BBS is shown by handle.  Put `|AU<sound>|` in it for a
 sound (Shadowscope: `|AUyouGotmail|`).
 
 ## Long Internet addresses

@@ -1498,7 +1498,7 @@ Jmap::submissionSet(const V& a, const std::string& callId)
       bool ok = true, queued = false;
       std::string err;
       MailIdentity id;
-      if(!mail_identity(st.user, id, err))
+      if(!mail_sender(st.user, id, err))
       {
          bool outside = false;
          for(const std::string& to : rcpts) if(mail_find_user(to).empty()) outside = true;

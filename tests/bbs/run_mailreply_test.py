@@ -11,7 +11,7 @@ shutil.copy(TH + '/ENGLISH.TXT', L); shutil.copytree(TH + '/MENUS', L + '/MENUS'
 subprocess.check_call([TXT, 'txt2lang', L + '/ENGLISH.TXT', L + '/ENGLISH.PBL'], **q)
 open(L + '/MENUS/TOP.MNU', 'w', newline='').write('[Menu]\r\nPrompt = "PICK-ONE:"\r\nColor = 7\r\nHighlight = 3\r\nAttr = 0\r\nRIP = ""\r\n\r\n[Items]\r\n1 82 7 "mailbox" "" terminals=255\r\n')
 open(B + '/LIMITS.PRO', 'wb').write(struct.pack('<Hhhh6sHBHHhh3x', 100, 60, 1000, 0, b'TEST', 0, 0, 1000, 0, 0, 60))
-subprocess.check_call([SN, 'adduser', B, 'Mia Mixed', 'secret99', '100', 'Night Owl'], **q)
+subprocess.check_call([SN, 'adduser', B, 'Mia Mixed', 'secret99', '100', 'Night Owl'], **q); subprocess.check_call([SN, 'verify', B, 'Mia Mixed'], **q)
 os.makedirs(B + '/WEB'); shutil.copytree(WSRC + '/pages', B + '/WEB/PAGES')
 def free():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); n = s.getsockname()[1]; s.close(); return n
@@ -69,9 +69,9 @@ try:
         time.sleep(1); a.sendall(b'Answer %d\r\x1a' % n); until(b'Reading Messages')
         check(saved(1 + n), 'reply %d saved' % n)
     # changing a reply that hasn't gone out yet keeps where it goes
-    a.sendall(b'Q'); until(b'PICK-ONE:'); mailbox(); a.sendall(b'\t'); until(b'Sent'); time.sleep(.5); a.sendall(b'\r'); check(until(b'Answer 2') != b'', 'the second reply in Sent')
+    a.sendall(b'Q'); until(b'Inbox|Sent'); time.sleep(.5); a.sendall(b'Q'); until(b'PICK-ONE:'); mailbox(); a.sendall(b'\t'); until(b'Sent'); time.sleep(.5); a.sendall(b'\r'); check(until(b'Answer 2') != b'', 'the second reply in Sent')
     time.sleep(.5); a.sendall(b'E'); time.sleep(1); a.sendall(b'\x1a'); check(until(b'Message saved') != b'' and 'prev' in dump() and saved(3), 'the second reply edited')
-    until(b'Reading Messages'); a.sendall(b'Q'); until(b'PICK-ONE:'); mailbox(); a.sendall(b'\r'); check(until(b'How are you') != b'', 'back at the original')
+    until(b'Reading Messages'); a.sendall(b'Q'); until(b'Inbox|Sent'); time.sleep(.5); a.sendall(b'Q'); until(b'PICK-ONE:'); mailbox(); a.sendall(b'\r'); check(until(b'How are you') != b'', 'back at the original')
     # the web site: a third one
     procs.append(subprocess.Popen([WEB, '-D' + B, '-P%d' % web], env=dict(os.environ, PBXWEB_KEY='k3y'))); atexit.register(procs[-1].kill); wait(web)
     cookie = ''

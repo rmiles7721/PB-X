@@ -453,6 +453,7 @@ extern Time login_time;
 
 void chat();
 void pbx_own_msgtmp();
+extern bool (*pbx_wait_check)();              // set while a menu waits for its key: true ends the wait with 0
 void pbx_idle();                             // sleep a moment (5 ms): in the loops that wait for a key
 extern std::string pbx_msgtmp;               // the text of the message that is being added
 void LOG(char * ...);

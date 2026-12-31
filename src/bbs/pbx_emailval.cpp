@@ -6,7 +6,8 @@
  *                PBX.INI [Email]), and asks for it (3 tries).  Right: the
  *                address is marked validated (DATA\USERX\<n>.INI Email /
  *                EmailValidated) and, with a level in the data, a caller
- *                below that level is raised to it (Mystic "-V 25").
+ *                below that level is raised to it (Mystic "-V 25").  Without a
+ *                level: PBX.INI [Email] VerifiedLevel.
  * Prompts 474-481 (Mystic 547-552 and two of PB-X's own).
  */
 #include "proboard.hpp"
@@ -62,6 +63,19 @@ set_verified(User& u, bool on)
    if(f >= 1 && f <= 26) { if(on) u.aFlags.setflag(f); else u.aFlags.clearflag(f); }
 }
 
+/* the address and its mark are written now, not when the call ends: pbxmail goes by them */
+static void
+save_address()
+{
+   User u;
+   if(user_recnr < 0 || !u.read(user_recnr) || stricmp(u.name, user.name)) return;
+   u.setEmail(user.email);
+   u.setPbxFlag(PBXU_VERIFIED, (user.pbxFlags & PBXU_VERIFIED) != 0);
+   u.aFlags = user.aFlags;
+   u.level = user.level;
+   u.write(FALSE);
+}
+
 /* before 12-24 the address was in DATA\USERX\<n>.INI: into the user's record */
 void
 pbx_email_from_userx()
@@ -78,6 +92,7 @@ pbx_set_email(const std::string& a)
    if(!strcasecmp(a.c_str(), user.email)) return;
    user.setEmail(a.c_str());
    set_verified(user, false);
+   save_address();
 }
 
 /* the code goes out as a private message in the email area (pbxmail sends it) */
@@ -160,10 +175,14 @@ void
 pbx_validate_email(char *data)
 {
    int level = data ? atoi(data) : 0;
+   PbxSettings st;
+   st.load(syspath);
+   if(level <= 0) level = atoi(st.get("Email", "VerifiedLevel", "0").c_str());
    std::string cur = user.email;
    if(pbx_email_validated())
    {
       validated(level);
+      save_address();
       pbx_mc_info({ cur });
       io << S_EV_ALREADY;
       return;
@@ -171,6 +190,7 @@ pbx_validate_email(char *data)
    std::string addr = trimS(pbx_mc_ask(S_EV_ASK_EMAIL, 60, cur.c_str()));
    if(addr.empty()) return;
    if(!pbx_good_address(addr)) { io << S_MB_BAD_ADDRESS; return; }
+   if(!pbx_internet_address(addr)) { io << S_EV_OWN_ADDRESS; return; }      /* the code would come to the mailbox here */
    pbx_set_email(addr);
 
    std::random_device rd;
@@ -190,6 +210,7 @@ pbx_validate_email(char *data)
          set_verified(user, true);
          LOG(1, "E-mail validated");
          validated(level);
+         save_address();
          io << S_EV_OK;
          return;
       }
@@ -205,6 +226,38 @@ sysop_account()
 {
    return !stricmp(user.name, cfg.sysopname) || (user.alias[0] && !stricmp(user.alias, cfg.sysopname));
 }
+
+/* ------------------------------------------- Internet email, for whom */
+bool
+pbx_internet_mail_ok()
+{
+   PbxSettings st;
+   st.load(syspath);
+   std::string v = st.get("Email", "VerifiedOnly", "Yes");
+   return (!v.empty() && !strchr("YyTt1", v[0])) || sysop_account() || pbx_email_validated();
+}
+
+bool
+pbx_internet_mail_ask()
+{
+   if(pbx_internet_mail_ok()) return true;
+   LOG(1, "Internet email refused: the address isn't verified");
+   io << S_MB_NOT_VERIFIED << S_MB_VERIFY_ASK;
+   if(!io.ask(1)) return false;
+   pbx_validate_email(nullptr);
+   return pbx_internet_mail_ok();
+}
+
+bool
+pbx_internet_address(const std::string& to)
+{
+   size_t at = to.rfind('@');
+   if(at == std::string::npos) return false;
+   PbxSettings st;
+   st.load(syspath);
+   return stricmp(trimS(to.substr(at + 1)).c_str(), trimS(st.get("Email", "Domain")).c_str()) != 0;
+}
+
 static int
 lock_after()
 {
