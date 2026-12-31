@@ -111,7 +111,7 @@ testing) is in [FTN.md](FTN.md).
 | [26] | MQTT in and out | |
 | [54]-[57] | RSS reader: web /rss/, terminal, shared poller, per-user unread, X-News seeded | |
 | [31] | Watch It Live public page (off by default) | |
-| [32] | Social posting queue for Bluesky/Mastodon (drafts only, sysop approves) | |
+| [32] | The fediverse (ActivityPub) | done: following areas of other boards and communities, and posting and answering in them (docs/FEDIVERSE.md). To do, in this order: our local areas for others to follow, a posting queue where the sysop approves every post, addresses for callers who ask for one |
 | [53] | Browser game centre | |
 
 ## Phase 7 - file bases

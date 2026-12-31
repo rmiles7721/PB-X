@@ -8,11 +8,15 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - Callers earn badges for calls, messages, files, hours and years; a new one is shown like a node message,
   and menu function 102 lists them. Off until you switch it on ([docs/BADGES.md](docs/BADGES.md))
 
+**Mail and messages**
+- Message areas of other boards on the fediverse (bbs-rs) and Lemmy communities can be followed into a local area (docs/FEDIVERSE.md)
+- Where the sysop allows it, callers can post and answer in those areas; the post comes from the board's account and names the caller's handle
+
 **For the sysop**
 - A page on the web site that shows live who is on and what they do, `/watch`. Off until you switch it on
 - Logons, new messages, files and badges can be posted to Discord, Slack or any web hook ([docs/WEBHOOKS.md](docs/WEBHOOKS.md))
 
-## 0.3.0 - not released yet
+## 0.3.0 - 2026-12-31
 
 The first version with a release on GitHub. Before it every PB-X called itself 0.2.
 This is what was added since 26 December 2026.
@@ -42,6 +46,7 @@ This is what was added since 26 December 2026.
 - pbxcfg starts at once, picks groups from a list, and adds many areas to a group in one go
 - Virus scan Yes/No on every file area; a flagged file is only deleted when you asked for that
 - New areas from a FidoNet link can go into up to four groups, picked from a list
+- A wiki on the web site: everybody reads, callers write, with the history of every page. Off until you turn it on
 - The web terminal can be shown on other web sites that you list
 - Deleting a network address leaves the message areas of the other networks alone
 - Complete lists of all display codes, menu commands, display files, templates and prompts in the documents

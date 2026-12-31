@@ -2102,6 +2102,13 @@ edit_pbx_menu()
       { "WebSocket port (ws://)"     , "Port"        , K_STR, 5 , "8080", NULL },
       { "Secure port (wss://, 0=off)", "TLSPort"     , K_STR, 5 , "0", NULL },
    };
+   static const Item fediv[] = {
+      { "Follow areas elsewhere"     , "Enabled"     , K_YES, 0 , "No", NULL },
+      { "Host name (blank = web's)"  , "HostName"    , K_STR, 60, "", NULL },
+      { "The board's account name"   , "Name"        , K_STR, 30, "", NULL },
+      { "Title (blank = BBS name)"   , "Title"       , K_STR, 60, "", NULL },
+      { "Posts fetched at the start" , "FirstPosts"  , K_STR, 2 , "10", NULL },
+   };
    static const char *webFront[] = { "Home", "Terminal", NULL };
    static const Item webItems[] = {
       { "Web server on"              , "Enabled"     , K_YES, 0 , "No", NULL },
@@ -2332,11 +2339,12 @@ edit_pbx_menu()
             { 'R', 6, 6, "     News feeds (RSS)" },
             { 'P', 6, 6, "     Messages to post (ads)" },
             { 'F', 6, 6, "     FTP server" },
+            { 'V', 6, 6, "     Fediverse (follow areas)" },
             { 'W', 6, 6, "     WAN addresses (monitor)" },
             { 'S', 6, 6, "     Posts to Discord, Slack .." },
             { 0, 0, 0, NULL }
          };
-         int k = pickMenu(nets, "Networks", 40, 10, 76, 23);
+         int k = pickMenu(nets, "Networks", 40, 9, 76, 23);
          if(k < 1) break;
          Ini ini;
          ini.load("PBX.INI");
@@ -2352,13 +2360,20 @@ edit_pbx_menu()
          }
          if(k == 10) saved(ini, editItems(ini, "FTP", "FTP server (PBX.INI [FTP])", ftpd, sizeof ftpd / sizeof *ftpd,
                                    "Restart pbxd after a change.  The port and passive ports must reach this PC"));
-         if(k == 11) saved(ini, editItems(ini, "Network", "WAN addresses (PBX.INI [Network])", wan, sizeof wan / sizeof *wan,
+         if(k == 11)
+         {
+            bool ch = editItems(ini, "Fediverse", "Fediverse (PBX.INI [Fediverse])", fediv, sizeof fediv / sizeof *fediv,
+                                "Host name and account name can't change after the first run!  docs/FEDIVERSE.md");
+            ch = editList(ini, "Fediverse", "Follow", "Areas and communities we follow", 0, "<our local area> <name@host> [post]   post: what callers write goes out too") || ch;
+            saved(ini, ch);
+         }
+         if(k == 12) saved(ini, editItems(ini, "Network", "WAN addresses (PBX.INI [Network])", wan, sizeof wan / sizeof *wan,
                                    "Shown by pbxd, key N.  The page answers with the address that calls it"));
          if(k == 5) editQwkLinks(true);
          if(k == 6) editQwkLinks(false);
          if(k == 8) editFeeds();
          if(k == 9) editPosts();
-         if(k == 12) editHooks();
+         if(k == 13) editHooks();
          if(k == 3) saved(ini, editItems(ini, "MRC", "Multi Relay Chat (PBX.INI [MRC])", mrc, sizeof mrc / sizeof *mrc,
                                    "Menu function 92 (data = a room).  Restart pbxd after a change"));
          if(k == 2) saved(ini, editItems(ini, "DoorParty", "DoorParty (PBX.INI [DoorParty])", doorparty, sizeof doorparty / sizeof *doorparty,

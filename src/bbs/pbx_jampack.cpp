@@ -231,6 +231,39 @@ jam_scan(const S& base, std::vector<JamMsgInfo>& v, S& why)
    return true;
 }
 
+bool
+jam_deleted(const S& base, std::vector<JamGone>& v, S& why)
+{
+   v.clear();
+   Base b;
+   if(!b.open(base, why)) return false;
+   Lock l(b.hr);
+   if(!l.on) { why = "it is locked"; return false; }
+   if(!b.load(why)) return false;
+   for(size_t i = 0; i < b.idx.size(); i++)
+   {
+      Hdr h;
+      if(b.idx[i].crc != NONE || !b.header(i, h) || !(h.attr & DELETED) || h.num != b.fh.base + U(i)) continue;
+      const long long at = (long long)b.idx[i].off + (long long)sizeof h;
+      if(h.subLen > 1000000 || at + (long long)h.subLen > b.hrSize) continue;
+      std::vector<char> s(h.subLen + 1);
+      if(h.subLen && !b.hr.read(at, s.data(), h.subLen)) continue;
+      JamGone g;
+      g.num = long(h.num); g.written = h.written; g.processed = h.processed; g.local = h.attr & 1;
+      for(size_t p = 0; p + sizeof(Sub) <= h.subLen;)
+      {
+         Sub x;
+         memcpy(&x, s.data() + p, sizeof x);
+         p += sizeof x;
+         if(x.len > h.subLen - p) break;
+         if(x.id == 2) g.from.assign(s.data() + p, x.len);           /* the sender's name */
+         p += x.len;
+      }
+      v.push_back(g);
+   }
+   return true;
+}
+
 long
 jam_delete(const S& base, const std::vector<long>& nums, S& why)
 {

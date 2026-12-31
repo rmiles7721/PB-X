@@ -11,7 +11,7 @@ everything a sysop may have changed (theme, web pages, scripts) is under NEW,
 so unpacking it over a board only replaces programs and documents."""
 import glob, os, re, subprocess, sys, zipfile
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PROGRAMS = ('pbx pbxd pbxcfg pbxmail pbxweb pbxftp pbxpng pbxnews pbxtoss pbxbink pbxbinkd pbxfreq pbxqwk pbxrss pbxpost '
+PROGRAMS = ('pbx pbxd pbxcfg pbxmail pbxweb pbxftp pbxpng pbxnews pbxtoss pbxbink pbxbinkd pbxfreq pbxqwk pbxrss pbxfedi pbxpost '
             'pbxmaint pbximport pbxtext pbxjs pbxipcheck pbxadduser pbxdraw pbxz pbxdos pbxdiz sexyz').split()
 SCRIPTS = ('tools/scripts/massupld.py', 'tools/scripts/pbxmpy.py', 'tools/scripts/mystic_bbs.py', 'tools/pbxcaupd.py', 'tools/pbxusage.py')
 FORBIDDEN = re.compile(r'(?i)(^|/)(pbx\.ini|ftn\.ini|config\.pro|users.*\.bbs|.*\.pb|.*\.log|.*\.key|.*\.pem|telegram\.cfg|.*\.pre-.*|.*\.dll|.*\.pex)$')
@@ -30,7 +30,8 @@ def section():
     return m[2], m[3].strip()
 def notes():
     v = version()
-    t = section()[1] + '\n\n## Downloads\n\n'
+    # links to files of the repository work on a release's page only with the whole address
+    t = re.sub(r'\]\((?!https?:|#)', '](https://github.com/rmiles7721/PB-X/blob/v%s/' % v, section()[1]) + '\n\n## Downloads\n\n'
     t += '* `PBX-%s-win32.zip`: for every PC: runs on 32-bit and 64-bit Windows\n* `PBX-%s-win64.zip`: for 64-bit Windows only\n' % (v, v)
     t += '* Linux: build it from the source, or use Docker ([docs/DOCKER.md](https://github.com/rmiles7721/PB-X/blob/v%s/docs/DOCKER.md))\n\n' % v
     t += 'How to install or update: `README.TXT` in the zip.\n\n## Add-ons with this release\n\n'
