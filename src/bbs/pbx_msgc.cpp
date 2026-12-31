@@ -305,6 +305,27 @@ static std::vector<std::string> messageText(Message& m, bool kludges, int width,
    return out;
 }
 std::vector<std::string> pbx_mc_text(Message& m, bool kludges, int width) { return messageText(m, kludges, width, nullptr); }
+/* for a reply: characters only, what an ANSI message shows and not its codes */
+std::vector<std::string> pbx_mc_quote(Message& m, int width)
+{
+   ArtText art;
+   art.view.colors = false;
+   std::vector<std::string> out;
+   for(std::string s : messageText(m, false, width, &art))
+   {
+      for(char& c : s) if(c != '\t') c = pbx_safe_char(c);
+      while(int(s.size()) > width)                          /* a row of a picture is cut, text goes on in the next line */
+      {
+         size_t cut = s.rfind(' ', size_t(width));
+         if(cut == std::string::npos || cut < size_t(width / 2)) { s.resize(size_t(width)); break; }
+         out.push_back(s.substr(0, cut));
+         s.erase(0, cut + 1);
+      }
+      while(art.is && !s.empty() && s.back() == ' ') s.pop_back();
+      out.push_back(s);
+   }
+   return out;
+}
 
 /* ------------------------------------------------------- the center */
 namespace
@@ -551,7 +572,7 @@ struct Center
             else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, 'Q') || k == MK_ESC) { pbx_mc_goto(1, yq); return R_QUIT; }
             else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, 'G') && scanning) return R_NEXTAREA;
             else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, '?')) { pbx_mc_help("AMSGHLP1"); break; }
-            else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, 'E')) { pbx_mc_post(area, nullptr); load(area); break; }
+            else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, 'E')) { pbx_mc_post(area, nullptr); if(!filtered) load(area); break; }     /* a scan stays what it is, as after a reply */
             else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, 'J'))
             {
                pbx_mc_goto(1, yq);
@@ -628,7 +649,11 @@ struct Center
                pbx_mc_goto(1, pbx_mc_rows());
                io << S_MC_POST_ASK;
                asked = true;
-               if(io.ask(0)) pbx_mc_post(area, nullptr);
+               if(io.ask(0))
+               {
+                  const long n = pbx_mc_post_to(area, "");
+                  if(n && !nums.empty() && n == nums.back() + 1 && lastRead() == nums.back()) setLastRead(n);      /* the caller's own isn't new to them */
+               }
             }
             else if(!scanning) { pbx_mc_goto(1, pbx_mc_rows()); io << S_MC_END_OF_AREA; }
             lastPos = int(nums.size()) - 1;
@@ -666,7 +691,8 @@ struct Center
          art.view.attr = attr; art.view.cols = pbx_mc_cols(); art.view.colors = ansi_mode || avatar;
          std::vector<std::string> text = messageText(m, kludges, pbx_mc_cols() - 1, &art);
          if(!art.is) for(std::string& l : text) for(char& c : l) if(c != '\t') c = pbx_safe_char(c);
-         if(art.ice && art.view.colors) pbx_mc_raw("\x1b[?33h");
+         struct Ice { bool on = false; ~Ice() { if(on) pbx_mc_raw("\x1b[?33l"); } } ice;      /* off again with this message */
+         if(art.ice && art.view.colors) { pbx_mc_raw("\x1b[?33h"); ice.on = !pbx_ice_colors; }
          int top = 0;
          for(;;)
          {
