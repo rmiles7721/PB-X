@@ -174,7 +174,7 @@ mysticValue(int a, int b, std::string& v)
       case 'B'*256+'I': v = datestr(user.birthDate); break;
       case 'B'*256+'L': v = cfg.location; break;
       case 'B'*256+'N': v = cfg.bbsname; break;
-      case 'C'*256+'M': v = "Off"; break;
+      case 'C'*256+'M': v = onoff(pbx_caller_set(PBX_SET_FULLCHAT)); break;
       case 'C'*256+'S': v = num(long(user.timesCalled)); break;
       case 'C'*256+'T': v = "1"; break;                                       /* PB-X keeps no calls-today count: this call */
       case 'D'*256+'A': v = datestr(dd); break;
@@ -196,7 +196,7 @@ mysticValue(int a, int b, std::string& v)
       case 'M'*256+'E': v = "0"; break;
       case 'M'*256+'F': v = "0"; break;
       case 'M'*256+'G': case 'M'*256+'S': v = groupName("MGROUPS.PB", user.msgGroup); break;
-      case 'M'*256+'L': case 'U'*256+'M': v = "Off"; break;
+      case 'M'*256+'L': case 'U'*256+'M': v = onoff(pbx_caller_set(PBX_SET_MSGLIST)); break;
       case 'M'*256+'N': { MsgArea ma; v = ma.read(pbx_msg_area()) && ma.msgKind != MSG_LOCAL ? (char *)ma.tag : ""; } break;
       case 'M'*256+'P': v = num(long(user.msgsPosted)); break;
       case 'M'*256+'T': { MsgArea ma; v = ma.read(pbx_msg_area()) ? num(ma.numMsgs()) : "0"; } break;
@@ -238,7 +238,8 @@ mysticValue(int a, int b, std::string& v)
       case 'U'*256+'#': v = num(user_recnr + 1); break;
       case 'U'*256+'1': case 'U'*256+'2': case 'U'*256+'3': v = ""; break;
       case 'U'*256+'A': v = user.address1; break;
-      case 'U'*256+'B': case 'U'*256+'J': v = "Normal"; break;
+      case 'U'*256+'B': v = pbx_caller_set(PBX_SET_FILELIST) ? "Lightbar" : "Normal"; break;
+      case 'U'*256+'J': v = pbx_caller_set(PBX_SET_READER) ? "Lightbar" : "Normal"; break;
       case 'U'*256+'C': v = user.city; break;
       case 'U'*256+'D': v = user.dataPhone; break;
       case 'U'*256+'E': v = (user.uFlags & UFLAG_FSED) ? "Full" : "Line"; break;
@@ -246,12 +247,12 @@ mysticValue(int a, int b, std::string& v)
       case 'U'*256+'G': v = user.sex == 2 ? "Female" : "Male"; break;
       case 'U'*256+'H': v = user.alias[0] ? user.alias : user.name; break;
       case 'U'*256+'I': v = user.comment; break;
-      case 'U'*256+'K': v = ""; break;
+      case 'U'*256+'K': v = user.email; break;
       case 'U'*256+'L': v = user.language; break;
       case 'U'*256+'N': v = user.name; break;
       case 'U'*256+'O': v = user.country; break;
       case 'U'*256+'P': v = user.voicePhone; break;
-      case 'U'*256+'Q': v = "Standard"; break;
+      case 'U'*256+'Q': v = pbx_caller_set(PBX_SET_QUOTE) ? "Lightbar" : "Standard"; break;
       case 'U'*256+'S': v = num(user.screenLength); break;
       case 'U'*256+'X': case 'U'*256+'Y': v = peer(); break;
       case 'U'*256+'Z': v = user.address3; break;
@@ -259,6 +260,7 @@ mysticValue(int a, int b, std::string& v)
       case 'X'*256+'D': { Date e = user.expDate; v = e.ok() ? num(long(e - dd) > 0 ? long(e - dd) : 0) : "0"; } break;
       case 'X'*256+'S': v = num(user.expLevel); break;
       /* PB-X's own (before Mystic had them) */
+      case 'E'*256+'I': v = onoff(pbx_caller_set(PBX_SET_MAILLIST)); break;
       case 'F'*256+'N': v = user_firstname; break;
       case 'P'*256+'S': v = num(long(user.msgsPosted)); break;
       default: return false;

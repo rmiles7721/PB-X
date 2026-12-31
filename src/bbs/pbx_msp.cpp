@@ -15,6 +15,7 @@
 #include "pbx_netaddr.hpp"
 #include "pbx_prompt.hpp"
 #include "pbx_settings.hpp"
+#include "pbx_areaorder.hpp"
 #include <chrono>
 #include <string>
 #include <vector>
@@ -50,7 +51,7 @@ pbx_msp(char *data)
       pbx_say(S_MSP_HEAD, {});
       linecounter(4);
       int n = 0;
-      for(const std::string& l : b) { size_t c = l.find(';'); pbx_say(S_MSP_ROW, { std::to_string(++n), l.substr(0, c), c == std::string::npos ? l : l.substr(c + 1) }); if(linecounter()) break; }
+      for(const std::string& l : b) { size_t c = l.find(';'); pbx_say(S_MSP_ROW, { std::to_string(++n), l.substr(0, c), c == std::string::npos ? l : l.substr(c + 1) }); MoreNumber more; if(linecounter()) break; }
       std::string a = pbx_mc_ask(free ? S_MSP_ASK_ANY : S_MSP_ASK, 60, "");
       if(a.empty()) return;
       int k = a.find_first_not_of("0123456789") == std::string::npos ? atoi(a.c_str()) : 0;

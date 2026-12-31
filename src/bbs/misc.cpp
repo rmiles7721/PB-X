@@ -143,8 +143,31 @@ void fatalerror( char *s )
 
 
 
+// PB-X: the More prompt in a list whose numbers the caller picks from: a
+//       digit ends the list and is the first one of the number
+bool pbx_more_number = FALSE;
+
+static char more_or_number()
+{
+     String keys( K_MORE );
+     keys << "\r0123456789";
+
+     const char k  =  io.wait( keys );
+
+     if ( isdigit( k ) )
+     {
+          const char digit[ 2 ]  =  { k, 0 };
+          io.inputbuffer.parse( (char *) digit );
+          return 1;
+     }
+
+     return k == '\r'  ?  k  :  char( keys.find( String( k ) ) );
+}
+
+
 //----------------------  
 // reset=-1 -> increment
+// reset=-2 -> increment, never stop (PB-X)
 //----------------------  
 
 int linecounter( int reset )  
@@ -158,6 +181,14 @@ int linecounter( int reset )
           linecount  = reset;
           continuous = FALSE;
           
+          return 0;
+     }
+
+
+     if ( reset == -2 )
+     {
+          linecount++;
+
           return 0;
      }
 
@@ -195,7 +226,10 @@ int linecounter( int reset )
                int  prompt_len  =  SCREEN.getX() - 1;
 
 
-               rep  =  wait_language_hotkeys( K_MORE );
+               if ( pbx_more_number )
+                    rep  =  more_or_number();
+               else
+                    rep  =  wait_language_hotkeys( K_MORE );
 
 
                io  <<  '\r' 

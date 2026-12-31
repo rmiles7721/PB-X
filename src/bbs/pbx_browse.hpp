@@ -10,6 +10,7 @@ struct PbxPercent                          /* Mystic's [Percent] bar */
    void draw(int pos, int count) const;
 };
 void pbx_show_fields(const std::string& text);     /* shows text; values are cut to their |$R## |$L## |$C## fields */
+std::string pbx_narrow_line(const std::string& text);   /* a list line made for 80 columns, for a narrower screen */
 void pbx_send_file(const std::string& host);      /* a file by its host path, spaces allowed */
 void pbx_gallery(char *data);                     /* function 88 */
 void pbx_bbslist(char *data);                     /* function 89 */

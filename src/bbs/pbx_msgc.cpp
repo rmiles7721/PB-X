@@ -620,7 +620,7 @@ struct Center
       bool isNew = nums[size_t(i)] > lastRead();
       pbx_mc_info({ std::to_string(nums[size_t(i)]), m.readAccess() ? field(m.subj) : "-", field(m.from), field(m.to), isNew ? S_MC_NEW_MARK : " " });
       /* cut to the columns of the theme's line; a number that is too long for its own takes from the subject's */
-      std::string line = bar ? S_MC_INDEX_LINE_BAR : S_MC_INDEX_LINE;
+      std::string line = pbx_narrow_line(bar ? S_MC_INDEX_LINE_BAR : S_MC_INDEX_LINE);
       const size_t n = line.find("|&1"), t = line.find("|&2");
       const int over = n >= 5 && n < line.size() && line.compare(n - 5, 2, "|$") == 0 ? int(pbx_prompt_info[1].size()) - atoi(line.c_str() + n - 2) : 0;
       if(over > 0 && t != std::string::npos && t >= 5 && line.compare(t - 5, 2, "|$") == 0)

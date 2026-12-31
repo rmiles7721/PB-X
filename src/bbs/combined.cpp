@@ -62,6 +62,7 @@ combined_select(char *data)
          if(!((++count)%2))
          {
             io << '\n';
+            MoreNumber n;
             if(linecounter()) break;
          }
       }

@@ -1819,6 +1819,14 @@ static JSValue sockCtor(JSContext *ctx, JSValueConst newTarget, int, JSValueCons
    return obj;
 }
 
+/* seconds, also a part of one (0.25), as milliseconds */
+static int jsSecs(JSContext *ctx, JSValueConst v, int def)
+{
+   double d = def;
+   if(!JS_IsUndefined(v) && !JS_IsNull(v) && (JS_ToFloat64(ctx, &d, v) < 0 || d != d)) d = def;
+   return d <= 0 ? 0 : d > 2000000 ? 2000000000 : int(d * 1000 + .5);
+}
+
 /* read what has arrived into rbuf; false when the other side closed */
 static bool sockFill(JsSock *js, int ms)
 {
@@ -1834,7 +1842,7 @@ static bool sockFill(JsSock *js, int ms)
 SOCKFN(sock_connect)
    std::string host = argc ? jsStr(ctx, argv[0]) : "";
    int port = argc > 1 ? (int)jsInt(ctx, argv[1], 0) : 0;
-   int tmo = argc > 2 ? (int)(jsInt(ctx, argv[2], 10) * 1000) : 10000;
+   int tmo = argc > 2 ? jsSecs(ctx, argv[2], 10) : 10000;
    if(js->s >= 0) { jsplat_close(js->s); js->s = -1; }
    js->s = jsplat_connect(host.c_str(), port, tmo, &js->error);
    js->connected = js->s >= 0;
@@ -1855,7 +1863,7 @@ SOCKFN(sock_sendline)
 }
 SOCKFN(sock_recv)
    int max = argc > 0 ? (int)jsInt(ctx, argv[0], 512) : 512;
-   int tmo = argc > 1 ? (int)(jsInt(ctx, argv[1], 0) * 1000) : 0;
+   int tmo = argc > 1 ? jsSecs(ctx, argv[1], 0) : 0;
    if(js->rbuf.empty()) sockFill(js, tmo);
    if(js->rbuf.empty()) return JS_NULL;
    size_t n = std::min(js->rbuf.size(), size_t(max > 0 ? max : 512));
@@ -1865,7 +1873,7 @@ SOCKFN(sock_recv)
 }
 SOCKFN(sock_recvline)
    int max = argc > 0 ? (int)jsInt(ctx, argv[0], 512) : 512;
-   int tmo = argc > 1 ? (int)(jsInt(ctx, argv[1], 30) * 1000) : 30000;
+   int tmo = argc > 1 ? jsSecs(ctx, argv[1], 30) : 30000;
    auto start = std::chrono::steady_clock::now();
    for(;;)
    {
@@ -1883,7 +1891,7 @@ SOCKFN(sock_recvline)
    }
 }
 SOCKFN(sock_poll)
-   int tmo = argc > 0 ? (int)(jsInt(ctx, argv[0], 0) * 1000) : 0;
+   int tmo = argc > 0 ? jsSecs(ctx, argv[0], 0) : 0;
    /* poll(t, true) asks whether it can send, as Synchronet's http.js does before each line: sends block here, so yes */
    if(argc > 1 && JS_ToBool(ctx, argv[1])) return JS_NewInt32(ctx, js->s >= 0 && js->connected);
    if(!js->rbuf.empty()) return JS_NewInt32(ctx, 1);
@@ -1929,7 +1937,7 @@ SOCKFN(sock_accept)
    if(js->s < 0) return JS_NULL;
    std::string peer;
    int pport = 0;
-   intptr_t c = jsplat_accept(js->s, argc ? (int)(jsInt(ctx, argv[0], 0) * 1000) : -1, &peer, &pport);
+   intptr_t c = jsplat_accept(js->s, argc ? jsSecs(ctx, argv[0], 0) : -1, &peer, &pport);
    if(c < 0) return JS_NULL;
    JSValue glob = JS_GetGlobalObject(ctx);
    JSValue ctor = JS_GetPropertyStr(ctx, glob, "Socket");

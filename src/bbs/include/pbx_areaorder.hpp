@@ -18,4 +18,9 @@ int pbx_shown_number(const std::vector<int>& shown, int real);   /* the other wa
 int pbx_area_shown(bool files, int real);                   /* an area's number in the list of all areas; 0: not in it */
 int pbx_group_shown(bool files, int real);
 int pbx_listed_msgarea(int n);                              /* setarea.cpp: what n is in the list set_msgarea showed last */
+/* While one is alive, a digit at the More prompt ends the list and starts the
+   number the caller is asked for next (misc.cpp). */
+extern bool pbx_more_number;
+struct MoreNumber { explicit MoreNumber(bool on = true) { pbx_more_number = on; } ~MoreNumber() { pbx_more_number = false; } };
+
 #endif

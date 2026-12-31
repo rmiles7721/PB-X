@@ -138,6 +138,7 @@ set_msgarea(char *data)
          if(!((++count)%columns))
          {
             io << '\n';
+            MoreNumber n(!listareas);
             if(linecounter()) break;
          }
       }
@@ -251,6 +252,7 @@ for(bool shown=FALSE;;shown=TRUE)
       if(!((++count)%columns))
         {
          io <<'\n';
+         MoreNumber n;
          if(linecounter()) break;
         }
      }
@@ -303,6 +305,7 @@ select_filegroup(char *)
       if((count++)%2)
       {
          io <<'\n';
+         MoreNumber n;
          if(linecounter()) break;
       }
    }
@@ -368,6 +371,7 @@ select_msggroup(char *)
       if((count++)%2)
       {
          io <<'\n';
+         MoreNumber n;
          if(linecounter()) break;
       }
    }
