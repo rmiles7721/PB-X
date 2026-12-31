@@ -24,16 +24,25 @@ bool pbx_menu_to_text(const char *pbm, const char *txt, std::string& err);
 bool pbx_text_to_menu(const char *txt, const char *pbm, std::string& err);
 
 /* Bring the pair in step: the newer one wins (a missing text file is made
-   from the binary one).  Returns false and sets err if the text file has
+   from the binary one) and gives its time to the other, so equal times mean
+   nothing to do.  Returns false and sets err if the text file has
    a mistake (the binary file is then left as it was). */
 bool pbx_lang_sync(const char *pbl, const char *txt, std::string& err);
 bool pbx_menu_sync(const char *pbm, const char *txt, std::string& err);
+
+/* The binary file was just saved by an editor: write its text file now,
+   whatever the times of the two say. */
+bool pbx_lang_saved(const char *pbl, const char *txt, std::string& err);
+bool pbx_menu_saved(const char *pbm, const char *txt, std::string& err);
 
 /* LANG\NAME\NAME.TXT for <sys>NAME.PBL (host paths; makes the folder) */
 std::string pbx_lang_text_path(const char *sysHostDir, const char *langName);
 /* MAIN.PBM -> MAIN.MNU */
 std::string pbx_menu_text_path(const char *pbm);
 
+/* every menu in one folder (host path); returns how many */
+int pbx_text_sync_menus(const char *hostDir, std::vector<std::string>& errs);
+
 /* every language in the system folder (and the menu folders they name):
-   bring each pair in step.  Problems go in errs. */
+   bring each pair in step (pbxtext sync).  Problems go in errs. */
 void pbx_text_sync_all(const char *sysHostDir, int& langs, int& menus, std::vector<std::string>& errs);

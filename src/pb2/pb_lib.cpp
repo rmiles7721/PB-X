@@ -871,6 +871,17 @@ pbx_user_reserve(long rec)
    return write_rec(_User::dir(), "USERS.BBS", rec, &r, sizeof r);
 }
 
+std::vector<bool>
+pbx_users_reserved()
+{
+   std::vector<bool> v;
+   File f;
+   if(!f.open(FileName(_User::dir(), "USERS.BBS"), fmode_read, 32768)) return v;
+   RA2_UsersBBS r;
+   while(f.read(&r, sizeof r) == sizeof r) v.push_back(r.Name[0] == 0 && is_reserved(r));
+   return v;
+}
+
 bool pbx_user_free(long rec) { return rec >= 0 && rec < _User::numUsers() && zero_user(_User::dir(), rec); }
 
 /* free records at the end of the files go; how many are left, -1 = can't */

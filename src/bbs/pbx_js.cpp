@@ -466,7 +466,14 @@ JSValue throwExit(JSContext *ctx)
 /* ------------------------------------------------------------------ */
 
 
-JSFN(con_print)   { UNUSED; for(int i = 0; i < argc; i++) printCtrlA(jsStr(ctx, argv[i])); return JS_UNDEFINED; }
+/* print(value, ...) or, as in Synchronet, print(text, mode): the P_ mode isn't text */
+JSFN(con_print)
+{
+   UNUSED;
+   if(argc == 2 && JS_IsString(argv[0]) && (JS_IsNumber(argv[1]) || JS_IsNull(argv[1]) || JS_IsUndefined(argv[1]))) argc = 1;
+   for(int i = 0; i < argc; i++) printCtrlA(jsStr(ctx, argv[i]));
+   return JS_UNDEFINED;
+}
 JSFN(con_write)   { UNUSED; for(int i = 0; i < argc; i++) rawOut(jsStr(ctx, argv[i])); return JS_UNDEFINED; }
 JSFN(con_writeln) { UNUSED; for(int i = 0; i < argc; i++) rawOut(jsStr(ctx, argv[i])); rawOut("\r\n"); return JS_UNDEFINED; }
 JSFN(con_crlf)    { UNUSED; int n = argc ? (int)jsInt(ctx, argv[0], 1) : 1; while(n-- > 0) rawOut("\r\n"); return JS_UNDEFINED; }

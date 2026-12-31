@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -9,6 +10,8 @@
 #include "procfg.hpp"
 #include "area.hpp"
 #include "netmail.hpp"
+#include "pbx_platform.h"
+#include "../ftn/ftnarc.hpp"
 #include "../bbs/include/pbx_orderfile.hpp"
 
 static void list_func(int i,int x,int y);
@@ -48,6 +51,44 @@ groupNames(int fa)
    return v;
 }
 
+/* Space on a Group field: the groups that have a name, to pick one from */
+static std::vector<std::string> g_groups;
+static std::vector<int>         g_groupNums;
+
+static void
+group_list(int i, int x, int y)
+{
+   int n = g_groupNums[i];
+   tsw_maputs(x, y, 0x3F, n ? form("%4d  %-40.40s", n, g_groups[n].c_str()) : "   0  (none)");
+}
+
+/* false: Esc.  none: the list starts with "(none)" */
+static bool
+pickGroup(int fa, byte& group, bool none)
+{
+   g_groups = groupNames(fa);
+   g_groupNums.assign(none ? 1 : 0, 0);
+   int cur = 0;
+   for(int n = 1; n < (int)g_groups.size() && n <= 255; n++)
+      if(g_groups[n][0])
+      {
+         if(n == group) cur = int(g_groupNums.size());
+         g_groupNums.push_back(n);
+      }
+
+   CursorState cursor(FALSE);
+   SelectWindow sw(int(g_groupNums.size()), 0x1F, group_list);
+   sw.open(28, 4, 77, tsw_vsize - 3, 0x30, SHADOW | BRACKETS, CHISEL_BORDER, 0x3F, NULL, 0x38);
+   sw.title(fa ? "Select File Area Group" : "Select Message Area Group", 0x30);
+   sw.show(cur);
+   int choice = sw.process();
+   if(choice >= 0) group = byte(g_groupNums[choice]);
+   return choice >= 0;
+}
+
+static KEY pick_mgroup(int, Window&, int, int, char, void *value) { pickGroup(0, *(byte *)value, true); return 0; }
+static KEY pick_fgroup(int, Window&, int, int, char, void *value) { pickGroup(1, *(byte *)value, true); return 0; }
+
 static std::string
 areaName(int fa, int num)
 {
@@ -73,8 +114,24 @@ saveOrder(int fa, const std::vector<int>& nums)
    KB.get();
 }
 
+/* the numbers of the areas in the list, row by row */
+static std::vector<int>
+viewNums()
+{
+   std::vector<int> v;
+   for(int i : g_view) v.push_back(i + 1);
+   return v;
+}
+
 static void
-makeView(int fa)
+unmark()
+{
+   area->selStart(-1);
+   area->selEnd(-1);
+}
+
+static void
+fillView(int fa)
 {
    static const char *kinds[] = { "Local", "NetMail", "EchoMail", "Pvt EchoMail", "QWK", "Newsgroup" };
    const std::string& flt = g_filter[fa];
@@ -116,6 +173,27 @@ makeView(int fa)
          int c = stricmp((char *)x.a.c_str(), (char *)y.a.c_str());
          return c ? c < 0 : stricmp((char *)x.b.c_str(), (char *)y.b.c_str()) < 0; });
    for(const K& k : v) g_view.push_back(k.i);
+}
+
+/* The marks are rows, so they go along with their areas when the list changes.
+   Where they can't be seen (a filter, another order), or when the areas are no
+   longer side by side, there are no marks: nothing is done to an area that
+   isn't shown as marked. */
+static void
+makeView(int fa)
+{
+   std::vector<int> marked;
+   for(int i = area->selStart(); i >= 0 && i <= area->selEnd() && i < (int)g_view.size(); i++) marked.push_back(g_view[i]);
+   unmark();
+   fillView(fa);
+   if(!g_plain || marked.empty()) return;
+   std::sort(marked.begin(), marked.end());
+   int first = -1, last = -1, found = 0;
+   for(int i = 0; i < (int)g_view.size(); i++)
+      if(std::binary_search(marked.begin(), marked.end(), g_view[i])) { if(first < 0) first = i; last = i; found++; }
+   if(!found || last - first + 1 != found) return;
+   area->selStart(first);
+   area->selEnd(last);
 }
 
 static std::string
@@ -168,6 +246,101 @@ yesNoEsc(const char *title)
    return c < 1 ? -1 : c == 1 ? 1 : 0;
 }
 
+static void
+say(const std::string& s)
+{
+   tsw_showfooter((s + " - press a key").c_str(), BAR_COLOR);
+   KB.get();
+}
+
+/* Alt-G: a group, or "All groups", for the marked areas or every area in the list */
+static void
+changeGroups(int fa)
+{
+   std::vector<int> nums;
+   const bool marked = area->selStart() >= 0;
+   for(int i = 0; i < (int)g_view.size(); i++)
+      if(!marked || (i >= area->selStart() && i <= area->selEnd())) nums.push_back(g_view[i] + 1);
+   if(nums.empty()) { tsw_beep(); return; }
+
+   menu_item it[] = { { 'A', 6, 6, "     Add to a group ..." },
+                      { 'R', 6, 6, "     Remove from a group ..." },
+                      { 'Y', 6, 6, "     Yes: \"All groups\" on  (shown in every group)" },
+                      { 'N', 6, 6, "     No:  \"All groups\" off (only in its own groups)" },
+                      { 0, 0, 0, NULL } };
+   const std::string what = (marked ? "the " : g_filter[fa].empty() ? "all " : "the listed ") + std::to_string(nums.size()) + (marked ? " marked" : "") + (fa ? " file areas" : " message areas");
+   int op;
+   {
+      PopMenu m(it, 0x70, 0x5E);
+      m.open(12, 8, 68, 13, 0x5F, SHADOW | BRACKETS, CHISEL_BORDER, 0x5D, NULL, 0x51);
+      m.title(("Groups of " + what).c_str(), 0x5E);
+      tsw_showfooter(marked ? "Only the marked areas (AltU: no marks, then every area in the list)" : "Every area in the list (Space marks some, AltF shows some)", BAR_COLOR);
+      op = m.process();
+   }
+   if(op < 1) return;
+   byte group = 0;
+   if(op <= 2 && !pickGroup(fa, group, false)) return;
+
+   /* once to count, once to write */
+   int change = 0, full = 0, alone = 0;
+   for(int pass = 0; pass < 2; pass++)
+   {
+      for(int n : nums)
+      {
+         if(!area->read(n)) continue;
+         uint8_t *g = fa ? ((FileArea *)area)->groups : ((MsgArea *)area)->groups;
+         pbbool& all = fa ? ((FileArea *)area)->allGroups : ((MsgArea *)area)->allGroups;
+         uint8_t *in = std::find(g, g + 4, group), *end = g + 4;
+         bool ch = false;
+         if(op == 1 && in == end)
+         {
+            uint8_t *hole = std::find(g, end, uint8_t(0));
+            if(hole != end) { *hole = group; ch = true; }
+            else if(!pass) full++;
+         }
+         if(op == 2) for(; in != end; in = std::find(in, end, group)) { *in = 0; ch = true; }
+         if(op == 3 && !all) { all = TRUE; ch = true; }
+         if(op == 4 && all)  { all = FALSE; ch = true; }
+         if(!ch) continue;
+         if(!pass) { change++; if((op == 2 || op == 4) && !all && std::count(g, end, uint8_t(0)) == 4) alone++; }
+         else if(!area->write(n)) { say("Area " + std::to_string(n) + " can't be saved, stopped there"); return; }
+      }
+      if(pass) break;
+      const std::string name = group ? std::to_string(group) + " " + g_groups[group].substr(0, 28) : "";
+      std::string note;
+      if(full)  note = std::to_string(full) + " have four groups already and stay as they are";
+      if(alone) note = std::to_string(alone) + " will be in no group at all";
+      if(!change) { say("Nothing to change" + (note.empty() ? "" : ": " + note)); return; }
+      const std::string c = std::to_string(change) + (fa ? " file" : " message") + (change == 1 ? " area" : " areas");
+      tsw_showfooter(note.c_str(), BAR_COLOR);
+      if(yesNoEsc((op == 1 ? "Add " + c + " to group " + name + "?" : op == 2 ? "Remove " + c + " from group " + name + "?"
+                   : "\"All groups\" " + std::string(op == 3 ? "on" : "off") + " for " + c + "?").c_str()) != 1) return;
+   }
+   say(std::to_string(change) + (change == 1 ? " area" : " areas") + " changed");
+}
+
+/* a saved file area: make the folders of its files and its list, parents too */
+static void
+makeFolders(const FileArea& a)
+{
+   std::string list = a.listpath;
+   size_t sl = list.find_last_of("\\/");
+   list = sl == std::string::npos ? "" : list.substr(0, sl);
+   for(std::string d : { std::string(a.filepath), list })
+   {
+      while(d.size() > 1 && (d.back() == '\\' || d.back() == '/')) d.pop_back();
+      if(d.empty() || (d.size() == 2 && d[1] == ':')) continue;
+      char host[1024];
+      pbx_host_path(d.c_str(), host, sizeof host);
+      struct stat st;
+      ftn_mkdirs(host);
+      if(stat(host, &st) == 0 && (st.st_mode & S_IFMT) == S_IFDIR) continue;      // not a file of that name
+      tsw_beep();
+      tsw_msgbox(0x4F, "\x4E Folder not created ", ("\x4F" + d.substr(0, 60)).c_str(), "\x4F", "\x4FThe area is saved. Check the drive and the path.", "\x4F", "\x4EPress any key to continue", NULL);
+      if(list == d) break;
+   }
+}
+
 /* before an area goes: 1 = go on, 0 = no.  Its echo: unsubscribe, and out of AREAS.BBS. */
 static int
 areaLeaves(int fa, int num)
@@ -203,7 +376,7 @@ edit_areas(int fa)
    fa = fa ? 1 : 0;
    makeView(fa);
 
-   KEY hotkeys[]={ ' ','1','2','3','4','5','6','7','8','9',KEY_INS, KEY_DEL , KEY_ALTC, KEY_ALTA, KEY_ALTD, KEY_ALTS, KEY_ALTM, KEY_ALTU, KEY_ALTF, KEY_ALTO, KEY_ALTN, NULL };
+   KEY hotkeys[]={ ' ','1','2','3','4','5','6','7','8','9',KEY_INS, KEY_DEL , KEY_ALTC, KEY_ALTA, KEY_ALTD, KEY_ALTS, KEY_ALTM, KEY_ALTU, KEY_ALTF, KEY_ALTO, KEY_ALTN, KEY_ALTG, NULL };
 
    SelectWindow sw;
 
@@ -269,8 +442,10 @@ edit_areas(int fa)
             if(fa && !strcmp(k.key, "<AltN>")) continue;
             KeyItem( footwin, k.x, k.y, 0x4E, (char *)k.key, 0x4F, (char *)k.what );
          }
+         if(fa) KeyItem( footwin, 64, 1, 0x4E, (char *)"<AltG>", 0x4F, (char *)"Groups" );
 
          sw.title( viewTitle(fa).c_str(), 0x70 );
+         if(!fa) sw.direct( 60, tsw_vsize - 4, 0x7E, " <AltG> Groups " );   // the three lines are full here
          choice=sw.process();
 
          if(choice==SL_ESC) break;
@@ -303,6 +478,15 @@ edit_areas(int fa)
                makeView(fa);
                sw.redefine(int(g_view.size()) + (g_plain ? 1 : 0));
                sw.current = 0;
+               for(int i = 0; i < (int)g_view.size(); i++) if(g_view[i] == cur) sw.current = i;
+               continue;
+            }
+
+            if(sw.hotkey == KEY_ALTG)
+            {
+               changeGroups(fa);
+               makeView(fa);                                    // the order can be by group
+               sw.redefine(int(g_view.size()) + (g_plain ? 1 : 0));
                for(int i = 0; i < (int)g_view.size(); i++) if(g_view[i] == cur) sw.current = i;
                continue;
             }
@@ -352,8 +536,7 @@ edit_areas(int fa)
 
                case KEY_ALTU:
                   {
-                     area->selStart(-1);
-                     area->selEnd(-1);
+                     unmark();
 
                      continue;
                   }
@@ -383,8 +566,7 @@ edit_areas(int fa)
                            removeArea(g_view[i] + 1);
                         }
 
-                        area->selStart(-1);
-                        area->selEnd(-1);
+                        unmark();
                      }
                      else
                      {
@@ -413,8 +595,7 @@ edit_areas(int fa)
 
                      for(int i=area->selStart();i<=area->selEnd() && i < (int)g_view.size();i++)
                         area->clear(g_view[i]+1);
-                     area->selStart(-1);
-                     area->selEnd(-1);
+                     unmark();
                   }
                   else
                   {
@@ -435,7 +616,7 @@ edit_areas(int fa)
                {
                   if(area->selStart() >= 0 && area->selEnd() > area->selStart() && area->selEnd() < (int)g_view.size())
                   {
-                     std::vector<int> v = ownOrder(fa);
+                     std::vector<int> v = viewNums();           // the rows on the screen: a cleared area still has one
                      std::stable_sort(v.begin() + area->selStart(), v.begin() + area->selEnd() + 1, [fa](int x, int y) {
                         return stricmp((char *)areaName(fa, x).c_str(), (char *)areaName(fa, y).c_str()) < 0; });
                      saveOrder(fa, v);
@@ -452,7 +633,7 @@ edit_areas(int fa)
                   const int from = area->selStart(), to = area->selEnd();
                   if(from >= 0 && to < (int)g_view.size() && (row < from || row > to))
                   {
-                     std::vector<int> v = ownOrder(fa), m(v.begin() + from, v.begin() + to + 1);
+                     std::vector<int> v = viewNums(), m(v.begin() + from, v.begin() + to + 1);
                      v.erase(v.begin() + from, v.begin() + to + 1);
                      const int at = std::min(row > to ? row - int(m.size()) : row, int(v.size()));
                      v.insert(v.begin() + at, m.begin(), m.end());
@@ -463,8 +644,7 @@ edit_areas(int fa)
                   }
                   else tsw_beep();
 
-                  area->selStart(-1);
-                  area->selEnd  (-1);
+                  unmark();
 
                   continue;
                }
@@ -551,7 +731,10 @@ edit_areas(int fa)
       if(crcvalue != area->crc() && !(freshNum && !(fa ? ((FileArea *)area)->name[0] : ((MsgArea *)area)->name[0])))
       {
          if(ask_save() == 0)
+         {
             area->write(choice+1);
+            if(fa && ((FileArea *)area)->name[0]) makeFolders(*(FileArea *)area);
+         }
       }
 
       if(freshNum)                                          // PB-X: no name, no area; else its place in the list
@@ -559,7 +742,7 @@ edit_areas(int fa)
          if(areaName(fa, freshNum).empty()) { while(area->numAreas() > had) area->remove(area->numAreas()); num_areas = area->numAreas(); }
          else if(freshRow >= 0)
          {
-            std::vector<int> v = ownOrder(fa);
+            std::vector<int> v = viewNums();
             v.erase(std::remove(v.begin(), v.end(), freshNum), v.end());
             v.insert(v.begin() + std::min(freshRow, int(v.size())), freshNum);
             saveOrder(fa, v);
@@ -617,10 +800,10 @@ ma_help(int i)
       "QWK Area Name (limited to 12 characters)",
       "Area number where replies will be posted",
       "Sysop name for this area",
-      "Group #1 this area belongs to",
-      "Group #2 this area belongs to",
-      "Group #3 this area belongs to",
-      "Group #4 this area belongs to",
+      "Group #1 this area belongs to  (Space: list of groups)",
+      "Group #2 this area belongs to  (Space: list of groups)",
+      "Group #3 this area belongs to  (Space: list of groups)",
+      "Group #4 this area belongs to  (Space: list of groups)",
       "Does this message area belong to all groups?",
       "Messages will be killed after specified number of days",
       "Messages will be killed when received for specified number of days",
@@ -644,10 +827,10 @@ fa_help(int i)
       "Use CD-ROM specific listing format?",
       "Include files from this area in TOPFILES.A??",
       "Free area?",
-      "Group #1 this area belongs to",
-      "Group #2 this area belongs to",
-      "Group #3 this area belongs to",
-      "Group #4 this area belongs to",
+      "Group #1 this area belongs to  (Space: list of groups)",
+      "Group #2 this area belongs to  (Space: list of groups)",
+      "Group #3 this area belongs to  (Space: list of groups)",
+      "Group #4 this area belongs to  (Space: list of groups)",
       "Does this area belong to all groups?",
       "Maximum number of downloaded files per day for this area (0=unlimited)",
       "Maximum number of downloaded Kbytes per day for this area (0=unlimited)",
@@ -687,10 +870,10 @@ MsgArea::edit()
          { FRM_STRING  , 0 , 0,0 , FRM_UPPER , 12, 13,  17,16 },
          { FRM_INT     , 0 , 0,0 , 0         , 3,  4,   17,17 },
          { FRM_STRING  , 0 , 0,0 , 0         , 35 ,36 , 17,18 },
-         { FRM_SHORT   , 0 , 0,0 , 0         , 3,  4,   61,2  },
-         { FRM_SHORT   , 0 , 0,0 , 0         , 3,  4,   61,3  },
-         { FRM_SHORT   , 0 , 0,0 , 0         , 3,  4,   61,4  },
-         { FRM_SHORT   , 0 , 0,0 , 0         , 3,  4,   61,5  },
+         { FRM_SHORT   , 0 , 0,pick_mgroup, 0 , 3,  4,   61,2  },
+         { FRM_SHORT   , 0 , 0,pick_mgroup, 0 , 3,  4,   61,3  },
+         { FRM_SHORT   , 0 , 0,pick_mgroup, 0 , 3,  4,   61,4  },
+         { FRM_SHORT   , 0 , 0,pick_mgroup, 0 , 3,  4,   61,5  },
          { FRM_YESNO   , 0 , 0,0 , 0         , 3,  3,   61,7  },
          { FRM_INT     , 0 , 0,0 , 0         , 3 , 4 ,  60,15 },
          { FRM_INT     , 0 , 0,0 , 0         , 3 , 4 ,  60,16 },
@@ -824,10 +1007,10 @@ FileArea::edit()
          { FRM_YESNO   , 0 , 0,0 , 0         , 3  , 3 , 17,10 },
          { FRM_YESNO   , 0 , 0,0 , 0         , 3  , 3 , 17,11 },
          { FRM_YESNO   , 0 , 0,0 , 0         , 3  , 3 , 17,12 },
-         { FRM_SHORT   , 0 , 0,0 , 0         , 3  , 4 , 17,14 },
-         { FRM_SHORT   , 0 , 0,0 , 0         , 3  , 4 , 17,15 },
-         { FRM_SHORT   , 0 , 0,0 , 0         , 3  , 4 , 17,16 },
-         { FRM_SHORT   , 0 , 0,0 , 0         , 3  , 4 , 17,17 },
+         { FRM_SHORT   , 0 , 0,pick_fgroup,0 , 3  , 4 , 17,14 },
+         { FRM_SHORT   , 0 , 0,pick_fgroup,0 , 3  , 4 , 17,15 },
+         { FRM_SHORT   , 0 , 0,pick_fgroup,0 , 3  , 4 , 17,16 },
+         { FRM_SHORT   , 0 , 0,pick_fgroup,0 , 3  , 4 , 17,17 },
          { FRM_YESNO   , 0 , 0,0 , 0         , 3  , 3 , 17,18 },
          { FRM_INT     , 0 , 0,0 , 0         , 5  , 6 , 54,10 },
          { FRM_INT     , 0 , 0,0 , 0         , 5  , 6 , 54,11 },

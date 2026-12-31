@@ -17,6 +17,7 @@
 #define PB2_PB_LIB_HPP
 
 #include <stdint.h>
+#include <vector>
 #include <string.h>
 #include "tslib.hpp"        /* 2.x String, Date, Time, File ... (src/pb2) */
 
@@ -306,6 +307,7 @@ const uint8_t SEX_FEMALE      = 2;
 extern bool pbx_reuse_users;
 bool pbx_user_free(long rec);
 bool pbx_user_reserve(long rec);        // a record without a user that new users never get (its number was somebody's in Mystic)
+std::vector<bool> pbx_users_reserved();   /* true for every record like that */
 long pbx_users_trim();
 extern void (*pbx_user_write_hook)(const char *name, const char *oldname, long record, bool append);   // PB-X debug
 

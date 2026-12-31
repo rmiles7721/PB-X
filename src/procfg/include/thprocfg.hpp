@@ -142,7 +142,6 @@ extern UShrtT      userListCount;
 extern UShrtT      NumUsers;
 
 /*--] prototypes [-------------------------------] EditUser.Cpp [----------*/
-void  clearUserList  (                                                  );
 ShrtT fillUserList   (  userFilter& filter                              );
 ShrtT getDiskRecNo   (  ShrtT recno                                     );
 ShrtT getListRecNo   (  ShrtT recno                                     );

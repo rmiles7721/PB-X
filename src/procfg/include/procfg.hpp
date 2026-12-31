@@ -191,6 +191,10 @@ void  EditListColors    (                                               );
 KEY   flag_select       (  int, Window&, int, int ,char, void*          );
 KEY   flagonoff_select  (  int, Window&, int, int ,char, void*          );
 void  menu_editor       (  int, char *[]                                );
+void  cfg_text_language (  const char *name, bool saved                 );   // PB-X: text copies (procfg.cpp)
+void  cfg_text_menus    (  const char *menuPath                         );
+void  cfg_text_menu_saved  (  const char *pbm                           );
+void  cfg_text_menu_deleted(  const char *pbm                           );
 String select_language   (  bool edit                                    );
 void  show_flags        (                                               );
 void  showAbout         (                                               );

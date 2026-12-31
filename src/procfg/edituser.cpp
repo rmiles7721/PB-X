@@ -59,11 +59,18 @@ LCL userFilter  filter;
  *
  */
 
-void clearUserList()
+/* PB-X: without the numbers that are only kept so nobody gets them again
+   (pbx_user_reserve): they looked like the end of the users.  The list holds
+   the record numbers, so those stay right.  Returns how many there are. */
+static std::vector<bool> reserved;
+
+static ShrtT clearUserList()
 {
-   ShrtT cnt;   // PB-X: was declared in for()
-   for(cnt = 0; cnt < NumUsers; cnt++)
-      userList[cnt] = LngT(cnt);
+   ShrtT n = 0;
+   for(ShrtT cnt = 0; cnt < NumUsers; cnt++)
+      if(size_t(cnt) >= reserved.size() || !reserved[cnt])
+         userList[n++] = LngT(cnt);
+   return n;
 }
 
 /*
@@ -84,6 +91,7 @@ ShrtT fillUserList(userFilter& filter)
 
    userList = new LngT[NumUsers];
    memset(userList, 0, NumUsers * SIZ(LngT));
+   reserved = pbx_users_reserved();
 
    if(    (filter.name[0]     == 0           )
        && (filter.location[0] == 0           )
@@ -93,8 +101,7 @@ ShrtT fillUserList(userFilter& filter)
        && (filter.higherLevel == WrdT(65535L))
      )
    {
-      clearUserList();
-      ret_val = NumUsers;
+      ret_val = clearUserList();
    }
    else
    {
@@ -132,13 +139,13 @@ ShrtT fillUserList(userFilter& filter)
 
          if(KB.hit() && KB.get() == KEY_ESC)
          {
-            clearUserList();
+            ret_val = clearUserList();
             break;
          }
 
          if(usrbbs->read(cnt) == TRUE)
          {
-            FlgT addRecord = TRUE;
+            FlgT addRecord = size_t(cnt) >= reserved.size() || !reserved[cnt];
 
             if((addRecord == TRUE) && (filter.name[0] != 0))
             {
@@ -879,7 +886,7 @@ void editUser(char *sysPath, int argc, char *argv[])
    ShrtT curRecNo = 0;
 
    if(argc > 0)
-      curRecNo = atoi(argv[0]) - 1;
+      curRecNo = getListRecNo(atoi(argv[0]) - 1);
 
    if(curRecNo < 0)
       curRecNo = 0;
@@ -905,7 +912,7 @@ void editUser(char *sysPath, int argc, char *argv[])
       {
          readRequired = FALSE;
 
-         if(curRecNo > NumUsers)
+         if(curRecNo >= userListCount)
             curRecNo = 0;
 
          user.read(getDiskRecNo(curRecNo));
@@ -1294,11 +1301,12 @@ void editUser(char *sysPath, int argc, char *argv[])
                   user.newUser();
                   user.firstDate.today();
                   user.write(TRUE);
-                  nextRecNo = NumUsers++;
+                  NumUsers++;
 
                   userFilter tempFilter;
                   fillUserList(tempFilter);
                   max_rec = userListCount;
+                  nextRecNo = max_rec - 1;                 // the new record is the last one
                }
                break;
 

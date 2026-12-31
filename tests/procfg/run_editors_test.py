@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""pbxcfg in a terminal of its own: starting and ending it touches no menu or language file, the menu editor brings only the chosen theme
+in step, edits and deletions reach the text files, files in step are not written again, Space on a Group field lists the groups.
+run_editors_test.py pbxcfg pbxtext smoke_import smoke_news theme-folder scratch"""
+import codecs, fcntl, os, pty, re, select, shutil, struct, subprocess, sys, termios, time
+CFG, TXT, SI, SN, TH, D = [os.path.abspath(a) for a in sys.argv[1:7]]
+shutil.rmtree(D, ignore_errors=True); B = D + '/PB'; os.makedirs(D)
+subprocess.check_call([SN, 'setup', B], stdout=subprocess.DEVNULL); subprocess.check_call([SI, 'board', B])
+os.makedirs(B + '/DATA', exist_ok=True)
+fails = 0
+def check(ok, what):
+    global fails
+    print(('ok   ' if ok else 'FAIL ') + what); fails += not ok
+def read(p): return open(p, encoding='latin-1', newline='').read()
+def write(p, t): open(p, 'w', encoding='latin-1', newline='').write(t)
+def edit(p, a, b): t = read(p); assert a in t, (p, a); write(p, t.replace(a, b, 1))
+OLD = time.time() - 86400
+def age(p, back=0): os.utime(p, (OLD - back, OLD - back))
+def state(d): return {os.path.join(r, f): (os.stat(os.path.join(r, f)).st_mtime_ns, os.stat(os.path.join(r, f)).st_ino) for r, _, fs in os.walk(d) for f in fs}
+def sync(): return subprocess.run([TXT, 'sync', B], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout
+for n in ('ENGLISH', 'MOON'):
+    L = B + '/LANG/' + n; os.makedirs(L + '/MENUS')
+    write(L + '/' + n + '.TXT', re.sub(r'(?m)^(Name\s*= )"[^"]*"', r'\1"%s"' % n.title(), read(TH + '/ENGLISH.TXT'), count=1))
+    subprocess.check_call([TXT, 'txt2lang', L + '/%s.TXT' % n, L + '/%s.PBL' % n])
+    for m in ('MAIN', 'TOP', 'FILES'): shutil.copy(TH + '/MENUS/%s.MNU' % m, L + '/MENUS')
+    for r, _, fs in os.walk(L):
+        for f in fs: age(os.path.join(r, f), 0 if f.endswith('.PBL') else 60)
+E, M = B + '/LANG/ENGLISH/', B + '/LANG/MOON/'
+
+# 1. in step means in step
+sync(); a = state(B + '/LANG'); sync(); sync(); b = state(B + '/LANG')
+check(len(a) == 16 and a == b, 'sync: a pair in step is not written again')
+t = os.path.getmtime
+check(int(t(E + 'MENUS/MAIN.PBM')) == int(t(E + 'MENUS/MAIN.MNU')), 'sync: the copy has the time of the file it was made from')
+edit(E + 'MENUS/MAIN.MNU', 'Prompt    = "', 'Prompt    = "BYHAND '); sync()
+check('BYHAND' in read(E + 'MENUS/MAIN.PBM') and 'BYHAND' in read(E + 'MENUS/MAIN.MNU'), 'sync: a .MNU changed by hand goes to the .PBM')
+age(E + 'MENUS/MAIN.PBM', -7200); age(E + 'MENUS/MAIN.MNU', -7200); edit(E + 'MENUS/MAIN.PBM', 'BYHAND', 'BINARY'); sync()
+check('BINARY' in read(E + 'MENUS/MAIN.MNU'), 'sync: a changed .PBM goes to the .MNU')
+edit(E + 'ENGLISH.TXT', '"English"', '"Anglais"'); sync()
+check('Anglais' in read(E + 'ENGLISH.PBL'), 'sync: a .TXT changed by hand goes to the .PBL')
+write(E + 'MENUS/TOP.MNU', '[Menu]\r\nNonsense = 1\r\n'); was = read(E + 'MENUS/TOP.PBM')
+check('Nonsense' in sync() and read(E + 'MENUS/TOP.PBM') == was and 'Nonsense' in sync(), 'sync: a mistake in a .MNU is told every time, the .PBM stays')
+shutil.copy(M + 'MENUS/TOP.MNU', E + 'MENUS/TOP.MNU'); sync()
+
+# a pseudo terminal with just enough of a screen
+class Cfg:
+    def __init__(s, *args):
+        s.pid, s.fd = pty.fork()
+        if s.pid == 0:
+            os.chdir(B); os.environ.update(TERM='xterm', PROBOARD='C:\\PB\\', PBX_DRIVE_C=D); os.execv(CFG, [CFG, *args])
+        fcntl.ioctl(s.fd, termios.TIOCSWINSZ, struct.pack('HHHH', 25, 80, 0, 0))
+        s.g = {}; s.x = s.y = 0; s.rest = ''; s.dec = codecs.getincrementaldecoder('utf-8')('replace')
+    def pump(s, quiet=.25, most=10):
+        end = time.time() + most
+        while time.time() < end and select.select([s.fd], [], [], quiet)[0]:
+            try: d = os.read(s.fd, 65536)
+            except OSError: return
+            if not d: return
+            s.rest += s.dec.decode(d); i = 0
+            for m in re.finditer(r'\x1b\[([?\d;]*)([A-Za-z])|\x1b[^\[]|([^\x1b])', s.rest, re.S):
+                i = m.end(); v = [int(n or 0) for n in re.sub(r'\?', '', m[1] or '').split(';')]
+                if m[2] in ('H', 'f'): s.y, s.x = max(1, v[0]), max(1, v[1] if len(v) > 1 else 1)
+                elif m[2] == 'J': s.g = {}
+                elif m[3] == '\r': s.x = 1
+                elif m[3] == '\n': s.y += 1
+                elif m[3]: s.g[s.y, s.x] = m[3]; s.x += 1
+            s.rest = s.rest[i:]
+    def text(s): return '\n'.join(''.join(s.g.get((y, x), ' ') for x in range(1, 81)) for y in range(1, 26))
+    def until(s, what, secs=15):
+        end = time.time() + secs
+        while time.time() < end:
+            s.pump()
+            if re.search(what, s.text()): return True
+        print('no %r in\n%s' % (what, s.text())); return False
+    def key(s, *ks):
+        for k in ks: os.write(s.fd, k.encode()); s.pump()
+    def close(s):
+        for _ in range(12):
+            s.pump(.1)
+            if os.waitpid(s.pid, os.WNOHANG)[0]: return True
+            try: os.write(s.fd, b'\x1b')
+            except OSError: pass
+            time.sleep(.3)
+        os.kill(s.pid, 9); os.waitpid(s.pid, 0); return False
+ESC, ENT, DN, F9, DEL, ALTP = '\x1b', '\r', '\x1b[B', '\x1b[20~', '\x1b[3~', '\x1bp'
+
+def editor(theme):                                       # the menu editor's list of menus; theme = its row
+    c = Cfg(); c.until('Configuration Utility'); c.key(F9, 'M'); c.until('Select language for menus')
+    c.key(*[DN] * theme); c.key(ENT); c.until('Edit Menu'); return c
+
+# 2. start and end: nothing is read or written, however far out of step
+for f in state(B + '/LANG'): age(f)
+for d in (E, M):
+    edit(d + 'MENUS/MAIN.MNU', 'Prompt    = "', 'Prompt    = "HAND2 '); edit(d + d.split('/')[-2] + '.TXT', 'Copyright   = "', 'Copyright   = "HAND2 ')
+a = state(B + '/LANG'); c = Cfg(); check(c.until('Configuration Utility'), 'pbxcfg starts'); check(c.close(), 'pbxcfg ends')
+check(state(B + '/LANG') == a, 'start and end leave every menu and language file alone')
+
+# 3. the menu editor: the chosen theme only
+moon = state(M); c = editor(1)
+check('HAND2' in read(E + 'MENUS/MAIN.PBM') and 'HAND2' in read(E + 'ENGLISH.PBL'), 'menu editor: text changed by hand is picked up when it opens')
+check(state(M) == moon, 'menu editor: the other theme is left alone')
+c.key(DN, ENT); c.until('Prompt/RIP'); c.key(ALTP, '\x1b[H'); c.pump(1)
+check('HAND2' in c.text(), 'menu editor: shows the text changed by hand')
+c.key('Typed here: ', ESC); c.key(ESC); c.until('Save')
+os.utime(E + 'MENUS/MAIN.MNU', (time.time() + 7200,) * 2)            # a text file with a time ahead of the clock mustn't win
+c.key(ENT); c.until('Edit Menu')
+check('Typed here' in read(E + 'MENUS/MAIN.PBM') and 'Typed here' in read(E + 'MENUS/MAIN.MNU'), 'menu editor: a saved menu is in its .MNU at once')
+c.key(DN, DEL); c.until('Delete menu'); c.key('y')
+check(not os.path.exists(E + 'MENUS/TOP.PBM') and not os.path.exists(E + 'MENUS/TOP.MNU'), 'menu editor: a deleted menu takes its .MNU along')
+c.close(); sync(); check(not os.path.exists(E + 'MENUS/TOP.PBM') and 'Typed here' in read(E + 'MENUS/MAIN.PBM'), 'and stays deleted; the edit stays too')
+
+# 4. Space on a Group field
+def groups(p, names): open(p, 'wb').write(b''.join(struct.pack('<80sHII10x', n.encode(), 0, 0, 0) for n in names))
+groups(B + '/FGROUPS.PB', ['All File Bases', 'Door games', '', 'Fonts']); groups(B + '/MGROUPS.PB', ['Local talk', 'FidoNet'])
+open(B + '/FILECFG.PRO', 'wb').write(struct.pack('<80s80s80sHIBhhBB4sBBIB2x', b'Dir', b'C:\\PB\\FILES\\A1.BBS', b'C:\\PB\\FILES\\A1\\', 0, 0, 0, 0, 0, 0, 0, bytes(4), 0, 0, 0, 0))
+for n in ('FILECFG.PRO', 'FGROUPS.PB', 'MGROUPS.PB'):
+    if os.path.isdir(B + '/DATA'): shutil.copy(B + '/' + n, B + '/DATA/' + n)
+c = Cfg('FA'); c.until('Select file area'); c.key(ENT); c.until('Group #1'); c.key(*[DN] * 8); c.key(' ')
+check(c.until('Select File Area Group'), 'file area: Space opens the group list'); t = c.text()
+check(all(re.search(r, t) for r in (r' 0  \(none\)', ' 1  All File Bases', ' 2  Door games', ' 4  Fonts')) and not re.search(r'  3  ', t), 'numbers and names, with (none), without the empty one')
+c.key(DN, DN, DN, ENT); check(c.until(r'Group #1: 4 '), 'Enter takes the group'); c.key(ENT, '2', ENT)
+check(c.until(r'Group #2: 2 '), 'a typed number still works'); c.key(' ', ESC); check(c.until(r'Group #3: 0 '), 'Esc in the list changes nothing')
+c.key('\x1b[A', '\x1b[A'); c.key(' ', '\x1b[A', '\x1b[A', '\x1b[A', ENT); check(c.until(r'Group #1: 0 '), '(none) clears the group'); c.close()
+c = Cfg('MA'); c.until('Select Message Area'); c.key(ENT); c.until('Group #1'); c.key(*[DN] * 18); c.key(' ')
+check(c.until('Select Message Area Group') and ' 2  FidoNet' in c.text(), 'message area: Space opens its own groups')
+c.key('\x1b[F', ENT); check(c.until(r'Group #1: 2 '), 'and Enter takes one'); c.close()
+
+# 4b. the language editor
+for p in (B + '/DEFLANG.PB', B + '/DATA/DEFLANG.PB'): shutil.copy(E + 'ENGLISH.PBL', p)
+edit(M + 'MOON.TXT', '"HAND2 ', '"HAND3 '); english = state(E)
+c = Cfg(); c.until('Configuration Utility'); c.key(F9, 'L'); c.until('Select language to edit'); c.key(DN, ENT); c.until('Restore default')
+check('HAND3' in read(M + 'MOON.PBL') and state(E) == english, 'language editor: a .TXT changed by hand is picked up, that theme only')
+os.utime(M + 'MOON.TXT', (time.time() + 7200,) * 2)
+c.key(ENT); c.pump(.5); c.key('Typed prompt', ESC); c.until('Save'); c.key(ENT); c.pump(.5); c.key(ESC); c.until('Select language')
+check('Typed prompt' in read(M + 'MOON.PBL') and 'Typed prompt' in read(M + 'MOON.TXT') and 'HAND3' in read(M + 'MOON.TXT'), 'language editor: what is saved is in the .TXT at once'); c.close()
+
+# 5. Alt-G: groups of many areas
+def area(name, g, every=0): return struct.pack('<80s80s80sHIBhhBB4sBBIB2x', name, b'C:\\PB\\FILES\\A.BBS', b'C:\\PB\\FILES\\A\\', 0, 0, 0, 0, 0, 0, 0, bytes(g), every, 0, 0, 0)
+FA = B + '/DATA/FILECFG.PRO' if os.path.exists(B + '/DATA/FILECFG.PRO') else B + '/FILECFG.PRO'
+def put(*a):
+    for p in {FA, B + '/FILECFG.PRO'}: open(p, 'wb').write(b''.join(a))
+def got(): d = open(FA, 'rb').read(); return [(list(d[i + 253:i + 257]), d[i + 257]) for i in range(0, len(d), len(area(b'', [0] * 4)))]
+put(area(b'One', [0, 0, 0, 0]), area(b'Two', [1, 2, 0, 0]), area(b'', [0] * 4), area(b'Three', [2, 0, 0, 0]), area(b'Full', [2, 4, 5, 6]))
+check(got()[1] == ([1, 2, 0, 0], 0), 'the test knows the record')
+c = Cfg('FA'); c.until('Select file area'); check('<AltG> Groups' in c.text(), 'the list shows Alt-G')
+ALTG = '\x1bg'; c.key(ALTG); check(c.until('Groups of all 4 file areas'), 'Alt-G without marks: every area'); c.key('A'); c.until('All File Bases')
+check('(none)' not in c.text(), 'no (none) here'); c.key(ENT)
+check(c.until(r'Add 2 file areas to group 1 All File Bases\?') and '1 have four groups already' in c.text(), 'asks first, with the count'); was = got(); c.key('N')
+check(got() == was, 'No changes nothing'); c.key(ALTG, 'A', ENT, 'Y'); check(c.until('2 areas changed'), 'done'); c.key(' ')
+check(got() == [([1, 0, 0, 0], 0), ([1, 2, 0, 0], 0), ([0] * 4, 0), ([2, 1, 0, 0], 0), ([2, 4, 5, 6], 0)], 'added in the first free field, no doubles, a full area and a deleted one left alone: %s' % got())
+c.key(ALTG, 'A', ENT); check(c.until('Nothing to change'), 'a second time: nothing to change'); c.key(' ')
+c.key(ALTG, 'R', ENT); check(c.until('Remove 3 file areas from group 1') and '1 will be in no group at all' in c.text(), 'remove asks too'); c.key('Y'); c.until('3 areas changed'); c.key(' ')
+check([g for g, _ in got()] == [[0] * 4, [0, 2, 0, 0], [0] * 4, [2, 0, 0, 0], [2, 4, 5, 6]], 'removed')
+c.key(ALTG, 'Y'); check(c.until('"All groups" on for 4 file areas'), 'All groups on'); c.key('Y'); c.until('4 areas changed'); c.key(' ')
+check([e for _, e in got()] == [1, 1, 0, 1, 1], 'All groups is on for every area, not for a deleted number')
+c.key('\x1b[H', ' ', ' '); c.key(ALTG); check(c.until('Groups of the 2 marked file areas'), 'with marks: only those'); c.key('N'); c.until('off for 2 file areas'); c.key('Y'); c.until('2 areas changed'); c.key(' ')
+check([e for _, e in got()] == [0, 0, 0, 1, 1], 'All groups off for the marked ones')
+c.key('\x1bf', 'Full', ENT); c.until('only "Full"'); c.key(ALTG); check(c.until('Groups of the listed 1 file areas'), 'filtered: only what the list shows, not the marks'); c.close()
+# 6. a saved file area gets its folders
+def new(path, lst):
+    c = Cfg('FA'); c.until('Select file area'); c.key('\x1b[F', ENT); c.until('Area name'); c.key('Plans', ENT, path, ENT, lst); return c
+c = new('c:\\pb\\files\\wood\\plans', 'c:\\pb\\lists2\\plans.bbs')
+low = lambda: sorted(p[len(B):].upper() for p, ds, fs in os.walk(B)); check(not [p for p in low() if 'WOOD' in p], 'no folder while the path is typed')
+c.key(ESC); c.until('Save'); c.key(ENT); c.pump(1)
+check('/FILES/WOOD/PLANS' in low() and '/LISTS2' in low(), 'saved: the folder, its parent and the folder of the list are there'); c.close()
+c = new('c:\\pb\\files\\wood2', ''); c.key(ESC); c.until('Save'); c.key(DN, ENT); c.pump(1); c.close(); check('/FILES/WOOD2' not in low(), 'not saved: no folder')
+open(B + '/AFILE', 'w').close(); c = new('c:\\pb\\afile\\x', ''); c.key(ESC); c.until('Save'); c.key(ENT); check(c.until('Folder not created') and 'AFILE' in c.text(), 'a folder that can\'t be made is told'); c.key(' '); c.close()
+
+c = Cfg('MA'); c.until('Select Message Area'); check('<AltG> Groups' in c.text(), 'message areas show Alt-G too'); c.key(ALTG, 'A', ENT)
+check(c.until('message areas? to group 1 Local talk'), 'and add to a message group'); c.key('Y'); check(c.until('changed'), 'done'); c.close()
+
+# 7. the user editor leaves out numbers that are only reserved
+for n in ('Ann First', 'Bob Second', 'Cat Third', 'Dan Fourth', 'Eve Fifth'): subprocess.check_call([SN, 'adduser', B, n, 'secret99', '20'], stdout=subprocess.DEVNULL)
+total = next(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(B) for f in fs if f.upper() == 'USERS.BBS') // 1016; first = total - 5
+for i in (1, 2): subprocess.check_call([SN, 'reserve', B, str(first + i)])
+c = Cfg('UE'); c.until(r'Record 1/%d' % total)
+PGUP, PGDN = '\x1b[5~', '\x1b[6~'
+c.key(*[PGDN] * first); check(c.until(r'Record %d/%d ' % (first + 1, total)) and 'Ann First' in c.text(), 'user editor: the first user')
+c.key(PGDN); check(c.until(r'Record %d/' % (first + 4)) and 'Dan Fourth' in c.text(), 'Page Down goes over the reserved numbers to the next user')
+c.key('X', ENT); c.key(PGUP); c.until('Save'); c.key(ENT); check(c.until(r'Record %d/' % (first + 1)) and 'Ann First' in c.text(), 'Page Up goes back over them')
+c.key(PGDN); check(c.until('Record %d/' % (first + 4)) and re.search('User Name: X ', c.text()), 'the change was saved in the right record')
+c.key('\x1bl'); c.until('Select User'); t = c.text()
+check(re.search(r' %d .*X ' % (first + 4), t) and 'Eve Fifth' in t and 'Ann First' in t and not re.search(r' (%d|%d) \S ' % (first + 2, first + 3), t), 'the list has their own numbers, without the reserved ones')
+c.key(DN, ENT); check(c.until('Record %d/' % (first + 5)) and 'Eve Fifth' in c.text(), 'picked from the list')
+c.key('\x1bd'); c.pump(1); c.key(PGUP); c.until('Save Changes'); c.key(ENT); c.until('Record %d/' % (first + 4)); c.key(PGDN); check(c.until('Record %d/' % (first + 5)), 'a deleted user is still shown')
+c.key('\x1ba'); check(c.until('Record %d/%d ' % (total + 1, total + 1)), 'a new user comes at the end'); c.close()
+c = Cfg('UE', str(first + 4)); check(c.until('Record %d/' % (first + 4)), 'pbxcfg UE <number> opens that number'); c.close()
+# 8. marks go along with their areas, whatever happens to the list; what isn't shown as marked stays
+ALTF, ALTO, ALTC, ALTM, ALTS, HOME, INS = '\x1bf', '\x1bo', '\x1bc', '\x1bm', '\x1bs', '\x1b[H', '\x1b[2~'
+NAMES = ['Kiwi', 'Apple', 'Plum', 'Fig', 'Lime', 'Date']
+def names(): d = open(FA, 'rb').read(); return [d[i:i + 80].split(b'\0')[0].decode() for i in range(0, len(d), len(area(b'', [0] * 4)))]
+def shown(c):                                            # the names in the list, top to bottom
+    return [m[1] for m in re.finditer(r'(?m)^.{3,12}\d+ . (\w+) ', c.text())]
+def fresh(row, count, *a):                               # a new board, the list open, count areas marked from row on
+    for r, _, fs in os.walk(B):
+        for f in fs:
+            if f == 'FILORDER.PBX': os.remove(os.path.join(r, f))
+    put(*[area(n.encode(), [0] * 4) for n in NAMES]); c = Cfg('FA'); c.until('Select file area'); c.key(HOME, *[DN] * row); c.key(*[' '] * count); return c
+def without(*gone): return ['' if n in gone else n for n in NAMES]
+def sure(c, what, how): check(c.until(what), how + ': asks for the right thing'); c.key('y'); c.pump(.5)
+c = fresh(1, 2); check(shown(c) == NAMES, 'the test reads the list: %s' % shown(c)); c.key(DEL); sure(c, 'Delete all marked', 'Delete'); check(names() == without('Apple', 'Plum'), 'Delete takes the marked areas: %s' % names()); c.close()
+c = fresh(1, 2); c.key(ALTF, 'Lime', ENT); c.until('only "Lime"'); c.key(DEL); sure(c, 'Delete current area', 'filter, Delete'); check(names() == without('Lime'), 'marks, a filter, Delete: the area under the bar only: %s' % names()); c.close()
+c = fresh(0, 1); c.key(ALTF, 'Lime', ENT); c.until('only "Lime"'); c.key(ALTC); sure(c, 'Clear this area', 'filter, Clear'); check(names() == without('Lime'), 'marks, a filter, Clear: the area under the bar only: %s' % names()); c.close()
+c = fresh(1, 2); c.key(ALTO, ALTO); c.until('by name'); c.key(HOME, DEL); sure(c, 'Delete current area', 'order, Delete'); check(names() == without('Apple'), 'marks, another order, Delete: the area under the bar only: %s' % names()); c.close()
+c = fresh(1, 2); c.key(ALTF, 'Lime', ENT); c.until('only "Lime"'); c.key(ALTF, ' ', ENT); c.pump(.5); check('only' not in c.text() and shown(c) == NAMES, 'the whole list again'); c.key(DN, DN, DN, DEL); sure(c, 'Delete current area', 'filter off again'); check(names() == without('Fig'), 'and the marks are gone: %s' % names()); c.close()
+c = fresh(1, 2); c.key(HOME, INS); c.until('Area name'); c.key('New', ESC); c.until('Save'); c.key(ENT); c.pump(.5)
+check(shown(c) == ['New'] + NAMES, 'a new area above the marked ones: %s' % shown(c)); c.key(ALTG); check(c.until('Groups of the 2 marked'), 'Alt-G: still two'); c.key('Y'); c.until('for 2 file areas'); c.key('Y'); c.until('2 areas changed'); c.key(' ')
+check([e for _, e in got()] == [0, 1, 1, 0, 0, 0, 0], 'Alt-G: the marked ones: %s' % got()); c.key(DEL); sure(c, 'Delete all marked', 'Delete after Insert'); check(names() == without('Apple', 'Plum') + ['New'], 'Delete: the marked ones: %s' % names()); c.close()
+c = fresh(1, 4); c.key(ALTS); c.pump(.5); check(shown(c) == ['Kiwi', 'Apple', 'Fig', 'Lime', 'Plum', 'Date'], 'Alt-S sorts the marked ones: %s' % shown(c)); c.key(DEL); sure(c, 'Delete all marked', 'Delete after Sort'); check(names() == without('Apple', 'Plum', 'Fig', 'Lime'), 'the same ones are marked after it: %s' % names()); c.close()
+c = fresh(0, 0); c.key(ALTC); sure(c, 'Clear this area', 'Clear'); c.key(HOME, DN, DN, ' ', ' ', HOME, DN, ALTM); c.pump(.5); check([n for n in shown(c) if n in NAMES] == ['Plum', 'Fig', 'Apple', 'Lime', 'Date'], 'a cleared area above, Alt-M: the marked ones move: %s' % shown(c)); check(names() == without('Kiwi'), 'and keep their numbers'); c.close()
+c = fresh(0, 0); c.key(ALTC); sure(c, 'Clear this area', 'Clear'); c.key(HOME, DN, DN, ' ', ' ', ALTS); c.pump(.5); check([n for n in shown(c) if n in NAMES] == ['Apple', 'Fig', 'Plum', 'Lime', 'Date'], 'a cleared area above, Alt-S: the marked ones are sorted: %s' % shown(c)); c.close()
+c = fresh(1, 2); c.key(ALTF, 'Lime', ENT); c.until('only "Lime"'); c.key(ALTM); check(c.until('Only in the whole list'), 'Alt-M: not in a filtered list'); c.key(' '); c.key(ALTF, ' ', ENT); c.pump(.5); c.key(DN, DN, DN, DN, ALTM); c.pump(.5); check(shown(c) == NAMES, 'and moves nothing after it without new marks: %s' % shown(c)); c.close()
+print('%d failed' % fails); sys.exit(1 if fails else 0)

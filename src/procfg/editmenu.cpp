@@ -132,6 +132,8 @@ menu_editor(int n,char *args[])
 
    if(langfile != "*")
    {
+      cfg_text_language(langfile, false);            // PB-X: its .TXT names the menu folder
+
       if(!lf.open(pbx_lang_pbl(syspath, langfile).c_str()))   // PB-X: themes folder
       {
          tsw_beep();
@@ -161,6 +163,8 @@ menu_editor(int n,char *args[])
       strcpy(langheader.menuPath,cfg.mnupath);
       strcpy(langheader.txtPath,cfg.txtpath);
    }
+
+   cfg_text_menus(langheader.menuPath);              // PB-X: this theme's .MNU files, changed by hand since
 
    String searchpath(langheader.menuPath);
    searchpath << "*.PBM";
@@ -267,6 +271,7 @@ for(;;)
          {
             FileName fn(langheader.menuPath,s,".PBM");
             unlink(fn);
+            cfg_text_menu_deleted(fn);
          }
 
          continue;
@@ -617,6 +622,7 @@ edit_menu(char *menu)
                      f.write(mitem[i],sizeof(MenuItem));
                    if(sized.any()) { sized.mark(); f.write(&sized,sizeof sized); }
                    f.close();
+                   cfg_text_menu_saved(fn);
                   }
                }
              break;

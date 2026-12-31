@@ -42,7 +42,7 @@ gttrivia, for example, needs `sbbsdefs.js` and the files that one requires
 ## What's there
 
 - **console**:
-  - Output: `print` (Ctrl-A colour codes), `write`, `writeln`, `crlf`, `clear`, `home`, `cleartoeol`, `clearline`, `gotoxy`, `getxy`, `up`, `down`, `left`, `right`, `center`, `strlen`, `beep`, `flush`.
+  - Output: `print` (Ctrl-A colour codes; `print(text, mode)` as in Synchronet, the mode does nothing), `write`, `writeln`, `crlf`, `clear`, `home`, `cleartoeol`, `clearline`, `gotoxy`, `getxy`, `up`, `down`, `left`, `right`, `center`, `strlen`, `beep`, `flush`.
   - Input: `inkey(mode, ms)`, `getkey`, `getstr`, `getnum`, `getkeys`, `yesno`, `noyes`, `pause`, `ungetstr`.
   - Files: `printfile`, `putmsg` (`P_WORDWRAP`), `ansi`.
   - Properties: `attributes` (a number or letters such as `"NYH"`), `line_counter`, `screen_rows`, `screen_columns`, `terminal`, `aborted`, `mouse_mode`, `charset`.

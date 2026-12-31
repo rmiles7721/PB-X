@@ -6,13 +6,30 @@ Type one or more words (`port`, `ssh port`, `nokill`). With more than one
 result pick one from the list; pbxcfg goes to that menu, with the cursor on the
 setting. The list is made from the menus themselves, so new settings are in it.
 
+## Menus and languages: text files
+
+Menus and languages have text copies (`NAME.MNU`, `NAME.TXT`; [THEMES.md](THEMES.md)).
+pbxcfg reads them when the menu or language editor opens a theme, only that theme's, and
+writes the text file when you save. Starting and ending pbxcfg touches none of them;
+`pbxtext sync C:\PB` brings every theme in step. Mistakes in a text file are in
+`PBXTEXT.ERR`. Deleting a menu deletes its `.MNU` too.
+
 ## Lists of message and file areas
 
 | Key | Does |
 |---|---|
 | Alt-F | show only the areas with this text in the name, data name, group or kind (empty = all) |
 | Alt-O | order: own order, number, name, group and name, data name, kind and name |
+| Alt-G | groups: add the marked areas (no marks: every area in the list) to a group, remove them from one, or turn "All groups" on or off |
 | Alt-N | unsubscribe from the echo (message areas) |
+| Space on a Group field of an area | the list of groups, to pick one from |
+
+Alt-G says how many areas change and asks first. Adding takes the first free of an area's
+four group fields; an area with none free stays as it is. "All groups" = Yes shows the
+area in every group, whatever its own groups are.
+
+Saving a file area makes the folder of its files and the folder of its listing file when
+they aren't there yet (parent folders too), or says that it can't.
 
 **An area keeps its number for good.** What callers chose, tagged files, menus,
 AREAS.BBS and the settings go by it, so nothing changes it and no new area gets
@@ -22,10 +39,18 @@ Alt-A).
 The list shows the areas in **your own order**, which is kept apart from the numbers
 (`MSGORDER.PBX`, `FILORDER.PBX` in DATA; without them: by number). Ins makes a new area
 at that place in the list, Alt-M moves the marked areas to where the bar is and Alt-S
-sorts them by name: only the order changes. New areas from echoes and Alt-A come
+sorts them by name: only the order changes. Marks stay on their areas when the
+list changes; Alt-F and Alt-O take them off, so nothing out of sight is ever changed. New areas from echoes and Alt-A come
 last. Scans, file lists and "next area" (`/M=+`, `/F=+`) follow this order; the lists
 callers pick from stay sorted by name, and callers see them numbered 1, 2, 3 ... down
 the list (groups too), not with the numbers used here. A new area without a name isn't made.
+
+## User editor
+
+Numbers that are only kept so nobody gets them again (comment "(number not used again)",
+made by the import from Mystic) are left out of Page Up/Down, the search and the list
+(Alt-L). They stay in the file, and the record number in the title is the real one, so
+it can go from 1 to 3. Deleted users are still shown.
 
 ## Unsubscribe
 
