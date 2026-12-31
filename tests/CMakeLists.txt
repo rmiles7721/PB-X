@@ -207,6 +207,8 @@ add_test(NAME import_login COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/post/run_
 if(NOT WIN32)
   add_test(NAME public_names COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/node/run_public_names_test.py $<TARGET_FILE:pbxd> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/public_names)
   set_tests_properties(public_names PROPERTIES TIMEOUT 120)
+  add_test(NAME web_frame COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/node/run_frame_test.py $<TARGET_FILE:pbxd> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/web ${PBX_TEST_DIR}/web_frame)
+  set_tests_properties(web_frame PROPERTIES TIMEOUT 120)
   add_test(NAME mrc COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/node/run_mrc_test.py $<TARGET_FILE:pbxd> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/mrc chat)
   add_test(NAME mrc_refused COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/node/run_mrc_test.py $<TARGET_FILE:pbxd> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/mrc_refused refused)
   set_tests_properties(mrc mrc_refused PROPERTIES TIMEOUT 150)

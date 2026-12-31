@@ -30,6 +30,12 @@
   var wrapEl = document.getElementById('wrap');
   var BBS = wrapEl.dataset.bbs || 'the BBS', TELNET = wrapEl.dataset.telnet || '';
   var EMBED = !document.documentElement.classList.contains('terminal');       // on another page (the front page)
+  var FRAMED = false;                          // /terminal inside another site's page ([Web] FrameSites)
+  try { FRAMED = window.top !== window.self; } catch (e) { FRAMED = true; }
+  if (FRAMED) {                                // links would open inside the frame, where the site's pages are refused
+    document.documentElement.classList.add('framed');
+    document.querySelectorAll('#bar a, #app a').forEach(function (a) { a.target = '_blank'; a.rel = 'noopener'; });
+  }
   // SyncTERM detection handshake.  Doors (e.g. Gray Haven) probe the terminal
   // before sending recorded sound and only send it to a SyncTERM/CTerm.  Answer
   // the device-attribute and sound-capability queries as CTerm, and strip them
@@ -304,6 +310,8 @@
     if (window.SSKittyTap) SSKittyTap.attach(term, send);   // Kitty pictures, TAP sound
     term.onData(function (d) { input(mods(d)); });
     term.onBinary(function (d) { if (connected && !zsession) send(encode(d)); });
+    // xterm.js keeps the mouse wheel; before a call the reader is only scrolling past
+    if (FRAMED) term.attachCustomWheelEventHandler(function () { return !waiting; });
     window.addEventListener('resize', fit);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
     setupKeys();
@@ -389,7 +397,7 @@
       '',
       c('▀'.repeat(rule), '1;30'),
       '', '',
-      c(narrow ? 'Tap here to connect' : EMBED ? 'Click here to connect' : 'Press ENTER to connect', '1;37'),
+      c(narrow ? 'Tap here to connect' : EMBED || FRAMED ? 'Click here to connect' : 'Press ENTER to connect', '1;37'),
       '', ''
     ];
     if (narrow) {
@@ -399,8 +407,8 @@
     }
     term.write(lines.join('\r\n'));
     waiting = true;
-    status(COLS < 80 ? 'Tap to connect' : EMBED ? 'Click to connect' : 'Press Enter to connect');
-    if (!EMBED) term.focus();
+    status(COLS < 80 ? 'Tap to connect' : EMBED || FRAMED ? 'Click to connect' : 'Press Enter to connect');
+    if (!EMBED && !FRAMED) term.focus();       // in a frame it would pull the other site's page down to the terminal
   }
 
   function wantConnect() {
