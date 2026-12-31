@@ -60,7 +60,8 @@ The PROBOARD.LOG counts only see what ProBoard writes there. A caller's log
 level (the user editor) and "Log local calls" decide which lines are written.
 
 pbxd sends discovery and all values again when it connects or reconnects, and
-when Home Assistant restarts (`homeassistant/status` = online).
+when Home Assistant restarts (`homeassistant/status` = online), once a minute at
+most. An "online" that the broker kept from before (retained) is not a restart.
 
 ## Subscriptions ([MQTT Sub 1] .. [MQTT Sub 8])
 
