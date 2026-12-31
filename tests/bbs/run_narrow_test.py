@@ -43,6 +43,7 @@ def board(D, items):
     if not os.path.exists(B + '/JAM'): os.makedirs(B + '/JAM')
     open(B + '/MESSAGES.PB', 'wb').write(ma)
     run(SN, 'bbsmail', B, '1', 'Pat Poster', 'Mia Mixed', 'A subject that goes on and on until it is long', 'Hello')
+    for i in range(12 if D.endswith('/mails') else 0): run(SN, 'bbsmail', B, '1', 'Pat Poster', 'Mia Mixed', 'One of many', 'Hello')
     words = ' '.join('word%02d' % i for i in range(12)); os.makedirs(B + '/FILES/A1'); lst = ''
     for n, d in (('TEST.ZIP', 'An archive to look into'), ('NEXT.ZIP', words), ('A Long File Name (1990).zip', words)):
         with zipfile.ZipFile(B + '/FILES/A1/' + n, 'w') as z:
@@ -154,4 +155,8 @@ for n, items, f in every:
         if SHOW: print('=' * 14, k); print('\n'.join(t.pages + r))
         check(not t.over, '40 columns, %s: nothing runs over the edge' % (k,))
         for y in t.over: print('     | ' + y)
+b = call(PBX, 40, 'mails', [('I', 22, '', ['N'])]).get((22, ''), b''); t = Term(40); t.feed(b.split(MENU)[0]); r = '\n'.join(t.pages + t.rows())
+if SHOW: print(r)
+check(not t.over and re.findall(r'#(\d+)', r)[:13] == [str(i) for i in range(1, 14)], '40 columns, 13 mails waiting: every number, nothing over the edge')
+for y in t.over: print('     | ' + y)
 print('%d failed' % fails); sys.exit(1 if fails else 0)

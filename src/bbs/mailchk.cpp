@@ -1,11 +1,15 @@
 #define Use_MsgBase
 
 #include <ctype.h>
+#include <stdio.h>
 #include <io.h>
 #include <dos.h>
 #include <string.h>
+#include <tswin.hpp>
 #include "proboard.hpp"
 #include "pbx_prompt.hpp"
+#include "pbx_msgc.hpp"
+#include "pbx_fit.hpp"
 
 
 
@@ -117,7 +121,20 @@ void mailcheck( char *data )
                               }
 
 
-                              if ( on1line++ == 6 )
+                              if ( pbx_narrow() )            // PB-X: as many as fit
+                              {
+                                   char nr[ 16 ];
+                                   snprintf( nr, sizeof nr, "#%d", int( ma.msgNum( msgsfound[ j ].num ) ) );
+
+                                   if ( SCREEN.getX() + 1 + int( strlen( nr ) ) >= pbx_mc_cols() )
+                                        io << "\n  ";
+                                   else if ( on1line )
+                                        io << "  ";
+
+                                   io << nr;
+                                   on1line = 1;
+                              }
+                              else if ( on1line++ == 6 )
                               {
                                    io  <<  form( "\n%-35s", "" );
 
@@ -125,8 +142,9 @@ void mailcheck( char *data )
                               }
 
 
-                              io  <<  form( "#%-5d ",
-                                            ma.msgNum( msgsfound[ j ].num ) );
+                              if ( ! pbx_narrow() )
+                                   io  <<  form( "#%-5d ",
+                                                 ma.msgNum( msgsfound[ j ].num ) );
 
                               markedmsglist.add( msgsfound[ j ] );
                          }
