@@ -96,6 +96,28 @@ try:
     a.sendall(b'3\r'); until(b'List'); a.sendall(b'\r'); until(rb'ontinuous\? ?$|\x1b\[D\?'); a.sendall(b'7'); until(rb'File Area[^\n]*: ?'); a.sendall(b'\r'); w = where(); check(w[1] == want('Dir')[6][1], '7 typed at the More prompt: %r' % w)
     ask(4, rb'Group: ?'); a.sendall(b'2\r'); where(); a.sendall(b'2\r'); until(b'List'); a.sendall(b'3\r'); where()
     a.sendall(b'B\r'); until(rb'ontinuous\? ?$|\x1b\[D\?'); a.sendall(b'1'); time.sleep(.6); a.sendall(b'2\r'); w = where(); check(w[0] == want('Echo')[11][1], '12 typed at the More prompt of "areas list": %r' % w)
+    # the whole number at once (pasted, or a slow line) or key by key, in the lists that ask it: nothing of it is lost
+    MORE = rb'ontinuous\? ?$|\x1b\[D\?'
+    def typed(k, enter, keys, burst):
+        a.sendall(k + b'\r')
+        if enter: until(b'List'); a.sendall(b'\r')
+        until(MORE)
+        if burst: a.sendall(keys)
+        else:
+            for c in keys: a.sendall(bytes([c])); time.sleep(.3)
+        return where()
+    open(L + '/TXTFILES/SA_ASK.ANS', 'w').write('\x1b[1;30m' + '-' * 79 + '\r\n\x1b[0mWhich area: ')        # the question as a screen, as the themes have it
+    for keys in (b'30\r', b'12\r', b'7\r'):
+        i = int(keys) - 1
+        for burst in (True, False):
+            how = '%s typed at the More prompt %s' % (keys[:-1].decode(), 'in one burst' if burst else 'key by key')
+            for k, enter, what, at, x in ((b'B', False, '"areas list"', 0, 'Echo'), (b'2', True, 'message areas', 0, 'Echo'), (b'3', True, 'file areas', 1, 'Dir')):
+                ask(4, rb'Group: ?'); a.sendall(b'2\r'); where()
+                w = typed(k, enter, keys, burst); check(w[at] == want(x)[i][1], '%s, %s: %r' % (how, what, w))
+    # a heading that ends behind its line: the first row still starts at the left
+    open(L + '/TXTFILES/SA_HEAD.ANS', 'w').write('\x1b[2J\x1b[H Areas\r\n ' + '-' * 78 + '|DI00')
+    a.sendall(b'B\r'); t = ANSI.sub(b'', until(MORE)); check(re.search(rb'-\r+\n {4}1 +Echo', t) is not None, 'the first row under a heading without a line end: %r' % t[:120])
+    a.sendall(b'1\r'); where()
 finally:
     a.close()
     try: p.wait(20)

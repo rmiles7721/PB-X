@@ -206,6 +206,7 @@ static void area_list()
       if(list)
       {
          if(!pbx_mc_screen("SA_HEAD")) { pbx_mc_cls(); io << S_MA_HEAD; }
+         if(SCREEN.getX() > 1) io << "\r\n";          /* a screen that ends behind its last line, not under it */
          linecounter(std::max(1, SCREEN.getY() - 1));
          int col = 0;
          bool quit = false;
