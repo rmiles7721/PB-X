@@ -533,7 +533,7 @@ void pbx_mc_area_index(const std::string& style)
          {
             user.msgArea = uint16_t(rows[size_t(sel)].area);
             if(action == 1) { pbx_mc_cls(); return; }
-            pbx_mc_open_area(user.msgArea, noIndex);
+            if(pbx_mc_open_area(user.msgArea, noIndex)) return;
             stay = user.msgArea;
             rebuild = true;
          }
