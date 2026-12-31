@@ -35,9 +35,9 @@ You set these in pbxcfg (Menus), or in the menu's text file (`MENUS\NAME.MNU`,
 | 16 | changes the caller's city | |
 | 17 | changes the password | |
 | 18 | changes the number of screen lines | |
-| 19 | screen clearing on/off | |
-| 20 | "More" pauses on/off | |
-| 21 | ANSI on/off | |
+| 19 | screen clearing on/off | [on/off words](#turning-something-on-or-off) |
+| 20 | "More" pauses on/off | [on/off words](#turning-something-on-or-off) |
+| 21 | ANSI on/off | [on/off words](#turning-something-on-or-off) |
 | 22 | looks for new mail and files | `/M` mail only, `/F` files only |
 | 23 | reads messages | `<area>`, [see below](#messages-23-24-25-27-28-44-49-75) |
 | 24 | lists messages | `<area>` |
@@ -57,8 +57,8 @@ You set these in pbxcfg (Menus), or in the menu's text file (`MENUS\NAME.MNU`,
 | 38 | shows a text file whose name the caller types | `<path>` it is in |
 | 39 | shows one text file | `<path and name>` |
 | 40 | shows a display file as the menu's picture; menu keys work while it is shown | `<name>` |
-| 41 | full-screen editor on/off | |
-| 42 | hotkeys on/off | |
+| 41 | full-screen editor on/off | [on/off words](#turning-something-on-or-off) |
+| 42 | hotkeys on/off | [on/off words](#turning-something-on-or-off) |
 | 43 | clears the marked messages | |
 | 44 | marks all areas for combined reading, or none | `/M` = the areas for the mail check instead |
 | 45 | shows one text file and waits for Enter | `<path and name>` |
@@ -72,18 +72,18 @@ You set these in pbxcfg (Menus), or in the menu's text file (`MENUS\NAME.MNU`,
 | 53 | chat between nodes | `/H` = handles |
 | 54 | picks a file area | [see below](#files-30-to-39-54-68-76-101) |
 | 55 | nothing (not used) | |
-| 56 | IBM characters on/off | |
+| 56 | IBM characters on/off | [on/off words](#turning-something-on-or-off) |
 | 57 | changes the voice phone number | |
 | 58 | changes the data phone number | |
 | 59 | changes the handle | |
 | 60 | runs a PEX or an add-on | `[/I] <name> [arguments]`; `/I` = no error when it isn't there |
 | 61 | bulletin menu | `<prefix> [prompt]`, [see below](#bulletins-61) |
-| 62 | Avatar on/off | |
-| 63 | Avatar/0+ on/off | |
+| 62 | Avatar on/off | [on/off words](#turning-something-on-or-off) |
+| 63 | Avatar/0+ on/off | [on/off words](#turning-something-on-or-off) |
 | 64 | graph the caller picks (PEX `_GRAPH`) | |
 | 65 | as 40, and shows a `.RIP` file too | `<name>` |
-| 66 | RIP font size | |
-| 67 | RIP graphics | empty or `TOGGLE`, `ON`, `OFF`, `ASK`, `SAVE`, `RESTORE`, then `/Q` = says nothing |
+| 66 | RIP font: `ON` small, `OFF` large | [on/off words](#turning-something-on-or-off) |
+| 67 | RIP graphics on/off | [on/off words](#turning-something-on-or-off) |
 | 68 | edits the list of tagged files | |
 | 69 | picks a language (theme) | empty = a list; `/<name>` = that one at once; `/<name> /ASK` = asks first |
 | 70 | date format | |
@@ -138,6 +138,22 @@ A number above 101 does nothing.
 | ask something | 12 79 |
 | before the login (matrix menu) | 95 96 97 |
 | log off | 9 |
+
+## Turning something on or off
+
+For 19, 20, 21, 41, 42, 56, 62, 63, 66 and 67:
+
+| Data | |
+|---|---|
+| empty or `TOGGLE` | changes to the other one |
+| `ON` / `OFF` | turns it on / off |
+| `ASK` | asks the caller |
+| `SAVE` | remembers how it was; write it last: `OFF SAVE` |
+| `RESTORE` | puts back what `SAVE` remembered |
+| `/Q` | says nothing about it; write it last: `OFF /Q` |
+
+In capitals.  For example `OFF SAVE /Q` on the key of a door, and `RESTORE /Q` after
+the door.
 
 ## Going to a menu: 1, 2, 3, 4
 

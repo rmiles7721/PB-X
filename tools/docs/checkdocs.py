@@ -111,6 +111,15 @@ def menu():
     used = set(re.findall(r"\d+", " ".join(re.findall(r"(?m)^\| [^|]+ \| ([\d ]+) \|$", part(doc, "## By what", "## Going")))))
     compare("menu functions by purpose", want - {"0", "55"}, used - {"0"})
 
+    # a function that reads its data has something in the Data column
+    bbs = src("src/bbs/*.cpp")
+    table = part(src("src/bbs/menu.cpp"), "(*menufunctions[])", "};")
+    for f, n in re.findall(r"(\w+)\s*,?\s*// function (\d+)", table):
+        reads = re.search(r"(?m)^(?:void\s+)?%s\(\s*(?:const )?char\s*\*\s*data\s*\)\s*\{" % f, bbs)
+        row = re.search(r"(?m)^\| %s \|.*\|(.*)\|$" % n, doc)
+        if reads and row and not row[1].strip() and n not in ("8", "10", "26", "29", "64", "70"):   # these don't use it
+            bad.append("menu function %s (%s) takes data; the page says nothing" % (n, f))
+
     shell = part(src("src/bbs/shell.cpp"), "switch(toupper(*data))", "if(log) LOG")
     want = {c[-1] for c in re.findall(r"case '(\\?.)'", shell)}
     have = {s[1] for s in spans(part(doc, "## Codes in a door", "**Drop files.**")) if re.match(r"\*.$", s)}
