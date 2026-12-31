@@ -419,7 +419,9 @@ fossilio::send(char *str,char *hotkeys_in)
          continue;
       }
 
-      if(stopenabled || hotkeys)
+      // PB-X: with a key waiting in inputbuffer (the first digit of a number
+      //       typed at More) the keys behind it are the rest of the answer
+      if(hotkeys || (stopenabled && !inputbuffer.pollnext()))
          c = toupper(readkey());
 
       if(hotkeys && c)
@@ -655,7 +657,7 @@ bool str_esc  = false;
 bool stop_asked = false;
 for(;;)
    {
-   byte c=toupper(readkey());
+   byte c = hotkeys || !inputbuffer.pollnext() ? toupper(readkey()) : 0;   // PB-X: as in send()
    if(hotkeys && c) if(strchr(hotkeys,c))
    {
       return c;
