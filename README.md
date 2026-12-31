@@ -44,6 +44,7 @@ A short list. The [documentation](docs) has the rest.
 * [FidoNet-style networks](docs/FTN.md): mailer, tosser, AreaFix, file echoes and file requests
 * [QWK networks](docs/QWK.md), and QWK packets for callers
 * [Usenet newsgroups](docs/NEWS.md) and [RSS news feeds](docs/RSS.md)
+* [Areas of other boards on the fediverse](docs/FEDIVERSE.md): bbs-rs boards and Lemmy communities
 * [Internet email](docs/EMAIL.md) for callers, with SMTP, POP3 and IMAP
 
 **Doors and games**

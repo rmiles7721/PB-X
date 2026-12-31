@@ -15,6 +15,7 @@ This is what was added since 26 December 2026.
 - New message scans go back to older messages; after the last message of an area you are asked whether to post one
 - The scan for personal mail at login reads only what is new
 - Much stronger check for duplicate messages in FidoNet mail
+- Message areas of other boards on the fediverse (bbs-rs) and Lemmy communities can be followed into a local area (docs/FEDIVERSE.md)
 - Echo lists, pass-through for new echoes, and AreaFix and FileFix for your links
 
 **Callers' screens**
