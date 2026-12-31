@@ -25,6 +25,7 @@ bool pbx_mc_can_write(MsgArea& ma);
 bool pbx_mc_in_group(MsgArea& ma, int group);
 std::vector<long> pbx_mc_numbers(int area, long after = 0);   /* after: only the ones past this number */
 std::vector<std::string> pbx_mc_text(Message& m, bool kludges, int width);
+std::vector<std::string> pbx_mc_quote(Message& m, int width);     /* what a reply quotes */
 
 std::string pbx_mc_kludge(Message& m, const char *name);      /* the value of one ("REPLYADDR"), "" = none */
 /* before msg.add(): the reply to an Internet email carries the address it goes to, so pbxmail can send

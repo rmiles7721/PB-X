@@ -37,6 +37,7 @@
 /* ------------------------------------------------- input-field codes */
 int pbx_ask_default = -1;           /* |-Y / |-N: the next Yes/No question's default */
 int pbx_read_max    = 0;            /* |IS##: the next text input's longest answer   */
+bool pbx_ice_colors = false;        /* a screen turned bright backgrounds on (|CY) */
 
 /* --------------------------------------------- Mystic template codes */
 std::string   pbx_prompt_info[15];
@@ -1182,14 +1183,14 @@ pbx_mci(const char *s, bool file)
    }
 
    /* terminal: iCE colours, fonts (SyncTERM / CTerm sequences) */
-   if(a == 'C' && (b == 'Y' || b == 'N')) { if(ansi_mode) put(b == 'Y' ? "\x1b[?33h" : "\x1b[?33l"); return 3; }
+   if(a == 'C' && (b == 'Y' || b == 'N')) { pbx_ice_colors = b == 'Y'; if(ansi_mode) put(b == 'Y' ? "\x1b[?33h" : "\x1b[?33l"); return 3; }
    if(a == 'S' && b == 'F' && isdigit((unsigned char)s[3]) && isdigit((unsigned char)s[4]))
    {
       if(ansi_mode) put(form("\x1b[0;%d D", (s[3] - '0') * 10 + (s[4] - '0')));
       return 5;
    }
    if((a == 'T' && b == 'F') || (a == 'L' && b == 'F')) { if(ansi_mode) put("\x1b[0;0 D"); return 3; }
-   if((a == 'C' && b == 'D') || (a == 'L' && b == 'C')) { if(ansi_mode) put("\x1b[?33l"); return 3; }
+   if((a == 'C' && b == 'D') || (a == 'L' && b == 'C')) { pbx_ice_colors = false; if(ansi_mode) put("\x1b[?33l"); return 3; }
 
    /* screen / cursor */
    static byte savedAttr = 7;

@@ -99,6 +99,7 @@ whole, and Up / Down / PgUp / PgDn / Space go through a picture as through text.
 - Only characters and colours get out: 16 and 256 colours, 24 bit (also PabloDraw's), bright backgrounds
   (`ESC[?33h`). Everything else (titles, questions to the terminal, sounds, clearing the screen ...) does
   nothing outside the picture. Control characters are replaced by a look-alike, also in names and subjects.
+- A reply quotes what the picture shows, without its codes.
 - Text in front of a picture that starts at the top of the screen stays above it; tear and origin lines go under it.
 - With the lightbar reader off (caller setting), column 80 is left out.
 
