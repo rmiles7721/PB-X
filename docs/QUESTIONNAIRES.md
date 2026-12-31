@@ -14,11 +14,11 @@ else is ignored, so you can write remarks.
 
 | Command | |
 |---|---|
-| `DISPLAY "text"` | shows the text.  A `\|` in it starts a new line, so pipe codes such as `\|14` can't be used here; `CHANGECOLOR` or `DISPLAYFILE` can |
+| `DISPLAY "text"` | shows the text.  A `\|` in it starts a new line, but `\|00` to `\|31` are the pipe colours.  For other display codes use `DISPLAYFILE` |
 | `DISPLAYFILE name` | shows a display file, with all display codes |
 | `CLEARSCREEN` | clears the screen |
 | `CHANGECOLOR n` | text colour n, 0-15 |
-| `ASK length n` | the caller types an answer of at most `length` characters (79 or fewer); it becomes answer n |
+| `ASK length n` | the caller types an answer of at most `length` characters (79 at most); it becomes answer n |
 | `GETCHOICE keys n` | waits for one of these keys: `GETCHOICE YN 3`.  The key becomes answer n |
 | `CAPITALISE ON` / `OFF` | from here on `ASK` starts every word with a capital |
 | `LISTANSWER n` | shows answer n |
@@ -29,7 +29,7 @@ else is ignored, so you can write remarks.
 | `OUTPUTANSWER "text" n` | writes the text and answer n in the answer file.  The text can be left out |
 | `SETFLAG x ON` / `OFF` | the caller's flag x (A-Z, 1-6) |
 | `SETSECURITY level` | the caller's level |
-| `MENUCMND n "data"` | runs [menu function](MENU-COMMANDS.md) n |
+| `MENUCMND n "data"` | runs [menu function](MENU-COMMANDS.md) n.  A number that doesn't exist is only logged |
 | `EXEC "command"` | runs a program, as menu function 7 |
 | `QUIT` | stops here |
 

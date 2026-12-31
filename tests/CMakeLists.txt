@@ -230,6 +230,7 @@ add_test(NAME lists COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_lists_te
 add_test(NAME narrow COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_narrow_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/narrow)
 set_tests_properties(narrow PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)   # six calls at once
 add_test(NAME jsprint COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_jsprint_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/jsprint)
+add_test(NAME questmenu COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_questmenu_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/questmenu)
 add_test(NAME jsterm COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_jsterm_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/jsterm)
 set_tests_properties(jsterm PROPERTIES TIMEOUT 120)
 add_test(NAME feedback COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_feedback_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/feedback)

@@ -224,7 +224,9 @@ static void
 gotomenu(char *data)
 {
  String param[4];
- char newmenu[20];
+ char newmenu[9];
+
+ strcpy(newmenu,curmenu);              // PB-X: only options (/M=+): stay in this menu
 
  int n=parse_data(data,param);
 
@@ -285,7 +287,7 @@ gotomenu(char *data)
                     break;
          }
       }
-     else strcpy(newmenu,param[i]);
+     else snprintf(newmenu,sizeof newmenu,"%s",(char *)param[i]);
    }
 
  strcpy(curmenu,newmenu);
@@ -296,9 +298,15 @@ gotomenu(char *data)
 static void
 gosubmenu(char *data)
 {
- mstack.push(curmenu);
+ // PB-X: only options: this menu stays open, there is nothing to come back from
+ String param[4];
+ int n = parse_data(data,param);
+ bool named = false;
+ for(int i=0;i<n;i++) if(param[i][0]!='/') named = true;
+
+ if(named) mstack.push(curmenu);
  gotomenu(data);
- if(!menuchanged) mstack.pop(curmenu);
+ if(named && !menuchanged) mstack.pop(curmenu);
 }
 
 static void
@@ -873,7 +881,10 @@ translate_menutext(char *s,byte color,byte highlight,bool prompt)
                            else str << '\n';
    }
 
- return replace_stringvars(str);
+ pbx_vars_shown = true;               // PB-X: the callers' area numbers
+ String shown = replace_stringvars(str);
+ pbx_vars_shown = false;
+ return shown;
 }
 
 
