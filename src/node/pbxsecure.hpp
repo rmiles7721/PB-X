@@ -50,6 +50,7 @@ struct WebCfg
 {
    std::string host;                       /* the name people type; others are sent there */
    std::vector<std::string> extraOrigins;  /* other sites whose pages may open the terminal; other names of this one */
+   std::vector<std::string> frameSites;    /* https://name: sites that may show /terminal in a frame */
    int  tlsPort = 0;                       /* 0 = no https */
    bool redirect = true, hsts = true;      /* http -> https; tell browsers to stay on https */
    int  backPort = 0;                      /* pbxweb on 127.0.0.1 */
@@ -64,6 +65,8 @@ struct WebCfg
    std::string bansFile, denyFile;
 };
 void web_config(const WebCfg& c);
+/* what the sysop typed under FrameSites -> https://name; the words that are no site -> bad */
+std::vector<std::string> web_frame_sites(const std::string& typed, std::vector<std::string>& bad);
 /* a connection on the http / https port; trusted = in ALLOWLIST.TXT (never banned) */
 void web_start(intptr_t caller, bool tls, const std::string& peer, bool trusted);
 /* one of sec_take_ready's callers: is it a web terminal?  Its size, address */

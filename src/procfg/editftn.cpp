@@ -2022,6 +2022,7 @@ edit_pbx_menu()
       { "Bans file (DATA\\WEBBANS.TXT)", "BansFile" , K_STR, 70, "", NULL },
       { "Folder: node addresses"     , "NodeAddressFolder", K_STR, 70, "", NULL },
       { "Other names / origins"      , "ExtraOrigins", K_STR, 79, "", NULL },
+      { "Sites showing the terminal" , "FrameSites"  , K_STR, 79, "", NULL },
       { "Log file (LOGS\\WEB.LOG)"   , "LogFile"     , K_STR, 70, "", NULL },
       { "Repeat https errors (min)"  , "TLSFailRepeatMinutes", K_STR, 4, "10", NULL },
       { "Record web terminals"       , "Capture"     , K_YES, 0 , "No", NULL },

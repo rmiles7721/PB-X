@@ -2165,6 +2165,9 @@ main(int argc, char **argv)
          w.host = low(settings.get("Web", "HostName"));
          std::string x = low(settings.get("Web", "ExtraOrigins")), one;
          for(char c : x + " ") if(strchr(" ,;", c)) { if(!one.empty()) w.extraOrigins.push_back(one); one.clear(); } else one += c;
+         std::vector<std::string> bad;
+         w.frameSites = web_frame_sites(settings.get("Web", "FrameSites"), bad);
+         for(const std::string& b : bad) logLine("web: FrameSites: '%.60s' is not a site name, left out", b.c_str());
          w.tlsPort = webTls;
          w.redirect = yes("RedirectToTLS", true);
          w.hsts = yes("HSTS", true);

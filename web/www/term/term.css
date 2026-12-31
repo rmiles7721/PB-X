@@ -4,6 +4,8 @@ html.terminal, .terminal body { margin: 0; height: 100%; background: #000; overf
 #wrap { display: flex; flex-direction: column; align-items: center; }
 .terminal #wrap { height: 100%; }
 .terminal .only-embedded, #embed .only-full { display: none; }
+.framed .only-embedded { display: inline; }
+.framed .only-full { display: none; }
 #embed #wrap { background: #000; border: 1px solid #2a3142; border-radius: 6px; }
 #term { margin-top: 4px; }
 .xterm .xterm-viewport { overflow-y: hidden !important; scrollbar-width: none; }

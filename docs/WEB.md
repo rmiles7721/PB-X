@@ -33,6 +33,7 @@ To try it first: `Port = 8088`, `TLSPort = 0`, no host name, and open
 | `RedirectToTLS` | Yes | http callers are sent to https once there is a certificate |
 | `HSTS` | Yes | browsers remember to use https only |
 | `ExtraOrigins` | | other names of this site, or sites whose pages may open the terminal |
+| `FrameSites` | | sites that may show the terminal inside their own pages, such as `example.com www.example.com` (see below) |
 | `Title` | the BBS name | |
 | `TelnetAddress` | | shown under the terminal |
 | `FrontPage` | Home | `Terminal`: visitors who aren't logged in get the terminal first |
@@ -123,6 +124,23 @@ the links come the news feeds with "On the web pages" (docs/RSS.md).
 The terminal is `term.html`, on the front page and full screen on `/terminal`.
 While a call is on, links open in a new tab, and the browser asks before the
 page is left: leaving it hangs up.
+
+## The terminal on another web site
+
+No page of the board can be shown inside another site, so nobody can trick a
+caller who is logged in.  `FrameSites` makes one exception: the sites in it may
+show `/terminal`, and only that page, in an iframe.  Write names with spaces
+between them; `www.example.com` and `example.com` are two names.  A name counts
+for https; for an http site write `http://` in front.  Restart pbxd after a
+change.  In the page of the other site:
+
+    <iframe src="https://bbs.example.com/terminal" title="BBS terminal"
+      allow="autoplay; fullscreen; clipboard-read; clipboard-write"
+      style="width:100%;height:600px;border:0"></iframe>
+
+The font follows the size of the frame: 648 x 440 pixels gives 16 pixel letters,
+808 x 540 gives 20, 976 x 640 gives 24.  Touch screens need 54 more for the key
+bar.  Phones get 40 columns.
 
 ## Changing the pages
 
