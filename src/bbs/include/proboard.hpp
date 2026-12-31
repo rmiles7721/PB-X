@@ -565,6 +565,9 @@ String replace_stringvars(char *s);
 /* PB-X: text a caller chose (name, city ...) that goes on a command line:
    nothing in it may end the command, start another or be a '*' code */
 String pbx_shell_word(const char *s);
+extern bool pbx_vars_shown;         // replace_stringvars() is making text for the caller: area numbers as in their lists
+long pbx_first_msg(int area);       // the numbers of the first and last message in an area, 0 when it is empty (pbx_codes.cpp)
+long pbx_last_msg(int area);
 extern bool pbx_vars_for_shell;     // replace_stringvars() is making a command line
 inline String shell_vars(char *s) { pbx_vars_for_shell = true; String r = replace_stringvars(s); pbx_vars_for_shell = false; return r; }
 void  show_intro();
