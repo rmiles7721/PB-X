@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <dos.h>
 #include "proboard.hpp"
+#include "pbx_userlist.hpp"
 #include "pbx_prompt.hpp"
 
 const int OFF     = 0;
@@ -685,6 +686,15 @@ user_list(char *data)
    else LOG(2,"User list requested");
 
    io << '\f';
+
+   PbxUserList look;                 // PB-X: the theme's USERLIST.INI
+
+   if(look.load())
+   {
+      user.list(s,aliases,&look);
+      look.foot();
+      return;
+   }
 
    user.list(s,aliases);
 
