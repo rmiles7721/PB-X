@@ -36,6 +36,9 @@ This is what was added since 26 December 2026.
 - Deleting a network address leaves the message areas of the other networks alone
 - Complete lists of all display codes, menu commands, display files, templates and prompts in the documents
 - Mass upload: files copied into the file areas go into the lists (`MASSUPLD.PY`)
+- File descriptions also come from a README or DESCRIPT.ION when there is no FILE_ID.DIZ, and from TAR (GZ, BZ2, XZ),
+  7Z and LHA archives. The new program `pbxdiz` must be beside `pbx`
+- `MASSUPLD.PY -u` looks for descriptions of the files that say "No description" and shows them; `-u -w` puts them in
 - Area numbers are permanent; moving and sorting only changes the order
 - Every program has its version number and the commit it was built from in its file properties
 

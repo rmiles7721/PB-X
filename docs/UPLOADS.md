@@ -9,12 +9,42 @@
    for the sysop, see "Files that failed a scan" below.
 3. **The scanner command** of pbxcfg, when one is set, runs after ClamAV. Use
    it for any other scanner that has a command-line version.
-4. **Description.** From the archive: `FILE_ID.DIZ`, else `DESC.SDI`, an
-   `.NFO`, or `README`. The caller sees it and can use it or type another.
-   ZIP needs nothing else; for RAR, 7Z, ARJ, LZH and TAR set a command that
-   prints the file.
+4. **Description.** From inside the archive, see "Descriptions from archives".
+   The caller sees it and can use it or type another.
 5. **Tags.** The caller can add words; they are kept as `#tag` in the
    description.
+
+## Descriptions from archives
+
+ZIP, 7Z, TAR, TAR.GZ (TGZ), TAR.BZ2, TAR.XZ and LHA/LZH, known by what is in
+them, not by their names. The first of these that has a text in it:
+
+1. `FILE_ID.DIZ`
+2. `DESC.SDI`
+3. an `.NFO`
+4. `README.md`
+5. `README.TXT`
+6. another README (`README.1ST`, `READ.ME`, `README`...)
+7. `DESCRIPT.ION`: its line about the archive itself, else its lines about the
+   files inside
+
+A file at the top of the archive goes before one in a folder; `DESCRIPT.ION` is
+always last. A file echo's own description (TIC) and one typed by a person go
+before all of them. Descriptions that are in a list already are never changed.
+
+A README is made shorter: of a `README.md` the title and the introduction up to
+the next heading, without Markdown, pictures and HTML; of the others the
+beginning. Never more than "Lines used of it" (`DescriptionLines`), and when
+there is more it ends with a sentence or with "...". Letters are changed from
+UTF-8 to the BBS character set.
+
+PB-X reads ZIP itself; the program **pbxdiz** reads the other kinds and must be in
+the folder of pbx. Nothing is unpacked to the disk. pbxdiz has at most 10 seconds
+and 384 MB, runs at a low priority, and starts no other program: a damaged file,
+or one made to hurt, only means there is no description (PB-X's log says so).
+`pbxdiz FILE.7Z` shows what it finds.
+
+For RAR and ARJ set a command that prints the file ("Unpack other archives").
 
 ## Approving uploads (menu function 101)
 
@@ -58,7 +88,8 @@ to later doesn't matter. Mail has its own scan, see EMAIL.md.
 Files that were copied into the folders of the file areas, not uploaded, are
 in no list yet. `SYSTOOLS\MASSUPLD.PY` (`tools/scripts/massupld.py`) finds
 them, scans them with ClamAV when it answers, takes the description from the
-archive (the rules above) and adds them to the area's list and to the index.
+archive (the rules above; pbxdiz must be in PB-X's folder) or else the file's
+line in a `DESCRIPT.ION` of the same folder, and adds them to the area's list and to the index.
 Menu item, function 7: `python C:\PB\SYSTOOLS\MASSUPLD.PY -p`.
 
 | Option | |
@@ -67,6 +98,7 @@ Menu item, function 7: `python C:\PB\SYSTOOLS\MASSUPLD.PY -p`.
 | `-f` | look in every folder; without it, only in folders that changed since the last run |
 | `-a12` | only area 12 |
 | `-k` | also list the files an earlier run found infected: you looked, they were false alarms. With `-a12` only those of area 12 |
+| `-u` | no upload: look for descriptions of files that have none, below |
 | `-p` | wait for a key at the end, for a menu |
 | `-D<dir>`, `-M<dir>=<folder>` | as for pbxd; pbxd's own `-M` also counts |
 
@@ -78,6 +110,24 @@ areas with Virus Scan = No aren't scanned. Files named
 go in PBX.INI `[Uploads] MassIgnore`, with spaces between them. CD-ROM areas
 are left alone. The scanner command of pbxcfg isn't run. The log is
 `LOGS\MASSUPLD.LOG`.
+
+### Files that say "No description"
+
+Files that came into the lists before PB-X could read their archive or README
+can get their description afterwards, in two steps:
+
+1. `python C:\PB\SYSTOOLS\MASSUPLD.PY -u` looks in every file whose text in a
+   list is only "No description" (or FTP's "uploaded by FTP, no description"),
+   and shows what it finds. All of it is in `LOGS\NEWDESC.TXT`. No list is
+   changed. Many files take a while; the board can stay up.
+2. `python C:\PB\SYSTOOLS\MASSUPLD.PY -u -w` puts exactly those into the lists,
+   where they still say "No description". Every other line, the date, the size
+   and the download counter stay as they are.
+
+`-a12` with either does only area 12. The lists as they were are in
+`before-descriptions-<date>` in PB-X's folder; `RESTORE.BAT` there puts them
+back (files listed since then would be missing from them again). A list
+the board is using at that moment is left alone and reported: run `-u -w` again.
 
 ## File search (menu function 35)
 
@@ -105,14 +155,14 @@ ClamAV           = 127.0.0.1:3310    ; clamd's TCPAddr / TCPSocket
 WithoutScanner   = Keep              ; clamd doesn't answer: Keep (and log) or Reject
 Description      = Yes
 DescriptionLines = 12
-Unpack           =                   ; e.g. 7z e -so %s file_id.diz
+Unpack           =                   ; RAR, ARJ: e.g. 7z e -so %s file_id.diz
 ```
 
 ClamAV on Windows: install it, run `freshclam` once, and in `clamd.conf` set
 `TCPSocket 3310` and `TCPAddr 127.0.0.1`. clamd refuses files larger than its
 `StreamMaxLength`; those count as not scanned.
 
-Test: `tests/smoke_upload.cpp`.
+Tests: `tests/smoke_upload.cpp`, `tests/diz/run_diz_test.py`.
 
 ## Colours in descriptions
 

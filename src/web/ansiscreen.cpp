@@ -37,7 +37,7 @@ static void utf8Add(std::string& o, unsigned u)
    else { o += char(0xE0 | (u >> 12)); o += char(0x80 | ((u >> 6) & 63)); o += char(0x80 | (u & 63)); }
 }
 
-std::string cp437_to_utf8(const std::string& s)
+std::string cp437_to_utf8_web(const std::string& s)
 {
    std::string o;
    for(char c : s)
@@ -307,7 +307,7 @@ std::string AnsiScreen::html(int from, int to) const
       uint32_t f = 1, g = 1;
       bool open = false;
       std::string run;
-      auto flush = [&] { o += html_escape(cp437_to_utf8(run)); run.clear(); };
+      auto flush = [&] { o += html_escape(cp437_to_utf8_web(run)); run.clear(); };
       for(int c = 0; c < last; c++)
       {
          const Cell& k = at(r, c);

@@ -1,0 +1,4 @@
+liblzma of XZ Utils 5.8.3 (tukaani.org/xz, 0BSD licence - see COPYING) with the
+fixes of Ubuntu's 5.8.3-1ubuntu0.1.  Only the decoder, copied as it is;
+pbx-common is XZ Utils' src/common.  Written for PB-X: CMakeLists.txt, config.h.
+Used by pbxdiz only.

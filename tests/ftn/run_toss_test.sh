@@ -158,4 +158,13 @@ rm -f FTN/OUT/fidonet/*
 cat ../run7.txt
 [ -f FILES/NEWFILE.ZIP ] || fail "hatched file in the area"
 grep -c "NEWFILE.ZIP" FTN/OUT/fidonet/00fa0002.flo FTN/OUT/fidonet/00fa0003.flo | grep -q ":1" || fail "hatched to links"
+# a TIC that says nothing about its file: what the archive says
+python3 - <<'PY'
+import zipfile
+with zipfile.ZipFile('FTN/IN/TOOL.ZIP', 'w') as z: z.writestr('README.TXT', 'Tool 1.0\r\nfor sysops\r\n')
+open('FTN/IN/a1b2c3d6.tic', 'w').write('Area TEST.FILES\nFrom 2:250/2\nFile TOOL.ZIP\nPw TICPW\n')
+PY
+"$TOSS" toss > ../run8.txt 2>&1 || true
+tail -2 FILES/FILES.BBS
+grep -q '^TOOL.ZIP .* \[0\] Tool 1.0' FILES/FILES.BBS && grep -q '| for sysops' FILES/FILES.BBS || { cat ../run8.txt; fail "description from the archive"; }
 echo "pbxtoss toss/scan/areafix/tic test passed"

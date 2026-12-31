@@ -214,8 +214,10 @@ cp437_to_utf8(const std::string& s)
 std::string
 utf8_to_cp437(const std::string& s)
 {
-   static std::map<unsigned, unsigned char> rev;
-   if(rev.empty()) for(int i = 0; i < 128; i++) rev[CP437_HI[i]] = (unsigned char)(0x80 + i);
+   static const std::map<unsigned, unsigned char> rev = [] {      /* made once, also when threads ask together (pbxweb) */
+      std::map<unsigned, unsigned char> m;
+      for(int i = 0; i < 128; i++) m[CP437_HI[i]] = (unsigned char)(0x80 + i);
+      return m; }();
    std::string o;
    for(size_t i = 0; i < s.size();)
    {

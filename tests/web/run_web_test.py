@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """pbxweb (the pages, as pbxd asks for them) and pbxpng: run_web_test.py pbxweb pbxpng smoke_news web-folder scratch"""
 import http.client, os, re, shutil, socket, struct, subprocess, sys, time, urllib.parse, zlib
-WEB, PNG, SN, SRC, D = [os.path.abspath(a) for a in sys.argv[1:6]]
+WEB, PNG, SN, SRC, D, DIZ = [os.path.abspath(a) for a in sys.argv[1:7]]
 shutil.rmtree(D, ignore_errors=True)
 os.makedirs(D)
 B = D + '/pb'
@@ -158,6 +158,11 @@ try:
     z = io.BytesIO(); zf = zipfile.ZipFile(z, 'w'); zf.writestr('FILE_ID.DIZ', 'From the archive\r\nline 2'); zf.close()
     check(up('DOOR.ZIP', z.getvalue())[0] == 303 and b'DOOR.ZIP     From the archive\r\n+line 2' in open(B + '/F1/FILES.BBS', 'rb').read(), 'FILE_ID.DIZ')
     check(up('DOOR.ZIP', z.getvalue())[0] == 400, 'the same file again')
+    import shutil, tarfile
+    z = io.BytesIO(); d = b'# A tool\n\nDoes [things](http://x).\n'
+    with tarfile.open(fileobj=z, mode='w:gz') as t: i = tarfile.TarInfo('tool-1/README.md'); i.size = len(d); t.addfile(i, io.BytesIO(d))
+    shutil.copy(DIZ, B + '/pbxdiz')
+    check(up('tool.tgz', z.getvalue())[0] == 303 and b'tool.tgz     A tool\r\n+\r\n+Does things.\r\n' in open(B + '/F1/FILES.BBS', 'rb').read(), 'README.md in a tar.gz ' + repr(open(B + '/F1/FILES.BBS', 'rb').read()[-120:]))
     check(up('files.bbs', b'x', 'd')[0] == 400 and up('+x.zip', b'abc')[0] == 400, 'no description')
     check(up('big.zip', b'x' * 1100000, 'd')[0] == 400 and not os.path.exists(B + '/F1/big.zip'), 'too big')
     check(up('con.txt', b'x', 'd')[0] == 303 and os.path.exists(B + '/F1/_con.txt'), 'a device name')
