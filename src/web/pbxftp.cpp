@@ -181,7 +181,7 @@ private:
    bool openData(NetConn& d);
    void doLogin(const S& pw);
    void makeTree();
-   bool me() { return become(record, who, mark, g.level); }            /* g_bbs held */
+   bool me() { FileArea::close(); return become(record, who, mark, g.level); }     /* g_bbs held.  close: areas as they are now, not from the file's buffer */
    Place find(S path, std::vector<S> *full = nullptr);
    bool list(const Place& p, const S& pattern, std::vector<Item>& out);
    void sendList(const S& cmd, S arg);
@@ -677,7 +677,7 @@ void Session::putUpload(const S& temp, const S& name, long long size)
    S virus, base = temp.substr(temp.find_last_of("/\\") + 1);
    S dir, list, area;
    bool noScan;
-   { std::lock_guard<std::mutex> l(g_bbs); noScan = uploadPlace(g.uploadArea, dir, list, area) && pbx_no_scan(dir); FileArea::close(); }
+   { std::lock_guard<std::mutex> l(g_bbs); FileArea::close(); noScan = uploadPlace(g.uploadArea, dir, list, area) && pbx_no_scan(dir); }
    int scan = noScan ? 0 : scanUpload(temp, g.tmpDos + base, virus);
    std::lock_guard<std::mutex> l(g_bbs);
    if(!me() || !uploadPlace(g.uploadArea, dir, list, area)) { say(550, "No uploads"); return; }

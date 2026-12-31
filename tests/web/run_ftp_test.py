@@ -91,6 +91,7 @@ try:
     open(B + '/PBX.INI', 'w').write(ini.replace('VirusScan = None', 'VirusScan = ClamAV\nClamAV = 127.0.0.1:%d' % clamd()))
     refused('a file that fails the scan', f.storbinary, 'STOR /Uploads/alarm.zip', io.BytesIO(b'old')); check(os.path.exists(B + '/UPLOADS/HOLD/000002/alarm.zip'), 'it is kept')
     noscan(4, 1); f.storbinary('STOR /Uploads/crack.zip', io.BytesIO(b'old')); check(os.path.exists(B + '/UP/crack.zip'), 'an area with Virus Scan = No'); noscan(4, 0)
+    refused('scanned again at once', f.storbinary, 'STOR /Uploads/again.zip', io.BytesIO(b'old')); check(os.path.exists(B + '/UPLOADS/HOLD/000003/again.zip'), 'Virus Scan = Yes counts from the first upload')
     open(B + '/PBX.INI', 'w').write(ini)
     # QWK
     k = zipfile.ZipFile(io.BytesIO(fetch(f, '/TESTBBS.QWK'))); check(b'Hello 1' in k.read('MESSAGES.DAT') and b'TESTBBS' in k.read('CONTROL.DAT'), 'the QWK packet')
