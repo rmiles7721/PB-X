@@ -630,7 +630,7 @@ static S msgDate(Message& m)
    return b;
 }
 
-/* the groups on the page: by name, the areas of every group last */
+/* the groups on the page: by name, "All ..." first, the areas of every group last */
 static std::vector<int> groupOrder(const std::map<int, std::vector<Vars>>& by, bool files)
 {
    std::vector<int> v;

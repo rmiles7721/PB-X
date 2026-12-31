@@ -8,6 +8,7 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - Callers earn badges for calls, messages, files, hours and years; a new one is shown like a node message,
   and menu function 102 lists them. Off until you switch it on ([docs/BADGES.md](docs/BADGES.md))
 - The list of message groups can have a heading of the theme, `MG_HEAD`, and a group's own screen comes on an empty screen
+- Lists of groups start with the group that has everything, "All Message Bases" or "All File Bases"; the rest stay in order of name
 
 **Mail and messages**
 - Message areas of other boards on the fediverse (bbs-rs) and Lemmy communities can be followed into a local area (docs/FEDIVERSE.md)

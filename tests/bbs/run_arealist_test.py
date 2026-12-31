@@ -38,6 +38,7 @@ for i in range(1, N + 1):
 open(B + '/MESSAGES.PB', 'wb').write(ma); open(B + '/FILECFG.PRO', 'wb').write(fa)
 for f, k in (('MGROUPS.PB', 'Net'), ('FGROUPS.PB', 'Shelf')):        # 1 = the last by name, 2 = the first, 3 not for her
     open(B + '/' + f, 'wb').write(b''.join(struct.pack('<80sHII10x', ('%s %s' % (k, x)).encode(), l, 0, 0) for x, l in (('Zulu', 0), ('Alpha', 0), ('Beta', 200), ('Mike', 0))))
+all_groups = lambda: [open(B + '/' + f, 'ab').write(struct.pack('<80sHII10x', n, 0, 0, 0)) for f, n in (('MGROUPS.PB', b'All Net Bases'), ('FGROUPS.PB', b'all Shelf Bases'))]
 MENU = b'PICK-ONE:'
 a, b = socket.socketpair(); a.settimeout(.2); got = b''
 p = subprocess.Popen([PBX, '-D' + B, '-N1', '-H%d' % b.fileno(), '-B38400', '-RAWraw'], pass_fds=[b.fileno()], cwd=B, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); b.close()
@@ -120,6 +121,13 @@ try:
             for k, enter, what, at, x in ((b'B', False, '"areas list"', 0, 'Echo'), (b'2', True, 'message areas', 0, 'Echo'), (b'3', True, 'file areas', 1, 'Dir')):
                 ask(4, rb'Group: ?'); a.sendall(b'2\r'); where()
                 w = typed(k, enter, keys, burst); check(w[at] == want(x)[i][1], '%s, %s: %r' % (how, what, w))
+    # a group "All ..." comes first, though Alpha is before it by name; the rest stays by name
+    all_groups(); names = lambda r, k: re.findall(rb'(\d)[.)] +((?:' + k + rb' \w+)|(?i:all) \w+ Bases)', ANSI.sub(b'', r))
+    for k, prompt, what, i in ((6, rb'umber.*: ?', 'groups in the message center', 2), (4, rb'Group: ?', 'message groups', 2), (5, rb'Group: ?', 'file groups', 3)):
+        x, first = (b'Net', b'All Net Bases') if i == 2 else (b'Shelf', b'all Shelf Bases')
+        r = ask(k, prompt); t = names(r, x); check(t == [(b'1', first), (b'2', x + b' Alpha'), (b'3', x + b' Mike'), (b'4', x + b' Zulu')], '%s: the one with everything first: %r' % (what, t))
+        a.sendall(b'1\r'); w = where(); check(w[i] == first.decode(), '%s, 1: %r' % (what, w))
+    ask(4, rb'Group: ?'); a.sendall(b'3\r'); w = where(); check(w[2] == 'Net Mike', 'message group 3 with it: %r' % w)
     # a heading that ends behind its line: the first row still starts at the left
     open(L + '/TXTFILES/SA_HEAD.ANS', 'w').write('\x1b[2J\x1b[H Areas\r\n ' + '-' * 78 + '|DI00')
     a.sendall(b'B\r'); t = ANSI.sub(b'', until(MORE)); check(re.search(rb'-\r+\n {4}1 +Echo', t) is not None, 'the first row under a heading without a line end: %r' % t[:120])

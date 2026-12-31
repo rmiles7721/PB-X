@@ -1,5 +1,6 @@
 /*
- * pbx_areaorder.cpp - PB-X: the order areas and groups are listed in: by name
+ * pbx_areaorder.cpp - PB-X: the order areas and groups are listed in: by name,
+ * and of the groups the one with everything in it first
  */
 #define Use_MsgBase
 
@@ -19,6 +20,24 @@ by_name(Rows& v)
    std::stable_sort(v.begin(), v.end(), [](const Rows::value_type& a, const Rows::value_type& b) { return stricmp(a.first.c_str(), b.first.c_str()) < 0; });
    std::vector<int> r;
    for(auto& x : v) r.push_back(x.second);
+   return r;
+}
+
+/* "All Message Bases", "All File Bases": a group every area is in as well.
+   src/ftn/autoarea.cpp knows it by the same start of its name. */
+static bool
+is_all(const Rows::value_type& g)
+{
+   return !strnicmp(g.first.c_str(), "All ", 4);
+}
+
+static std::vector<int>
+groups_order(Rows& v)
+{
+   Rows all, rest;
+   for(auto& g : v) (is_all(g) ? all : rest).push_back(g);
+   std::vector<int> r = by_name(all), n = by_name(rest);
+   r.insert(r.end(), n.begin(), n.end());
    return r;
 }
 
@@ -77,7 +96,7 @@ pbx_groups_by_name(bool files)
    AreaGroup g;
    if(f.open(FileName(syspath, files ? "FGROUPS.PB" : "MGROUPS.PB")))
       for(int i = 1; f.read(&g, sizeof g) == sizeof g; i++) if(g.name[0]) v.push_back({ g.name, i });
-   return by_name(v);
+   return groups_order(v);
 }
 
 template<class Area> static bool
@@ -116,7 +135,7 @@ pbx_groups_shown(bool files)
    AreaGroup g;
    if(f.open(FileName(syspath, files ? "FGROUPS.PB" : "MGROUPS.PB")))
       for(int i = 1; i <= 255 && f.read(&g, sizeof g) == sizeof g; i++) if(g.name[0] && check_access(g.level, g.flags, g.flagsNot)) v.push_back({ g.name, i });
-   return by_name(v);
+   return groups_order(v);
 }
 
 int
