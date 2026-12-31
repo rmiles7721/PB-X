@@ -90,7 +90,7 @@ build()
    }
    static const char *const area[] = { "Name", "Path", "Message kind (Local, Netmail, Echomail, Newsgroup)", "Message type (Private / Public)", "Name options (alias, real name)",
       "Message base (JAM, Squish, Hudson)", "Read level", "Write level", "Sysop level", "Read / write / sysop flags", "Origin line", "Use AKA", "Data name (echo tag, newsgroup)",
-      "QWK area name", "Reply area", "Groups", "Mandatory read", "Kill after days", "Max messages", "Unsubscribe from an echo", NULL };
+      "QWK area name", "Reply area", "Groups", "Mandatory read", "Color codes", "Kill after days", "Max messages", "Unsubscribe from an echo", NULL };
    static const char *const farea[] = { "Area name", "File location", "Listing file", "Access level", "Access flags", "Copy local (CD-ROM)", "In TOPFILES", "Free area", "Max files a day", "Max Kb a day", "Groups", NULL };
    static const char *const limit[] = { "Time per day for a level", "Download limit in Kb for a level", "Upload / download ratio", NULL };
    static const char *const link[] = { "Link: host, port", "Link: session, packet, AreaFix, TIC passwords", "Link: Hide AKAs", "Link: our address (Aka)", "Link: packer", "Link: file box", "Link: uplink",

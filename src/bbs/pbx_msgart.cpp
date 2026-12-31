@@ -32,6 +32,16 @@ struct Look
 struct Cell { uchar ch = ' '; Look look; };
 
 bool newline(char c) { return c == '\r' || c == '\n'; }
+/* a colour code at s[i]: its number, else -1 */
+int pipeCode(const std::string& s, size_t i)
+{
+   auto digit = [&](size_t k) { return k < s.size() && s[k] >= '0' && s[k] <= '9'; };
+   if(s[i] != '|' || !digit(i + 1) || !digit(i + 2)) return -1;
+   const int n = (s[i + 1] - '0') * 10 + s[i + 2] - '0';
+   return n < 32 ? n : -1;
+}
+const uchar ORDER[8] = { 0, 4, 2, 6, 1, 5, 3, 7 };      /* PC colours in ANSI's order */
+
 size_t lineEnd(const std::string& s, size_t i) { while(i < s.size() && !newline(s[i])) i++; return i; }
 
 /* the end of the escape sequence at s[i] (past it); a line end or another ESC cuts it off */
@@ -59,10 +69,11 @@ struct Page
    bool drawing = false;                     /* more than plain text since top */
    char prev = ' ';
    int textWidth;
+   bool codes;                               /* |00 to |31 are colours */
 
-   Page(const std::string& t, int width) : s(t), textWidth(width)
+   Page(const std::string& t, int width, bool pipes) : s(t), textWidth(width), codes(pipes)
    {
-      Page probe(t, width, 0);
+      Page probe(t, width, pipes, 0);
       probe.run();
       swallow = probe.fullBreak > probe.fullOn;
       run();
@@ -70,7 +81,7 @@ struct Page
 
 private:
    int fullBreak = 0, fullOn = 0;            /* full rows followed by a line end / by more of the picture */
-   Page(const std::string& t, int width, int) : s(t), textWidth(width) {}
+   Page(const std::string& t, int width, bool pipes, int) : s(t), textWidth(width), codes(pipes) {}
 
    void put(char c)
    {
@@ -103,6 +114,23 @@ private:
    {
       if(wrapped) { fullBreak++; wrapped = false; if(swallow) { x = 0; return; } }
       x = 0; y++;
+   }
+
+   void pipeColor(int n)
+   {
+      now.flags &= uchar(~OWN);
+      if(n < 16) { now.fg = uint32_t(ORDER[n & 7] + (n & 8)); now.flags &= uchar(~BOLD); }
+      else { now.bg = ORDER[n & 7]; if(n < 24) now.flags &= uchar(~BLINK); else now.flags |= BLINK; }
+   }
+   bool quoted(size_t i)                     /* the line there is one: a > in its first characters, as in the reader */
+   {
+      for(int k = 0; k < 6 && i < s.size() && !newline(s[i]); i++)
+      {
+         if(pipeCode(s, i) >= 0) { i += 2; continue; }
+         if(s[i] == '>') return true;
+         k++;
+      }
+      return false;
    }
 
    void colors(const std::vector<int>& p)
@@ -241,6 +269,7 @@ private:
             if(cmd != 'm') return;
             continue;
          }
+         if(codes && pipeCode(s, i) >= 0) { i += 2; continue; }
          if(c < 32 || (c >= 0xB0 && c <= 0xDF)) return;      /* drawn, not written */
          run = c == ' ' ? run + 1 : 0;
          if(run > 2 && col > 2) return;
@@ -279,6 +308,8 @@ private:
       const size_t foot = tail();
       std::vector<size_t> breaks;
       size_t nb = 0;
+      const bool plain = codes && s.find('\x1b') == std::string::npos;
+      bool quote = false;
       for(size_t i = 0; i < s.size(); )
       {
          char c = s[i];
@@ -289,6 +320,12 @@ private:
                if(y <= last) y = last + 1;                /* never over the picture */
                x = 0; wrapped = false;
                now = Look();
+            }
+            if(plain)                                     /* someone else's colours end with the quote, and don't reach into it */
+            {
+               const bool q = quoted(i);
+               if(q || quote) now = Look();
+               quote = q;
             }
             if(x == 0) wrapText(i, breaks); else breaks.clear();
             nb = 0;
@@ -302,6 +339,7 @@ private:
             continue;
          }
          if(c == 27) { i = escape(i); continue; }
+         if(codes && pipeCode(s, i) >= 0) { pipeColor(pipeCode(s, i)); i += 3; continue; }
          i++;
          if(c == '\t') { do put(' '); while(x % 8); continue; }
          if(c == 0 || c == 7) continue;
@@ -345,15 +383,19 @@ std::string look(const Look& k)
 
 Look own(int attr)                           /* a PC colour byte */
 {
-   static const uchar order[8] = { 0, 4, 2, 6, 1, 5, 3, 7 };
    Look k;
-   k.fg = order[attr & 7]; k.bg = order[attr >> 4 & 7];
+   k.fg = ORDER[attr & 7]; k.bg = ORDER[attr >> 4 & 7];
    k.flags = uchar((attr & 8 ? BOLD : 0) | (attr & 128 ? BLINK : 0));
    return k;
 }
 }
 
 bool pbx_is_art(const std::string& text) { return text.find('\x1b') != std::string::npos; }
+bool pbx_has_codes(const std::string& text)
+{
+   for(size_t i = text.find('|'); i != std::string::npos; i = text.find('|', i + 1)) if(pipeCode(text, i) >= 0) return true;
+   return false;
+}
 
 char pbx_safe_char(char c)
 {
@@ -387,7 +429,7 @@ std::string pbx_art_cut(const std::string& row, int cols)
 
 std::vector<std::string> pbx_art_rows(const std::string& text, const PbxArtView& v, bool& ice)
 {
-   Page pg(text, std::min(WIDTH, v.cols) - 1);
+   Page pg(text, std::min(WIDTH, v.cols) - 1, v.codes);
    ice = pg.ice;
    std::vector<std::string> out;
    for(int r = 0; r <= pg.last; r++)

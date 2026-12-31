@@ -10,6 +10,7 @@
 class AnsiScreen
 {
 public:
+   bool colorsOnly = false;                           /* of the | codes only the colours, not |CL and |CR (what strangers wrote) */
    struct Cell { uint8_t ch = ' '; uint32_t fg = 0xAAAAAA, bg = 0; };
 
    explicit AnsiScreen(int columns = 80, bool pipeCodes = true, int maxRows = 1000);
