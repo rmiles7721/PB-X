@@ -29,7 +29,7 @@ feed can post its new items in a message area.
 | `Level` | 0 | callers below it don't see the feed |
 | `Web` | Yes | also on the web pages |
 | `Area` | 0 | post new items in this message area (20 at most each time; the first time only the newest). Use a local area: in an echo they go out to the network |
-| `StripTitle` | | words taken out of the titles, with `|` between them |
+| `StripTitle` | | words taken out of the titles, with `\|` between them |
 
 Feeds are numbered 1 to 30.  `pbxrss 3` fetches only feed 3.  Items are kept in
 `DATA\RSS\FEED<n>.TXT` (UTF-8), the log is `DATA\RSS\PBXRSS.LOG`.  When a feed
@@ -52,10 +52,10 @@ the bottom line:
 
 | Screen | |
 |---|---|
-| `RSSFEEDS` | `|&1` how many feeds |
-| `RSSITEMS` | `|&1` feed, `|&2` how many items, `|&3` when they were fetched |
+| `RSSFEEDS` | `\|&1` how many feeds |
+| `RSSITEMS` | `\|&1` feed, `\|&2` how many items, `\|&3` when they were fetched |
 | `RSSITEMS2`, `RSSREAD2` | the same, only for feed 2 (any feed number); looked for first |
-| `RSSREAD` | `|&1` title, `|&2` feed, `|&3` date, `|&4` number, `|&5` of |
+| `RSSREAD` | `\|&1` title, `\|&2` feed, `\|&3` date, `\|&4` number, `\|&5` of |
 
 Without `|!3` in a screen the key help (prompts 773 and 775) comes on the last
 line of the caller's window.  Without a screen the header prompts (767, 770, 774)
