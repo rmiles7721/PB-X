@@ -11,7 +11,8 @@ first screen, categories, games with type / author / description, `/` search.
 * `DOORLIST.INI` in the theme's TXTFILES - colours, positions, words (the same
   file as Mystic's `doorlist.ini`), else `DATA\DOORLIST.INI`, else built in.
 * `DLCATS.ANS`, `DLGAMES.ANS` in TXTFILES - the backgrounds.
-  `TRANSPARENT=1` lets the art show behind the text.
+  `TRANSPARENT=1` lets the art show behind the text.  The title keeps a bright
+  colour behind it (iCE colours); the lists use its dark one.
 
 * `DOORLIST.DAT` in the theme's TXTFILES is used instead of the one in `DATA`:
   for a theme whose door menus have the doors on other keys (sorted by their

@@ -1,4 +1,4 @@
-  NEWS 1.2  -  News board for PB-X (PEX)
+  NEWS 1.4  -  News board for PB-X (PEX)
   --------------------------------------
   by Captain Obvious, Shadowscope BBS  (bbs.shadowscope.com)   Dec 2026
   Port of XQ-ABOARD.MPS by xqtr (Another Droid BBS)
@@ -26,3 +26,25 @@
 
   LICENCE
   Freeware, C source in SRC (needs PB-X's PEX SDK).
+
+  THEMES
+  A NEWS.INI in LANG\<theme>\TXTFILES changes the look for that theme, with
+  its own NEWSBG.ANS beside it.  Every line is optional, no spaces round =:
+    Screen=NEWSBG             the background screen
+    WinX WinY WinW WinH       the window (7, 6, 67, 16)
+    Attr HelpAttr MoreAttr    colours as numbers, background * 16 + text, of
+                              the news, the bottom line and "more"
+    MoreX MoreY HelpY         where "more" and the bottom line are
+    Date Bar Text             what |07, |08 and |15 in NEWS.TXT look like
+    Help= Sysop=              the two bottom lines, |00-|31 colours allowed
+    Head40a= Head40b=         the two heading lines under 80 columns
+    Help40= Sysop40=          the bottom lines under 80 columns
+  EXAMPLE\NEWS.INI is black on bright yellow.
+
+  NEW IN 1.4
+  Under 80 columns (also a Commodore on a PETSCII port, 40 x 25) the news is
+  wrapped to the screen: a short heading, the date on a line of its own, and
+  as many lines as the caller's screen has.  NEWS.TXT itself isn't changed.
+
+  NEW IN 1.3
+  Colours, window and words for each theme (NEWS.INI).

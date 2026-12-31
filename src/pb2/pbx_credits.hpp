@@ -70,6 +70,8 @@ static const char *const pbx_credits[] =
    " Liam Bindle",
    "*QR Code generator (two-factor login)",
    " Project Nayuki",
+   "*MD4C (Markdown in the wiki)",
+   " Martin Mit\xA0s and others",
    "",
    " Licences and notices: DOCS\\CREDITS.md",
    0

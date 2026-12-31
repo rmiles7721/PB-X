@@ -1,0 +1,9 @@
+PB-X @VERSION@ - BBS software for Windows
+(ProBoard fork), @KIND@
+
+ProBoard 2.22 for today: telnet, SSH and
+web callers, FidoNet, QWK, Internet mail
+and news, MRC chat, FTP, DOS doors,
+JavaScript and PEX files.
+Needs an existing ProBoard 2.x board.
+GPL 3, source: github.com/rmiles7721/PB-X

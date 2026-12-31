@@ -1,0 +1,67 @@
+# Publishes a PB-X release when CHANGELOG.md gets a date.  docs/RELEASES.md
+name: Release
+on:
+  push:
+    branches: [master]
+    paths: [CHANGELOG.md]
+  workflow_dispatch:           # by hand: only makes the packages
+
+permissions:
+  contents: read
+
+concurrency: release
+
+jobs:
+  state:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.s.outputs.version }}
+      build: ${{ steps.s.outputs.build }}
+      publish: ${{ steps.s.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: s
+        env:
+          BY_HAND: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          state=$(python3 tools/mkrelease.py state)
+          version=${state% *}; publish=false
+          if [ "${state#* }" = ready ] && ! git rev-parse -q --verify "refs/tags/v$version" && [ "$BY_HAND" != true ]; then publish=true; fi
+          build=$publish; if [ "$BY_HAND" = true ]; then build=true; fi
+          echo "PB-X $state: build $build, publish $publish"
+          { echo "version=$version"; echo "publish=$publish"; echo "build=$build"; } >> "$GITHUB_OUTPUT"
+      - run: python3 tools/addoncheck.py
+
+  build:
+    needs: state
+    if: needs.state.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix: { kind: [win32, win64] }
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq g++-mingw-w64 ninja-build
+      - run: cmake -S . -B build/${{ matrix.kind }} -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-${{ matrix.kind }}.cmake -DPBX_BUILD_TESTS=OFF
+      - run: ninja -C build/${{ matrix.kind }}
+      - run: python3 tools/mkrelease.py zip ${{ matrix.kind }} build/${{ matrix.kind }} out
+      - uses: actions/upload-artifact@v4
+        with: { name: "PBX-${{ matrix.kind }}", path: out/, retention-days: 7, if-no-files-found: error }
+
+  publish:
+    needs: [state, build]
+    if: needs.state.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.state.outputs.version }}
+        run: |
+          python3 tools/mkrelease.py notes > notes.md
+          (cd out && sha256sum PBX-*.zip > SHA256SUMS.txt)
+          gh release create "v$VERSION" out/PBX-*.zip out/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "PB-X $VERSION" --notes-file notes.md

@@ -1,0 +1,24 @@
+1 VERSIONINFO
+FILEVERSION @numbers@
+PRODUCTVERSION @numbers@
+FILEOS 0x40004
+FILETYPE @filetype@
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "ProductName", "@product@"
+      VALUE "FileDescription", "@description@"
+      VALUE "FileVersion", "@version@"
+      VALUE "ProductVersion", "@version@ (@PBX_BUILT_FROM@)"
+      VALUE "CompanyName", "Shadowscope Software"
+      VALUE "LegalCopyright", "GPLv3, see DOCS\\CREDITS.md"
+      VALUE "InternalName", "@target@"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

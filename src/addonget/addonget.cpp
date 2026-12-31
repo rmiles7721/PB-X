@@ -115,6 +115,7 @@ addon_list(const S& api, const S& repo, std::vector<AddonAsset>& v, S& err)
          S d = a["digest"].s;
          if(d.compare(0, 7, "sha256:") == 0) x.sha256 = d.substr(7);
          if(!ends(up(x.name), ".ZIP") || x.size > 100000000L) continue;
+         if(up(x.name).compare(0, 4, "PBX-") == 0) continue;            // PB-X itself, not an add-on
          if(x.url.compare(0, 8, "https://") != 0 && api.empty()) continue;
          v.push_back(x);
       }
