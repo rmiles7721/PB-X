@@ -60,8 +60,8 @@ filled in.  `|$X##C` now works in prompts too.
 
 ## Keys
 
-* **Index**: Up, Down, Home, End; PgUp / Left / Ctrl-C a page back, PgDn / Right / Ctrl-R a page on; Enter reads; keys from prompt 430 (E write, J jump, A areas, G next area in a scan, Q quit, ? help); Esc quits.
-* **Reader**: Enter / Space page down, then the next message; after the last one the area is done: back to the menu (or the area index it came from), in a scan the next area; Up/Down scroll; keys from prompt 429 in this order: N next, P previous, A again, J jump, G next area (scan), I ignore the rest, T new scan on/off, H set last read here, L back to the index, [ ] thread back / forward, + next reply, R reply, D delete, E edit, F forward, M move (sysop), X export (sysop), K or V the header lines (kludges: MSGID, REPLY, PATH, SEEN-BY ...) on / off (sysop access to the area; V as in Mystic, unless the theme uses V for something else), Q quit, ? help. Right / Left = next / previous.  D, E, F only for the author or the sysop.  Esc: a pop-up of the commands the caller may use (prompts 431, 432).
+* **Index**: Up, Down, Home, End; PgUp / Left / Ctrl-C a page back, PgDn / Right / Ctrl-R a page on; Enter reads; in a new message scan the list starts at the first new one, and going up from there (Up, a page back, J to a lower number) brings in the older ones; Home on the first line goes to the area's first message; keys from prompt 430 (E write, J jump, A areas, G next area in a scan, Q quit, ? help); Esc quits.
+* **Reader**: Enter / Space page down, then the next message; after the last one the area is done: back to the menu (or the area index it came from), in a scan the next area; Up/Down scroll; keys from prompt 429 in this order: N next, P previous, A again, J jump, G next area (scan), I ignore the rest, T new scan on/off, H set last read here, L back to the index, [ ] thread back / forward, + next reply, R reply, D delete, E edit, F forward, M move (sysop), X export (sysop), K or V the header lines (kludges: MSGID, REPLY, PATH, SEEN-BY ...) on / off (sysop access to the area; V as in Mystic, unless the theme uses V for something else), Q quit, ? help. Right / Left = next / previous (in a scan also back to the older ones; the last-read mark never goes back by itself).  D, E, F only for the author or the sysop.  Z = a picture alone on the whole screen (last in the prompt's order; a prompt without it means Z).  Esc: a pop-up of the commands the caller may use (prompts 431, 432).
 * **Area index** (MSG_INDEX.INI): Up / Down / Home / End, PgUp / Left and PgDn / Right turn the page, Enter as `action_mode` says, typing searches the names (Backspace, Ctrl-A next one, Ctrl-Y or moving ends it; the text at Coord3), Tab tags, Ctrl-S / Ctrl-U new scan on / off, Ctrl-V view (all / subscribed / unsubscribed, str21), Ctrl-P post, Ctrl-C catch up, Ctrl-F search the messages, Ctrl-N next area with new messages, Ctrl-R count again, Ctrl-Z or ? help, Esc quit. The same keys as Mystic since 26 Dec 2026 (before: Space, S, N and Q).
   `[Options]` in MSG_INDEX.INI, as in Mystic: `action_mode` = what Enter does
   on an area: `0` read it (default; it opens at the first new message, and
@@ -87,6 +87,22 @@ upload, taglines in the editor.
 E (edit) saves the new text as a new message in place of the old one, so
 the message gets the next number.
 
+## ANSI pictures in messages
+
+A message with ANSI codes is drawn in memory first (`pbx_msgart.cpp`), on a page 80 columns wide and as long as
+it needs, and the reader shows the finished rows in its text window (`|!1` to `|!2`). The header and footer stay
+whole, and Up / Down / PgUp / PgDn / Space go through a picture as through text. Also:
+
+- **Z** shows the picture alone on the whole screen; the same keys scroll a longer one, any other key goes back.
+- Callers with a screen narrower than 80 columns see the left part; `<` and `>` move sideways.
+- Only characters and colours get out: 16 and 256 colours, 24 bit (also PabloDraw's), bright backgrounds
+  (`ESC[?33h`). Everything else (titles, questions to the terminal, sounds, clearing the screen ...) does
+  nothing outside the picture. Control characters are replaced by a look-alike, also in names and subjects.
+- Text in front of a picture that starts at the top of the screen stays above it; tear and origin lines go under it.
+- With the lightbar reader off (caller setting), column 80 is left out.
+
+Messages without codes are shown as they always were.
+
 ## Prompts
 
 | No. | Name | Fields / Mystic prompt |
@@ -101,7 +117,7 @@ the message gets the next number.
 | 407 | MC_ASK_SUBJECT | 120 |
 | 408 | MC_POST_ABORTED | 109 |
 | 409 | MC_NO_POST_ACCESS | 105 |
-| 410 | MC_INDEX_LINE | 401: &1 number &2 subject &3 from &4 to &5 new mark |
+| 410 | MC_INDEX_LINE | 401: &1 number &2 subject &3 from &4 to &5 new mark. Subject and names are cut to their `\|$R##` width (a number longer than its own takes from the subject's) |
 | 411 | MC_INDEX_LINE_BAR | 400 |
 | 412 | MC_NEW_MARK |  |
 | 413 | MC_JUMP_TO | 403 |
