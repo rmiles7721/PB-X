@@ -57,3 +57,5 @@ When a caller changes message group (menu function 75 or in the message
 centre), PB-X shows `MGROUP<n>` from the theme's TXTFILES, or else the file
 named after the group (letters and digits: group "fsxNet" = `FSXNET.ANS`).
 If there is neither, nothing is shown.
+The message centre clears the screen first. The heading over its list of groups is
+the screen `MG_HEAD` (`MG_HEAD.C40.ANS` for 40 columns).

@@ -23,6 +23,7 @@
 #include <chrono>
 #include <thread>
 #include <algorithm>
+#include <tswin.hpp>
 #include "proboard.hpp"
 #include "pbx_fit.hpp"
 #include "pbx_areaorder.hpp"
@@ -1239,12 +1240,13 @@ static void doSetRead()
    pbx_say((char *)S_SETREAD_DONE, { std::to_string(count) });
 }
 
-/* groups: a numbered list (MC_GROUP_LINE), pick one */
+/* groups: a numbered list (MC_GROUP_LINE), pick one.  Over it the theme's screen MG_HEAD, if there is one */
 static void doGroups()
 {
    File f;
    if(!f.open(FileName(syspath, "MGROUPS.PB"))) return;
-   pbx_mc_cls();
+   pbx_mc_screen("MG_HEAD");                          /* clears the screen too, also without one */
+   if(SCREEN.getX() > 1) io << "\r\n";                /* a screen that ends behind its last line, not under it */
    _AreaGroup g;
    const std::vector<int> groups = pbx_groups_shown(false);
    for(size_t i = 0; i < groups.size(); i++)
@@ -1256,7 +1258,7 @@ static void doGroups()
    }
    f.close();
    int n = pbx_shown_pick(groups, atoi(pbx_mc_ask(S_MC_GROUP_ASK, 4, "").c_str()));
-   if(n) { user.msgGroup = uint16_t(n); pbx_msggroup_screen(); }
+   if(n) { user.msgGroup = uint16_t(n); pbx_mc_cls(); pbx_msggroup_screen(); }   /* the group's own screen, on an empty one */
 }
 
 /* the area's messages, from the first new one (none new: the last one).
