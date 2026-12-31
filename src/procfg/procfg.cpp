@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 #include "pbx_textfiles.hpp"
+#include "pbx_themes.hpp"
 bool pbx_cfg_remote = false;                       // PB-X: shown in a caller's terminal
 extern void (*tsw_key_log)(const char *where, unsigned key, unsigned shift);   // tswin.cpp
 
@@ -717,16 +718,56 @@ edit_color(int mode,Window& ww,int x,int y,char attr,void *data)
 }
 
 
+/* PB-X: languages and menus have text copies (LANG\NAME\NAME.TXT,
+   MENUS\NAME.MNU).  Only the ones about to be edited are brought in step
+   (text edited since), and an edit made here goes to its text file when it is
+   saved.  Checking every theme at start and end took 30 seconds. */
 static void
-pbx_cfg_text_sync()
+text_errors(const std::vector<std::string>& errs)
 {
    char host[1024];
    pbx_host_path(syspath, host, sizeof host);
-   int langs = 0, menus = 0;
-   std::vector<std::string> errs;
-   pbx_text_sync_all(host, langs, menus, errs);
    FILE *f = errs.empty() ? NULL : fopen((std::string(host) + "PBXTEXT.ERR").c_str(), "wt");
    if(f) { for(auto& e : errs) fprintf(f, "%s\n", e.c_str()); fclose(f); }
+}
+
+/* saved: the .PBL was just written here; otherwise the newer of the two wins */
+void
+cfg_text_language(const char *name, bool saved)
+{
+   char pbl[1024], sys[1024];
+   pbx_host_path(pbx_lang_pbl(syspath, name).c_str(), pbl, sizeof pbl);
+   pbx_host_path(syspath, sys, sizeof sys);
+   std::string txt = pbx_lang_text_path(sys, name), err;
+   if(!(saved ? pbx_lang_saved : pbx_lang_sync)(pbl, txt.c_str(), err)) text_errors({ txt + ": " + err });
+}
+
+void
+cfg_text_menus(const char *menuPath)
+{
+   char host[1024];
+   pbx_host_path(menuPath, host, sizeof host);
+   std::vector<std::string> errs;
+   pbx_text_sync_menus(host, errs);
+   text_errors(errs);
+}
+
+void
+cfg_text_menu_saved(const char *pbm)
+{
+   char host[1024];
+   pbx_host_path(pbm, host, sizeof host);
+   std::string txt = pbx_menu_text_path(host), err;
+   if(!pbx_menu_saved(host, txt.c_str(), err)) text_errors({ txt + ": " + err });
+}
+
+/* the text copy goes too, or the menu would be made from it again */
+void
+cfg_text_menu_deleted(const char *pbm)
+{
+   char host[1024];
+   pbx_host_path(pbm, host, sizeof host);
+   remove(pbx_menu_text_path(host).c_str());
 }
 
 /* PB-X 12-24: CONFIG.PRO, PROTOCOL, LIMITS, AKA and EVENTS.PRO as they are on
@@ -977,12 +1018,6 @@ main(int argc,char *argv[])
    tsw_key_log = [](const char *where, unsigned key, unsigned shift) {
       pbx_logf(PBXL_NORMAL, "function key %04X %s%s%s%s", key, where, shift & 1 ? " shift" : "", shift & 2 ? " ctrl" : "", shift & 4 ? " alt" : ""); };
    atexit([]{ pbx_logf(PBXL_NORMAL, "pbxcfg end"); });
-
-   // PB-X: languages and menus have text copies (LANG\NAME\NAME.TXT,
-   //       MENUS\NAME.MNU).  Bring them in step now (text edited since) and
-   //       again on the way out (so edits made here reach the text files).
-   pbx_cfg_text_sync();
-   atexit(pbx_cfg_text_sync);
 
    tsw_cursoroff();
    tsw_fillscreen( '±', 0x19 );

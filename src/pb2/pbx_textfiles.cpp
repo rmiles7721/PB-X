@@ -6,6 +6,11 @@
 #include <stdlib.h>
 #include <ctype.h>
 #include <sys/stat.h>
+#ifdef _WIN32
+#  include <sys/utime.h>
+#else
+#  include <utime.h>
+#endif
 #include <vector>
 #include <string>
 #include "pb_lib.hpp"
@@ -608,20 +613,54 @@ static bool mtime(const char *p, time_t& t)
    return true;
 }
 
+static void set_mtime(const char *p, time_t t)
+{
+   /* what counts is that stat() gives the same time for both: Windows' own
+      summer time conversion can be an hour off, the second round puts that right */
+   time_t put = t, got = 0;
+   for(int i = 0; i < 2; i++)
+   {
+#ifdef _WIN32
+      struct _utimbuf u = { put, put };
+      _utime(p, &u);
+#else
+      struct utimbuf u = { put, put };
+      utime(p, &u);
+#endif
+      if(!mtime(p, got) || got == t) return;
+      put += t - got;
+   }
+}
+
 typedef bool (*Conv)(const char *, const char *, std::string&);
+
+/* from -> to, and give "to" the time of "from": equal times = in step.  With
+   the time of writing, the copy would be the newer one and the next sync would
+   convert it back, every pair, every time.  The time is read before the
+   conversion, so a change made during it still counts as newer. */
+static bool convert(const char *from, const char *to, Conv conv, std::string& err)
+{
+   time_t t = 0;
+   bool have = mtime(from, t);
+   if(!conv(from, to, err)) return false;
+   if(have) set_mtime(to, t);
+   return true;
+}
 
 static bool sync(const char *bin, const char *txt, Conv toText, Conv toBin, std::string& err)
 {
    time_t tb = 0, tt = 0;
    bool hb = mtime(bin, tb), ht = mtime(txt, tt);
    if(!hb && !ht) { err = std::string("neither ") + bin + " nor " + txt + " exists"; return false; }
-   if(ht && (!hb || tt > tb)) return toBin(txt, bin, err);
-   if(hb && (!ht || tb > tt)) return toText(bin, txt, err);
+   if(ht && (!hb || tt > tb)) return convert(txt, bin, toBin, err);
+   if(hb && (!ht || tb > tt)) return convert(bin, txt, toText, err);
    return true;
 }
 
 bool pbx_lang_sync(const char *pbl, const char *txt, std::string& err) { return sync(pbl, txt, pbx_lang_to_text, pbx_text_to_lang, err); }
 bool pbx_menu_sync(const char *pbm, const char *txt, std::string& err) { return sync(pbm, txt, pbx_menu_to_text, pbx_text_to_menu, err); }
+bool pbx_lang_saved(const char *pbl, const char *txt, std::string& err) { return convert(pbl, txt, pbx_lang_to_text, err); }
+bool pbx_menu_saved(const char *pbm, const char *txt, std::string& err) { return convert(pbm, txt, pbx_menu_to_text, err); }
 
 std::string
 pbx_lang_text_path(const char *sysHostDir, const char *langName)
@@ -656,8 +695,11 @@ pbx_menu_text_path(const char *pbm)
    return p + (lower ? ".mnu" : ".MNU");
 }
 
-static int sync_menus(const std::string& dir, std::vector<std::string>& errs)
+int
+pbx_text_sync_menus(const char *hostDir, std::vector<std::string>& errs)
 {
+   std::string dir = hostDir;
+   if(!dir.empty() && dir.back() != '/' && dir.back() != '\\') dir += '/';
    int n = 0;
    DIR *d = opendir(dir.c_str());
    if(!d) return 0;
@@ -727,5 +769,5 @@ pbx_text_sync_all(const char *sysHostDir, int& langs, int& menus, std::vector<st
       }
       if(f) fclose(f);
    }
-   for(auto& m : menuDirs) menus += sync_menus(m, errs);
+   for(auto& m : menuDirs) menus += pbx_text_sync_menus(m.c_str(), errs);
 }

@@ -109,6 +109,10 @@ main(int argc, char **argv)
       printf("user %s %s\n", u.name, ok ? "added" : "NOT added");
       return ok ? 0 : 1;
    }
+   if(cmd == "reserve" && argc > 3)      /* reserve DIR RECORD: a number that nobody gets again */
+   {
+      return pbx_user_reserve(atol(argv[3])) ? 0 : 1;
+   }
    if(cmd == "verify" && argc > 3)       /* verify DIR NAME [ADDRESS]: the email address is confirmed; ADDRESS - = not any more */
    {
       User u;

@@ -169,6 +169,8 @@ edit_language(char *langname)
 {
    ScreenRestore restore;
 
+   cfg_text_language(langname, false);         // PB-X: its .TXT, changed by hand since
+
    tsw_clearrect(1,1,tsw_hsize,2,0x1E);
    tsw_centerline(1,"[Alt-D] Restore default     [Alt-P] Language Properties     [Alt-S] Search");
 
@@ -390,6 +392,8 @@ edit_language(char *langname)
       }
       lstrings[i].write(f);
    }
+   f.close();
+   cfg_text_language(langname, true);
 
    delete [] lstrings;
    delete [] lmissing;

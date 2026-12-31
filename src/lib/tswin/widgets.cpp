@@ -61,7 +61,7 @@ tsw_clip_get()
    KEY_TAB, KEY_STAB, KEY_PGUP, KEY_PGDN or a key from hot. */
 static KEY
 editLine(std::string& s, int len, int x, int y, int w, ATTR a, bool upper,
-         bool digits, KEY *hot, bool formKeys, bool mask = false)
+         bool digits, KEY *hot, bool formKeys, bool mask = false, bool spacePicks = false)
 {
    if(w <= 0) w = len;
    int pos = int(s.size()), first = 0;
@@ -81,6 +81,7 @@ editLine(std::string& s, int len, int x, int y, int w, ATTR a, bool upper,
       KEY k = KB.get();
 
       if(hot && isHot(hot, k)) return k;
+      if(spacePicks && k == ' ') return k;
 
       switch(k)
       {
@@ -277,7 +278,7 @@ FormWindow::editField(int i)
          if(fd.type == FRM_CHAR && s == " ") s.clear();
          int len = fd.type == FRM_CHAR ? 1 : fd.type == FRM_DATE ? 10 : fd.len;
          bool num = fd.type == FRM_INT || fd.type == FRM_UNSIGNED || fd.type == FRM_LONG || fd.type == FRM_SHORT;
-         KEY k = editLine(s, len, sx, sy, w, selAttr, (fd.flags & FRM_UPPER) != 0, num, hotkeys, true, (fd.flags & FRM_MASK) != 0);
+         KEY k = editLine(s, len, sx, sy, w, selAttr, (fd.flags & FRM_UPPER) != 0, num, hotkeys, true, (fd.flags & FRM_MASK) != 0, num && fd.func);
          if(k == KEY_ESC && !escKeeps) return k;
          switch(fd.type)                     /* any other key keeps the edit */
          {
@@ -302,6 +303,11 @@ FormWindow::editField(int i)
                   d.set(dd, m, y);
                break;
             }
+         }
+         if(k == ' ' && num && fd.func)      /* PB-X: a number that can be picked from a list */
+         {
+            fd.func(1, *this, fd.x, fd.y, char(selAttr), fd.value);
+            return editField(i);
          }
          return k;
       }
