@@ -111,13 +111,37 @@ r = diz('m.zip', zp([('README.md', md.encode())]))
 check(r[1] == ['Star\u00e9 Trader', '', 'A trading game - for BBSes, written in C. It has a very long', 'first paragraph that goes on and on, over more than one line', 'of the file & more.', '', '- One thing', '- Another'], 'Markdown: title and introduction', r)
 long = '# Big\n\n' + 'This is a sentence of some words that repeats. ' * 80
 r = diz('m.zip', zp([('README.md', long.encode())]))[1]
-check(6 <= len(r) <= 12 and r[-1].endswith('.') and max(map(len, r)) <= 60, 'a long README ends with a sentence', r)
+check(5 <= len(r) <= 10 and r[-1].endswith('.') and max(map(len, r)) <= 60, 'a long README ends with a sentence', r)
 r = diz('m.zip', zp([('README.md', long.encode())]), '-l3')[1]; check(len(r) <= 3, '-l3', r)
 r = diz('m.zip', zp([('README.TXT', b'=======\r\n  STAR TRADER 1.0\r\n=======\r\n\r\nBy Joe\r\n\x1aSAUCE')]))[1]
-check(r == ['  STAR TRADER 1.0', '', 'By Joe'], 'a plain README stays as it is, without its lines of signs', r)
-r = diz('m.zip', zp([('README.TXT', b'word ' * 30000)]))[1]; check(r and len(r) == 12 and r[-1].endswith('...') and len(r[-1]) <= 60, 'one endless line', r)
-r = diz('m.zip', zp([('README.TXT', b'x' * 200000)]))[1]; check(len(r) == 12 and max(map(len, r)) <= 60, 'one endless word', r)
+check(r == ['STAR TRADER 1.0', '', 'By Joe'], 'a plain README stays as it is, without its lines of signs', r)
+r = diz('m.zip', zp([('README.TXT', b'word ' * 30000)]))[1]; check(r and len(r) == 10 and r[-1].endswith('...') and len(r[-1]) <= 60, 'one endless line', r)
+r = diz('m.zip', zp([('README.TXT', b'x' * 200000)]))[1]; check(len(r) == 10 and max(map(len, r)) <= 60, 'one endless word', r)
 r = diz('m.zip', zp([('README.md', b'\x1b[2J\x1b]0;x\x07|PX|04Hello \x1b[5mthere')]))[1]; check(len(r) == 1 and '\x1b' not in r[0] and '|04' not in r[0] and 'Hello there' in r[0], 'no codes get through', r)
+
+# ---- a text that wasn't written as a description
+def text(d, name='README.TXT', arc='m.zip', *opt): return diz(arc, zp([(name, d if isinstance(d, bytes) else d.encode('cp437'))]), '-l200', *opt)[1]
+r = text('Big Tool 1.0\r\n\r\n' + 'It does this and that, and a lot more of it. \r\n' * 150); check(4 < len(r) <= 10 and r[0] == 'Big Tool 1.0', 'ten lines at most, also with -l200', r)
+r = diz('m.zip', zp([('FILE_ID.DIZ', '\r\n'.join('Line %d' % i for i in range(40)))]), '-l200')[1]; check(len(r) == 40, 'a FILE_ID.DIZ as long as -l says', r)
+r = text('\u250c' + '\u2500' * 16 + '\u2510\r\n\u2502  INTRODUCTION  \u2502\r\n\u2514' + '\u2500' * 16 + '\u2518\r\n\r\n  This text describes how to program a sound card by its\r\nregisters. Ask John Doe, 12 Elm Street, Springfield, IL 62704,\r\nor call (217) 555-0100. It has the timers too.\r\n')
+check(r == ['This text describes how to program a sound card by its', 'registers. It has the timers too.'], 'a frame, a heading, an address and a phone number in the text', r)
+who = 'Contact:\r\n    Joe Example\r\n    %s\r\n    %s\r\n    %s\r\n\r\n%s\r\n\r\nIt draws pictures.\r\n'
+for a in (('704 23rd Ave. North, Suite 12', 'St. Cloud, MN 56303', 'USA', 'Phone: (612) 555-0100 after 6 pm'), ('P.O. Box 12', 'Toronto, Ontario M5V 2T6', 'Canada', 'BBS: 416-555-0100'),
+          ('Hauptstrasse 5', 'D-8000 Muenchen', 'Germany', 'Tel. 089/5550100'), ('5 High Street', 'London SW1A 1AA', 'England', '+44 171 555 0100'), ('1200 N. Oak Tree Road', 'Reno, Nevada 89501', 'U.S.A.', 'CompuServe 71234,567 or joe@example.com')):
+    r = text('Draw 1.0\r\n\r\n' + who % a); check(r == ['Draw 1.0', '', 'It draws pictures.'], 'address: ' + a[1], r)
+keep = 'Runs on a 386-40 with 640 KB, 1200 to 57600 baud, since 12-10-1994.\r\nFidoNet 1:234/567, version 1.2.3, 1024 x 768 x 256, 12,345 files.\r\n'
+r = ' '.join(text('Modem Tool 2.0\r\n\r\n' + keep)); check('57600' in r and '12-10-1994' in r and '1:234/567' in r and '12,345' in r, 'numbers that are no phone numbers stay', r)
+r = text('***************\r\n* S T A R   W A R *\r\n***************\r\nBy Joe\r\n'); check(r == ['STAR WAR', '', 'By Joe'], 's p a c e d letters in a frame of stars', r)
+r = text('                 TOP40\r\n              Version 4.0\r\n\r\nLists the best callers.\r\n\r\nINSTALLATION\r\nCopy it.\r\n', 'TOP40.DOC', 'top40.zip'); check(r == ['TOP40 - Version 4.0', '', 'Lists the best callers.'], 'NAME.DOC in NAME.ZIP, up to INSTALLATION', r)
+r = text('Smart Door - a door\r\n', 'SMRT.TXT', 'smrt12.zip', '-f'); check(r == ['SMRT.TXT', 'Smart Door - a door'], '-f says which file; nearly the same name', r)
+check(text('Smart Door - a door\r\n', 'OTHER.DOC', 'smrt12.zip') == [], 'another .DOC is not used')
+check(text('and then press a key\r\n', 'TOP40.DOC', 'top40.zip') == [], 'NAME.DOC without a title: nothing')
+check(text('To install, copy the files.\r\n') == [], 'only how to install it: nothing')
+check(text(b'\xd0\xcf\x11\xe0' + bytes(600) + b'Top Tool 1.0', 'TOP40.DOC', 'top40.zip') == [] and text(b'{\\rtf1 Top Tool 1.0}', 'TOP40.DOC', 'top40.zip') == [], 'Word and RTF files are not used')
+r = text(b'.PL66\r\n\x02Magic Fonts 1.0\x02\r\n\r\nThi\xf3 progra\xed load\xf3 font\xf3 int\xef you\xf2 \x8d\ncard.\r\n', 'MAGIC.DOC', 'magic.zip'); check(r == ['Magic Fonts 1.0', '', 'This program loads fonts into your card.'], 'a WordStar file', r)
+for n in ('SMRT.DIZ', 'DESC.TXT', 'DESCRIPT.TXT', 'FILE_ID.TXT', 'FILEID.DIZ'):
+    r = diz('m.zip', zp([('README.TXT', b'Not this'), (n, b'This one')]))[1]; check(r == ['This one'], n + ' is a description too', r)
+r = diz('m.zip', zp([('M.DOC', b'Mighty Tool 1.0'), ('sub/README', b'The readme')]))[1]; check(r == ['The readme'], 'NAME.DOC comes last', r)
 
 # ---- archives made to hurt
 def timed(*a, **k): t0 = time.time(); r = diz(*a, **k); return r, time.time() - t0

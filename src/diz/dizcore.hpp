@@ -13,8 +13,9 @@ enum PbxArcKind { ARC_NONE, ARC_ZIP, ARC_LHA, ARC_OTHER /* tar, tar.gz, tar.bz2,
 PbxArcKind pbx_arc_kind(const std::string& hostFile);      /* by what is in it, not by its name */
 
 /* Sees the files of an archive go by, in the archive's own order.  The nearest
-   to the top wins, then FILE_ID.DIZ, DESC.SDI, *.NFO, README.MD, README.TXT,
-   any other README; DESCRIPT.ION only when there is none of these. */
+   to the top wins, then FILE_ID.DIZ, DESC.SDI, another *.DIZ or DESC.TXT,
+   *.NFO, README.MD, README.TXT, any other README; DESCRIPT.ION only when there
+   is none of these, and last a .DOC or .TXT with the archive's name. */
 class PbxDizPick
 {
 public:
@@ -24,14 +25,16 @@ public:
    void take(const std::string& text);                     /* the text of the file last asked about */
    bool done() const;                                      /* nothing better can follow */
    std::vector<std::string> lines;                         /* the best so far */
+   std::string from;                                       /* and the file it is from */
 private:
-   std::string arc;
+   std::string arc, curName;
    size_t max, width;
    int best = 1 << 30, cur = 0, curRank = 0;
 };
 
-std::vector<std::string> pbx_diz_zip(const std::string& hostFile, const std::string& archive, size_t maxLines);
-std::vector<std::string> pbx_diz_readme(const std::string& text, bool markdown, size_t maxLines, size_t width);
+std::vector<std::string> pbx_diz_zip(const std::string& hostFile, const std::string& archive, size_t maxLines, std::string *from = nullptr);
+/* sure: nothing when the text has no line that looks like a title */
+std::vector<std::string> pbx_diz_readme(const std::string& text, bool markdown, size_t maxLines, size_t width, bool sure = false);
 std::vector<std::string> pbx_diz_ion(const std::string& text, const std::string& archive, size_t maxLines, size_t width);
 
 /* pbxdiz, from the folder of this program or else the board's: what it says in

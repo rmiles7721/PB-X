@@ -20,8 +20,8 @@ file areas go into the file lists.
     -u -w             do what the last -u showed; the old lists are kept
 
 For each new file: a virus scan (PBX.INI [Uploads] VirusScan, ClamAV), the
-description from the archive (FILE_ID.DIZ, else DESC.SDI, an .NFO, a README or
-DESCRIPT.ION; the program pbxdiz reads it), else the file's line in a
+description from the archive (FILE_ID.DIZ, else DESC.SDI, an .NFO, a README,
+DESCRIPT.ION or a text with the archive's name; the program pbxdiz reads it), else the file's line in a
 DESCRIPT.ION of the same folder,
 a line in the area's list and one in the index (FILESIDX.PB / FILESIDX.PBX).
 Lists are only added to.  The files themselves are never changed, moved or
@@ -102,11 +102,11 @@ def ion_file(folder):
     return v
 
 
-def description(path, ini, pbxdiz, ion):
-    """the lines, and why there are none (when that is worth a line in the log)"""
+def description(path, ini, pbxdiz, ion, source=None):
+    """the lines, and why there are none (when that is worth a line in the log); source: a list that gets the file they are from"""
     try: most = max(1, int(ini.get('Uploads', 'DescriptionLines', '12')))
     except ValueError: most = 12
-    rc, raw = run([pbxdiz, '-l%d' % most, path])
+    rc, raw = run([pbxdiz, '-l%d' % most] + ([] if source is None else ['-f']) + [path])
     cmd = ini.get('Uploads', 'Unpack')
     if rc == 3 and '%s' in cmd and path.lower().endswith(('.rar', '.arj')):
         raw = b''
@@ -116,7 +116,11 @@ def description(path, ini, pbxdiz, ion):
                 with zipfile.ZipFile(z, 'w') as f: f.writestr('FILE_ID.DIZ', run(cmd.replace('%s', '"' + path + '"', 1))[1])
                 raw = run([pbxdiz, '-l%d' % most, z])[1]
         except OSError: pass
-    v = raw.decode('cp437').split('\n')[:-1] or ion.get(os.path.basename(path).upper(), [])[:most]
+    v = raw.decode('cp437').split('\n')[:-1]
+    if source is not None and rc != 3 and v: source.append(v.pop(0))
+    if not v:
+        v = ion.get(os.path.basename(path).upper(), [])[:most]
+        if source is not None: source[:] = ['DESCRIPT.ION of the folder'] if v else []
     return v, {2: "can't be read (damaged, or with a password)", 4: 'takes too long to look all through it'}.get(rc, '')
 
 
@@ -192,14 +196,15 @@ def look(areas, plan, report, ini, pbxdiz, say):
             for _, n, _ in todo:
                 p = here.get(n.upper())
                 if not p: gone += 1; continue
-                d, why = description(p, ini, pbxdiz, ion)
+                src = []
+                d, why = description(p, ini, pbxdiz, ion, src)
                 if why: say('area %d %s: %s %s' % (a, name, n, why))
                 while d and not plain(d[0]).strip(): d.pop(0)
                 if not d: none += 1; continue
                 new[n.upper()] = [l.rstrip() for l in d]
                 found += 1
                 say('area %d %s: %s  %s' % (a, name, n, d[0].strip()))
-                rep.write('Area %d %s: %s\n%s\n\n' % (a, name, n, '\n'.join('    ' + plain(l) for l in d)))
+                rep.write('Area %d %s: %s%s\n%s\n\n' % (a, name, n, '  (from %s)' % src[0] if src else '', '\n'.join('    ' + plain(l) for l in d)))
             if new: out.write(json.dumps([a, name, lst, new]) + '\n')
     os.replace(plan + '.$$$', plan)
     say('%d description%s found, %d files have none inside, %d are not on the disk%s. No list was changed.' % (
@@ -335,7 +340,7 @@ def main():
         return end(1)
     ini = Ini(os.path.join(data, 'PBX.INI'))
     if undesc:
-        plan, areas = os.path.join(data, 'MASSUPLD.NEW'), []
+        plan, areas = os.path.join(data, 'MASSUPLD.PLN'), []
         if write: return end(fill_in(plan, root, only, say))
         pbxdiz = find_pbxdiz(root)
         if not pbxdiz: say("the program pbxdiz isn't in %s: nothing done" % root); return end(1)

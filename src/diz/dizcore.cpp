@@ -15,7 +15,8 @@
 
 typedef std::string S;
 typedef std::vector<S> V;
-enum { R_DIZ, R_SDI, R_NFO, R_README_MD, R_README_TXT, R_README, R_ION, R_NO = 99 };
+enum { R_DIZ, R_SDI, R_DESC, R_NFO, R_README_MD, R_README_TXT, R_README, R_ION, R_DOC, R_NO = 99 };
+static const size_t README_LINES = 10;                     /* of a text that wasn't written as a description */
 
 static S low(S s) { for(char& c : s) c = char(tolower((unsigned char)c)); return s; }
 static bool blank(char c) { return c == ' ' || c == '\t'; }
@@ -57,16 +58,38 @@ pbx_arc_kind(const S& file)
 }
 
 /* ------------------------------------------------------------ which file */
+static S letters(const S& s) { S o; for(char c : s) if(isalpha((unsigned char)c)) o += c; return o; }
+
+/* TOP40.DOC in TOP40.ZIP, SMRTPW.DOC in SMRTPW12.ZIP: 0 = the same name, 1 = nearly, -1 = no */
 static int
-rankOf(const S& n)
+alike(const S& stem, const S& arc)
 {
+   S a = arc.substr(0, arc.find('.'));
+   if(stem == a) return 0;
+   S x = letters(stem), y = letters(a);
+   if(x.size() > y.size()) std::swap(x, y);
+   return x.size() >= 3 && starts(y, x.c_str()) ? 1 : -1;
+}
+
+static int
+rankOf(S n, const S& arc)
+{
+   while(n.size() > 1 && !isalnum((unsigned char)n[0])) n.erase(0, 1);                          /* !README.1ST */
    size_t d = n.rfind('.');
-   S ext = d == S::npos ? "" : n.substr(d + 1);
+   S ext = d == S::npos ? "" : n.substr(d + 1), stem = n.substr(0, d);
    if(n == "file_id.diz") return R_DIZ;
    if(n == "desc.sdi") return R_SDI;
-   if(ext == "nfo" && n.size() > 4) return R_NFO;
    if(n == "descript.ion") return R_ION;
-   if(!starts(n, "readme") && !starts(n, "read.me") && !starts(n, "read_me")) return R_NO;
+   bool text = ext.empty() || ext == "txt" || ext == "doc" || ext == "asc" || ext == "sdi" || ext == "me";
+   if(ext == "diz" || ext == "sdi" || (text && (starts(n, "file_id") || starts(n, "file-id") || starts(n, "fileid")))) return R_DESC;
+   if(text && (stem == "desc" || stem == "descr" || stem == "describe" || (starts(stem, "descrip") && starts("description", stem.c_str())))) return R_DESC;
+   if(ext == "nfo") return R_NFO;
+   static const char *me[] = { "readme", "read.me", "read_me", "read-me", "readthis", "readfirs", "read1st", "read.1st", "read.first", "read.this" };
+   if(std::none_of(std::begin(me), std::end(me), [&](const char *m) { return starts(n, m); }))
+   {
+      int k = ext == "doc" || ext == "txt" || ext == "asc" || ext == "man" ? alike(stem, arc) : -1;
+      return k < 0 ? R_NO : R_DOC + k * 2 + (ext != "doc");
+   }
    if(n == "readme.md" || n == "readme.markdown") return R_README_MD;
    if(n == "readme.txt") return R_README_TXT;
    /* README.COM shows a text on a DOS screen, it isn't one */
@@ -83,9 +106,10 @@ PbxDizPick::wants(const S& path)
    for(char& c : p) if(c == '\\') c = '/';
    while(starts(p, "./")) p.erase(0, 2);
    int depth = int(std::count(p.begin(), p.end(), '/'));
-   curRank = rankOf(p.substr(p.rfind('/') + 1));
+   curRank = rankOf(p.substr(p.rfind('/') + 1), arc);
+   curName = path;
    if(curRank == R_NO) return false;
-   cur = (curRank == R_ION ? 100000 : 0) + std::min(depth, 999) * 100 + curRank;
+   cur = (curRank >= R_DOC ? 200000 : curRank == R_ION ? 100000 : 0) + std::min(depth, 999) * 100 + curRank;
    return cur < best;
 }
 
@@ -96,13 +120,18 @@ PbxDizPick::take(const S& t)
    switch(curRank)
    {
       case R_README_MD: v = pbx_diz_readme(t, true, max, width); break;
+      case R_NFO:
       case R_README_TXT:
       case R_README: v = pbx_diz_readme(t, false, max, width); break;
+      case R_DESC: if(memchr(t.data(), 0, std::min(t.size(), size_t(1024)))) return; v = pbx_desc_lines(t, max, width); break;
+      case R_DIZ:
+      case R_SDI: v = pbx_desc_lines(t, max, width); break;
       case R_ION: v = pbx_diz_ion(t, arc, max, width); break;
-      default: v = pbx_desc_lines(t, max, width);
+      default: v = pbx_diz_readme(t, false, max, width, true);
    }
    if(v.empty()) return;                                   /* empty or not a text: the next best */
    lines = v;
+   from = curName;
    best = cur;
 }
 
@@ -246,10 +275,331 @@ cut(V v, size_t max)
    return v;
 }
 
+/* ------------------------------------------- what a description can do without */
+static V
+tokens(const S& s)
+{
+   V v;
+   for(size_t i = 0; i < s.size(); )
+   {
+      size_t e = s.find(' ', i);
+      if(e == S::npos) e = s.size();
+      if(e > i) v.push_back(s.substr(i, e - i));
+      i = e + 1;
+   }
+   return v;
+}
+static bool upper(char c) { return c >= 'A' && c <= 'Z'; }
+static bool digit(char c) { return c >= '0' && c <= '9'; }
+static bool digits(const S& s) { return !s.empty() && std::all_of(s.begin(), s.end(), digit); }
+static S core(S s) { while(!s.empty() && strchr(".,;:()\"'", s.back())) s.pop_back(); while(!s.empty() && strchr("(\"'", s[0])) s.erase(0, 1); return s; }
+/* one of the words of a list " a b c " */
+static bool in(const char *list, const S& w) { return !w.empty() && w.find(' ') == S::npos && strstr(list, (" " + w + " ").c_str()); }
+
+/* a phone number */
+static bool
+phone(const S& s)
+{
+   bool said = false;
+   for(const S& w : tokens(low(s))) said |= in(" phone tel telephone telefon tlf fax voice data modem bbs call hotline support ph ", core(w)) || starts(w, "tel") || starts(w, "phone") || starts(w, "fax");
+   for(size_t i = 0; i < s.size(); )
+   {
+      if(!digit(s[i]) && s[i] != '(' && s[i] != '+') { i++; continue; }
+      std::vector<size_t> g;                               /* how long the groups of digits are, what is between them */
+      S sep;
+      size_t b = i, all = 0;
+      char first = 0;
+      for(; i < s.size() && (digit(s[i]) || strchr("()+-./ ", s[i])); )
+      {
+         size_t e = i;
+         while(e < s.size() && digit(s[e])) e++;
+         if(e > i) { if(g.empty()) first = s[i]; g.push_back(e - i); all += e - i; i = e; }
+         else { if(!g.empty() && (sep.size() < g.size() || sep.back() == ' ')) { sep.resize(g.size() - 1, ' '); sep += s[i]; } i++; }
+      }
+      if(i == b) i++;
+      if(g.size() < 2) continue;
+      bool drawn = sep.find_first_of("-/)") != S::npos;
+      if(s[b] == '+' && all >= 8) return true;
+      if(s[b] == '(' && g[0] >= 2 && g[0] <= 5 && sep[0] == ')' && all >= 7) return true;
+      for(size_t k = 0; k + 2 < g.size(); k++) if(g[k] == 3 && g[k + 1] == 3 && g[k + 2] == 4 && (said || (sep[k] != ' ' && sep[k + 1] != ' '))) return true;
+      if(first == '0' && g[0] >= 2 && g[0] <= 5 && (sep[0] == '-' || sep[0] == '/') && g[1] >= 5) return true;
+      if(said && drawn && all >= 7) for(size_t k = 0; k + 1 < g.size(); k++) if(g[k] == 3 && g[k + 1] == 4) return true;
+      if(said && drawn && all >= 9 && g.size() > 2) return true;
+   }
+   return false;
+}
+
+/* a postal address, or a part of one */
+static bool
+address(const S& s)
+{
+   static const char *street = " street st avenue ave road rd drive dr lane ln boulevard blvd court ct circle cir way place pl parkway pkwy highway hwy terrace trail ";
+   static const char *state = " AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR ";
+   S l = low(s);
+   V v = tokens(s);
+   auto shape = [](const S& w) { S o; for(char c : w) o += digit(c) ? '9' : upper(c) ? 'A' : c; return o; };
+   for(const char *p : { "p.o. box", "p.o.box", "po box", "p.o box", "p. o. box", "post office box", "postfach", "postbus", "postboks" })
+      if(l.find(p) != S::npos) return true;
+   if(v.size() < 6 && v.size() > 1 && low(v[0]) == "box" && digit(v[1][0])) return true;
+   for(size_t i = 0; i < v.size(); i++)
+   {
+      S w = core(v[i]), next = i + 1 < v.size() ? core(v[i + 1]) : "", f = shape(w), g = shape(next);
+      if(digit(w[0]) && w.size() < 7 && (upper(next[0]) || (digit(next[0]) && isalpha((unsigned char)next.back()))))    /* 12 Main St., 1200 N. Oak Tree Road */
+         for(size_t k = i + 2; k < v.size() && k < i + 6 && (upper(v[k][0]) || digit(v[k][0])); k++) if(in(street, low(core(v[k])))) return true;
+      if((g == "99999" || g == "99999-9999") && (in(state, w) || (w.size() == 4 && w[1] == '.' && in(state, S() + w[0] + w[2])))) return true;
+      if((g == "99999" || g == "99999-9999") && i + 2 == v.size() && i && upper(w[0]) && v[i - 1].back() == ',') return true;     /* Reno, Nevada 89501 */
+      if((f == "A9A" && g == "9A9") || f == "A9A9A9" || f == "A9A-9A9") return true;                                            /* Canada */
+      if(g == "9AA" && (f == "A9" || f == "A99" || f == "AA9" || f == "AA99" || f == "A9A" || f == "AA9A") && i) return true;    /* Britain */
+      if((f == "A-9999" || f == "A-99999" || f == "AA-9999" || f == "AA-99999") && upper(next[0])) return true;                 /* D-8000 */
+      S n = low(w);
+      for(const char *e : { "strasse", "stra\xe1" "e", "str", "straat", "gatan", "laan", "vej", "veien", "weg" })
+         if(n.size() > strlen(e) + 2 && n.compare(n.size() - strlen(e), S::npos, e) == 0 && upper(w[0]) && digit(next[0])) return true;
+   }
+   return false;
+}
+
+static bool
+contact(const S& s)
+{
+   if(phone(s) || address(s)) return true;
+   for(const S& x : tokens(s))
+   {
+      S w = core(x);
+      size_t a = w.find('@'), c = w.find(',');
+      if(a != S::npos && a && w.find('.', a) != S::npos) return true;
+      if(c != S::npos && c > 4 && c < 7 && digits(w.substr(0, c)) && w.size() > c + 2 && digits(w.substr(c + 1))) return true;   /* CompuServe */
+   }
+   return false;
+}
+
+/* running text without the sentences that have an address or a phone number */
+static S
+discreet(const S& p)
+{
+   if(!contact(p)) return p;
+   S o;
+   for(size_t i = 0, e; i < p.size(); i = e)
+   {
+      for(e = i + 1; e < p.size(); e++)
+      {
+         if(p[e] != ' ' || !strchr(".!?", p[e - 1])) continue;
+         size_t b = p.rfind(' ', e - 1);
+         S w = p.substr(b == S::npos ? 0 : b + 1, e - 1 - (b == S::npos ? 0 : b + 1));
+         if(p[e - 1] == '.' && (w.size() < 2 || w.find('.') != S::npos || in(" st ave rd dr ln blvd ct mr mrs ms no nr tel ph apt ste inc co ltd box bldg str u.s ", core(low(w))))) continue;       /* P.O., St., J. */
+         break;
+      }
+      S s = p.substr(i, e - i);
+      if(!contact(s)) o += s;
+   }
+   return bare(o);
+}
+
+/* nobody is liable for anything */
+static bool
+legal(const S& p)
+{
+   S l = low(p);
+   for(const char *w : { "warrant", "liable", "liabilit", "\"as is\"", "'as is'", "at your own risk", "not responsible", "no responsib" })
+      if(l.find(w) != S::npos) return true;
+   return false;
+}
+
+enum { H_NO, H_SKIP, H_END };
+/* a line that is only the title of a part: H_END when nothing about the program follows */
+static int
+heading(const S& line)
+{
+   S l = low(line);
+   while(!l.empty() && !isalnum((unsigned char)l.back())) l.pop_back();
+   size_t a = 0;
+   while(a < l.size() && !isalpha((unsigned char)l[a])) a++;                                    /* 1.0  - */
+   S k = l.substr(a);
+   for(const char *r : { "i. ", "ii. ", "i) ", "a. ", "a) ", "section ", "chapter ", "part " }) if(starts(k, r)) { k = bare(k.substr(strlen(r))); break; }
+   while(!k.empty() && !isalpha((unsigned char)k[0])) k.erase(0, 1);
+   if(k.empty()) return H_SKIP;
+   S w;
+   for(char c : k) if(isalnum((unsigned char)c) || (c == ' ' && !w.empty() && w.back() != ' ')) w += c;
+   while(!w.empty() && w.back() == ' ') w.pop_back();
+   if(tokens(w).size() > 5) return H_NO;
+   w = "|" + w + "|";
+   static const char *skip = "|introduction|intro|overview|general|general information|general description|description|program description|about|about this program|about the program|foreword|preface|"
+      "background|purpose|summary|abstract|features|main features|key features|welcome|readme|read me|read me first|readme first|read this|read this first|please read|please read this|readmetxt|readmedoc|readme1st|read me 1st|"
+      "documentation|document|docs|doc file|manual|user manual|users manual|user guide|users guide|user documentation|reference manual|program documentation|instructions|notes|note|notice|"
+      "important|important notice|warning|attention|shareware|freeware|public domain|release notes|what is it|what is this|what it is|what it does|what does it do|contents|table of contents|index|toc|page|contact|author|the author|address|";
+   static const char *end = "|installation|installing|install|setup|requirements|system requirements|hardware requirements|equipment|license|licence|license agreement|disclaimer|warranty|limited warranty|copyright|"
+      "registration|how to register|registering|ordering|order form|getting started|quick start|usage|how to use|history|revision history|version history|whats new|changes|file list|packing list|files included|support|technical support|credits|"
+      "acknowledgements|acknowledgments|trademarks|legal|legal stuff|distribution|operation|running the program|starting the program|";
+   if(strstr(skip, w.c_str())) return H_SKIP;
+   if(strstr(end, w.c_str())) return H_END;
+   V v = tokens(k);
+   size_t d = v[0].rfind('.');
+   if(v.size() == 1 && d != S::npos && d && in(" txt doc me exe com zip arc lzh bat 1st asc nfo man pas bas ", v[0].substr(d + 1))) return H_SKIP;   /* a file name */
+   return H_NO;
+}
+
+/* can this be the line a short list shows?  sure = it isn't from a README, so better none than a strange one */
+static bool
+title(const S& t, bool sure)
+{
+   size_t a = 0, n = 0, gaps = 0;
+   for(size_t i = 0; i < t.size(); i++)
+   {
+      if(isalpha((unsigned char)t[i])) a++;
+      if(t[i] != ' ') n++;
+      else if(i && t[i - 1] != ' ' && t.compare(i, 3, "   ") == 0) gaps++;
+   }
+   if(a < 3 || a * 2 < n || gaps > 1 || t.back() == ':' || heading(t) != H_NO || contact(t)) return false;
+   S l = low(t);
+   while(!l.empty() && !isalnum((unsigned char)l[0]) && l[0] != '(') l.erase(0, 1);
+   for(const char *p : { "by ", "(c)", "(by", "copyright", "written by", "author", "programmed by", "version ", "ver ", "ver. ", "release ", "rev ", "revision", "revised", "date", "last updat", "last revis", "updated", "page ",
+                         "to install", "to run", "to use", "to start", "to print", "to unpack", "to unzip", "to begin", "to get started", "to order", "to register", "to see", "to view", "to read", "to play", "type ", "run ", "copy ",
+                         "print ", "please", "thank", "note", "warning", "important", "caution", "attention", "if you", "insert ", "put ", "place ", "before ", "after ", "first,", "see ", "refer to", "make sure", "be sure", "press ",
+                         "all rights", "this file", "the file", "these files", "the following", "files ", "contents of", "dear ", "hello", "hi ", "just ", "simply ", "unzip ", "enter ", "you must", "you should", "you need", "send ", "write to", "contact " })
+      if(starts(l, p)) return false;
+   V v = tokens(l);
+   if(v.size() < 5 && v[0].size() > 2 && l.find_first_of("0123456789") != S::npos)              /* March 3, 1992 */
+      for(const char *m : { "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december" })
+         if(starts(m, core(v[0]).c_str())) return false;
+   if(l.find(":\\") != S::npos) return false;
+   if(!sure) return true;
+   bool big = false;
+   for(const S& w : v) big |= letters(w).size() > 3;
+   return v.size() > 1 && big && !islower((unsigned char)t[0]);
+}
+
+/* what is inside a frame: | text |, *** text ***, and s p a c e d letters together */
+static S
+unframe(const S& line)
+{
+   auto edge = [](char c) { return (unsigned char)c >= 0xB0 && (unsigned char)c < 0xE0; };
+   S l = line;
+   for(char& c : l) if(edge(c)) c = '|';
+   size_t a = l.find_first_not_of(' '), b = l.size();
+   if(a == S::npos) return "";
+   auto sign = [&](size_t i) { return l[i] && strchr("|*#=-_~+:<>/\\", l[i]); };
+   size_t x = a, y = b;
+   while(x < b && (sign(x) || (l[x] == ' ' && x > a))) x++;
+   while(y > x && (sign(y - 1) || l[y - 1] == ' ')) y--;
+   bool left = x > a && (x == b || l[x - 1] == ' ' || l[a] == '|'), right = y < b;
+   if(x >= y) return "";
+   if((left && right) || (l[a] == '|') || (left && x - a > 3 && l[a] == l[a + 1])) l = l.substr(x, y - x);
+   else if(right && l[b - 1] == '|') l.resize(y);
+   V v = tokens(l);
+   if(v.size() > 3 && std::all_of(v.begin(), v.end(), [](const S& w) { return w.size() == 1; }))
+   {
+      S o;
+      l = bare(l);
+      for(size_t i = 0; i < l.size(); i++) if(l[i] != ' ') o += l[i]; else if(i > 1 && l[i - 1] == ' ' && l[i - 2] != ' ') o += ' ';
+      return o;
+   }
+   return l;
+}
+
+/* a text somebody wrote to be read, not to be listed: its title and what it says first */
+static V
+plainText(const V& in, size_t max, size_t width, bool sure)
+{
+   V out;
+   bool have = false, body = false;
+   auto gap = [&] { if(!out.empty() && !out.back().empty()) out.push_back(""); };
+   for(size_t i = 0; i < in.size() && out.size() <= max + 1; )
+   {
+      V b;
+      std::vector<size_t> at;
+      for(; i < in.size(); i++)
+      {
+         S l = unframe(pbx_desc_plain(in[i]));
+         if(bare(l).empty()) { if(b.empty()) continue; i++; break; }
+         size_t z = l.find_last_not_of("0123456789 ");     /* a line of the contents: Setup ....... 4 */
+         if(z != S::npos && z > 3 && z + 1 < l.size() && (l.compare(z - 2, 3, "...") == 0 || l.compare(z - 2, 3, ". .") == 0)) continue;
+         if(words(l) && l.find("BEGIN PGP") == S::npos && bare(l)[0] != '@') { b.push_back(l); at.push_back(i); }
+      }
+      if(b.empty()) continue;
+      if(b.size() > 2 && bare(b[0]).size() < 40 && bare(b[1]).size() > 45 && !bullet(bare(b[0])))   /* a title right on top of its text */
+      {
+         i = at[1];
+         b.resize(1);
+      }
+      gap();
+      bool list = false, wide = false, runs = b.size() > 1 || bare(b[0]).size() > width;
+      for(size_t k = 0; k < b.size(); k++)
+      {
+         S l = bare(b[k]);
+         list |= bullet(l);
+         wide |= l.size() > width + 5;
+         S w = low(l);
+         if(k && (starts(w, "copyright") || starts(w, "(c)") || starts(w, "by "))) list = true;
+         if(k + 1 < b.size() && l.size() < 40 && !(l.size() > 24 && islower((unsigned char)bare(b[k + 1])[0]))) runs = false;
+      }
+      runs |= wide;
+      if(runs && !list && heading(b[0]) == H_NO)           /* sentences */
+      {
+         S p;
+         for(const S& l : b) p += (p.empty() ? "" : " ") + bare(l);
+         if(legal(p) || size_t(std::count_if(p.begin(), p.end(), digit)) > letters(p).size() * 2) continue;
+         p = discreet(p);
+         if(p.empty() || (!have && !title(p, sure))) continue;
+         wrap(out, p, width, "");
+         have = body = true;
+         continue;
+      }
+      std::vector<bool> drop(b.size());
+      for(size_t k = 0; k < b.size(); k++)
+      {
+         if(!contact(b[k])) continue;
+         S rest = discreet(bare(b[k]));
+         if(!rest.empty()) { b[k] = rest; continue; }
+         drop[k] = true;
+         auto brief = [&](size_t j) { S l = bare(b[j]); return l.size() < 40 && (!strchr(".!?", l.back()) || tokens(l).size() < 3); };
+         if(!address(b[k])) continue;
+         for(size_t j = k + 1; j < b.size() && j < k + 4 && brief(j); j++) drop[j] = true;                    /* the town, the country */
+         size_t j = k;                                     /* the name, "Send it to:" */
+         if((have || j > 1) && j && brief(j - 1) && b[j - 1].find_first_of("0123456789") == S::npos) drop[--j] = true;
+         if(j && bare(b[j - 1]).back() == ':') drop[j - 1] = true;
+      }
+      size_t in0 = S::npos;
+      for(const S& l : b) in0 = std::min(in0, l.find_first_not_of(' '));
+      for(size_t k = 0; k < b.size() && out.size() <= max + 1; k++)
+      {
+         S l = bare(b[k]);
+         int h = heading(l);
+         if(h == H_END && body) return cut(out, max);
+         if(drop[k] || h != H_NO || legal(l)) continue;
+         if(!have)
+         {
+            /* TOP40 - Version 2.0 */
+            if(l.size() < 15 && l.find(' ') == S::npos && k + 1 < b.size() && !drop[k + 1] && heading(b[k + 1]) == H_NO && l.size() + bare(b[k + 1]).size() + 3 <= width) l += " - " + bare(b[++k]);
+            if(!title(l, sure)) continue;
+            have = true;
+            wrap(out, l, width, "");
+            continue;
+         }
+         body = true;
+         if(bullet(l) || l.size() > width) wrap(out, l, width, "  ");
+         else { l = b[k].substr(in0); out.push_back(b.size() < 3 || l.size() > width || l.find_first_not_of(' ') > 8 ? bare(l) : l); }
+      }
+   }
+   return have ? cut(out, max) : V();
+}
+
 V
-pbx_diz_readme(const S& raw, bool md, size_t max, size_t width)
+pbx_diz_readme(const S& raw, bool md, size_t max, size_t width, bool sure)
 {
    S t = raw;
+   max = std::min(max, README_LINES);
+   for(const char *no : { "{\\rtf", "%!PS", "<html", "<HTML", "<!DOC", "<!doc" }) if(starts(t, no)) return {};
+   if(t.substr(0, 4096).find("\x8d\n") != S::npos)          /* WordStar: marks in the 8th bit and control characters */
+   {
+      S o;
+      for(char c : t) { c &= 127; if((unsigned char)c >= 32 || strchr("\t\r\n\x1a", c)) { if(c || o.empty()) o += c; } }
+      t = o;
+      for(size_t i = 0; i < t.size(); )                    /* .PL66 */
+      {
+         size_t e = t.find('\n', i);
+         e = e == S::npos ? t.size() : e + 1;
+         if(t[i] == '.' && i + 2 < t.size() && isalpha((unsigned char)t[i + 1]) && isalpha((unsigned char)t[i + 2])) t.erase(i, e - i); else i = e;
+      }
+   }
    if(starts(t, "\xef\xbb\xbf")) t.erase(0, 3);
    size_t odd = 0, look = std::min(t.size(), size_t(1024));
    for(size_t i = 0; i < look && t[i] != 26; i++)
@@ -258,7 +608,12 @@ pbx_diz_readme(const S& raw, bool md, size_t max, size_t width)
       if((unsigned char)t[i] < 32 && !strchr("\t\r\n\f\x1b\b", t[i])) odd++;
    }
    if(odd > look / 20) return {};
-   if(!md && t.find('\x1b') != S::npos) return pbx_desc_lines(t, max, width);     /* drawn with ANSI */
+   if(!md && t.find('\x1b') != S::npos)                    /* drawn with ANSI: what is on the screen then */
+   {
+      S o;
+      for(const S& l : pbx_desc_lines(t, 200, 80)) o += pbx_desc_plain(l) + "\n";
+      t = o;
+   }
    t.resize(std::min(t.size(), t.find('\x1a')));
    t.resize(strlen(t.c_str()));
    if(isUtf8(t)) t = toCp437(t);
@@ -292,7 +647,7 @@ pbx_diz_readme(const S& raw, bool md, size_t max, size_t width)
       auto flush = [&] {
          S p = bare(pbx_desc_plain(unmark(para)));
          para.clear();
-         if(!words(p)) return;
+         if(!words(p) || legal(p) || (p = discreet(p)).empty() || (out.empty() && !title(p, false))) return;
          wrap(out, p, width, item ? "  " : "");
          body = true;
       };
@@ -315,7 +670,7 @@ pbx_diz_readme(const S& raw, bool md, size_t max, size_t width)
             S k = low(head);
             skip = k.find("contents") != S::npos || k == "toc";
             item = false;
-            if(!skip && words(head)) { if(out.size() < 3) gap(); wrap(out, head, width, ""); gap(); }
+            if(!skip && words(head) && heading(head) == H_NO && !contact(head)) { if(out.size() < 3) gap(); wrap(out, head, width, ""); gap(); }
             if(under) i++;
             continue;
          }
@@ -332,28 +687,7 @@ pbx_diz_readme(const S& raw, bool md, size_t max, size_t width)
       flush();
       if(out.size() == 1 && !body) return cut(out, max);   /* only a title */
    }
-   else
-   {
-      for(size_t i = 0; i < in.size() && out.size() <= max + 1; )
-      {
-         if(in[i].empty()) { gap(); i++; continue; }
-         size_t e = i;
-         bool wide = false;
-         while(e < in.size() && !in[e].empty()) wide |= bare(in[e++]).size() > width;
-         S para, ind;
-         auto flush = [&] { if(!para.empty()) wrap(out, para, width, ind); para.clear(); };
-         for(; i < e; i++)
-         {
-            S l = pbx_desc_plain(in[i]);
-            if(!words(l)) continue;
-            if(!wide) { out.push_back(l.size() > width ? bare(l) : l); continue; }
-            if(bullet(bare(l))) { flush(); ind = "  "; }
-            else if(para.empty()) ind = "";
-            para += (para.empty() ? "" : " ") + bare(l);
-         }
-         flush();
-      }
-   }
+   else return plainText(in, max, width, sure);
    return cut(out, max);
 }
 
@@ -398,12 +732,12 @@ pbx_diz_ion(const S& raw, const S& archive, size_t max, size_t width)
       for(auto& s : part) j += " " + s;
       wrap(all, j, width, "  ");
    }
-   return cut(!own.empty() ? own : files == 1 ? one : all, max);
+   return !own.empty() ? cut(own, max) : cut(files == 1 ? one : all, std::min(max, README_LINES));
 }
 
 /* ------------------------------------------------------------------- ZIP */
 V
-pbx_diz_zip(const S& file, const S& archive, size_t max)
+pbx_diz_zip(const S& file, const S& archive, size_t max, S *from)
 {
    PbxDizPick pick(archive, max);
    mz_zip_archive za;
@@ -421,5 +755,6 @@ pbx_diz_zip(const S& file, const S& archive, size_t max)
       pick.take(t);
    }
    mz_zip_reader_end(&za);
+   if(from) *from = pick.from;
    return pick.lines;
 }
