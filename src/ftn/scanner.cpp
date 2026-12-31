@@ -167,15 +167,19 @@ ftn_scan(FtnConfig& c, FtnOutbound& out, bool all, const std::function<void(cons
       if(useLog && !tags.count(e.tag)) continue;
       MsgArea ma;
       if(!ma.read(e.area) || !ma.msgBase) { say("!echo %s: area %d doesn't exist", e.tag.c_str(), e.area); continue; }
-      FtnAddr aka;
+      FtnAddr aka;                                        /* never another network's: without one nothing goes out */
       if(ma.aka < c.akas.size()) aka = c.akas[ma.aka];
-      else if(!c.akas.empty()) aka = c.akas[0];
+      bool linked = false;
+      for(const FtnAddr& a : e.links) if(const FtnLink *l = c.link(a)) if(l->active) linked = true;
+      const bool wait = linked && !aka.zone;
+      long waiting = 0;
       long hi = ma.highMsg();
       for(long n = ma.lowMsg(); n > 0 && n <= hi; n++)
       {
          Message msg;
          if(!msg.read(n, e.area)) continue;
          if(!(msg.attr & MSGATTR_LOCAL) || (msg.attr & (MSGATTR_SENT | MSGATTR_DELETED))) continue;
+         if(wait) { waiting++; continue; }
          FtnMsg m;
          load(msg, m);
          m.area = e.tag;
@@ -214,6 +218,11 @@ ftn_scan(FtnConfig& c, FtnOutbound& out, bool all, const std::function<void(cons
          msg.setFlag(MSGATTR_SENT);
          st.echomail++;
          say("  %s #%ld \"%s\" -> %u link(s)", e.tag.c_str(), n, m.subj.c_str(), unsigned(to.size()));
+      }
+      if(waiting)
+      {
+         say("!%s: %ld message(s) not sent: area %d has no network address (pbxcfg: Message Areas, Use AKA)", e.tag.c_str(), waiting, e.area);
+         failed = true;
       }
    }
    if(useLog && !failed) remove(host);

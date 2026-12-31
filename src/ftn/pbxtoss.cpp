@@ -17,6 +17,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#define Use_MsgBase
 #include <cctype>
 #include <string>
 #include <vector>
@@ -118,8 +119,15 @@ cmdToss(FtnConfig& c, const std::string& sysDos, bool doToss, bool doScan, bool 
 }
 
 static int
-cmdConfig(const FtnConfig& c)
+cmdConfig(FtnConfig& c)
 {
+   for(const FtnEcho& e : c.echoes)
+   {
+      MsgArea ma;
+      if(!e.area || e.links.empty() || !ma.read(e.area)) continue;
+      if(ma.aka >= c.akas.size() || !c.akas[ma.aka].zone)
+         c.errors.push_back("area " + std::to_string(e.area) + " (" + e.tag + ") has no network address: nothing is sent from it (pbxcfg: Message Areas, Use AKA)");
+   }
    printf("FTN.INI   %s\nAREAS.BBS %s\n", c.iniPath.c_str(), c.areasFile.c_str());
    printf("Inbound   %s\nUnsecure  %s\nOutbound  %s\nFileBoxes %s\nTemp      %s\nLog       %s\n",
           c.inbound.c_str(), c.unsecure.c_str(), c.outbound.c_str(), c.fileBoxes.c_str(),
@@ -277,6 +285,11 @@ run(int argc, char **argv)
    if(command.empty() || command == "config")
    {
       if(!ok) { for(const std::string& e : cfg.errors) fprintf(stderr, "pbxtoss: %s\n", e.c_str()); return 2; }
+      static QuietConsole console;
+      pbx_session_console = &console;
+      strcpy(syspath, sysDos.c_str());
+      readconfig();
+      pbx_session_start(sysDos.c_str());
       return cmdConfig(cfg);
    }
    if(!ok) { for(const std::string& e : cfg.errors) fprintf(stderr, "pbxtoss: %s\n", e.c_str()); return 2; }

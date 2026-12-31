@@ -285,7 +285,7 @@ static std::string
 originAddr(MsgArea *ma)
 {
    aka a;
-   if(a.read(ma->aka) < 0) return "";
+   if(a.ofArea(*ma) < 0 || !a.zone) return "";
    char b[48];
    if(a.point) snprintf(b, sizeof b, "%d:%d/%d.%d", a.zone, a.net, a.node, a.point);
    else snprintf(b, sizeof b, "%d:%d/%d", a.zone, a.net, a.node);
@@ -655,7 +655,7 @@ importArea(Nntp& nntp, const NewsCfg& nc, const Link& l, MsgArea& ma, Ids& ids, 
       if(echo)
       {
          aka ak;
-         if(ak.read(ma.aka) == 0)
+         if(ak.ofArea(ma) == 0)
          {
             msg.origZone = msg.destZone = ak.zone; msg.origNet = msg.destNet = ak.net;
             msg.origNode = msg.destNode = ak.node; msg.origPoint = msg.destPoint = ak.point;

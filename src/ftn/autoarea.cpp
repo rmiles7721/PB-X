@@ -210,8 +210,11 @@ ftn_new_echo(FtnConfig& c, const FtnLink& l, const S& tag0, const Log& log, bool
       S origin = opt(c, l, "Origin", c.bbsName.c_str());
       fill(a.origin, sizeof a.origin, origin);
       FtnAddr me = c.akaFor(l.addr);
+      a.aka = PBX_NO_AKA;                           /* rather none than another network's */
+      if(l.aka.valid() || c.network(me) == c.network(l.addr))
       for(size_t i = 0; i < c.akas.size(); i++)
          if(c.akas[i].zone == me.zone && c.akas[i].net == me.net && c.akas[i].node == me.node && c.akas[i].point == me.point) { a.aka = uint16_t(i); break; }
+      if(a.aka == PBX_NO_AKA) log("!" + tag + ": none of our addresses is on the network of " + l.addr.str() + ", so nothing written in area " + std::to_string(area) + " is sent (pbxcfg: Message Areas, Use AKA)");
       int g = group("MGROUPS.PB", opt(c, l, "MsgGroup", c.domainFor(l.addr.zone).c_str()), a.readLevel, log);
       if(g) a.groups[0] = uint8_t(g); else a.allGroups = true;
       if(!put_record(file, area - 1, &a, sizeof a)) { log("!can't write " + file); return nullptr; }

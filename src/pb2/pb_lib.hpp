@@ -32,6 +32,7 @@ typedef uint8_t pbbool;
 #define MSG_ECHO    2
 #define MSG_PVTECHO 3
 #define MSG_QWK     4   /* PB-X: QWK network area */
+#define PBX_NO_AKA  0xFFFF   /* PB-X: _MsgArea.aka of an area without a network address: nothing goes out */
 #define MSG_NEWS    5   /* PB-X: Usenet newsgroup area (pbxnews) */
 
 #define MSG_BOTH  0

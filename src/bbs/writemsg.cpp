@@ -186,7 +186,7 @@ if(to_specified)
 if(ma.msgKind==MSG_NET)
      {
      aka a;
-     a.read(ma.aka);
+     if(a.ofArea(ma) < 0 || !a.zone) a.read(0);   // PB-X: only the zone and net to start from
      char tmp[30];
 
      if(netmail_address[0])

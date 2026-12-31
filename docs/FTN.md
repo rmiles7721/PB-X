@@ -106,8 +106,13 @@ domains, links, mailer, file requests); comments and other lines are kept.
 
 Three files in the system's DATA folder:
 
-* **AKA.PRO** - ProBoard's own address list (pbxcfg Options > AKAs).  The
+* **AKA.PRO** - ProBoard's own address list (pbxcfg Internet & FidoNet > AKAs).  The
   first one is the main address; a message area's "AKA" is an index into it.
+  Change it in pbxcfg only: when an address is deleted there, the areas of the
+  other networks keep their own.  Echo areas of the deleted one have no address
+  then ("none: not sent"): what is written there stays on the board until you
+  pick another under Message Areas, Use AKA.  The log and `pbxtoss config` name
+  them.  Old copies: AKA.BAK and MESSAGES.BAK.
 * **FTN.INI** - everything else.  It holds the link passwords, so it is
   private: never commit it or post it.
 
