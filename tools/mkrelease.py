@@ -11,7 +11,7 @@ everything a sysop may have changed (theme, web pages, scripts) is under NEW,
 so unpacking it over a board only replaces programs and documents."""
 import glob, os, re, subprocess, sys, zipfile
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PROGRAMS = ('pbx pbxd pbxcfg pbxmail pbxweb pbxftp pbxpng pbxnews pbxtoss pbxbink pbxbinkd pbxfreq pbxqwk pbxrss pbxpost '
+PROGRAMS = ('pbx pbxd pbxcfg pbxmail pbxweb pbxftp pbxpng pbxnews pbxtoss pbxbink pbxbinkd pbxfreq pbxqwk pbxrss pbxfedi pbxpost '
             'pbxmaint pbximport pbxtext pbxjs pbxipcheck pbxadduser pbxdraw pbxz pbxdos pbxdiz sexyz').split()
 SCRIPTS = ('tools/scripts/massupld.py', 'tools/scripts/pbxmpy.py', 'tools/scripts/mystic_bbs.py', 'tools/pbxcaupd.py', 'tools/pbxusage.py')
 FORBIDDEN = re.compile(r'(?i)(^|/)(pbx\.ini|ftn\.ini|config\.pro|users.*\.bbs|.*\.pb|.*\.log|.*\.key|.*\.pem|telegram\.cfg|.*\.pre-.*|.*\.dll|.*\.pex)$')

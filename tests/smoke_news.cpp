@@ -167,6 +167,13 @@ main(int argc, char **argv)
       printf("posted #%ld\n", n);
       return n > 0 ? 0 : 1;
    }
+   if(cmd == "delete" && argc > 4)       /* delete DIR AREA NUM */
+   {
+      Message m;
+      if(!m.read(atol(argv[4]), atoi(argv[3]))) return 1;
+      m.remove();
+      return 0;
+   }
    if(cmd == "dump" && argc > 3)
    {
       int ar = atoi(argv[3]);

@@ -2,6 +2,12 @@
 
 The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELEASES.md).
 
+## 0.4.0 - not released yet
+
+**Mail and messages**
+- Message areas of other boards on the fediverse (bbs-rs) and Lemmy communities can be followed into a local area (docs/FEDIVERSE.md)
+- Where the sysop allows it, callers can post and answer in those areas; the post comes from the board's account and names the caller's handle
+
 ## 0.3.0 - 2026-12-31
 
 The first version with a release on GitHub. Before it every PB-X called itself 0.2.

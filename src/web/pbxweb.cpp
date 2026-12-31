@@ -50,6 +50,7 @@
 #include "template.hpp"
 #include "webos.hpp"
 #include "wiki.hpp"
+#include "fedicore.hpp"
 #include "pbx_rssfeed.hpp"
 #include "pbx_themes.hpp"
 #ifdef _WIN32
@@ -1923,14 +1924,45 @@ static void handle(const Req& q, Resp& r)
    FileArea::close();
 }
 
+/* PB-X on the fediverse (docs/FEDIVERSE.md): for other servers, not for browsers.  true = answered */
+static FediCfg g_fedi;
+static S g_fediDir;
+static bool fedi(Req& q, const S& target, const S& body, Resp& r)
+{
+   if(!g_fedi.on || (q.path.compare(0, 6, "/fedi/") != 0 && q.path != "/.well-known/webfinger")) return false;
+   const bool post = q.method == "POST";
+   const S list = "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"id\":" + mj::quote(g_fedi.base() + q.path) + ",\"type\":\"OrderedCollection\",\"totalItems\":0,\"orderedItems\":[]}";
+   r.type = "application/activity+json";
+   if(q.path == "/fedi/inbox" && post)
+   {
+      S why;
+      r.type = "text/plain";
+      r.code = fedi_inbox(g_fedi, g_fediDir, target, q.h, body, why);
+      r.body = r.code == 202 ? "" : "Not accepted\n";
+      if(!why.empty()) wlog("%s: fediverse: %d, %s", q.peer.c_str(), r.code, why.c_str());
+      return true;
+   }
+   if(post) r.code = 405;
+   else if(q.path == "/.well-known/webfinger") { r.body = fedi_webfinger(g_fedi, q.arg("resource")); r.type = "application/jrd+json"; }
+   else if(q.path == "/fedi/board") r.body = fedi_actor_json(g_fedi, g_fediDir);
+   else if(q.path.compare(0, 8, "/fedi/p/") == 0)
+   {
+      S f = fedi_object_file(g_fediDir, q.path.substr(8));
+      if(!f.empty() && fedi_read(f, r.body) && r.body.find("\"type\":\"Tombstone\"") != S::npos) r.code = 410;
+   }
+   else if(q.path == "/fedi/outbox" || q.path == "/fedi/followers") r.body = list;
+   if(r.body.empty()) { if(r.code == 200) r.code = 404; r.type = "text/plain"; r.body = "Not here\n"; }
+   return true;
+}
+
 /* ------------------------------------------------------------------ */
 /* HTTP (from pbxd only)                                               */
 /* ------------------------------------------------------------------ */
 
 static const char *reason(int c)
 {
-   switch(c) { case 200: return "OK"; case 303: return "See Other"; case 304: return "Not Modified"; case 400: return "Bad Request"; case 401: return "Unauthorized";
-               case 403: return "Forbidden"; case 404: return "Not Found"; case 409: return "Conflict"; case 405: return "Method Not Allowed"; case 413: return "Payload Too Large"; case 429: return "Too Many Requests"; default: return "Error"; }
+   switch(c) { case 200: return "OK"; case 202: return "Accepted"; case 303: return "See Other"; case 304: return "Not Modified"; case 400: return "Bad Request"; case 401: return "Unauthorized";
+               case 403: return "Forbidden"; case 404: return "Not Found"; case 409: return "Conflict"; case 410: return "Gone"; case 405: return "Method Not Allowed"; case 413: return "Payload Too Large"; case 429: return "Too Many Requests"; case 503: return "Service Unavailable"; default: return "Error"; }
 }
 
 static void serve(long long s)
@@ -1988,8 +2020,11 @@ static void serve(long long s)
    {
       S body;
       if(n && !c.readBytes(n, body)) return;
-      if(q.method == "POST") parseForm(body, q.form);
-      handle(q, r);
+      if(!fedi(q, target, body, r))
+      {
+         if(q.method == "POST") parseForm(body, q.form);
+         handle(q, r);
+      }
    }
    bool head = q.method == "HEAD";
    S h = "HTTP/1.1 " + std::to_string(r.code) + " " + reason(r.code) + "\r\nContent-Type: " + r.type + "\r\n" + r.extra;
@@ -2075,6 +2110,8 @@ int main(int argc, char **argv)
    g.wikiLevel = atoi(get("WikiLevel", "25").c_str());
    g.wikiPerHour = atoi(get("WikiChangesPerHour", "30").c_str());
    g.emailArea = atoi(st.get("Email", "MailArea", "0").c_str());
+   g_fedi = fedi_config(st, cfg.bbsname[0] ? U(cfg.bbsname) : g.name);
+   g_fediDir = bbs_data + "FEDI" + bbs_data.back();
    S logs = bbs_dos + "LOGS\\";
    pbx_mkdir(logs.c_str());
    S lf = get("LogFile", "");
@@ -2084,6 +2121,8 @@ int main(int argc, char **argv)
       if(f.open(FileName(syspath, "LIMITS.PRO"))) { num_limits = f.read(limit, 50 * sizeof(limits)) / int(sizeof(limits)); f.close(); }
       if(num_limits < 1) num_limits = 1;
    }
+   fedi_same_name(g_fedi, g_fediDir);
+   if(g_fedi.on && !g_fedi.wrong.empty()) { wlog("fediverse switched off: PBX.INI [Fediverse]: %s", g_fedi.wrong.c_str()); g_fedi.on = false; }
    if(g.wiki)
    {
       S w = bbs_data + "WIKI";
