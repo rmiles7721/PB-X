@@ -177,6 +177,12 @@ grep -q "2:250/4 (FTP 127.0.0.1:$((PA + 2))): 1 sent, 1 received" "$D/a-poll4.tx
 grep -q "crash limiter: $D/big.bin" "$D/a-poll4.txt" || fail "crash limiter log"
 [ ! -e "$D/a/FTN/OUT/fidonet/00fa0005.clo" ] && grep -q "big.bin" "$D/a/FTN/OUT/fidonet/00fa0005.hlo" || fail "crash limiter: not moved to hold"
 grep -q "^timeout 45" "$D/a/BINKDONE.CFG" 2>/dev/null && fail "a hold-only link got its own call"
+# the same link with a filebox: what waits there makes a plain poll call it
+sed -i 's/^Name = Options$/Name = Options\nFileBox = Crash/' "$D/a/FTN.INI"
+mkdir -p "$D/a/FTN/FILEBOX/fidonet_z2n250n5"; echo x > "$D/a/FTN/FILEBOX/fidonet_z2n250n5/waiting.txt"
+(cd "$D/a" && "$BINK" poll) > /dev/null 2>&1 || true
+grep -q "^timeout 45" "$D/a/BINKDONE.CFG" 2>/dev/null || fail "mail in a filebox started no call"
+rm -f "$D/a/BINKDONE.CFG" "$D/a/FTN/FILEBOX/fidonet_z2n250n5/waiting.txt"; sed -i '/^FileBox = Crash$/d' "$D/a/FTN.INI"
 (cd "$D/a" && "$BINK" poll 2:250/5) > /dev/null 2>&1 || true
 grep -q "^timeout 45" "$D/a/BINKDONE.CFG" && grep -q "^oblksize 8192" "$D/a/BINKDONE.CFG" || fail "own run: timeout / block size"
 grep -q "^node 2:250/2@fidonet -" "$D/a/BINKDONE.CFG" || true

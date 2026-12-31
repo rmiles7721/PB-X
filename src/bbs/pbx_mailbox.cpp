@@ -34,6 +34,7 @@
 #include "pbx_settings.hpp"
 #include "pbx_codes.hpp"
 #include "pbx_msgc.hpp"
+#include "pbx_browse.hpp"
 #include "pbx_callerset.hpp"
 
 namespace
@@ -313,7 +314,7 @@ void drawLine(std::vector<MailItem>& v, int i, int x, int y, bool bar, bool tmpl
    ma.read(it.area);
    pbx_mc_info({ std::string(1, mark(it.type)), it.who, it.subj, it.date, it.fresh ? S_MC_NEW_MARK : " ",
                  std::to_string(it.num), (char *)ma.name });
-   io << (bar ? S_MB_LINE_BAR : S_MB_LINE);
+   pbx_show_fields(pbx_narrow_line(bar ? S_MB_LINE_BAR : S_MB_LINE));     /* cut to the columns of the theme's line */
    io << "\x1b[0m";
    if(!tmpl) io.clreol();
 }

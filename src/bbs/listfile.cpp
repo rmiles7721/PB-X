@@ -1132,6 +1132,7 @@ bool near displayline( char     *line,
      String wrap;
      String wrapcolor;
      int    left_margin;
+     const int full = pbx_mc_cols() < 80 ? pbx_mc_cols() - 1 : 79;   // PB-X: narrow screens too
 
 
      if ( 
@@ -1279,6 +1280,9 @@ bool near displayline( char     *line,
           str << wrapcolor;
           io  << str;
 
+          if ( fname.len() > 12 )                        // PB-X: its own line counts for the page
+               linecounter( -2 );
+
           if ( cur_tag >= 0 )
                tag_line[ cur_tag ] = (char *) str;       // PB-X
 
@@ -1294,10 +1298,17 @@ bool near displayline( char     *line,
           str = desc;
 
           desc_left = -1;                                // PB-X
-          if ( desc_wide )
+          if ( full < 79 )                               // the description goes below the name
+          {
+               left_margin = desc_left = 3;
+               io << '\n' << "   ";
+               if ( cur_tag >= 0 ) { tag_line[ cur_tag ] += "\n"; cur_tag = -1; }
+               if ( linecounter()  ||  stopped ) return FALSE;
+          }
+          else if ( desc_wide )
           {
                int w = std::max( desc_wide, int( pbx_desc_plain( (char *) desc ).size() ) );
-               if ( w > 79 - left_margin  &&  w <= 77 )
+               if ( w > full - left_margin  &&  w <= 77 )
                {
                     left_margin = desc_left = 1;
                     io << '\n' << ' ';
@@ -1405,11 +1416,11 @@ bool near displayline( char     *line,
           std::vector<std::string> part;
 
           if ( ansi_mode )
-               part  =  pbx_desc_show( (char *) str, 79 - left_margin );
+               part  =  pbx_desc_show( (char *) str, full - left_margin );
           else
           {
                std::string t = pbx_desc_plain( (char *) str );
-               size_t w = size_t( 79 - left_margin );
+               size_t w = size_t( full - left_margin );
                for ( size_t i = 0;  i == 0 || i < t.size();  i += w )
                     part.push_back( t.substr( i, w ) );
           }
@@ -1446,7 +1457,10 @@ bool near displayline( char     *line,
      {
           int l  =  wordwrap( str,
                               wrap,
-                              79 - left_margin );
+                              full - left_margin );
+
+          if ( l )                                       // PB-X: wordwrap() cuts the text, String keeps the old
+               str  =  String( (char *) str );           // length and the new line would go behind the cut
 
           str << '\n';
           io  << str;

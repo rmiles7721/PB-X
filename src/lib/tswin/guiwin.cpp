@@ -133,6 +133,7 @@ void paint(HDC dc, int cw, int ch)
    for(int y = 0; y < rows; y++)
    {
       int y0 = y * gh / rows, y1 = (y + 1) * gh / rows;
+      { RECT row = { 0, y0, cw, y1 }; if(!RectVisible(dc, &row)) continue; }   /* nothing new on this row */
       for(int x = 0; x < cols; x++)
       {
          int x0 = x * gw / cols, x1 = (x + 1) * gw / cols;
@@ -288,19 +289,41 @@ DWORD WINAPI thread(LPVOID)
    return 0;
 }
 
+/* PB-X: only the rows that changed are painted again.  pbxd comes here four
+   times a second (KB.hit()); painting a large window each time took a third
+   of an old computer's processor with nobody on. */
 void refresh()
 {
+   static bool ice = false;
+   static bool changed[MAXR];
+   memset(changed, 0, sizeof changed);
    EnterCriticalSection(&g_lock);
+   const int oldCols = COLS, oldRows = ROWS, oldX = g_curX, oldY = g_curY;
+   const bool oldOn = g_curOn;
    COLS = tsw_hsize < MAXC ? tsw_hsize : MAXC;
    ROWS = tsw_vsize < MAXR ? tsw_vsize : MAXR;
    for(int y = 1; y <= ROWS; y++)
    {
       const word *row = tsw_cells(y);
-      for(int x = 0; x < COLS; x++) g_cells[y - 1][x] = row[x];
+      if(memcmp(g_cells[y - 1], row, sizeof(word) * COLS) == 0) continue;
+      memcpy(g_cells[y - 1], row, sizeof(word) * COLS);
+      changed[y - 1] = true;
    }
    g_curX = tsw_cursor_x; g_curY = tsw_cursor_y; g_curOn = tsw_cursorstate ? true : false;
+   if(g_curX != oldX || g_curY != oldY || g_curOn != oldOn)
+   {
+      if(oldY >= 1 && oldY <= ROWS) changed[oldY - 1] = true;
+      if(g_curY >= 1 && g_curY <= ROWS) changed[g_curY - 1] = true;
+   }
+   const bool all = COLS != oldCols || ROWS != oldRows || ice != bool(tsw_ice);
+   ice = bool(tsw_ice);
    LeaveCriticalSection(&g_lock);
-   if(g_hwnd) InvalidateRect(g_hwnd, NULL, FALSE);
+   if(!g_hwnd) return;
+   if(all) { InvalidateRect(g_hwnd, NULL, FALSE); return; }
+   RECT c; GetClientRect(g_hwnd, &c);
+   const int gh = g_grow ? g_cellH * ROWS : c.bottom;
+   for(int y = 0; y < ROWS; y++)
+      if(changed[y]) { RECT r = { 0, y * gh / ROWS, c.right, (y + 1) * gh / ROWS }; InvalidateRect(g_hwnd, &r, FALSE); }
 }
 
 bool keyReady()

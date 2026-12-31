@@ -428,6 +428,8 @@ main(int argc, char **argv)
                std::string b = ftn_link_bso_base(c, l);
                bool mail = false;
                for(const char *e : { ".clo", ".dlo", ".flo", ".ilo", ".cut", ".dut", ".out", ".iut" }) mail |= ftn_exists(b + e);
+               /* a link with a filebox has its bundles there, not in the outbound */
+               if(l.fileBox != FB_NONE && l.fileBox != FB_HOLD && l.flavour != "Hold") mail |= !ftn_list_dir(c.fileBoxOf(l)).empty();
                if(mail) own.push_back(&l);
             }
          }

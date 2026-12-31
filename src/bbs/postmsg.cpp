@@ -1,5 +1,6 @@
 #define Use_MsgBase
 
+#include <stdio.h>
 #include <string.h>
 #include <io.h>
 #include "proboard.hpp"
@@ -13,9 +14,9 @@ post_message(char *from,char *to,char *subj,int area,int pvt)
 
    if(msg.msgArea->msgKind == MSG_NET) return -1;
 
-   strcpy(msg.from , from);
-   strcpy(msg.to   , to);
-   strcpy(msg.subj , subj);
+   snprintf(msg.from, sizeof msg.from, "%s", from);      // PB-X: a PEX or a script may pass a longer name or subject
+   snprintf(msg.to  , sizeof msg.to  , "%s", to);
+   snprintf(msg.subj, sizeof msg.subj, "%s", subj);
 
    if(pvt) msg.attr = MSGATTR_PRIVATE;
 
@@ -43,9 +44,9 @@ post_netmail_message(char *from,char *to,char *subj,int area,int zone,int net,in
 
    if(msg.msgArea->msgKind != MSG_NET) return -1;
 
-   strcpy(msg.from,from);
-   strcpy(msg.to,to);
-   strcpy(msg.subj,subj);
+   snprintf(msg.from, sizeof msg.from, "%s", from);
+   snprintf(msg.to  , sizeof msg.to  , "%s", to);
+   snprintf(msg.subj, sizeof msg.subj, "%s", subj);
 
    msg.destZone = zone;
    msg.destNet  = net;

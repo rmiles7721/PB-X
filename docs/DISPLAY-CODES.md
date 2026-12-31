@@ -37,12 +37,12 @@ These send nothing to a caller without ANSI.
 | | | | |
 |-|-|-|-|
 | `|AG` age | `|AS` auto signature (Off) | `|AV` chat available | `|BD` TELNET / LOCAL |
-| `|BI` birth date | `|BL` BBS location | `|BN` BBS name | `|CM` full-screen chat (Off) |
+| `|BI` birth date | `|BL` BBS location | `|BN` BBS name | `|CM` full-screen node chat On/Off |
 | `|CS` calls | `|CT` calls today (1) | `|DA` date | `|DK` / `|DL` KB / files downloaded |
 | `|DN` domain ([Email] Domain) | `|DT` files today (0) | `|FB` file area | `|FG` / `|FS` file group |
 | `|FK` / `|FU` KB / files uploaded | `|FO` first call | `|HK` hotkeys | `|IL` hidden |
 | `|KT` KB today | `|LO` last call | `|MB` message area | `|MD` menu |
-| `|ME` e-mails sent (0) | `|MF` drafts (0) | `|MG` / `|MS` message group | `|ML` / `|UM` lightbar index (Off) |
+| `|ME` e-mails sent (0) | `|MF` drafts (0) | `|MG` / `|MS` message group | `|ML` / `|UM` start at the message list On/Off |
 | `|MN` area's echo tag | `|MP` posts | `|MT` messages in the area | `|MU` / `|MW` mail (0) |
 | `|NA` callers online | `|ND` node | `|NE` minutes to the next event | `|NT` nodes |
 | `|OS` Windows / Linux | `|PC` post/call ratio | `|PW` password change days (0) | `|QA` `|QE` `|QL` QWK settings |
@@ -51,12 +51,13 @@ These send nothing to a caller without ANSI.
 | `|SP` KB per message | `|ST` minutes per day | `|SX` max download | `|TB` time bank |
 | `|TC` system calls | `|TE` Ansi / Ascii | `|TI` 12-hour time | `|TM` / `|TS` 24-hour time (with seconds) |
 | `|TL` minutes left | `|TO` minutes online | `|U#` user number | `|U1`-`|U3` (empty) |
-| `|UA` address | `|UB` `|UJ` Normal | `|UC` city | `|UD` data phone |
+| `|UA` address | `|UB` file list, `|UJ` message reader: Normal / Lightbar | `|UC` city | `|UD` data phone |
 | `|UE` editor | `|UF` date format | `|UG` gender | `|UH` alias (name if none) |
-| `|UI` comment | `|UK` e-mail (empty) | `|UL` language | `|UN` name |
-| `|UO` country | `|UP` phone | `|UQ` Standard | `|US` screen lines |
+| `|UI` comment | `|UK` e-mail | `|UL` language | `|UN` name |
+| `|UO` country | `|UP` phone | `|UQ` quoting: Standard / Lightbar | `|US` screen lines |
 | `|UX` / `|UY` caller's address | `|UZ` post code (address line 3) | `|VR` PB-X version | `|XD` / `|XS` expiry days / level |
 | `|FLxy` flag y of set x On/Off | `|FDxy` the flag | `|FN` first name | `|PS` posts |
+| `|EI` start at the mail list On/Off | | | |
 
 Values PB-X doesn't keep show what is in brackets.
 

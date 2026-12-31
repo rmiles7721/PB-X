@@ -91,6 +91,9 @@ try:
     r = ask(5, rb'Group: ?'); check(rows(r) == [(1, 'Shelf Alpha'), (2, 'Shelf Mike'), (3, 'Shelf Zulu')], 'file groups'); a.sendall(b'1\r'); w = where(); check(w[3] == 'Shelf Alpha', 'file group 1: %r' % w)
     a.sendall(b'9\r'); until(b'List'); a.sendall(b'\r'); r = ask(None, rb'File Area[^\n]*: ?')
     check(rows(r) == want('Dir', only=1), 'file areas of the group'); a.sendall(b'2\r'); w = where(); check(w[1] == want('Dir', only=1)[1][1], 'the 2nd of the group: %r' % w)
+    # a number typed at the More prompt is the area
+    a.sendall(b'2\r'); until(b'List'); a.sendall(b'\r'); until(rb'ontinuous\? ?$|\x1b\[D\?'); a.sendall(b'1'); until(rb'Message Area[^\n]*: ?'); a.sendall(b'2\r'); w = where(); check(w[0] == want('Echo')[11][1], '12 typed at the More prompt: %r' % w)
+    a.sendall(b'3\r'); until(b'List'); a.sendall(b'\r'); until(rb'ontinuous\? ?$|\x1b\[D\?'); a.sendall(b'7'); until(rb'File Area[^\n]*: ?'); a.sendall(b'\r'); w = where(); check(w[1] == want('Dir')[6][1], '7 typed at the More prompt: %r' % w)
 finally:
     a.close()
     try: p.wait(20)

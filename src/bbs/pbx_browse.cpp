@@ -90,6 +90,30 @@ pbx_show_fields(const std::string& t)
    io << (char *)t.c_str();
 }
 
+/* the message and mail lists' line on a screen narrower than 80 columns, as
+   the .C40 screens have it: the subject (the first wide field) gets what is
+   left beside eleven columns of the next field, the rest is left out.  At full
+   length every line ran on into the row below */
+std::string
+pbx_narrow_line(const std::string& t)
+{
+   const int cols = pbx_mc_cols();
+   if(cols >= 80) return t;
+   std::string s = t;
+   int wide = 0;                                         /* 1 past the subject, 2 past the field after it */
+   for(size_t i = 0; i + 7 < s.size(); i++)
+      if(s[i] == '|' && s[i + 1] == '$' && s[i + 2] == 'R' && isdigit((unsigned char)s[i + 3]) && isdigit((unsigned char)s[i + 4]) && s[i + 5] == '|' && s[i + 6] == '&')
+      {
+         int w = atoi(s.substr(i + 3, 2).c_str());
+         if(!wide && w < 20) continue;
+         w = wide ? 11 : std::max(1, cols - 20);
+         s.replace(i + 3, 2, form("%02d", w));
+         i += 7;
+         if(++wide == 2) { s.resize(i + 1); break; }
+      }
+   return s;
+}
+
 /* Mystic's [Percent] bar */
 void
 PbxPercent::load(const PbxIni& ini, const char *sec, int x_, int y_, int len_)
