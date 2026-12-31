@@ -5,6 +5,7 @@
 std::string pbx_safe_name(const std::string& n);
 std::string pbx_safe_upload(const char *dosDir, const char *name);
 int  pbx_virus_scan(const char *dosFile, std::string& virus);
+bool pbx_no_scan(const std::string& dosDir);              /* the folder of a file area with "Virus Scan" = No */
 std::vector<std::string> pbx_file_description(const char *dosFile);
 std::string pbx_tags(const std::string& in);
 struct PbxQuery

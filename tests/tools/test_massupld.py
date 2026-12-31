@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""massupld.py: an area with Virus Scan = No, and -k, with a clamd that finds something in every file with EICAR in it"""
+import os, socket, struct, subprocess, sys, tempfile, threading, time
+SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'scripts', 'massupld.py')
+srv = socket.create_server(('127.0.0.1', 0))
+scanned = []
+def one(s):
+    f = s.makefile('rb')
+    if f.read(10) != b'zINSTREAM\0': return
+    d = b''
+    while n := struct.unpack('>I', f.read(4))[0]: d += f.read(n)
+    scanned.append(d)
+    s.sendall(b'stream: Old.DOS FOUND\0' if b'EICAR' in d else b'stream: OK\0')
+def serve():
+    while True:
+        s = srv.accept()[0]
+        with s: one(s)
+threading.Thread(target=serve, daemon=True).start()
+fails = 0
+def check(ok, what):
+    global fails
+    print(('ok   ' if ok else 'FAIL ') + what); fails += not ok
+with tempfile.TemporaryDirectory() as t:
+    D = t + '/DATA'; os.mkdir(D)
+    rec = b''
+    def cracks(no): open(D + '/FILECFG.PRO', 'r+b').write(rec[:264] + bytes([no]) + rec[265:])
+    for name, folder in (('Cracks', 'crack'), ('Games', 'games')):
+        os.mkdir(t + '/' + folder)
+        rec += name.encode().ljust(80, b'\0') + ('C:\\LIST\\' + folder).encode().ljust(80, b'\0') + ('C:\\bbs\\' + folder + '\\').encode().ljust(80, b'\0') + bytes(26)
+    open(D + '/FILECFG.PRO', 'wb').write(rec)
+    for f in ('crack/KEY.COM', 'games/OLD.COM', 'games/GOOD.COM'):
+        open(t + '/' + f, 'w').write(f + (' EICAR' if 'GOOD' not in f else '')); os.utime(t + '/' + f, (1e9, 1e9))
+    def ini(x): open(D + '/PBX.INI', 'w').write('[Uploads]\nClamAV = 127.0.0.1:%d\n%s\n' % (srv.getsockname()[1], x))
+    code = "import sys,runpy; sys.argv=sys.argv[1:]; g=runpy.run_path(sys.argv[0]); g['main'].__globals__['WAIT']=0; sys.exit(g['main']())"
+    maps = ['-MC:\\bbs\\%s=%s/%s' % (f, t, f) for f in ('crack', 'games')] + ['-MC:\\LIST\\%s=%s/%s.bbs' % (f, t, f) for f in ('crack', 'games')]
+    def run(*a): return subprocess.run([sys.executable, '-c', code, SCRIPT, '-D' + t, *maps, *a], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout
+    def listed(f):
+        try: return open(t + '/' + f + '.bbs').read()
+        except OSError: return ''
+    ini('')
+    o = run()
+    check('KEY.COM is INFECTED' in o and 'OLD.COM is INFECTED' in o and 'GOOD.COM' in listed('games') and 'OLD' not in listed('games') and not listed('crack'), 'infected files stay out of the lists')
+    cracks(1); scanned.clear()
+    o = run()
+    check('KEY.COM' in listed('crack') and not any(b'KEY' in d for d in scanned) and 'OLD.COM is INFECTED' in o, 'Virus Scan = No: listed, never sent to ClamAV; others still scanned')
+    o = run('-k'); check('OLD.COM' in listed('games') and listed('games').count('GOOD') == 1, '-k lists what was found before')
+    left = [f for r, _, fs in os.walk(t) for f in fs if f.endswith('.COM')]
+    check(len(left) == 3, 'no file was touched')
+sys.exit(1 if fails else 0)

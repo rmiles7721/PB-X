@@ -121,6 +121,9 @@ check(all(re.search(r, t) for r in (r' 0  \(none\)', ' 1  All File Bases', ' 2  
 c.key(DN, DN, DN, ENT); check(c.until(r'Group #1: 4 '), 'Enter takes the group'); c.key(ENT, '2', ENT)
 check(c.until(r'Group #2: 2 '), 'a typed number still works'); c.key(' ', ESC); check(c.until(r'Group #3: 0 '), 'Esc in the list changes nothing')
 c.key('\x1b[A', '\x1b[A'); c.key(' ', '\x1b[A', '\x1b[A', '\x1b[A', ENT); check(c.until(r'Group #1: 0 '), '(none) clears the group'); c.close()
+FC = B + '/DATA/FILECFG.PRO' if os.path.exists(B + '/DATA/FILECFG.PRO') else B + '/FILECFG.PRO'
+c = Cfg('FA'); c.until('Select file area'); c.key(ENT); check(c.until('Virus Scan: Yes'), 'file area: scanned unless it says No'); c.key(*[DN] * 16); c.key('n', ENT, ESC); c.until('Save'); c.key(ENT); c.pump(.5); c.close()
+check(open(FC, 'rb').read()[264] == 1, 'Virus Scan = No is saved')
 c = Cfg('MA'); c.until('Select Message Area'); c.key(ENT); c.until('Group #1'); c.key(*[DN] * 18); c.key(' ')
 check(c.until('Select Message Area Group') and ' 2  FidoNet' in c.text(), 'message area: Space opens its own groups')
 c.key('\x1b[F', ENT); check(c.until(r'Group #1: 2 '), 'and Enter takes one'); c.close()

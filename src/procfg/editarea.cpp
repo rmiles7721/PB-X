@@ -834,7 +834,8 @@ fa_help(int i)
       "Does this area belong to all groups?",
       "Maximum number of downloaded files per day for this area (0=unlimited)",
       "Maximum number of downloaded Kbytes per day for this area (0=unlimited)",
-      "The date format that is used in FILES.BBS for this area (if listed)"
+      "The date format that is used in FILES.BBS for this area (if listed)",
+      "Scan new files of this area for viruses?  No = never (cracks, false alarms)"
    };
 
    tsw_showfooter(txt[i], BAR_COLOR);
@@ -1014,7 +1015,8 @@ FileArea::edit()
          { FRM_YESNO   , 0 , 0,0 , 0         , 3  , 3 , 17,18 },
          { FRM_INT     , 0 , 0,0 , 0         , 5  , 6 , 54,10 },
          { FRM_INT     , 0 , 0,0 , 0         , 5  , 6 , 54,11 },
-         { FRM_CHOICE  , 0 ,dateFormats,0,0  , 8  , 8 , 54,13 }
+         { FRM_CHOICE  , 0 ,dateFormats,0,0  , 8  , 8 , 54,13 },
+         { FRM_YESNO   , 0 , 0,0 , 0         , 3  , 3 , 54,14 }    // PB-X: virus scan
       };
 
    AccessFlags *fl[2];
@@ -1023,6 +1025,7 @@ FileArea::edit()
    fl[1] = &flagsNot;
 
    int tops = (notops) ? 0 : 1;
+   int scan = (noScan) ? 0 : 1;
 
    frm[0].value = name;
    frm[1].value = filepath;
@@ -1040,6 +1043,7 @@ FileArea::edit()
    frm[13].value = &maxfiles;
    frm[14].value = &maxkb;
    frm[15].value = &dateFormat;
+   frm[16].value = &scan;
 
    KEY form_keys[] = { KEY_PGUP , KEY_PGDN, 0 };
 
@@ -1055,7 +1059,7 @@ FileArea::edit()
                  0x10 );
 
    w.define( frm,
-             16,
+             17,
              0x1B,
              0x4E,
              form_keys,
@@ -1076,7 +1080,7 @@ FileArea::edit()
           "   In TOPFILES:                              Max Kb:\n"
           "     Free Area:\n"
           "                              FILES.BBS Date Format:\n"
-          "      Group #1:\n"
+          "      Group #1:                          Virus Scan:\n"
           "      Group #2:\n"
           "      Group #3:\n"
           "      Group #4:\n"
@@ -1090,6 +1094,7 @@ FileArea::edit()
    int retval = w.process();
 
    notops = (tops) ? 0 : 1;
+   noScan = (scan) ? 0 : 1;
 
    if(!listpath[0] && filepath[0])
    {

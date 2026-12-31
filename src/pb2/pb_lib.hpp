@@ -598,7 +598,8 @@ struct _FileArea
    uint8_t minAge;
    AccessFlags flagsNot;
    uint8_t dateFormat;
-   uint8_t extra[2];
+   pbbool noScan;                  // PB-X: no virus scan (was a spare byte, 0)
+   uint8_t extra[1];
 };
 const uint8_t MSGBASE_HUDSON = 0;
 const uint8_t MSGBASE_SQUISH = 1;

@@ -226,6 +226,28 @@ pbx_list_append(const S& list, const S& name, const std::vector<S>& desc)
 }
 
 bool
+pbx_scan_failed(PbxHeld& h, const S& hostFile, bool approval)
+{
+   if(cfg.virScanFailedAction == VIRSCAN_ACTION_DELETE)
+   {
+      LOG(1, "Upload %s deleted: %s", h.name.c_str(), h.failed.c_str());
+      return !remove(hostFile.c_str());
+   }
+   FileArea fa;
+   if(!approval && cfg.virScanFailedAction == VIRSCAN_ACTION_MOVE && cfg.virScanFailedArea > 0 && fa.read(cfg.virScanFailedArea) && fa.filepath[0])
+   {
+      S dir = (char *)fa.filepath;
+      if(dir.back() != '\\') dir += '\\';
+      if(pbx_file_move(hostFile, hostOf(dir + h.name)))
+      {
+         pbx_list_append(fa.listpath[0] ? S((char *)fa.listpath) : dir + "FILES.BBS", h.name, { S("<FAILED> Uploaded by ") + h.user });
+         return true;
+      }
+   }
+   return pbx_hold_add(h, hostFile);
+}
+
+bool
 pbx_hold_approve(PbxHeld& h, S& why)
 {
    S to = hostOf(h.dir + h.name);

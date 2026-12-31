@@ -22,6 +22,10 @@ struct PbxHoldCfg { bool on = false; int level = 100, failedLevel = 255; };
 PbxHoldCfg pbx_hold_cfg();                                  /* PBX.INI [Uploads] */
 
 bool pbx_hold_add(PbxHeld& h, const std::string& hostFile);  /* moves the file; sets id, date, size */
+/* a file that failed a scan (h.failed: why): deleted when "action" is Delete, in the
+   bad file area when it is Move and approval is false, else it is kept with the
+   waiting uploads.  false: it couldn't be moved and is where it was */
+bool pbx_scan_failed(PbxHeld& h, const std::string& hostFile, bool approval);
 bool pbx_hold_save(const PbxHeld& h);                        /* HOLD.INF again */
 std::vector<PbxHeld> pbx_hold_all(bool failedToo);
 bool pbx_hold_approve(PbxHeld& h, std::string& why);         /* into its folder and list; false: why not */

@@ -5,8 +5,8 @@
 1. **Name.** Characters that mean something to a command line (`& ; $ ( ) %` ...)
    become `_`. A file that can't be renamed is removed.
 2. **Virus scan** by ClamAV: PB-X sends the file to `clamd` over TCP
-   (INSTREAM), so clamd can run on another computer. An infected file goes to
-   the bad file area when "action" is Move, otherwise it is deleted.
+   (INSTREAM), so clamd can run on another computer. A file that fails is kept
+   for the sysop, see "Files that failed a scan" below.
 3. **The scanner command** of pbxcfg, when one is set, runs after ClamAV. Use
    it for any other scanner that has a command-line version.
 4. **Description.** From the archive: `FILE_ID.DIZ`, else `DESC.SDI`, an
@@ -31,15 +31,27 @@ area and list), **D**elete, **M**ove (another file area), **E**dit the text,
 **Q**uit.  With data `check` it only says how many are waiting, and nothing
 when there are none: good for a login menu.
 
-A file that failed the virus scan is kept there too, unless "action" is
-Delete.  Only callers with `FailedLevel` see it.
-
 ```
 [Uploads]
 Approval     = No
 ApproveLevel = 100
 FailedLevel  = 255
 ```
+
+## Files that failed a scan
+
+Old DOS programs give many false alarms, so a file is only deleted when
+"action" (pbxcfg, Options, File Transfer) is Delete.  With None or Move it goes
+to `UPLOADS\HOLD` and the sysop decides with menu function 101, also when
+`Approval` is No: **A**pprove puts it in its area, **M**ove first picks another
+one.  Only callers with `FailedLevel` see these files.  With Move, a bad file
+area and `Approval = No` it goes to that area instead.
+
+**Virus Scan** = No in the file area editor of pbxcfg: new files of that area
+are never scanned, by ClamAV or by the scanner command. It counts for uploads,
+the web pages, FTP and mass upload. Every area starts with Yes. Uploads are
+scanned (or not) by the area whose folder they arrive in; an area they are moved
+to later doesn't matter. Mail has its own scan, see EMAIL.md.
 
 ## Mass upload
 
@@ -54,12 +66,14 @@ Menu item, function 7: `python C:\PB\SYSTOOLS\MASSUPLD.PY -p`.
 | `-n` | only say what would be added |
 | `-f` | look in every folder; without it, only in folders that changed since the last run |
 | `-a12` | only area 12 |
+| `-k` | also list the files an earlier run found infected: you looked, they were false alarms. With `-a12` only those of area 12 |
 | `-p` | wait for a key at the end, for a menu |
 | `-D<dir>`, `-M<dir>=<folder>` | as for pbxd; pbxd's own `-M` also counts |
 
 Lists are only added to, and files are never changed, moved or deleted. A file
 newer than a minute waits for the next run, because it may still be being
-copied. An infected file is reported and stays out of the lists. Files named
+copied. An infected file is reported and stays out of the lists until a run with `-k`;
+areas with Virus Scan = No aren't scanned. Files named
 `*.bak`, `*.tmp`, `*.part`, `*.pre-*` and the like are passed over; more masks
 go in PBX.INI `[Uploads] MassIgnore`, with spaces between them. CD-ROM areas
 are left alone. The scanner command of pbxcfg isn't run. The log is

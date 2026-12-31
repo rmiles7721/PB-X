@@ -69,6 +69,15 @@ int main(int argc, char **argv)
    CHECK(pbx_virus_scan("C:\\PB\\E.COM", vn) == 0);           /* nobody there: kept */
    ini(("[Uploads]\nClamAV = 127.0.0.1:" + std::to_string(port) + "\nWithoutScanner = Reject\n").c_str());
    CHECK(pbx_virus_scan("C:\\PB\\E.COM", vn) == -1);
+   /* the file area's "Virus Scan" */
+   {
+      _FileArea a[3]; memset(a, 0, sizeof a);
+      strcpy(a[0].name, "Games"); strcpy(a[0].filepath, "C:\\PB\\GAMES\\");
+      strcpy(a[2].name, "Cracks"); strcpy(a[2].filepath, "c:\\pb\\Cracks"); a[2].noScan = 1;
+      FILE *f = fopen("FILECFG.PRO", "wb"); fwrite(a, sizeof a, 1, f); fclose(f);
+      CHECK(pbx_no_scan("C:\\PB\\CRACKS\\")); CHECK(pbx_no_scan("C:\\PB\\CRACKS")); CHECK(!pbx_no_scan("C:\\PB\\CRACKS2\\")); CHECK(!pbx_no_scan("C:\\PB\\GAMES\\")); CHECK(!pbx_no_scan(""));
+      FileArea::close(); remove("FILECFG.PRO");
+   }
    CHECK(pbx_tags("#utils ANSI, door") == "#utils #ansi #door");
    PbxQuery k; k.parse("\"BIG GAME\" -DEMO #ansi");
    CHECK(k.match("a big game #ansi")); CHECK(!k.match("big game #ansi demo")); CHECK(!k.match("big game #ansis")); CHECK(!k.match("big x game #ansi"));
@@ -102,6 +111,18 @@ int main(int argc, char **argv)
       char b[200] = ""; FILE *f = fopen("AREA/FILES.BBS", "r"); if(f) { b[fread(b, 1, sizeof b - 1, f)] = 0; fclose(f); }
       std::string l; for(char *p = b; *p; p++) if(*p != '\r') l += *p;
       CHECK(l == "NEW.ZIP      |12One\n+Two\n");
+   }
+   /* a file that failed a scan: only the action Delete deletes it */
+   {
+      system("rm -rf UPLOADS");
+      auto fail = [](int action, bool approval) {
+         FILE *f = fopen("up.tmp", "w"); fputs("data", f); fclose(f);
+         cfg.virScanFailedAction = byte(action); cfg.virScanFailedArea = 0;
+         PbxHeld h; h.name = "OLD.ZIP"; h.dir = "C:\\PB\\AREA\\"; h.list = h.dir + "FILES.BBS"; h.user = "Joe"; h.failed = "Eicar";
+         return pbx_scan_failed(h, "up.tmp", approval); };
+      CHECK(fail(VIRSCAN_ACTION_NONE, false)); CHECK(fail(VIRSCAN_ACTION_NONE, true)); CHECK(fail(VIRSCAN_ACTION_MOVE, false)); CHECK(fail(VIRSCAN_ACTION_MOVE, true));
+      CHECK(pbx_hold_all(true).size() == 4); CHECK(pbx_hold_all(false).empty()); CHECK(access("up.tmp", 0) != 0);
+      CHECK(fail(VIRSCAN_ACTION_DELETE, true)); CHECK(pbx_hold_all(true).size() == 4); CHECK(access("up.tmp", 0) != 0);
    }
    printf(bad ? "smoke_upload: %d FAILED\n" : "smoke_upload: PASSED\n", bad);
    return bad != 0;

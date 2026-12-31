@@ -31,6 +31,17 @@ fails = 0
 def check(ok, what):
     global fails
     if not ok: fails += 1; print('FAIL:', what)
+def clamd():                                                      # a ClamAV that finds something in everything
+    import threading
+    l = socket.create_server(('127.0.0.1', 0))
+    def serve():
+        while True:
+            s = l.accept()[0]; r = s.makefile('rb'); r.read(10)
+            while n := struct.unpack('>I', r.read(4))[0]: r.read(n)
+            s.sendall(b'stream: Old.DOS FOUND\0'); r.close(); s.close()
+    threading.Thread(target=serve, daemon=True).start()
+    return l.getsockname()[1]
+def noscan(area, on): f = open(B + '/FILECFG.PRO', 'r+b'); f.seek((area - 1) * 266 + 264); f.write(bytes([on])); f.close()
 def refused(what, f, *a):
     try: r = f(*a)
     except ftplib.all_errors as e: return str(e)
@@ -77,6 +88,9 @@ try:
     refused('an upload into an area', f.storbinary, 'STOR /DOS stuff/Games - Fun/x.zip', io.BytesIO(b'x')); refused('DELE', f.delete, '/DOS stuff/Games - Fun/GAME.ZIP')
     ini = open(B + '/PBX.INI').read(); open(B + '/PBX.INI', 'w').write(ini.replace('[Uploads]\n', '[Uploads]\nApproval = Yes\n'))
     r = f.storbinary('STOR /Uploads/wait.txt', io.BytesIO(b'xyz')); check('looked at first' in r and not os.path.exists(B + '/UP/wait.txt') and open(B + '/UPLOADS/HOLD/000001/wait.txt').read() == 'xyz', 'an upload that waits ' + r)
+    open(B + '/PBX.INI', 'w').write(ini.replace('VirusScan = None', 'VirusScan = ClamAV\nClamAV = 127.0.0.1:%d' % clamd()))
+    refused('a file that fails the scan', f.storbinary, 'STOR /Uploads/alarm.zip', io.BytesIO(b'old')); check(os.path.exists(B + '/UPLOADS/HOLD/000002/alarm.zip'), 'it is kept')
+    noscan(4, 1); f.storbinary('STOR /Uploads/crack.zip', io.BytesIO(b'old')); check(os.path.exists(B + '/UP/crack.zip'), 'an area with Virus Scan = No'); noscan(4, 0)
     open(B + '/PBX.INI', 'w').write(ini)
     # QWK
     k = zipfile.ZipFile(io.BytesIO(fetch(f, '/TESTBBS.QWK'))); check(b'Hello 1' in k.read('MESSAGES.DAT') and b'TESTBBS' in k.read('CONTROL.DAT'), 'the QWK packet')
