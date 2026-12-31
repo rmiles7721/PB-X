@@ -23,6 +23,7 @@ writes the text file when you save. Starting and ending pbxcfg touches none of t
 | Alt-G | groups: add the marked areas (no marks: every area in the list) to a group, remove them from one, or turn "All groups" on or off |
 | Alt-N | unsubscribe from the echo (message areas) |
 | Space on a Group field of an area | the list of groups, to pick one from |
+| Space on a group field of "New areas" (FidoNet) | the list of groups: Space marks up to four, Enter is done. Or type names or numbers with commas: `3,10`. Space lists them only as the first key in the field, after that it is a space |
 
 Alt-G says how many areas change and asks first. Adding takes the first free of an area's
 four group fields; an area with none free stays as it is. "All groups" = Yes shows the

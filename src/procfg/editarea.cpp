@@ -12,6 +12,7 @@
 #include "netmail.hpp"
 #include "pbx_platform.h"
 #include "../ftn/ftnarc.hpp"
+#include "../ftn/areagroups.hpp"
 #include "../bbs/include/pbx_orderfile.hpp"
 
 static void list_func(int i,int x,int y);
@@ -37,7 +38,7 @@ hasText(const std::string& s, const std::string& what)
    return false;
 }
 
-static std::vector<std::string>
+std::vector<std::string>
 groupNames(int fa)
 {
    std::vector<std::string> v(1);
@@ -88,6 +89,75 @@ pickGroup(int fa, byte& group, bool none)
 
 static KEY pick_mgroup(int, Window&, int, int, char, void *value) { pickGroup(0, *(byte *)value, true); return 0; }
 static KEY pick_fgroup(int, Window&, int, int, char, void *value) { pickGroup(1, *(byte *)value, true); return 0; }
+
+/* Space on the group field of the new areas: up to four groups.  Space gives a
+   group the next number or takes it off, Enter is done */
+static std::vector<FtnGroup> g_pickRows;
+static std::vector<int>      g_picked;                 /* rows, in the order they were chosen */
+
+static void
+groups_list(int i, int x, int y)
+{
+   size_t at = size_t(std::find(g_picked.begin(), g_picked.end(), i) - g_picked.begin());
+   const FtnGroup& g = g_pickRows[i];
+   const bool net = !stricmp(g.name.c_str(), FTN_GROUP_NETWORK);
+   tsw_maputs(x, y, 0x3F, form("[%c] %4s  %-37.37s", at < g_picked.size() ? '1' + int(at) : ' ', g.num ? std::to_string(g.num).c_str() : net ? "" : "new",
+                               net ? "(the network's own group)" : g.name.c_str()));
+}
+
+static void
+pickGroups(int fa, char *value)
+{
+   std::vector<std::string> names = groupNames(fa), wrong;
+   std::vector<FtnGroup> was = ftn_groups(value, names, wrong);
+   g_pickRows.assign(1, { 0, FTN_GROUP_NETWORK });
+   for(int n = 1; n < (int)names.size() && n <= 255; n++) if(names[n][0]) g_pickRows.push_back({ n, names[n] });
+   g_picked.clear();
+   for(const FtnGroup& g : was)
+   {
+      int row = 0;
+      while(row < (int)g_pickRows.size() && !(g.num ? g_pickRows[row].num == g.num : !g_pickRows[row].num && !stricmp(g_pickRows[row].name.c_str(), g.name.c_str()))) row++;
+      if(row == (int)g_pickRows.size()) g_pickRows.push_back(g);
+      g_picked.push_back(row);
+   }
+
+   CursorState cursor(FALSE);
+   KEY hot[] = { ' ', 0 };
+   SelectWindow sw(int(g_pickRows.size()), 0x1F, groups_list, 0, NULL, hot);
+   sw.open(28, 4, 77, tsw_vsize - 3, 0x30, SHADOW | BRACKETS, CHISEL_BORDER, 0x3F, NULL, 0x38);
+   sw.title(fa ? "File groups of new areas" : "Message groups of new areas", 0x30);
+   tsw_showfooter("\x1<Space>\x1 mark, up to four   \x1<Enter>\x1 done   \x1<Esc>\x1 no change", BAR_NORM, BAR_HIGH);
+   if(!g_picked.empty()) sw.show(g_picked[0]);
+   bool marked = false;
+   for(;;)
+   {
+      int choice = sw.process();
+      if(choice == SL_ESC) return;
+      const int row = sw.current;
+      auto at = std::find(g_picked.begin(), g_picked.end(), row);
+      if(choice == SL_HOTKEY)
+      {
+         marked = true;
+         if(at != g_picked.end()) g_picked.erase(at);
+         else if(g_picked.size() < FTN_GROUPS_MAX) g_picked.push_back(row);
+         else tsw_beep();
+         continue;
+      }
+      /* Enter without a mark made: the group under the bar, as in the list of an area */
+      if(!marked && at == g_picked.end())
+      {
+         if(g_picked.size() >= FTN_GROUPS_MAX) { tsw_beep(); continue; }
+         g_picked.push_back(row);
+      }
+      break;
+   }
+   std::vector<FtnGroup> g;
+   for(int r : g_picked) g.push_back(g_pickRows[r]);
+   snprintf(value, 256, "%s", ftn_groups_text(g, names).c_str());
+}
+
+KEY pick_mgroups(int, Window&, int, int, char, void *value) { pickGroups(0, (char *)value); return 0; }
+KEY pick_fgroups(int, Window&, int, int, char, void *value) { pickGroups(1, (char *)value); return 0; }
 
 static std::string
 areaName(int fa, int num)
