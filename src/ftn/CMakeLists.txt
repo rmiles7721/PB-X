@@ -1,5 +1,5 @@
 # PB-X FidoNet: library (addresses, settings, packets, ...) and tools
-add_library(pbxftn STATIC ftnaddr.cpp ftncfg.cpp ftnmsg.cpp ftnarc.cpp ftnout.cpp dupes.cpp)
+add_library(pbxftn STATIC ftnaddr.cpp ftncfg.cpp ftnmsg.cpp ftnarc.cpp ftnout.cpp dupes.cpp areagroups.cpp)
 target_include_directories(pbxftn PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(pbxftn PUBLIC pbx_compat miniz_pbx)
 
