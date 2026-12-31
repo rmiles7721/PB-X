@@ -449,7 +449,7 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 818, "AV_FILES_FOOT", 7, 15, 0, 0, "", "|08[|15Enter|08] |07View  |08[|15/|08] |07Find  |08[|15Esc|08] |07Back" },
    { 819, "AV_ASK_AREA", 7, 15, 15, 1, "", "|CR|09Number |08(|15?|08=|07list|08, |15/|08=|07type a name|08, |15Enter|08=|07back|08)|07: |15" },
    { 820, "AV_FIND", 7, 15, 15, 1, "", "|07Find: |15" },
-   { 821, "MAILMON_NOTICE", 12, 15, 0, 0, "", "|CR|12  *** NOTICE ***|CR|CR|07  All incoming and outgoing e-mail and netmail on this board are monitored|CR|07  by AI for illegal and dangerous subjects.  I am not partial to monitoring|CR|07  anyone's privacy, but there should be little expectation of privacy when|CR|07  you are a guest in my house.|CR" },   /* shown on entering the Mailbox (82); a themed MAILMON screen overrides */
+   { 821, "MAILMON_NOTICE", 12, 15, 0, 0, "", "" },   /* shown on entering the Mailbox (82); empty = no notice, a sysop writes his own; a themed MAILMON screen overrides */
    { 822, "ENTER_FILE_GROUP", 15, 14, 11, 1, "", "Select File Group: " },   /* function 76 and /FG of 54: the question; message groups keep 350 */
    { 823, "MRC_MENTIONS", 7, 15, 0, 2, "", "|11Your name was mentioned |15|&1|11 times:" },
    { 824, "MRC_MENTION", 7, 15, 0, 2, "", "|08|&1 |03#|&2 |15|&3" },

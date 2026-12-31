@@ -18,6 +18,8 @@ This is what was added since 26 December 2026.
 - Echo lists, pass-through for new echoes, and AreaFix and FileFix for your links
 
 **Callers' screens**
+- The welcome screen shows once before the name question, no longer twice with the stock theme
+- No built-in notice before the mailbox any more: each sysop writes one, or none ([docs/MAILBOX.md](docs/MAILBOX.md))
 - PB-X's own screens fit terminals with 40 columns, in every theme
 - Message and file areas are numbered 1, 2, 3 in the lists; a number typed at a More prompt works
 - The look of the user list is a file in the theme, `USERLIST.INI`

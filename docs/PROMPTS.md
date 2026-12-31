@@ -377,7 +377,7 @@ screen, month names, and what add-ons print (they have their own settings).
 | 818 | AV_FILES_FOOT | under the files of an area |
 | 819 | AV_ASK_AREA | the question for callers without ANSI |
 | 820 | AV_FIND | / in the files: what to look for |
-| 821 | MAILMON_NOTICE | mail monitoring notice, on entering the mailbox |
+| 821 | MAILMON_NOTICE | the sysop's own notice on entering the mailbox; empty = none ([MAILBOX.md](MAILBOX.md)) |
 | 822 | ENTER_FILE_GROUP | the question under the file groups (76, and 54 with /FG); message groups use 350 |
 | 823 | MRC_MENTIONS | /mentions: &1 how many |
 | 824 | MRC_MENTION | one of them: &1 time &2 room &3 name; the text follows |
