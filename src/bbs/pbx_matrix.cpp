@@ -49,21 +49,22 @@ pbx_matrix_menu()
 }
 
 /* before the name is asked; returns when the caller chose to log in */
-void
-pbx_matrix_login()
+bool
+pbx_matrix_login()                                    /* true = its menu was shown */
 {
    std::string on = setting("Enabled", "No");
-   if(on.empty() || !strchr("YyTt1", on[0]) || pbx_rlogin_session()) return;
+   if(on.empty() || !strchr("YyTt1", on[0]) || pbx_rlogin_session()) return false;
    if(!pbx_menu_exists(pbx_matrix_menu().c_str()))
    {
       LOG("Matrix login: no menu %s - the normal login is used", pbx_matrix_menu().c_str());
-      return;
+      return false;
    }
    pbx_matrix_on = true;
    pbx_matrix_done = false;
    user.uFlags |= UFLAG_HOTKEYS;                    /* one key is enough there */
    try { menu_processor(); } catch(...) { pbx_matrix_on = false; throw; }
    pbx_matrix_on = false;
+   return true;
 }
 
 static bool
