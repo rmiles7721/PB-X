@@ -49,6 +49,11 @@ This is what was added since 26 December 2026.
 - Sound for web callers
 
 **Fixed**
+- Menu functions 1, 2 and 4 with only options, such as `/M=+`, stay in the menu
+- Questionnaires: too high numbers for `ASK`, `MENUCMND` and answers no longer crash the node, and `DISPLAY` knows the colours `|00` to `|31`
+- `SAVE OFF` works as well as `OFF SAVE` in the on/off menu functions
+- `%M#`, and `@<CURMSGAREA#>@` and `@<CURFILEAREA#>@` in prompts and menu texts, show the number callers see in their list
+- `^KD`, `^KE`, `@<LOWMSG>@` and `@<HIGHMSG>@` show the area's first and last message
 - Messages that JavaScript doors save keep their line breaks; InterBBS last callers sent one long line that other boards couldn't read
 - A missing file ends a program cleanly instead of crashing it, and no `.bsy` file stays behind
 - pbxd needs far less of the processor when nothing happens

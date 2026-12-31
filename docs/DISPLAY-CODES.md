@@ -420,7 +420,7 @@ width.
 | `^KA` | total calls | `^KP` | PB-X's version |
 | `^KB` | last caller | `^KQ` | minutes allowed per day |
 | `^KC` | total messages | `^KR` | baud rate |
-| `^KD` `^KE` | 0 | `^KS` | day of the week, short |
+| `^KD` `^KE` | number of the first / last message in the area | `^KS` | day of the week, short |
 | `^KF` | times the caller paged | `^KT` | KB allowed per day |
 | `^KG` | day of the week | `^KU` | minutes until the next event |
 | `^KH` | number of users | `^KV` | time of the next event |
@@ -494,7 +494,7 @@ Capitals or not.  A `%` right after ^F or ^K is ProBoard's width sign.
 | `%LF` | new line | `%UB` | birth date |
 | `%LN` | last name | `%UK` | KB uploaded |
 | `%LO` | city | `%UL` | files uploaded |
-| `%M#` | message area number (PB-X's own, not the one in the caller's list) | `%UN` | handle (the name when there is none) |
+| `%M#` | message area number, as in the caller's list | `%UN` | handle (the name when there is none) |
 | `%MB` | message area | `%UU` | user number |
 | `%ML` `%TL` | minutes left | `%VR` | `PB-X` and the version |
 | `%MO` `%TO` | minutes online | `%ZP` | address line 3 |
@@ -514,20 +514,24 @@ In menu prompts, menu item text, menu item data and door command lines.
 `@<NAME:20>@` makes the value 20 wide.  In a command line PB-X takes signs out
 of the caller's own values that a command shell would act on.
 
+`@<CURMSGAREA#>@` and `@<CURFILEAREA#>@` in a menu prompt or an item's text are the
+numbers in the caller's list.  In an item's data and in command lines they are
+PB-X's own numbers, which the menu functions need.
+
 | Macro | | Macro | |
 |---|---|---|---|
 | `@<NAME>@` | caller's name | `@<CURMSGAREA>@` | message area |
-| `@<FIRSTNAME>@` | first name | `@<CURMSGAREA#>@` | its number (PB-X's own) |
+| `@<FIRSTNAME>@` | first name | `@<CURMSGAREA#>@` | its number (see below) |
 | `@<LASTNAME>@` | last name | `@<CURMSGGROUP>@` | message group |
 | `@<HANDLE>@` | handle | `@<CURMSGGROUP#>@` | its number |
 | `@<CITY>@` | city | `@<CURFILEAREA>@` | file area |
-| `@<COUNTRY>@` | country | `@<CURFILEAREA#>@` | its number (PB-X's own) |
+| `@<COUNTRY>@` | country | `@<CURFILEAREA#>@` | its number (see below) |
 | `@<VOICEPHONE>@` | voice phone | `@<CURFILEAREADIR>@` | its folder |
 | `@<DATAPHONE>@` | data phone | `@<CURFILEGROUP>@` | file group |
 | `@<PASSWORD>@` | the password; don't show it | `@<CURFILEGROUP#>@` | its number |
 | `@<LEVEL>@` | level | `@<NUMMSG>@` | messages in the area |
 | `@<USERREC>@` | user record, counted from 0 (one less than `\|U#`) | `@<TOTALMSG>@` | messages in all areas |
-| `@<LASTDATE>@` | date of the last call | `@<LOWMSG>@` `@<HIGHMSG>@` | 0 |
+| `@<LASTDATE>@` | date of the last call | `@<LOWMSG>@` `@<HIGHMSG>@` | number of the first / last message in the area |
 | `@<LASTTIME>@` | time of the last call | `@<CURMENU>@` | current menu |
 | `@<TMLEFT>@` | minutes left | `@<LANGUAGE>@` | language |
 | `@<TMONLINE>@` | minutes online | `@<SYSDIR>@` | PB-X's folder |

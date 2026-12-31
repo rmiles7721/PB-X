@@ -148,16 +148,16 @@ For 19, 20, 21, 41, 42, 56, 62, 63, 66 and 67:
 | empty or `TOGGLE` | changes to the other one |
 | `ON` / `OFF` | turns it on / off |
 | `ASK` | asks the caller |
-| `SAVE` | remembers how it was; write it last: `OFF SAVE` |
+| `SAVE` | remembers how it was; `OFF SAVE` or `SAVE OFF`.  Alone it also changes to the other one |
 | `RESTORE` | puts back what `SAVE` remembered |
-| `/Q` | says nothing about it; write it last: `OFF /Q` |
+| `/Q` | says nothing about it: `OFF /Q` |
 
 In capitals.  For example `OFF SAVE /Q` on the key of a door, and `RESTORE /Q` after
 the door.
 
 ## Going to a menu: 1, 2, 3, 4
 
-`<menu>` first, then any of these:
+`<menu>` and any of these:
 
 | Option | |
 |---|---|
@@ -166,8 +166,7 @@ the door.
 | `/F=n` `/F=+` `/F=-` | the same for file areas |
 | `/P=<password>` | asks for this password first |
 
-Always give the menu's name, even to stay in the same menu:
-`MESSAGE /M=+` on the menu MESSAGE is "next area".
+Without a menu's name the caller stays in this menu: `/M=+` alone is "next area".
 
 A caller starts at the menu `TOP`, so there must be one.  The keys of a menu
 called `GLOBAL` work in every menu.

@@ -35,7 +35,7 @@ toggle_type(char *data)
        case 0:
        case 1:
        case 2:
-       case 3: ret = j;
+       case 3: ret = (ret & ~0x0F) | j;     // PB-X: SAVE, RESTORE and /Q may come first
                break;
        case 4: ret |= SAVE;
                break;
