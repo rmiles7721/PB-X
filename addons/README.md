@@ -17,9 +17,9 @@ make; the last screen of the install says which.
 |---|---|---|---|---|
 | ANTIBOT | [SSBTPB11.ZIP](SSBTPB11.ZIP) | PEX | Bot check before login | `BotCheck = ANTIBOT` under `[Login]` in PBX.INI |
 | BBSGUIDE | [SSTBBG10.ZIP](SSTBBG10.ZIP) | DLL | Telnet BBS Guide browser | a list, `DATA\TBG.BBI` (Mystic format; not included) |
-| BBSLINK | [SSBLNK10.ZIP](SSBLNK10.ZIP) | DLL | BBSLink door network (menu function 86) | An account at bbslink.net |
+| BBSLINK | [SSBLNK11.ZIP](SSBLNK11.ZIP) | DLL | BBSLink door network (menu function 86) | An account at bbslink.net |
 | DIALUP | [SSDIAL10.ZIP](SSDIAL10.ZIP) | DLL | Callers with a modem or a serial cable | The modem's port |
-| DOORLIST | [SSDLST10.ZIP](SSDLST10.ZIP) | PEX | Lightbar door list |  |
+| DOORLIST | [SSDLST11.ZIP](SSDLST11.ZIP) | PEX | Lightbar door list |  |
 | DOORPARTY | [SSDPTY10.ZIP](SSDPTY10.ZIP) | DLL | DoorParty door network (menu function 87) | An account from DoorParty |
 | DOORSTAT | [SSDCNT10.ZIP](SSDCNT10.ZIP) | DLL | Door play counter |  |
 | ELSIEKB | [SSELKB10.ZIP](SSELKB10.ZIP) | Python | AI chat door that knows your board | an AI service; see its .DOC |
@@ -50,7 +50,7 @@ make; the last screen of the install says which.
 | TOPCALL | [SSTOPC12.ZIP](SSTOPC12.ZIP) | DLL | Top users screen |  |
 | TOPFILES | [SSTOPF10.ZIP](SSTOPF10.ZIP) | DLL | Top downloads |  |
 | VOTE | [SSVOTE10.ZIP](SSVOTE10.ZIP) | DLL | Voting booth |  |
-| WEATHER | [SSWEPB11.ZIP](SSWEPB11.ZIP) | DLL | Weather bar and forecast |  |
+| WEATHER | [SSWEPB12.ZIP](SSWEPB12.ZIP) | DLL | Weather bar and forecast |  |
 
 The DLLs are for Windows.  PEX and JavaScript packages work on Linux too.
 

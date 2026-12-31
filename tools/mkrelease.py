@@ -53,7 +53,7 @@ def make(kind, build, out):
     for p in PROGRAMS:
         f = glob.glob('%s/src/**/%s.exe' % (build, p), recursive=True)
         if len(f) != 1: sys.exit('%s: %d of it in %s' % (p + '.exe', len(f), build))
-        t = out + '/strip.tmp'; subprocess.run([strip, '-o', t, f[0]], check=True); d = open(t, 'rb').read(); os.remove(t)
+        t = '%s/strip-%s.tmp' % (out, kind); subprocess.run([strip, '-o', t, f[0]], check=True); d = open(t, 'rb').read(); os.remove(t)
         pe = int.from_bytes(d[60:64], 'little')
         if int.from_bytes(d[pe + 4:pe + 6], 'little') != machine: sys.exit('%s is not a %s program' % (f[0], kind))
         if v.encode('utf-16le') not in d: sys.exit('%s has no version %s in it: build it again' % (f[0], v))
