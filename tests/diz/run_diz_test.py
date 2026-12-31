@@ -120,15 +120,16 @@ r = diz('m.zip', zp([('README.md', long.encode())]), '-l3')[1]; check(len(r) <= 
 r = diz('m.zip', zp([('README.TXT', b'=======\r\n  STAR TRADER 1.0\r\n=======\r\n\r\nBy Joe\r\n\x1aSAUCE')]))[1]
 check(r == ['STAR TRADER 1.0', '', 'By Joe'], 'a plain README stays as it is, without its lines of signs', r)
 r = diz('m.zip', zp([('README.TXT', b'word ' * 30000)]))[1]; check(r and len(r) == 10 and r[-1].endswith('...') and len(r[-1]) <= 60, 'one endless line', r)
-r = diz('m.zip', zp([('README.TXT', b'x' * 200000)]))[1]; check(len(r) == 10 and max(map(len, r)) <= 60, 'one endless word', r)
+r = diz('m.zip', zp([('README.TXT', b'xy' * 100000)]))[1]; check(len(r) == 10 and max(map(len, r)) <= 60, 'one endless word', r)
 r = diz('m.zip', zp([('README.md', b'\x1b[2J\x1b]0;x\x07|PX|04Hello \x1b[5mthere')]))[1]; check(len(r) == 1 and '\x1b' not in r[0] and '|04' not in r[0] and 'Hello there' in r[0], 'no codes get through', r)
 
 # ---- a text that wasn't written as a description
 def text(d, name='README.TXT', arc='m.zip', *opt): return diz(arc, zp([(name, d if isinstance(d, bytes) else d.encode('cp437'))]), '-l200', *opt)[1]
 r = text('Big Tool 1.0\r\n\r\n' + 'It does this and that, and a lot more of it. \r\n' * 150); check(4 < len(r) <= 10 and r[0] == 'Big Tool 1.0', 'ten lines at most, also with -l200', r)
-r = diz('m.zip', zp([('FILE_ID.DIZ', '\r\n'.join('Line %d' % i for i in range(18)))]), '-l200')[1]; check(len(r) == 18, 'a FILE_ID.DIZ of 18 lines stays', r)
+r = diz('m.zip', zp([('FILE_ID.DIZ', '\r\n'.join('Line %d' % i for i in range(15)))]), '-l200')[1]; check(len(r) == 15, 'a FILE_ID.DIZ of 15 lines stays', r)
 r = diz('m.zip', zp([('FILE_ID.DIZ', '\r\n'.join('\x1b[1;3%dmLine %d' % (i % 7 + 1, i) for i in range(40)))]), '-l200')[1]; check(len(r) == 40, 'one in colour is as long as -l says', r)
 for n in ('FILE_ID.DIZ', 'DESCRIBE.DOC', 'DESC.SDI'):
+    r = diz('m.zip', zp([(n, '     Big Tool 1.0\r\n\r\n' + '   It does this and that, and a lot more of it, on every line of it. \r\n' * 90)]), '-l99')[1]; check(4 < len(r) <= 10 and r[0] == 'Big Tool 1.0' and all(' ' + x.split()[-1].rstrip('.') + ' ' in ' It does this and that, and a lot more of it, on every line of it ' for x in r[2:]), 'one with spaces in front in ' + n, r)
     r = diz('m.zip', zp([(n, 'Big Tool 1.0\r\n\r\n' + 'It does this and that, and a lot more of it. \r\n' * 90)]), '-l99')[1]; check(4 < len(r) <= 10 and r[0] == 'Big Tool 1.0', 'a manual named ' + n, r)
 r = text('\u250c' + '\u2500' * 16 + '\u2510\r\n\u2502  INTRODUCTION  \u2502\r\n\u2514' + '\u2500' * 16 + '\u2518\r\n\r\n  This text describes how to program a sound card by its\r\nregisters. Ask John Doe, 12 Elm Street, Springfield, IL 62704,\r\nor call (217) 555-0100. It has the timers too.\r\n')
 check(r == ['This text describes how to program a sound card by its', 'registers. It has the timers too.'], 'a frame, a heading, an address and a phone number in the text', r)
@@ -165,6 +166,9 @@ r = text('Stra\xdfenliste f\xfcr K\xf6ln \x96 Gr\xf6\xdfe'.encode('latin1')); ch
 r = text('Stra\u00dfenliste f\u00fcr K\u00f6ln, Gr\u00f6\u00dfe'); check(r == ['Stra\u00dfenliste f\u00fcr K\u00f6ln, Gr\u00f6\u00dfe'], 'DOS letters', r)
 r = text('Thank you for using this library. Parts of it are\r\nCopyright (c) 1990 by Joe Example, who made it. WINDOW10.LIB\r\nconsists of 5 window functions for C. They are essent-\r\nially fast.\r\n')
 check(r == ['WINDOW10.LIB consists of 5 window functions for C. They are', 'essentially fast.'], 'whole sentences, after the thanks and the copyright', r)
+r = text('\u2554' + '\u2550' * 20 + '\u2557\r\n\u2551 Sign Out 2.0       \u2551\r\n\u255a' + '\u2550' * 20 + '\u255d\r\nmmmmmmmmmm\r\nIt says goodbye.\r\n'); check(r == ['Sign Out 2.0', '', 'It says goodbye.'], 'a DOS frame is no Windows text', r)
+r = text('Many thanks go to James H. Example for it. Please read the notice. WINDOW10.LIB consists of\r\n5 window functions and 21 others for the compiler.\r\n'); check(r[:1] == ['WINDOW10.LIB consists of 5 window functions and 21 others'], 'thanks first', r)
+r = text('To install, change your board\r\n\r\nover to the new one.\r\n\r\nTampa, FL\r\n\r\nA converter for boards.\r\n'); check(r == ['A converter for boards.'], 'not from the middle', r)
 r = text('Star Map 1.0\r\n\r\nKlingon     .    *      Rigel\r\n   Vulcan        Earth     x\r\nRomulus   .     Orion\r\n\r\nPRICE LIST\r\nDisk ........ $5\r\nBook ........ $9\r\n\r\nA map for the game.\r\n'); check(r[0] == 'Star Map 1.0' and r[-1] == 'A map for the game.' and not any('Rigel' in x or '$' in x for x in r), 'no tables', r)
 r = text('Scan 1.0\r\n\r\nTable of Contents\r\n\r\nWhat it is\r\nHow to start it\r\n\r\nIt scans your disk.\r\n'); check(r == ['Scan 1.0', '', 'It scans your disk.'], 'no contents', r)
 for d in ('John Q. Public', 'Example Software Inc.', 'REGISTRATION FORM\r\nTop Tool 2.0\r\nName: ____', 'Call the Big Fun BBS\r\n(612) 555-0100, 2400 baud', 'ALWAYS BACKUP YOUR DISKS', 'From: joe\r\nPath: a!b\r\nNewsgroups: c.d\r\nSubject: x\r\n\r\nTop Tool is here now',

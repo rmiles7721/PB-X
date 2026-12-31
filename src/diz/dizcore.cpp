@@ -18,6 +18,7 @@ typedef std::string S;
 typedef std::vector<S> V;
 enum { R_DIZ, R_SDI, R_DESC, R_NFO, R_README_MD, R_README_TXT, R_README, R_ION, R_DOC, R_NO = 99 };
 static const size_t OLD_MOST = 1 << 20;                    /* of a file packed by PKZIP 1: its checksum is of all of it */
+static const size_t DIZ_LINES = 15;                        /* a longer FILE_ID.DIZ is a manual, not a description */
 static const size_t README_LINES = 10;                     /* of a text that wasn't written as a description */
 
 static bool words(const S& l);
@@ -150,7 +151,7 @@ PbxDizPick::take(const S& t)
       case R_SDI:
          v = pbx_desc_lines(t, max, width);
          /* a whole manual under that name; a drawing stays */
-         if(v.size() > (curRank == R_DIZ ? 2 : 1) * README_LINES && std::none_of(v.begin(), v.end(), pbx_desc_coloured) && size_t(std::count_if(v.begin(), v.end(), [](const S& l) { return l.empty() || words(l); })) * 10 > v.size() * 8)
+         if(v.size() > (curRank == R_DIZ ? DIZ_LINES : README_LINES) && !pbx_desc_coloured(t) && size_t(std::count_if(v.begin(), v.end(), [](const S& l) { return l.empty() || words(l); })) * 10 > v.size() * 8)
          {
             V s = pbx_diz_readme(t, false, max, width);
             v = s.empty() ? cut(v, README_LINES) : s;
@@ -402,6 +403,7 @@ address(const S& s)
    for(const char *p : { "p.o. box", "p.o.box", "po box", "p.o box", "p. o. box", "post office box", "postfach", "postbus", "postboks" })
       if(l.find(p) != S::npos) return true;
    if(v.size() < 6 && v.size() > 1 && low(v[0]) == "box" && digit(v[1][0])) return true;
+   if(v.size() > 1 && v.size() < 5 && upper(v[0][0]) && v[v.size() - 2].back() == ',' && word(state, core(v.back()))) return true;     /* Tampa, FL */
    for(size_t i = 0; i < v.size(); i++)
    {
       S w = core(v[i]), next = i + 1 < v.size() ? core(v[i + 1]) : "", f = shape(w), g = shape(next);
@@ -589,7 +591,7 @@ title(const S& t, bool sure)
    while(!l.empty() && !isalnum((unsigned char)l[0]) && l[0] != '(') l.erase(0, 1);
    for(const char *p : { "by ", "(c)", "(by", "copyright", "written by", "author", "programmed by", "version ", "ver ", "ver. ", "release ", "rev ", "revision", "revised", "date", "last updat", "last revis", "updated", "page ",
                          "to install", "to run", "to use", "to start", "to print", "to unpack", "to unzip", "to begin", "to get started", "to order", "to register", "to see", "to view", "to read", "to play", "type ", "run ", "copy ",
-                         "print ", "please", "thank", "note", "warning", "important", "caution", "attention", "if you", "insert ", "put ", "place ", "before ", "after ", "first,", "see ", "refer to", "make sure", "be sure", "press ",
+                         "print ", "please", "thank", "many thank", "special thank", "my thank", "dedicated", "note", "warning", "important", "caution", "attention", "if you", "insert ", "put ", "place ", "before ", "after ", "first,", "see ", "refer to", "make sure", "be sure", "press ",
                          "all rights", "this file", "the file", "these files", "the following", "files ", "contents of", "dear ", "hello", "hi ", "just ", "simply ", "unzip ", "enter ", "you must", "you should", "you need", "send ", "write to", "contact ", "always ", "never ", "do not ", "don't ", "as per ", "as you ", "as requested", "per your", "remember", "in order to", "license",
                          "this license", "i have ", "i've ", "i am ", "i'm ", "we have ", "name", "subject", "from:", "to:", "let me ", "ok", "well,", "sorry", "greetings", "congratulations" })
       if(starts(l, p)) return false;
@@ -599,7 +601,7 @@ title(const S& t, bool sure)
          if(starts(m, core(v[0]).c_str())) return false;
    if(l.find(":\\") != S::npos || l.find("usage:") != S::npos || l.find("syntax:") != S::npos || starts(l, "usage") || starts(l, "syntax")) return false;
    if(t.find_first_of("[<") != S::npos && (starts(l, core(v[0]).c_str()) && v.size() > 1 && strchr("[</-", v[1][0]) && v[1].size() > 1)) return false;    /* SMODEM [port] [speed] */
-   if(person(t)) return false;
+   if(person(t) || word(" license licence agreement ", core(v.back()))) return false;
    if(!sure) return true;
    bool big = false;
    for(const S& w : v) big |= letters(w).size() > 3;
@@ -624,6 +626,17 @@ unframe(const S& line)
    if((left && right) || (l[a] == '|') || (left && x - a > 3 && l[a] == l[a + 1])) l = l.substr(x, y - x);
    else if(right && l[b - 1] == '|') l.resize(y);
    V v = tokens(l);
+   auto row = [](const S& w)                               /* mmmmmm: a frame whose signs became letters */
+   {
+      size_t run = 1, most = 1;
+      for(size_t i = 1; i < w.size(); i++) { run = w[i] == w[i - 1] ? run + 1 : 1; most = std::max(most, run); }
+      return most > 3 && (isalpha((unsigned char)w.back()) || (unsigned char)w.back() >= 0x80) && most * 5 >= w.size() * 3;
+   };
+   if(std::any_of(v.begin(), v.end(), row))
+   {
+      l.clear();
+      for(const S& w : v) if(!row(w)) l += (l.empty() ? "" : " ") + w;
+   }
    if(v.size() > 3 && std::all_of(v.begin(), v.end(), [](const S& w) { return w.size() == 1; }))
    {
       S o;
@@ -683,6 +696,7 @@ windows(const S& t)
    for(size_t i = 1; i + 1 < t.size(); i++)
    {
       unsigned char c = (unsigned char)t[i];
+      if(c >= 0xB0 && c < 0xE0 && t[i - 1] == t[i] && t[i + 1] == t[i]) { d++; continue; }        /* a line drawn with it */
       if(c < 0x80 || (!isalpha((unsigned char)t[i - 1]) && !isalpha((unsigned char)t[i + 1]))) continue;
       if((c >= 0xC0 && c != 0xE1 && c != 0xD7 && c != 0xF7) || (c == 0x92 && isalpha((unsigned char)t[i - 1]) && isalpha((unsigned char)t[i + 1]))) w++;
       else if(c <= 0xA5 || c == 0xE1) d++;
@@ -711,7 +725,8 @@ static V
 plainText(const V& in, size_t max, size_t width, bool sure)
 {
    V out;
-   bool have = false, body = false, toc = false;
+   bool have = false, body = false, toc = false, before = false;
+   auto start = [&](const S& t) { return title(t, sure) && !(before && islower((unsigned char)t[0])); };         /* not in the middle of a sentence */
    if(sure && foreign(in)) return out;
    auto gap = [&] { if(!out.empty() && !out.back().empty()) out.push_back(""); };
    for(size_t i = 0; i < in.size() && out.size() <= max + 1; )
@@ -768,7 +783,7 @@ plainText(const V& in, size_t max, size_t width, bool sure)
          for(const S& s : sentences(p))                    /* "Thank you for trying this." isn't what it is */
          {
             if(contact(s) || claim(s)) continue;
-            if(!have && o.empty() && !title(s, sure)) { if(++skipped > 2) break; continue; }
+            if(!have && o.empty() && !start(s)) { before = true; if(++skipped > 4) break; continue; }
             o += (o.empty() ? "" : " ") + s;
          }
          p = o;
@@ -777,7 +792,7 @@ plainText(const V& in, size_t max, size_t width, bool sure)
          have = body = true;
          continue;
       }
-      if(b.size() == 1 && word(" contents index toc ", low(core(tokens(b[0]).back())))) { toc = true; continue; }
+      if(b.size() == 1 && word(" contents index toc page ", low(core(tokens(b[0]).back())))) { toc = true; continue; }
       if(toc && b.size() > 1) continue;                    /* the lines of it */
       std::vector<bool> drop(b.size());
       for(size_t k = 0; k < b.size(); k++)
@@ -807,7 +822,7 @@ plainText(const V& in, size_t max, size_t width, bool sure)
          {
             /* TOP40 - Version 2.0 */
             if(l.size() < 15 && l.find(' ') == S::npos && k + 1 < b.size() && !drop[k + 1] && heading(b[k + 1]) == H_NO && l.size() + bare(b[k + 1]).size() + 3 <= width) l += " - " + bare(b[++k]);
-            if(!title(l, sure)) continue;
+            if(!start(l)) { before = true; continue; }
             have = true;
             wrap(out, l, width, "");
             continue;
@@ -817,7 +832,7 @@ plainText(const V& in, size_t max, size_t width, bool sure)
          else { l = b[k].substr(in0); out.push_back(b.size() < 3 || l.size() > width || l.find_first_not_of(' ') > 8 ? bare(l) : l); }
       }
    }
-   while(!out.empty() && (out.back().empty() || (out.size() > 1 && out.back().back() == ':'))) out.pop_back();
+   while(!out.empty() && (out.back().empty() || (out.size() > 1 && (out.back().back() == ':' || (out.back().back() == '?' && out.back().size() < 50 && out[out.size() - 2].empty()))))) out.pop_back();
    return have ? cut(out, max) : V();
 }
 

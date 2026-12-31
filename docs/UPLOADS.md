@@ -42,7 +42,7 @@ A README, an `.NFO` and a `.DOC` are made shorter, to ten lines at most: of a
 Markdown, pictures and HTML; of the others the title and what comes after it, up
 to a part such as INSTALLATION. Frames, headings such as INTRODUCTION,
 disclaimers, tables, postal addresses, phone numbers and email addresses are left
-out. So is a longer text under the name of a description: more than 20 lines in
+out. So is a longer text under the name of a description: more than 15 lines in
 `FILE_ID.DIZ` or 10 in the others, when it isn't in colour or drawn.
 A text that only says how to install it gives no description. No description
 is longer than "Lines used of it" (`DescriptionLines`), and one that was cut ends
