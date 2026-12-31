@@ -21,28 +21,39 @@ them, not by their names. The first of these that has a text in it:
 
 1. `FILE_ID.DIZ`
 2. `DESC.SDI`
-3. an `.NFO`
-4. `README.md`
-5. `README.TXT`
-6. another README (`README.1ST`, `READ.ME`, `README`...)
-7. `DESCRIPT.ION`: its line about the archive itself, else its lines about the
+3. another `.DIZ`, or a text named `DESC`, `DESCRIPT`, `FILE_ID`...
+4. an `.NFO`
+5. `README.md`
+6. `README.TXT`
+7. another README (`README.1ST`, `READ.ME`, `README40.DOC`...)
+8. `DESCRIPT.ION`: its line about the archive itself, else its lines about the
    files inside
+9. a `.DOC`, `.TXT`, `.ASC` or `.MAN` with the archive's name (`TOP40.DOC` in
+   `TOP40.ZIP`) or the name of a program in it, or the only such text, when it
+   has a line that looks like a title. Word files aren't read
 
-A file at the top of the archive goes before one in a folder; `DESCRIPT.ION` is
-always last. A file echo's own description (TIC) and one typed by a person go
+A text in a folder of the archive only counts when everything is in that folder,
+or when it is one like `DOCS`: the `FILE_ID.DIZ` of a library that was packed
+along doesn't describe the program. A file echo's own description (TIC) and one typed by a person go
 before all of them. Descriptions that are in a list already are never changed.
 
-A README is made shorter: of a `README.md` the title and the introduction up to
-the next heading, without Markdown, pictures and HTML; of the others the
-beginning. Never more than "Lines used of it" (`DescriptionLines`), and when
-there is more it ends with a sentence or with "...". Letters are changed from
+A README, an `.NFO` and a `.DOC` are made shorter, to ten lines at most: of a
+`README.md` the title and the introduction up to the next heading, without
+Markdown, pictures and HTML; of the others the title and what comes after it, up
+to a part such as INSTALLATION. Frames, headings such as INTRODUCTION,
+disclaimers, tables, postal addresses, phone numbers and email addresses are left
+out. So is a longer text under the name of a description: more than 15 lines in
+`FILE_ID.DIZ` or 10 in the others, when it isn't in colour or drawn.
+A text that only says how to install it gives no description. No description
+is longer than "Lines used of it" (`DescriptionLines`), and one that was cut ends
+with a sentence or with "...". Letters are changed from
 UTF-8 to the BBS character set.
 
-PB-X reads ZIP itself; the program **pbxdiz** reads the other kinds and must be in
+PB-X reads ZIP itself, also those of PKZIP 0.9 and 1.x (Shrink, Reduce, Implode); the program **pbxdiz** reads the other kinds and must be in
 the folder of pbx. Nothing is unpacked to the disk. pbxdiz has at most 10 seconds
 and 384 MB, runs at a low priority, and starts no other program: a damaged file,
 or one made to hurt, only means there is no description (PB-X's log says so).
-`pbxdiz FILE.7Z` shows what it finds.
+`pbxdiz FILE.7Z` shows what it finds, `pbxdiz -f FILE.7Z` also in which file.
 
 For RAR and ARJ set a command that prints the file ("Unpack other archives").
 
@@ -118,7 +129,8 @@ can get their description afterwards, in two steps:
 
 1. `python C:\PB\SYSTOOLS\MASSUPLD.PY -u` looks in every file whose text in a
    list is only "No description" (or FTP's "uploaded by FTP, no description"),
-   and shows what it finds. All of it is in `LOGS\NEWDESC.TXT`. No list is
+   and shows what it finds. All of it is in `LOGS\NEWDESC.TXT`, with the name of
+   the file inside the archive that it is from. No list is
    changed. Many files take a while; the board can stay up.
 2. `python C:\PB\SYSTOOLS\MASSUPLD.PY -u -w` puts exactly those into the lists,
    where they still say "No description". Every other line, the date, the size

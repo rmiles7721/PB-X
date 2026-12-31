@@ -1,11 +1,12 @@
 /*
  * pbxdiz.cpp - PB-X: the description that is inside an archive, on standard output
  *
- *    pbxdiz [-l<lines>] [-t<seconds>] [-n<name>] <file>
+ *    pbxdiz [-l<lines>] [-t<seconds>] [-n<name>] [-f] <file>
  *
  *    -l<lines>    at most so many lines (12)
  *    -t<seconds>  at most so long (10); then what was found until then
  *    -n<name>     the archive's own name, when <file> is a temporary one
+ *    -f           first a line with the name of the file in it that the text is from
  *
  * ZIP, 7Z, TAR (also in GZIP, BZIP2 or XZ) and LHA/LZH.  Lines have PB-X's |
  * colour codes.  Exit: 0 found, 1 no description in it, 2 can't be read,
@@ -47,11 +48,18 @@ static const size_t MEMORY = size_t(384) << 20;            /* 7-Zip's largest se
 
 static std::mutex lock;                                    /* found, and who may print it */
 static std::vector<S> found;
+static S from;
+static bool sayFrom = false;
 
 [[noreturn]] static void
 finish(int rc)
 {
    lock.lock();                                            /* never given back: only one gets here */
+   if(sayFrom && !found.empty())
+   {
+      for(char& c : from) if((unsigned char)c < 32) c = '?';
+      fprintf(stdout, "%s\n", from.c_str());
+   }
    for(const S& l : found) { fwrite(l.data(), 1, l.size(), stdout); fputc('\n', stdout); }
    fflush(stdout);
    _exit(rc);
@@ -87,7 +95,7 @@ keep(PbxDizPick& p, const S& text)
 {
    p.take(text);
    std::lock_guard<std::mutex> g(lock);
-   found = p.lines;
+   found = p.best(&from);
 }
 
 static bool
@@ -115,6 +123,7 @@ fromOther(const S& file, PbxDizPick& p)
 {
    struct archive *a = archive_read_new();
    if(!a) return false;
+   bool plain = false;
    archive_read_support_filter_gzip(a);
    archive_read_support_filter_bzip2(a);
    archive_read_support_filter_xz(a);
@@ -138,8 +147,9 @@ fromOther(const S& file, PbxDizPick& p)
       t.resize(n);
       keep(p, t);
    }
+   if(r < ARCHIVE_WARN && !any && archive_error_string(a) && strstr(archive_error_string(a), "Unrecognized archive format")) plain = true;    /* one packed file without a name, no tar */
    if(r < ARCHIVE_WARN) fprintf(stderr, "pbxdiz: %s\n", archive_error_string(a) ? archive_error_string(a) : "damaged");
-   return any;                                             /* a damaged one can still have shown its description */
+   return any || plain;                                    /* a damaged one can still have shown its description */
 }
 
 int
@@ -152,11 +162,12 @@ main(int argc, char **argv)
       if(!strncmp(argv[i], "-l", 2)) most = atoi(argv[i] + 2);
       else if(!strncmp(argv[i], "-t", 2)) seconds = atoi(argv[i] + 2);
       else if(!strncmp(argv[i], "-n", 2)) name = argv[i] + 2;
+      else if(!strcmp(argv[i], "-f")) sayFrom = true;
       else file = argv[i];
    }
    if(file.empty() || most < 1 || seconds < 1)
    {
-      fprintf(stderr, "pbxdiz [-l<lines>] [-t<seconds>] [-n<name>] <archive>\n");
+      fprintf(stderr, "pbxdiz [-l<lines>] [-t<seconds>] [-n<name>] [-f] <archive>\n");
       return 2;
    }
    if(name.empty()) name = file;
@@ -174,7 +185,7 @@ main(int argc, char **argv)
       switch(pbx_arc_kind(file))
       {
          case ARC_NONE: finish(3);
-         case ARC_ZIP: { std::vector<S> v = pbx_diz_zip(file, name, size_t(most)); std::lock_guard<std::mutex> g(lock); found = v; ok = true; break; }
+         case ARC_ZIP: { S n; std::vector<S> v = pbx_diz_zip(file, name, size_t(most), &n); std::lock_guard<std::mutex> g(lock); found = v; from = n; ok = true; break; }
          case ARC_LHA: ok = fromLha(file, p); break;
          case ARC_OTHER: ok = fromOther(file, p); break;
       }

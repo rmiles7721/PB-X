@@ -275,3 +275,8 @@ set_tests_properties(gotmail PROPERTIES DEPENDS prepare TIMEOUT 150)
 # the add-on packages' numbers, and what a release would say (docs/RELEASES.md)
 add_test(NAME addoncheck COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/addoncheck.py)
 add_test(NAME release_state COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/mkrelease.py state)
+
+# "prepare" empties the work folder of all tests: with ctest -j nothing may run beside it
+get_property(all DIRECTORY PROPERTY TESTS)
+list(REMOVE_ITEM all prepare)
+set_property(TEST ${all} APPEND PROPERTY DEPENDS prepare)

@@ -48,7 +48,7 @@ int main(int argc, char **argv)
    { FILE *f = fopen("low$(id).txt", "w"); fputs("x", f); fclose(f); }      /* lower case on the disk, upper case in PB-X */
    CHECK(pbx_safe_upload("C:\\PB\\", "LOW$(ID).TXT") == "LOW__ID_.TXT"); CHECK(access("low$(id).txt", 0) != 0);
    remove("T.ZIP"); remove("R.ZIP"); remove("l.zip");
-   const char *diz = "\x1b[1;31mCool Game 1.0\r\n\r\n\r\nLine two\tand \x01more\r\n\x1aSAUCE", *rd = "Read me first\n";
+   const char *diz = "\x1b[1;31mCool Game 1.0\r\n\r\n\r\nLine two\tand \x01more\r\n\x1aSAUCE", *rd = "Mighty Tool 1.0\n";
    mz_zip_add_mem_to_archive_file_in_place("T.ZIP", "readme.txt", rd, strlen(rd), 0, 0, 6);
    mz_zip_add_mem_to_archive_file_in_place("T.ZIP", "File_Id.Diz", diz, strlen(diz), 0, 0, 6);
    mz_zip_add_mem_to_archive_file_in_place("R.ZIP", "docs/README.TXT", rd, strlen(rd), 0, 0, 6);
@@ -56,7 +56,7 @@ int main(int argc, char **argv)
    auto v = pbx_file_description("C:\\PB\\T.ZIP");
    for(auto& l : v) printf("[%s]\n", l.c_str());
    CHECK(v.size() == 3 && v[0] == "|12Cool Game 1.0" && v[1].empty() && v[2] == "|12Line two and more");
-   v = pbx_file_description("C:\\PB\\R.ZIP"); CHECK(v.size() == 1 && v[0] == "Read me first");
+   v = pbx_file_description("C:\\PB\\R.ZIP"); CHECK(v.size() == 1 && v[0] == "Mighty Tool 1.0");
    mz_zip_add_mem_to_archive_file_in_place("l.zip", "file_id.diz", rd, strlen(rd), 0, 0, 6);
    CHECK(pbx_file_description("C:\\PB\\L.ZIP").size() == 1);
    CHECK(pbx_file_description("C:\\PB\\A_B.TXT").empty());
