@@ -215,7 +215,7 @@ static void area_list()
             if(!ma.read(areas[i])) continue;
             pbx_mc_info({ std::to_string(i + 1), (char *)ma.name, ma.lastRead(user_recnr) < ma.highMsg() ? (char *)S_NEWMAIL_MARK : " " });
             pbx_show_fields(S_MA_ROW);
-            if(++col == columns) { col = 0; io << "\r\n"; quit = linecounter(); }
+            if(++col == columns) { col = 0; io << "\r\n"; MoreNumber n; quit = linecounter(); }
          }
          if(col) io << "\r\n";
          linecounter(0);

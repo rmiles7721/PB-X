@@ -18,6 +18,7 @@
 #include "pbx_codes.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_callerset.hpp"
+#include "pbx_areaorder.hpp"
 
 void split_line(char *s, String& fname, Date& date, long& size, int& counter, String& desc, FileArea& fa);
 void pbx_view_tagged(TagFile& t);
@@ -114,6 +115,7 @@ pbx_file_list_plain(int area)
             fill(v[i], fa);
             pbx_mc_info({ std::to_string(i + 1), v[i].name, v[i].size });
             io << S_FB_PLAIN_LINE;
+            MoreNumber more;
             if(linecounter()) break;
          }
          linecounter(0);

@@ -26,6 +26,7 @@
 #include "pbx_msgc.hpp"
 #include "pbx_callerset.hpp"
 #include "pbx_rssfeed.hpp"
+#include "pbx_areaorder.hpp"
 
 typedef std::string S;
 std::string pbx_userx_get(const std::string& key, const std::string& def);
@@ -194,7 +195,7 @@ static int choose(int n, int& sel, const char *screen, int feed, Head head, Row 
       head();
       io << "\r\n";
       linecounter(4);
-      for(int i = 0; i < n; i++) { io << fit(std::to_string(i + 1), 4).c_str(); row(i, false); io << "\r\n"; if(linecounter()) break; }
+      for(int i = 0; i < n; i++) { io << fit(std::to_string(i + 1), 4).c_str(); row(i, false); io << "\r\n"; MoreNumber more; if(linecounter()) break; }
       int k = atoi(pbx_mc_ask((char *)S_RSS_ASK_NUMBER, 4, "").c_str());
       if(k < 1 || k > n) return -1;
       return sel = k - 1;

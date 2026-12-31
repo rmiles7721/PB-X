@@ -18,7 +18,7 @@ open(L + '/TXTFILES/P132.ANS', 'w').write('|DI55' + ''.join('\x1b[1;37m%s\x1b[0;
 open(L + '/TXTFILES/P132.ASC', 'w').write(PROMPT)
 open(L + '/TXTFILES/WHERE.ASC', 'w').write('\r\n<|MB/|FB/|MG/|FG>\r\n')
 subprocess.check_call([TXT, 'txt2lang', L + '/ENGLISH.TXT', L + '/ENGLISH.PBL'], stdout=subprocess.DEVNULL)
-ITEMS = ((1, 28, '/M'), (2, 49, ''), (3, 54, '*'), (4, 75, ''), (5, 76, ''), (6, 82, 'groups'), (7, 5, 'WHERE'), (8, 49, '/MG'), (9, 54, '* /FG'), ('A', 21, 'ON /Q'))
+ITEMS = ((1, 28, '/M'), (2, 49, ''), (3, 54, '*'), (4, 75, ''), (5, 76, ''), (6, 82, 'groups'), (7, 5, 'WHERE'), (8, 49, '/MG'), (9, 54, '* /FG'), ('A', 21, 'ON /Q'), ('B', 82, 'areas list'))
 open(L + '/MENUS/TOP.MNU', 'w', newline='').write('[Menu]\r\nPrompt = "PICK-ONE:"\r\nColor = 7\r\nHighlight = 3\r\nAttr = 0\r\nRIP = ""\r\n\r\n[Items]\r\n' + ''.join('%s %d 7 "%s" "" terminals=255\r\n' % i for i in ITEMS))
 open(B + '/LIMITS.PRO', 'wb').write(struct.pack('<Hhhh6sHBHHhh3x', 25, 60, 1000, 0, b'TEST', 0, 0, 1000, 0, 0, 60))
 subprocess.check_call([SN, 'adduser', B, 'Mia Mixed', 'secret99', '25'], stdout=subprocess.DEVNULL)
@@ -94,6 +94,8 @@ try:
     # a number typed at the More prompt is the area
     a.sendall(b'2\r'); until(b'List'); a.sendall(b'\r'); until(rb'ontinuous\? ?$|\x1b\[D\?'); a.sendall(b'1'); until(rb'Message Area[^\n]*: ?'); a.sendall(b'2\r'); w = where(); check(w[0] == want('Echo')[11][1], '12 typed at the More prompt: %r' % w)
     a.sendall(b'3\r'); until(b'List'); a.sendall(b'\r'); until(rb'ontinuous\? ?$|\x1b\[D\?'); a.sendall(b'7'); until(rb'File Area[^\n]*: ?'); a.sendall(b'\r'); w = where(); check(w[1] == want('Dir')[6][1], '7 typed at the More prompt: %r' % w)
+    ask(4, rb'Group: ?'); a.sendall(b'2\r'); where(); a.sendall(b'2\r'); until(b'List'); a.sendall(b'3\r'); where()
+    a.sendall(b'B\r'); until(rb'ontinuous\? ?$|\x1b\[D\?'); a.sendall(b'1'); time.sleep(.6); a.sendall(b'2\r'); w = where(); check(w[0] == want('Echo')[11][1], '12 typed at the More prompt of "areas list": %r' % w)
 finally:
     a.close()
     try: p.wait(20)

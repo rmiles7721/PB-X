@@ -33,6 +33,7 @@
 #include "pbx_msgc.hpp"
 #include "pbx_msgc_ini.hpp"
 #include "pbx_browse.hpp"
+#include "pbx_areaorder.hpp"
 
 namespace fs = std::filesystem;
 
@@ -872,6 +873,7 @@ Browser::run()
          {
             pbx_mc_info({ std::to_string(i + 1), gallery ? list[i].name : titleOf(list[i]), list[i].dir ? "<DIR>" : "" });
             io << S_FB_PLAIN_LINE;
+            MoreNumber more;
             if(linecounter()) break;
          }
          std::string a = pbx_mc_ask(S_FB_PLAIN_ASK, 6, "");

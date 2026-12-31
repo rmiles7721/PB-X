@@ -44,6 +44,7 @@ void by_number(const std::vector<Area>& v)
             pbx_mc_info({ std::to_string(i + 1), v[i].name });
             pbx_show_fields(S_AV_AREA);
             io << "\r\n";
+            MoreNumber more;
             if(linecounter()) break;
          }
          linecounter(0);
