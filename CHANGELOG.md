@@ -15,6 +15,9 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 **For the sysop**
 - A page on the web site that shows live who is on and what they do, `/watch`. Off until you switch it on
 - Logons, new messages, files and badges can be posted to Discord, Slack or any web hook ([docs/WEBHOOKS.md](docs/WEBHOOKS.md))
+- With MQTT on, pbxd no longer reads the file lists and sends everything to Home Assistant several times a second.
+  It happened with a broker that keeps Home Assistant's "online" message, and kept the disk busy all the time
+- A `[MQTT Sub]` action no longer runs again and again for a message that the broker keeps
 
 ## 0.3.0 - 2026-12-31
 

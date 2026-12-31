@@ -15,7 +15,8 @@
  *   sysop_page             {"state":"ON","reason","node","time"} (HA turns it off after 5 min)
  *   web/status, web/callers, web/cert_days   (WebSocket terminal, its callers, certificate)
  * and Home Assistant discovery for all of them under [MQTT] Discovery,
- * again whenever Home Assistant says <Discovery>/status = online.
+ * again when Home Assistant says <Discovery>/status = online (once a minute
+ * at most; the copy the broker kept from before is not a restart).
  *
  * Subscribes to [MQTT Sub 1..8] Topic and does Action:
  *   flag  File created when the value is in On (comma list), deleted otherwise
@@ -186,11 +187,13 @@ static uint8_t g_sendbuf[65536], g_recvbuf[16384];
 static bool    g_connected = false;
 static time_t  g_nextTry = 0, g_lastStats = 0, g_connectedAt = 0;
 static bool    g_republish = false;
+static time_t  g_lastRepublish = 0;
 static std::map<int, std::string> g_nodeSent;           /* node -> last JSON */
 static std::string g_onlineSent, g_webSent;
 static std::map<int, std::string> g_nodeUser;           /* node -> real user seen */
 static std::string g_lastCaller, g_lastLogoff;
-static std::vector<std::pair<std::string, std::string>> g_inbox;   /* topic, payload */
+struct InMsg { std::string topic, payload; bool kept; };   /* kept = the broker's retained copy, sent after a subscribe */
+static std::vector<InMsg> g_inbox;
 static int     g_maxNodeAnnounced = 0;
 
 static std::mutex g_logLock;
@@ -688,7 +691,7 @@ static void onPublish(void **, struct mqtt_response_publish *p)
 {
    std::string topic((const char *)p->topic_name, p->topic_name_size);
    std::string msg((const char *)p->application_message, p->application_message_size);
-   g_inbox.push_back({ topic, msg });
+   g_inbox.push_back({ topic, msg, p->retain_flag != 0 });
 }
 
 static bool topicMatches(const std::string& filter, const std::string& topic)
@@ -731,11 +734,11 @@ static void runCommand(const std::string& cmd)
 #endif
 }
 
-static void handleMessage(const std::string& topic, const std::string& payload)
+static void handleMessage(const std::string& topic, const std::string& payload, bool kept)
 {
    if(!C.disc.empty() && topic == C.disc + "/status")
    {
-      if(lower(payload).find("online") != std::string::npos) g_republish = true;
+      if(!kept && lower(payload).find("online") != std::string::npos) g_republish = true;
       return;
    }
    for(const Sub& s : C.subs)
@@ -878,16 +881,22 @@ static bool connectBroker()
    return true;
 }
 
-static void afterConnect(int nodes)
+/* once for each connection: a broker sends its kept messages again after every subscribe */
+static void subscribeAll()
+{
+   uint8_t q = uint8_t(C.subQos);
+   if(!C.disc.empty()) mqtt_subscribe(&g_cli, (C.disc + "/status").c_str(), q);
+   for(const Sub& s : C.subs) mqtt_subscribe(&g_cli, s.topic.c_str(), q);
+   mqtt_sync(&g_cli);
+}
+
+/* discovery and all values: after connecting, and when Home Assistant restarts */
+static void announce(int nodes)
 {
    allDiscovery(nodes);
    pub(C.base + "/server", "Online");
    if(!g_lastCaller.empty()) pub(C.base + "/last_caller", g_lastCaller);
    if(!g_lastLogoff.empty()) pub(C.base + "/last_logoff", g_lastLogoff);
-   uint8_t q = uint8_t(C.subQos);
-   if(!C.disc.empty()) mqtt_subscribe(&g_cli, (C.disc + "/status").c_str(), q);
-   for(const Sub& s : C.subs) mqtt_subscribe(&g_cli, s.topic.c_str(), q);
-   mqtt_sync(&g_cli);
    g_nodeSent.clear(); g_onlineSent.clear(); g_webSent.clear();
    g_lastStats = 0;
 }
@@ -903,7 +912,8 @@ static void work(const std::vector<MqttNode>& nodes, const MqttWeb& web)
       g_nextTry = now + 30;
       if(!connectBroker()) return;
       mlog("connected to %s:%d%s (topics under %s)", C.broker.c_str(), C.port, C.tls ? " (TLS)" : "", C.base.c_str());
-      afterConnect(int(nodes.size()));
+      announce(int(nodes.size()));
+      subscribeAll();
    }
    mqtt_sync(&g_cli);
    if(g_cli.error != MQTT_OK)
@@ -914,10 +924,10 @@ static void work(const std::vector<MqttNode>& nodes, const MqttWeb& web)
       return;
    }
    /* incoming */
-   std::vector<std::pair<std::string, std::string>> in;
+   std::vector<InMsg> in;
    in.swap(g_inbox);
-   for(auto& m : in) handleMessage(m.first, m.second);
-   if(g_republish) { g_republish = false; afterConnect(int(nodes.size())); }
+   for(auto& m : in) handleMessage(m.topic, m.payload, m.kept);
+   if(g_republish && now - g_lastRepublish >= 60) { g_republish = false; g_lastRepublish = now; announce(int(nodes.size())); }
 
    /* nodes, callers online, last caller / logoff */
    std::string callers;
