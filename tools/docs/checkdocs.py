@@ -265,7 +265,7 @@ def links():
     n = 0
     for f in glob.glob(os.path.join(docs, "*.md")):
         t = open(f, encoding="latin-1").read()
-        for m in re.finditer(r"\]\(([^)\s:]*?)(?:#([^)\s]+))?\)", re.sub(r"(?s)```.*?```", "", t)):
+        for m in re.finditer(r"\]\(([^)\s:]*?)(?:#([^)\s]+))?\)", re.sub(r"`[^`\n]*`", "", re.sub(r"(?s)```.*?```", "", t))):
             n += 1
             to = os.path.normpath(os.path.join(docs, m[1])) if m[1] else f
             if not os.path.exists(to):
