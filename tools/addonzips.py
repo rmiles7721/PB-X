@@ -21,7 +21,7 @@ M = {'SS8BAL10': 'MAGIC8 - Magic 8 Ball', 'SSDCNT10': 'DOORSTAT - door play coun
  'SSVOTE10': 'VOTE - Voting booth', 'SSTBNK10': 'TIMEBANK - Time bank: save minutes for another day', 'SSQWKM10': 'QWKMENU - QWK mail packets for callers (menu function 98)', 'SSBLNK10': 'BBSLINK - BBSLink door network (menu function 86)', 'SSDPTY10': 'DOORPARTY - DoorParty door network (menu function 87)', 'SSDIAL10': 'DIALUP - callers with a modem or a serial cable', 'SSWEPB11': 'WEATHER - weather bar and forecast', 'SSTGPB11': 'TGRELAY - Telegram relay and logon posts', 'SSNWPB12': 'NEWS - news board (PEX)', 'SSZMPB10': 'PBXZ - Z-machine games, with Zork I',
  'SSBTPB11': 'ANTIBOT - bot check before login (PEX)', 'SSLIPB12': 'ONELINER - one-liner wall (PEX)', 'SSNEWU11': 'NEWUSERS - new users list',
  'SSTDIH11': 'TDIH - this day in history', 'SSTOPC12': 'TOPCALL - top users screen', 'SSNDPB11': "NODES - who's online (PEX)",
- 'SSLCPB12': 'LASTCALL - last callers (PEX)', 'SSSYST10': 'SYSTOOLS - sysop tools (Python)', 'SSELKB10': 'ELSIEKB - AI chat door (Python)'}
+ 'SSLCPB14': 'LASTCALL - last callers (PEX)', 'SSSYST10': 'SYSTOOLS - sysop tools (Python)', 'SSELKB10': 'ELSIEKB - AI chat door (Python)'}
 crlf = lambda d: d.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
 out = R + '/addons'; os.makedirs(out, exist_ok=True)
 for n, ((files, notes), text) in D.items():
