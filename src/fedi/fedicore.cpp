@@ -169,6 +169,7 @@ bool fedi_load(const S& dir, std::vector<FediState>& v)
       s.handle = f[0]; s.area = atoi(f[1].c_str()); s.state = f[2]; s.asked = atoll(f[3].c_str()); s.first = f[4] == "1";
       s.actor = f[5]; s.inbox = f[6]; s.outbox = f[7]; s.followId = f[8]; s.keyId = f[9]; s.key = f[10];
       if(f.size() > 11) s.since = atoll(f[11].c_str());
+      if(f.size() > 12) s.again = atoi(f[12].c_str());
       v.push_back(s);
    }
    return true;
@@ -179,7 +180,7 @@ bool fedi_save(const S& dir, const std::vector<FediState>& v)
    S t;
    for(const FediState& s : v)
       t += field(s.handle) + "\t" + std::to_string(s.area) + "\t" + s.state + "\t" + std::to_string(s.asked) + "\t" + (s.first ? "1" : "0") + "\t" +
-           field(s.actor) + "\t" + field(s.inbox) + "\t" + field(s.outbox) + "\t" + field(s.followId) + "\t" + field(s.keyId) + "\t" + field(s.key) + "\t" + std::to_string(s.since) + "\n";
+           field(s.actor) + "\t" + field(s.inbox) + "\t" + field(s.outbox) + "\t" + field(s.followId) + "\t" + field(s.keyId) + "\t" + field(s.key) + "\t" + std::to_string(s.since) + "\t" + std::to_string(s.again) + "\n";
    return fedi_write(dir + "FOLLOWS.TXT", t);
 }
 

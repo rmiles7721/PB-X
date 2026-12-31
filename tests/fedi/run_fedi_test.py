@@ -125,10 +125,21 @@ try:
     for d in ('digest', 'date', 'host', '(request-target)'): check(send(ok, drop=d) == 401, 'not signed: ' + d)
     check(send(dict(ok, actor='http://%s/c/other' % THEM)) == 400, 'in another name'); check(send(b'[' * 200000) == 400 and send(b'{') == 400, 'not JSON')
     check(req('POST', '/fedi/inbox', b'{}')[0] == 401 and req('GET', '/fedi/inbox')[0] == 404 and q() == 0, 'unsigned; nothing kept')
+    # ---- no answer: asked again with a new id, less and less often
+    def back(sec):
+        f = F() + 'FOLLOWS.TXT'; x = open(f).read().split('\t'); x[3] = str(int(time.time()) - sec); open(f, 'w').write('\t'.join(x))
+    ask = lambda sec: (got.clear(), back(sec), fedi(), [g[3] for g in got if g[0] == 'POST'])[3]
+    check(not ask(800), 'not before 15 minutes'); n1 = ask(1000); check([(x['type'], x['id'], x['object']) for x in n1] == [('Follow', fol['id'] + '-1', G)], 'asked again, new id %s' % n1)
+    check(not ask(2600), 'then not before 45 minutes'); answer[0] = 500; n2 = ask(2800); check([x['id'] for x in n2] == [fol['id'] + '-2'] and not ask(90000), 'one at a time %s' % n2); answer[0] = 202
+    for x in os.listdir(F() + 'OUT'): os.remove(F() + 'OUT/' + x)
+    check(not ask(8000) and len(ask(8200)) == 1 and 'asked' in fedi('status'), 'and so on'); fol2 = dict(fol, id=fol['id'] + '-2')
     # ---- accepted
     check(send({'type': 'Accept', 'actor': G, 'object': dict(fol, id='http://%s/fedi/follow/0' % US)}) == 202, 'accept of something else'); t = fedi(); check('asked' in fedi('status'), 'still asked')
-    check(send(ok) == 202 and send({'type': 'Accept', 'actor': G, 'object': fol}, style='created') == 202 and q() == 2, 'accept'); t = fedi(); d = dump()
-    check('they accepted' in t and 'following' in fedi('status') and q() == 0 and 'the first 2 posts' in t, 'accepted ' + t)
+    check(send(ok) == 202 and q() == 1, 'a post before the accept'); got.clear(); t = fedi(); d = dump()
+    check('their posts come in' in t and 'the first 2 posts' in t and 'following' in fedi('status') and q() == 0 and not [g for g in got if g[0] == 'POST'], 'their posts are a yes ' + t)
+    x = open(F() + 'FOLLOWS.TXT').read(); open(F() + 'FOLLOWS.TXT', 'w').write(x.replace('\tfollowing\t', '\tasked\t'))
+    check(send({'type': 'Accept', 'actor': G, 'object': fol2}, style='created') == 202 and q() == 1, 'accept'); t = fedi()
+    check('they accepted' in t and 'following' in fedi('status') and q() == 0 and dump() == d and not ask(9999999), 'accepted, nothing twice ' + t)
     check('Old 1' not in d and -1 < d.find('Old 2') < d.find('Old 3') < d.find('Subject') and 'alice@localhost' in d, 'first posts, oldest first ' + d)
     # ---- posts
     check(send(announce({'type': 'x'}, 'Like')) == 202 and send(announce(page('p', to=['http://x/followers']) | {}) | {'to': []}) == 202 and q() == 0, 'votes and private posts are not kept')

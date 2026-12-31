@@ -42,7 +42,11 @@ fediverse; a caller is named by the handle, never by the real name.
    `bbsctl ap-allow <your host name>`. Lemmy servers usually let everybody in.
 
 `pbxfedi status` shows whether they accepted ("following") or not yet ("asked").
-Nobody answers? It is tried ten times in about four days, and asked again later.
+No answer? PB-X asks again after about 15 minutes, 45 minutes, 2 hours, 7 hours and
+20 hours, then every three days. That is normal with Lemmy: a server that didn't know
+this board yet loses its first answer. When their posts come in, that counts as a yes
+too. Asking again never makes a second follow and no message comes twice. A server
+that can't be reached is tried ten times in about four days.
 
 | Key | Default | |
 |---|---|---|
