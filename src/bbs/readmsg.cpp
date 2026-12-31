@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "proboard.hpp"
+#include "pbx_fit.hpp"
 
 
 void
@@ -420,7 +421,8 @@ readmsg(char *data)
       optline << (char *)end.c_str();
    }
 
-   char k=io.send(optline,hotkeys);
+   char k;
+   { PbxFitFields fit; k=io.send(optline,hotkeys); }   // PB-X: put together here, but a prompt all the same
 
    if(!k) k=io.wait(hotkeys);
    if(k=='\r') k=(inchain)?K_MSGPROMPT_ORIG[0]:K_MSGPROMPT_NEXT[0];

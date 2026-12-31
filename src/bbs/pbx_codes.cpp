@@ -29,6 +29,7 @@
 #include "pbx_settings.hpp"
 #include "pbx_version.h"
 #include "pbx_codes.hpp"
+#include "pbx_fit.hpp"
 #include "pbx_anim.hpp"
 #include "pbx_callerset.hpp"
 #include "pbx_msgc.hpp"
@@ -307,6 +308,7 @@ static void
 runCode(int a, int b, const std::string& arg)
 {
    if(arg.empty()) return;
+   PbxFitPause fit;
    io.flush();
    if(a == 'P' && b == 'X') { run_sdkfile((char *)arg.c_str()); return; }
    if(a == 'D' && b == 'X')
@@ -1019,6 +1021,7 @@ pbx_mci(const char *s, bool file)
          case 'O'*256+'9': v = onoff(ansi_mode || avatar); break;
          case 'P'*256+'A':
             /* the prompt waits by itself (ProBoard adds a TAB to it): not a second time */
+            pbx_fit_emit();
             io << S_PRESS_ENTER_TO_CONTINUE;
             if(!strchr(S_PRESS_ENTER_TO_CONTINUE, '\t')) io.wait('\r');
             io << "\r\n"; pbx_paused = true; return 3;
@@ -1072,6 +1075,7 @@ pbx_mci(const char *s, bool file)
    }
    if(a == '!' && b >= '1' && b <= '9')
    {
+      pbx_fit_emit();
       PbxScreenInfo& si = pbx_screen_info[b - '0'];
       si.x = SCREEN.getX(); si.y = SCREEN.getY(); si.attr = SCREEN.attrib(); si.set = true;
       return 3;
@@ -1147,6 +1151,8 @@ pbx_mci(const char *s, bool file)
    }
 
    /* boxes */
+   PbxFitPause *fit = a == '#' && strchr("BIXVYH", b) ? new PbxFitPause : nullptr;      /* a box: at its place */
+   struct Done { PbxFitPause *p; ~Done() { delete p; } } done{fit};
    if(a == '#' && strchr("BIX", b)) { int n = boxCode(s + 1); return n ? n + 1 : 0; }
    if(a == '#' && b == 'V' && s[3] == '#') return popupV(s);       /* PB-X: Mystic pop-ups */
    if(a == '#' && b == 'Y' && s[3] == '#') return popupY(s);
@@ -1216,6 +1222,7 @@ pbx_mci(const char *s, bool file)
    if(a == 'D' && b == 'E') { io.flush(); pbx_delay(500); return 3; }
    if(a == 'P' && b == 'A')                     /* the prompt waits by itself (ProBoard adds a TAB) */
    {
+      pbx_fit_emit();
       io << S_PRESS_ENTER_TO_CONTINUE;
       if(!strchr(S_PRESS_ENTER_TO_CONTINUE, '\t')) io.wait('\r');
       io << "\r\n"; pbx_paused = true; return 3;

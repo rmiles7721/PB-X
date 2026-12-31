@@ -1131,6 +1131,9 @@ JamCrc(char *s)
    printf width/precision, "%-10a") are the 1st .. 26th string argument.
    Not in the 2.22 archive (it was in the 2.x PBLIB); this is the same
    function from the ProBoard 3.0 PBLIB (src/lib/pblib/language.cpp). */
+static std::string g_filled;
+bool pbx_lang_filled(const char *s) { return !g_filled.empty() && g_filled == s; }
+
 String
 parse_lang(char *fmt , ...)
 {
@@ -1214,5 +1217,6 @@ parse_lang(char *fmt , ...)
       }
    }
 
+   g_filled = (char *)result;
    return result;
 }

@@ -15,6 +15,7 @@
 #include <cctype>
 #include <cstdlib>
 #include "proboard.hpp"
+#include "pbx_fit.hpp"
 #include "pbx_areaorder.hpp"
 #include "pbx_callerset.hpp"
 #include "pbx_codes.hpp"
@@ -95,13 +96,13 @@ list_archive(char *data)
       pbx_mc_goto(1, yq);
       io << "\x1b[0m";
       pbx_mc_info({ find });
-      io << S_AV_AREAS_FOOT << "\x1b[0m";
+      pbx_fit_line(S_AV_AREAS_FOOT); io << "\x1b[0m";
       io.clreol();
    };
    for(;;)
    {
       pbx_mc_cls();
-      io << S_AV_HEAD;
+      pbx_fit_line(S_AV_HEAD);
       bool all = true;
       for(;;)
       {

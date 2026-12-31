@@ -2,6 +2,8 @@
 #include <string.h>
 #include <dos.h>
 #include "proboard.hpp"
+#include "pbx_msgc.hpp"
+#include "pbx_fit.hpp"
 #include "pbx_prompt.hpp"
 #include "pbx_settings.hpp"
 bool pbx_rlogin_session();
@@ -187,7 +189,9 @@ show_users_online(char *data)
 
    if(!mchat) io << "\n\n\f";
 
-   io << S_SHOW_USERS_ONLINE_HEADER << '\n';
+   const PbxFitTable fit(S_ONLINE_ROW, { 1, 2 }, 11);          // PB-X: a narrow screen: node, name, status
+   { PbxFitTable::Row r(fit); io << S_SHOW_USERS_ONLINE_HEADER; }
+   io << '\n';
 
    char *status[5];
 
@@ -214,7 +218,11 @@ show_users_online(char *data)
       }
 
       if(uo.name[0] && !hide && (strcmpl(uo.name,cfg.sysopname) || !cfg.discrete))
-            pbx_say((char *)S_ONLINE_ROW, { std::to_string(i+1), uo.name, uo.city }), io << (invis ? S_INVISIBLE_STATUS : status[(uo.status<=0)?(-uo.status):1]) << '\n';
+         {
+            PbxFitTable::Row r(fit);
+            pbx_say((char *)S_ONLINE_ROW, { std::to_string(i+1), uo.name, uo.city }), io << (invis ? S_INVISIBLE_STATUS : status[(uo.status<=0)?(-uo.status):1]);
+            io << '\n';
+         }
          else pbx_say((char *)S_ONLINE_ROW_FREE, { std::to_string(i+1) }), io << S_USER_ONLINE_NO_USER_ONLINE << '\n';
       }
 

@@ -942,6 +942,7 @@ struct _PrivateFile
    uint8_t extra  [61];
 };
 String parse_lang(char *fmt , ...);
+bool pbx_lang_filled(const char *s);      /* PB-X: is s the text it made last? */
 void getsyspath(char *syspath,char *argv0);
 dword RA_CRC(char *s);
 dword RaCrc(char *s);

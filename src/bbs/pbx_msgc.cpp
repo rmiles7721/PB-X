@@ -24,6 +24,7 @@
 #include <thread>
 #include <algorithm>
 #include "proboard.hpp"
+#include "pbx_fit.hpp"
 #include "pbx_areaorder.hpp"
 #include "pbx_prompt.hpp"
 void pbx_msggroup_screen();        /* setarea.cpp */
@@ -655,7 +656,7 @@ struct Center
                   if(n && !nums.empty() && n == nums.back() + 1 && lastRead() == nums.back()) setLastRead(n);      /* the caller's own isn't new to them */
                }
             }
-            else if(!scanning) { pbx_mc_goto(1, pbx_mc_rows()); io << S_MC_END_OF_AREA; }
+            else if(!scanning) { pbx_mc_goto(1, pbx_mc_rows()); pbx_fit_line(S_MC_END_OF_AREA); }
             lastPos = int(nums.size()) - 1;
             atEnd = true;
             return scanning ? R_NEXTAREA : R_LIST;
@@ -727,7 +728,7 @@ struct Center
             {
                if(bar) pbx_mc_goto(1, pbx_mc_rows());
                pbx_mc_info({ std::to_string(nums[size_t(pos)]), std::to_string(highest) });
-               io << S_MC_READER_PROMPT;
+               if(bar) pbx_fit_line(S_MC_READER_PROMPT); else io << S_MC_READER_PROMPT;
                io.clreol();
             }
             else pbx_mc_goto(pbx_screen_info[2].x, y2 + 1 <= pbx_mc_rows() ? y2 + 1 : y2);

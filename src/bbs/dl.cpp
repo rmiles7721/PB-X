@@ -6,7 +6,10 @@
 #include <ctype.h>
 #include <string.h>
 #include <dos.h>
+#include <tswin.hpp>
 #include "proboard.hpp"
+#include "pbx_msgc.hpp"
+#include "pbx_fit.hpp"
 #include "pbx_platform.h"
 #include <stdio.h>
 
@@ -185,6 +188,7 @@ download(char *data)
 
       for( input_files.rewind() ; !input_files.eol() ; input_files++ , file_count++)
       {
+         PbxFitScope one;                        // PB-X: one text on a narrow screen
          io << S_ENTER_DOWNLOAD_FILENAME(form("%d",file_count));
          io << input_files.get().name << '\n';
       }
@@ -302,7 +306,9 @@ download(char *data)
                io << "\n\n";
             }
 
-            io << "\6³    ³    ³    ³    ³    ³    ³    ³    ³    ³    ³";
+            std::string scale = "\6³    ³    ³    ³    ³    ³    ³    ³    ³    ³    ³";
+            if(pbx_narrow()) { io << '\n'; scale.resize(size_t(std::min(52, pbx_mc_cols()))); }      // PB-X: \6 and what fits
+            io << scale.c_str();
 
             if(ansi_mode || avatar)
             {
@@ -347,7 +353,7 @@ download(char *data)
                if(idx.area >= MAX_FILE_AREAS) continue;
             }
 
-            if(!((count++) % step) && !quiet_download && count / step < 51) io << "±\xFF";   // PB-X: at most 50 blocks
+            if(!((count++) % step) && !quiet_download && count / step < 51 && (!pbx_narrow() || SCREEN.getX() < pbx_mc_cols())) io << "±\xFF";   // PB-X: at most 50 blocks
 
             if(!wildcard_found && !strchr(firstchars,toupper(idx.name[0]))) continue;
 
@@ -407,9 +413,14 @@ download(char *data)
    {
       io << '\n';
 
+      const PbxFitTable fit(pb_lang[115].s, { 1, 2, 3 });      // PB-X: a narrow screen: what to do with it goes below
+
       if(files.count())
       {
-         io << '\n' << S_DOWNLOAD_FILES_FOUND_HEADER << '\n';
+         PbxFitTable::Row *row = new PbxFitTable::Row(fit);
+         io << '\n' << S_DOWNLOAD_FILES_FOUND_HEADER;
+         delete row;
+         io << '\n';
       }
 
       for(files.rewind() ; !files.eol() ; )
@@ -434,7 +445,10 @@ download(char *data)
                area_name = S_AREA_GLOBAL;
          }
 
+         PbxFitTable::Row *row = new PbxFitTable::Row(fit);
          io << S_DOWNLOAD_FILE_FOUND_ENTRY((char *)fn,form("%ld",(files.get().size+512L) / 1024L),(char *)area_name);
+         delete row;
+         if(pbx_narrow()) io << "\n   ";
 
          files.get().free = (fa.free || is_freefile((char *)fn));
 
@@ -454,13 +468,15 @@ download(char *data)
             }
             else
             {
+               const int before = pbx_fit_lines;
                io << S_FILE_FOUND_ACTION_PROMPT;
 
                char action = wait_language_hotkeys(K_FILE_FOUND_ACTION_PROMPT);
 
                int prompt_len = language_string_length(S_FILE_FOUND_ACTION_PROMPT);
 
-               io << String('\b',prompt_len) << String(' ',prompt_len) << String('\b',prompt_len);
+               if(pbx_narrow()) { pbx_fit_wipe(before); io << "   "; }      // PB-X: it may have taken two lines
+               else io << String('\b',prompt_len) << String(' ',prompt_len) << String('\b',prompt_len);
 
                switch(action)
                {

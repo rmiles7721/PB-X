@@ -1,6 +1,8 @@
 #include <string.h>
 #include <string>
 #include "proboard.hpp"
+#include "pbx_msgc.hpp"
+#include "pbx_fit.hpp"
 #include "pbx_prompt.hpp"
 
 // PB-X: archive headers are byte packed with 16-bit ints (DOS layout)
@@ -79,8 +81,12 @@ show_archive(File& fh, FileName& fn, char *areaname)
 LOG(2,"Archive list requested (%s)",(char *)fn);
 
 linecounter(0);
-pbx_say((char *)S_ARC_HEAD, { (char *)fn, areaname, (char *)S_ARCHIVE_HEADER_FILENAME, (char *)S_ARCHIVE_HEADER_DATE,
+const PbxFitTable fit(S_ARC_ROW, { 1, 4, 5 }, 0, { { 3, 5 } });          // PB-X: a narrow screen: name and the two sizes
+{
+PbxFitTable::Row r(fit);
+pbx_say((char *)S_ARC_HEAD, { (char *)fn, pbx_narrow() ? "" : areaname, (char *)S_ARCHIVE_HEADER_FILENAME, (char *)S_ARCHIVE_HEADER_DATE,
         (char *)S_ARCHIVE_HEADER_TIME, (char *)S_ARCHIVE_HEADER_ORIGSIZE, (char *)S_ARCHIVE_HEADER_COMPSIZE });
+}
 
 linecounter(5);
 
@@ -99,7 +105,8 @@ else if(!strncmp(ident_buf,"ZOO",3))        zoo(fh);
 else if(!strncmp(ident_buf,"\x60\xEA",2))   arj(fh);
 else if(!strncmp(ident_buf,"Rar",3))        rar(fh);
 
-if(!stopped) io << S_ARC_FOOT << S_PRESS_ENTER_TO_CONTINUE;
+if(!stopped) { PbxFitTable::Row r(fit); io << S_ARC_FOOT; }
+if(!stopped) io << S_PRESS_ENTER_TO_CONTINUE;
 
 io.disablestop();
 }
@@ -183,6 +190,8 @@ Date d; d.fileDate(date);
 Time t; t.fileTime(time);
 
 strip_path(name);
+const PbxFitTable fit(S_ARC_ROW, { 1, 4, 5 }, 0, { { 3, 5 } });
+PbxFitTable::Row r(fit);
 pbx_say((char *)S_ARC_ROW, { name, (char *)form("%02d %3.3s %04d",d[0],months_short[d[1]],d[2]+1900),
         (char *)form("%02d:%02d",t[0],t[1]), std::to_string(usize), std::to_string(csize) });
 }

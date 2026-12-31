@@ -20,6 +20,7 @@
 #include <vector>
 #include <tswin.hpp>
 #include "proboard.hpp"
+#include "pbx_fit.hpp"
 #include "pbx_prompt.hpp"
 #include "pbx_settings.hpp"
 #include "pbx_codes.hpp"
@@ -202,7 +203,7 @@ static int choose(int n, int& sel, const char *screen, int feed, Head head, Row 
    }
    bool tmpl = screenFor(screen, feed, (char *)S_RSS_LIST_FOOT);
    int first = 3;
-   if(!tmpl) { pbx_mc_cls(); head(); first = below(3); pbx_mc_goto(1, pbx_mc_rows()); io << S_RSS_LIST_FOOT; }
+   if(!tmpl) { pbx_mc_cls(); head(); first = below(3); pbx_mc_goto(1, pbx_mc_rows()); pbx_fit_line(S_RSS_LIST_FOOT); }
    Lines p = place(tmpl, first);
    int rows = p.y2 - p.y1 + 1, top = 0;
    auto draw = [&](int i) { pbx_mc_goto(1, p.y1 + i - top); io << "\x1b[0m"; if(i < n) { row(i, i == sel); io << "\x1b[0m"; } io.clreol(); };
@@ -256,7 +257,7 @@ static int readItem(const PbxRssFeed& f, const PbxRssItem& it, int pos, int coun
    bool tmpl = screenFor("RSSREAD", f.num, (char *)S_RSS_READ_FOOT);
    int attr = tmpl && pbx_screen_info[1].set ? pbx_screen_info[1].attr : 7;
    int first = 4;
-   if(!tmpl) { pbx_mc_cls(); head(); first = below(4); pbx_mc_goto(1, pbx_mc_rows()); io << S_RSS_READ_FOOT; }
+   if(!tmpl) { pbx_mc_cls(); head(); first = below(4); pbx_mc_goto(1, pbx_mc_rows()); pbx_fit_line(S_RSS_READ_FOOT); }
    Lines p = place(tmpl, first);
    int rows = p.y2 - p.y1 + 1, top = 0, last = std::max(0, int(l.size()) - rows);
    for(;;)

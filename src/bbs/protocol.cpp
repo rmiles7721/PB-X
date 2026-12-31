@@ -1,6 +1,7 @@
 #include <ctype.h>
 #include <string.h>
 #include "proboard.hpp"
+#include "pbx_fit.hpp"
 
 bool
 select_protocol(protocol& p , char protocol_key , bool seldef)
@@ -36,7 +37,8 @@ select_protocol(protocol& p , char protocol_key , bool seldef)
 
       hotkeys << '-';
 
-      char k=io.send(s,hotkeys);
+      char k;
+      { PbxFitFields fit; k=io.send(s,hotkeys); }      // PB-X: put together here, but a prompt all the same
 
       io.show_remote = TRUE;
 
@@ -54,7 +56,8 @@ select_protocol(protocol& p , char protocol_key , bool seldef)
             break;
          }
 
-      io << "\6" << p.name << '\n';
+      { PbxFitFields fit; io << "\6" << p.name; }
+      io << '\n';
 
       rip_reset();
 

@@ -3,6 +3,7 @@
 #include <time.h>
 #include <ctype.h>
 #include "proboard.hpp"
+#include "pbx_fit.hpp"
 #include <string>
 #include <vector>
 #include "pbx_prompt.hpp"
@@ -343,11 +344,11 @@ multilinechat(int n)
                s << (char)x;
          }
 
-         if(s.len()>78)
+         if(s.len()>pbx_fit_width(78))
          {
             String wrap;
 
-            int l = wordwrap(s,wrap,78);
+            int l = wordwrap(s,wrap,pbx_fit_width(78));
 
             for(int i=0;i<l;i++)
                io << "\b \b\xFF";
@@ -421,10 +422,10 @@ multilinechat(int n)
                s << (char)x;
          }
 
-         if(s.len()>78)
+         if(s.len()>pbx_fit_width(78))
          {
             String wrap;
-            int l=wordwrap(s,wrap,78);
+            int l=wordwrap(s,wrap,pbx_fit_width(78));
             for(int i=0;i<l;i++) io << "\b \b\xFF";
             s=wrap;
             io << '\n' << s << char(0xFF);

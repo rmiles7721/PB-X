@@ -57,6 +57,7 @@ static uint32_t baud_start = 0;
 #include "pbx_settings.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_areaorder.hpp"
+#include "pbx_fit.hpp"
 
 static String align_string(char *s , int width , int alignment);
 
@@ -294,6 +295,7 @@ pbx_fit_screen()
 void
 fossilio::flush()
 {
+   pbx_fit_emit();
    pbx_fit_screen();
    SCREEN.placeCursor();
 
@@ -321,6 +323,8 @@ fossilio::flush()
 fossilio&
 fossilio::operator<<(char c)
 {
+   if(pbx_fit_take(c)) return *this;      // PB-X: part of a prompt on a narrow screen
+
    if(c=='\f' && !cls_mode && user_recnr>=0 && !SCREEN.inEscape()) return *this;
 
    if(c=='\f' && !SCREEN.inEscape())
@@ -389,6 +393,7 @@ fossilio::send(char *str,char *hotkeys_in)
       strupr(hotkeys);
    }
 
+   PbxFitScope fit(str);                 // PB-X: a prompt fits a narrow screen too
    int  str_mode = 0;                    // PB-X: OSC / APC / DCS strings go out as they are
    bool str_esc  = false;
 
@@ -476,7 +481,7 @@ fossilio::send(char *str,char *hotkeys_in)
          {                                      // PB-X: |$X##C in prompts too: C up to column ##
             int n = (str[3]-'0')*10 + (str[4]-'0');
             if(pbx_mc_cols() < 80) n = min(n, pbx_mc_cols() - 1);
-            n -= SCREEN.getX() - 1;
+            n -= pbx_fit_col() - 1;
             for(int i = 0; i < n; i++) (*this) << str[5];
             str += 5;
             continue;
@@ -531,6 +536,7 @@ fossilio::send(char *str,char *hotkeys_in)
          strncpy(fname,str+2,l);
          fname[l] = '\0';
 
+         PbxFitPause show;
          if(c == 24)
             run_sdkfile(fname);
          else
@@ -565,6 +571,7 @@ const int ALIGN_LEFT   = 0,
 byte
 fossilio::sendfile(char *fn,char *hotkeys)
 {
+   PbxFitPause fit;                      // PB-X: a file is not a prompt
    /* PB-X: a file that shows itself (|DFNAME| in NAME.ANS), or files that show
       each other: once is enough.  It ran until the stack was full and the
       node crashed (Shadow Moon's login, 12-24) */
@@ -1154,6 +1161,7 @@ bool (*pbx_wait_check)() = nullptr;
 byte
 fossilio::wait()
 {
+ PbxFitPause fit;
  SCREEN.placeCursor();
 
  timer.check();
@@ -1241,10 +1249,22 @@ fossilio::wait(char *s_in)
    }
 }
 
+static int field_width = 0;           /* PB-X: as drawn */
+
 void
 fossilio::drawfield(int max)
 {
    int i;
+
+   /* PB-X: a narrow screen: the box goes on the next line when there is no room for it, and is never
+      wider than the line.  The cursor ended up in the wrong place */
+   if(pbx_narrow())
+   {
+      int room = pbx_mc_cols() - SCREEN.getX();
+      if(max > room && room < 20 && SCREEN.getX() > 1) { io << '\n'; room = pbx_mc_cols() - 1; }
+      if(max > room) max = room;
+   }
+   field_width = max;
 
    if(ansi_mode || avatar)
    {
@@ -1284,6 +1304,16 @@ fossilio::read(char *s,int max,byte mode)
 
 
  i=0;
+ const int box = (mode&READMODE_NOFIELD) || !pbx_narrow() || !ansi_mode || field_width < 8 ? 0 : field_width;
+ int first = 0;                                   // PB-X: the first character shown, when the answer is longer than the box
+ auto slide = [&](int to)
+ {
+    int shown = i - first;
+    first = to;
+    if(shown) (*this) << form("\x1b[%dD", shown);
+    for(int n = 0; n < box; n++) (*this) << (first + n >= i ? ' ' : (mode & READMODE_PWD) ? cfg.pwdchar : s[first + n]);
+    if(box > i - first) (*this) << form("\x1b[%dD", box - (i - first));
+ };
  bool (*const check)() = pbx_wait_check;          // PB-X: only while nothing is typed yet
  while(pbx_wait_check = i ? nullptr : check, (k=wait())!=13)
     {
@@ -1295,6 +1325,7 @@ fossilio::read(char *s,int max,byte mode)
           {
            i--;
            (*this) << "\b \b";
+           if(box && first && i == first) slide(i > box / 2 ? i - box / 2 : 0);
           }
        }
       else if(i<max && (isprint(k) || (k & 0x80)))
@@ -1310,6 +1341,7 @@ fossilio::read(char *s,int max,byte mode)
                                          break;
                   case READMODE_UPALL  : k=toupper(k);
                  }
+               if(box && i - first == box - 1) slide(i - box / 2);
                s[i++]=k;
                if(mode &  READMODE_PWD) (*this) << cfg.pwdchar;
                                    else (*this) << k;
@@ -1369,6 +1401,12 @@ ask_bar(int def)
    const char *keys = def ? K_ASK_YES_NO : K_ASK_NO_YES;
    if(strlen(keys) < 2) return -1;
    io << " ";
+   if(pbx_narrow())                                       /* no room for both words here: on the next line */
+   {
+      int n = 0;
+      for(const char *s = S_ASK_YES_BAR; *s; s++) if(*s != '|') n++; else if(s[1] == 'A' && s[2] == 'N') break; else if(s[1] && s[2]) s += 2;
+      if(SCREEN.getX() + n > pbx_mc_cols()) io << '\n';
+   }
    int x = SCREEN.getX(), y = SCREEN.getY();
    byte a = SCREEN.attrib();
    int yes = def ? 1 : 0;

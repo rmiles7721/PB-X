@@ -14,6 +14,7 @@
 #include <cstring>
 #include "pbx_desc.hpp"
 #include "proboard.hpp"
+#include "pbx_fit.hpp"
 #include "pbx_prompt.hpp"
 #include "pbx_codes.hpp"
 #include "pbx_msgc.hpp"
@@ -163,7 +164,7 @@ pbx_file_list(int area, bool view)
       if(!tmpl)
       {
          pbx_mc_goto(1, 1); pbx_say((char *)S_FL_HEAD, { fa.name, std::to_string(n) });
-         pbx_mc_goto(1, yq); io << (view ? S_AV_FILES_FOOT : S_FL_FOOT);
+         pbx_mc_goto(1, yq); pbx_fit_line(view ? S_AV_FILES_FOOT : S_FL_FOOT);
       }
       if(y2 < y1) y2 = y1;
       int rows = y2 - y1 + 1;
@@ -175,6 +176,8 @@ pbx_file_list(int area, bool view)
             Row& r = v[size_t(i)];
             fill(r, fa);
             int room = pbx_mc_cols() - 1 - 1 - std::max(14, int(r.name.size())) - 7 - 1 - int(r.date.size()) - 1;
+            PbxFitTable line;                                  /* a long name: cut at the edge */
+            PbxFitTable::Row one(line);
             pbx_say((char *)(bar ? S_FL_LINE_BAR : S_FL_LINE),
                     { is_tagged((char *)r.name.c_str(), area) ? (char *)S_FL_TAG_MARK : " ", r.name, r.size, r.date,
                       plain(r.desc).substr(0, size_t(std::max(0, room))) });

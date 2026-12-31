@@ -18,6 +18,8 @@
 #include <string>
 #include <vector>
 #include "proboard.hpp"
+#include "pbx_msgc.hpp"
+#include "pbx_fit.hpp"
 #include "pbx_prompt.hpp"
 
 namespace fs = std::filesystem;
@@ -152,7 +154,10 @@ show(const NlEntry& x)
    int num = x.type == N_ZONE ? x.zone : x.type <= N_HOST ? x.net : x.node;
    io.enablestop();
    stopped = 0;
+   const PbxFitTable fit(S_NODELIST_ROW, { 1, 2, 3 });
+   PbxFitTable::Row *row = new PbxFitTable::Row(fit);
    pbx_say((char *)S_NODELIST_ROW, { names[x.type], std::to_string(num), x.name, x.city, "0" });
+   delete row;
    io.disablestop();
    return !stopped && !linecounter();
 }
@@ -229,9 +234,13 @@ node_entry::read(char *s)
 
    if(zone == -1 || net == -1 || node == -1)
    {
-      if(zone == -1) io << S_ZONELIST_HEADER << '\n';
-      else if(net == -1) io << S_NETLIST_HEADER(form("%d", zone)) << '\n';
-      else io << S_NODELIST_HEADER(form("%d:%d", zone, net)) << '\n';
+      const PbxFitTable fit(S_NODELIST_ROW, { 1, 2, 3 });
+      PbxFitTable::Row *row = new PbxFitTable::Row(fit);
+      if(zone == -1) io << S_ZONELIST_HEADER;
+      else if(net == -1) io << S_NETLIST_HEADER(form("%d", zone));
+      else io << S_NODELIST_HEADER(form("%d:%d", zone, net));
+      delete row;
+      io << '\n';
       linecounter(2);
       for(const NlEntry& x : nl)
       {

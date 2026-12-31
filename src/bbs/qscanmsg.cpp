@@ -4,6 +4,8 @@
 #include <ctype.h>
 #include <string.h>
 #include "proboard.hpp"
+#include "pbx_msgc.hpp"
+#include "pbx_fit.hpp"
 #include "pbx_areaorder.hpp"
 
 void
@@ -191,7 +193,10 @@ qscan_msg(char *data)
 
  int markedmsg_index = 0;
 
- io << '\n' << S_QSCAN_MSG_HEADER << '\n';
+ const PbxFitTable fit(pb_lang[102].s, { 2, 3, 5 });          // PB-X: a narrow screen: number, from, subject
+ io << '\n';
+ { PbxFitTable::Row r(fit); io << S_QSCAN_MSG_HEADER; }
+ io << '\n';
 
  stopped=0;
  io.enablestop();
@@ -221,7 +226,10 @@ qscan_msg(char *data)
 
    if(!msg.readAccess()) continue;
 
-    io << S_QSCAN_MSG_DATALINE(form("%d",pbx_shown_number(shown,msg.areaNum())) , form("%ld",msg.msgBase()->msgNum(*msg.msgArea,msg.id)) , msg.from,msg.to,msg.subj) << '\n';
+    PbxFitTable::Row *row = new PbxFitTable::Row(fit);
+    io << S_QSCAN_MSG_DATALINE(form("%d",pbx_shown_number(shown,msg.areaNum())) , form("%ld",msg.msgBase()->msgNum(*msg.msgArea,msg.id)) , msg.from,msg.to,msg.subj);
+    delete row;
+    io << '\n';
 
     if(stopped) break;
     if(linecounter()) break;

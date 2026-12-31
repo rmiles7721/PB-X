@@ -30,6 +30,20 @@ colour is foreground + background * 16:
 Empty = the prompt colour in pbxcfg.  Else colour codes, for example
 `|04|16` (red on black) or `|15|19` (white on cyan).
 
+## On a screen narrower than 80 columns
+
+A prompt stays one text, made for 80 columns.  For a caller with fewer (a
+phone has 40) PB-X fits it when it is shown: rules (`---`, `===`) get shorter,
+then dot leaders, then wide gaps, and what is still too long goes on in the
+next line between two words.  A box that is too wide goes on without its frame.
+In lists, whole columns are left out of the heading and the rows alike: the
+user list keeps name and city, the message list number, from and subject.
+Nothing has to be changed in a theme, and with 80 columns nothing changes.
+
+A prompt that moves the cursor (`|[X10`, `ESC[5;1H`) is a drawing and is sent
+as it is, and so is a file (`|DFname|`): make a `NAME.C40.ANS` for that.
+The code is src/bbs/pbx_fit.cpp, the test `ctest -R narrow`.
+
 ## Not prompts
 The local screen's status lines and sysop help (F-keys), the version
 screen, month names, and what add-ons print (they have their own settings).
