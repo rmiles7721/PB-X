@@ -330,7 +330,7 @@ void pbx_mc_area_index(const std::string& style)
          if(r.last.empty()) r.last = std::string(fmtDate(Date(TODAY), dfmt).size(), ' ');   /* wipes what was on the line */
          byGroup[divs ? r.group : 0].push_back(r);
       }
-      std::vector<int> order = pbx_groups_by_name(false);      /* the groups by name; the areas of every group last */
+      std::vector<int> order = pbx_groups_by_name(false);      /* the groups by name, "All ..." first; the areas of every group last */
       for(auto& g : byGroup) if(std::find(order.begin(), order.end(), g.first) == order.end()) order.push_back(g.first);
       for(int gn : order)
       {
