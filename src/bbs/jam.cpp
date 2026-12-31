@@ -58,7 +58,7 @@ JamMsg2Message(JamHeader *jam,JamExtHeader *xjam,Message *msg)
 {
    strcpy(msg->from , xjam->from);
    strcpy(msg->to   , xjam->to);
-   strcpy(msg->subj , xjam->subject);
+   snprintf(msg->subj , sizeof msg->subj , "%.65s" , xjam->subject);      // PB-X: 71 characters in JAM, 65 here: it ran over what comes after it
 
    msg->origZone  = xjam->fromZone;
    msg->origNet   = xjam->fromNet;

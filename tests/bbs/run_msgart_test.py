@@ -80,7 +80,7 @@ def same(a, b):          # an empty place has only its background
 
 low = lambda b: bytes(c + 32 if 65 <= c <= 90 else c for c in b)
 crc = lambda b: zlib.crc32(low(b)) ^ 0xFFFFFFFF
-def base(path, msgs):
+def base(path, msgs, lastread=None):
     hr = bytearray(struct.pack('<4sIIIII1000x', b'JAM\0', 1, 1, len(msgs), 0xFFFFFFFF, 1)); dx = bytearray(); dt = bytearray()
     for i, (frm, to, subj, text) in enumerate(msgs):
         sf = b''.join(struct.pack('<HHI', k, 0, len(v)) + v for k, v in ((2, frm), (3, to), (6, subj), (4, b'1:2/3 %08x' % i)))
@@ -88,7 +88,7 @@ def base(path, msgs):
         hr += struct.pack('<4sHH17I', b'JAM\0', 1, 0, len(sf), 0, 0xFFFFFFFF, 0xFFFFFFFF, 0, 0, 0, 1750000000, 0, 1750000000, 1 + i, 0x00800000, 0, len(dt), len(text), 0xFFFFFFFF, 0) + sf
         dt += text
     for e, b in (('.JHR', hr), ('.JDX', dx), ('.JDT', dt)): open(path + e, 'wb').write(b)
-    open(path + '.JLR', 'wb').write(b'')
+    open(path + '.JLR', 'wb').write(b'' if lastread is None else struct.pack('<IIII', crc(b'Mia Mixed'), crc(b'Mia Mixed'), lastread, lastread))
 
 FULL = b'\xdb' * 80
 def split(rows):         # as the programs that post pictures do: a row in two pieces, the second put back in place
@@ -122,19 +122,22 @@ else:
     open(L + '/TXTFILES/ANSIMRD.ANS', 'wb').write(b'\x1b[2J' + b'\r\n'.join(HEAD) + b'\r\n|!1' + b'\x1b[19;1H|!2\x1b[20;1H' + b'-' * 79 + b'\r\nfooter')
     open(L + '/TXTFILES/ANSIMLST.ANS', 'wb').write(b'\x1b[2JList\x1b[3;1H|!1\x1b[20;1H|!2\x1b[22;1Hfooter|!3')
 subprocess.check_call([TXT, 'txt2lang', L + '/ENGLISH.TXT', L + '/ENGLISH.PBL'], **q)
-open(L + '/MENUS/TOP.MNU', 'w', newline='').write('[Menu]\r\nPrompt = "PICK-ONE:"\r\nColor = 7\r\nHighlight = 3\r\nAttr = 0\r\nRIP = ""\r\n\r\n[Items]\r\n1 82 7 "list /A=1" "" terminals=255\r\n')
+open(L + '/MENUS/TOP.MNU', 'w', newline='').write('[Menu]\r\nPrompt = "PICK-ONE:"\r\nColor = 7\r\nHighlight = 3\r\nAttr = 0\r\nRIP = ""\r\n\r\n[Items]\r\n1 82 7 "list /A=1" "" terminals=255\r\n2 82 7 "scanall" "" terminals=255\r\n3 82 7 "scanme" "" terminals=255\r\n')
 open(B + '/LIMITS.PRO', 'wb').write(struct.pack('<Hhhh6sHBHHhh3x', 25, 60, 1000, 0, b'TEST', 0, 0, 1000, 0, 0, 60))
 subprocess.check_call([SN, 'adduser', B, 'Mia Mixed', 'secret99', '25', '', 'ansi'], **q)
 rec = open(B + '/MESSAGES.PB', 'rb').read(); r = bytearray(rec[:len(rec) // 2]); struct.pack_into('<HH', r, 0, 1, 1); os.makedirs(B + '/JAM', exist_ok=True)
 r[4:85] = b'Pictures'.ljust(81, b'\0'); r[88:169] = b'C:\\PB\\JAM\\A1'.ljust(81, b'\0'); struct.pack_into('<H', r, 170, 0); struct.pack_into('<H', r, 190, 255)
-open(B + '/MESSAGES.PB', 'wb').write(bytes(r))
+r2 = bytearray(r); struct.pack_into('<HH', r2, 0, 2, 2); r2[4:85] = b'Long'.ljust(81, b'\0'); r2[88:169] = b'C:\\PB\\JAM\\A2'.ljust(81, b'\0'); r2[-1] = 1      # mandatory: always scanned
+open(B + '/MESSAGES.PB', 'wb').write(bytes(r + r2))
 
 def ideal(text):
     """the picture on an endless screen that waits in column 80"""
     t = Term(400, True); t.feed(re.sub(rb'\r\n?', b'\r\n', text)); return t.c
 
-def session(late):
-    base(B + '/JAM/A1', [m[1:] for m in MSGS])
+N = 100; NEW = 61          # the second area: all subjects too long, new from number 61 on, every tenth to the caller
+LONG = [(b'Writer %d with a name that goes on' % n, b'Mia Mixed' if n % 10 == 0 else b'Everybody who reads this area', b'Number %d and a subject that is much longer than the column it is in, really' % n, b'Text of %d\r' % n) for n in range(1, N + 1)]
+def session(late, start=b'1\r'):
+    base(B + '/JAM/A1', [m[1:] for m in MSGS], len(MSGS) if start != b'1\r' else None); base(B + '/JAM/A2', LONG, NEW - 1)
     a, b = socket.socketpair(); a.settimeout(.05); T = Term(25, late); got = b''
     p = subprocess.Popen([PBX, '-D' + B, '-N1', '-H%d' % b.fileno(), '-B38400', '-RAWraw'], pass_fds=[b.fileno()], cwd=B, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **q); b.close()
     def pump(quiet=.06 if EXTRA else .12, secs=8):
@@ -153,7 +156,7 @@ def session(late):
         return t in got
     try:
         until(b'last name'); a.sendall(b'Mia Mixed\r'); until(b'our password'); a.sendall(b'secret99\r')
-        check(until(b'PICK-ONE:'), 'logged in'); pump(); pump(.6); got = b''; T.odd.clear(); key(b'1\r'); pump(.8)
+        check(until(b'PICK-ONE:'), 'logged in'); pump(); pump(.6); got = b''; T.odd.clear(); key(start); pump(.8)
         if os.environ.get('DBG'): print(got)
         yield T, key
         key(b'\x1b'); pump()
@@ -205,4 +208,26 @@ for late in (False, True):
         key(b'n'); check(T.text(W1).startswith('one*two'), 'control characters: %r' % T.text(W1)); fr('control')
         key(b'n'); c = T.c[W1]; check([x[1][0] for x in c[:6]] == ['5/200', '5/200', '2/10/20/30', '3', '3', '7'] and c[1][1][1] == '2/1/2/3' and c[3][1][2] == (1,) and c[5][1] == ('7', '0', ()), '256 and 24 bit colours: %r' % c[:6])
         check(T.text(W1 + 1) + ' ' + T.text(W1 + 2) == ('green words ' * 12).strip() and len(T.text(W1 + 1)) <= 79, 'coloured text breaks between words'); fr('colours')
+    ROWS = 18; full = lambda n: '%s%5d %s %s %s' % ('*' if n > mark else ' ', n, LONG[n - 1][2].decode()[:39], LONG[n - 1][0].decode()[:15], LONG[n - 1][1].decode()[:15].rstrip())
+    def shows(T, first, at, what, last=N):
+        r = [T.text(2 + i) for i in range(ROWS)]; w = [full(n).rstrip() if n <= last else '' for n in range(first, first + ROWS)]
+        bar = [i for i in range(ROWS) if T.c[2 + i][3][1] and T.c[2 + i][3][1][1] != '0']
+        check(r == w and bar == [at - first] and T.text(21) == 'footer' and T.text(0) == 'List', '%s: %d at the top, the bar on %d' % (what, first, at) + ('' if r == w and bar == [at - first] else ' %r %r' % (bar, [x for x in zip(r, w) if x[0] != x[1]][:3])))
+    print('the keys of the list, in a new message scan'); mark = NEW - 1; U, DN, L, R = b'\x1b[A', b'\x1b[B', b'\x1b[D', b'\x1b[C'
+    for T, key in session(late, b'2\r'):
+        shows(T, 61, 61, 'the scan starts at the first new one')
+        key(R); shows(T, 79, 79, 'Right'); key(R); shows(T, 83, 97, 'Right again, the last page'); key(R); shows(T, 83, 100, 'Right at the end'); key(R); shows(T, 83, 100, 'and once more')
+        key(U); shows(T, 83, 99, 'Up'); key(DN); shows(T, 83, 100, 'Down'); key(DN); shows(T, 83, 100, 'Down at the end')
+        key(L); shows(T, 65, 82, 'Left'); key(b'\x1b[5~'); shows(T, 47, 64, 'Page up, into the older ones'); key(b'\x1b[6~'); shows(T, 65, 82, 'Page down')
+        key(b'\x1b[H'); shows(T, 43, 43, 'Home') if T.text(2).split()[0] == '43' else check(False, 'Home %r' % T.text(2))
+        key(U); shows(T, 42, 42, 'Up from there'); key(b'\x1b[H'); key(b'\x1b[H'); shows(T, 1, 1, 'Home twice: the first message'); key(U); shows(T, 1, 1, 'Up at the very top'); key(b'\x1b[F'); shows(T, 83, 100, 'End')
+    for T, key in session(late, b'2\r'):
+        key(U); shows(T, 60, 60, 'Up from the first new one'); key(U); shows(T, 59, 59, 'and again')
+        key(b'\r'); check(T.text(W1) == 'Text of 59', 'an old one is read: %r' % T.text(W1)); key(b'l'); shows(T, 59, 59, 'back: nothing old became new')
+        key(b'j'); key(b'5\r'); shows(T, 5, 5, 'J to an old one') if T.text(2).split()[0:1] == ['5'] else check('     5 ' in [T.text(2 + i)[:7] for i in range(ROWS)], 'J to an old one: %r' % T.text(2))
+    for T, key in session(late, b'2\r'):
+        key(b'\r'); check(T.text(W1) == 'Text of 61', 'read the first new one'); key(b'p'); check(T.text(W1) == 'Text of 60', 'P: the one before it %r' % T.text(W1)); key(b'p'); key(L); check(T.text(W1) == 'Text of 58', 'P, Left: further back'); key(b'n'); key(R); check(T.text(W1) == 'Text of 60', 'N, Right: forward'); key(b'l'); mark = 61; shows(T, 58, 60, 'the list after it'); mark = NEW - 1
+    for T, key in session(late, b'3\r'):
+        w = lambda: [T.text(2 + i)[:6].strip('* ') for i in range(ROWS)]
+        check(w()[:5] == ['70', '80', '90', '100', ''], 'new ones to the caller: %r' % w()[:6]); key(U); key(b'\x1b[H'); check(w()[:11] == [str(n) for n in range(10, 101, 10)] + [''], 'and the older ones to the caller: %r' % w())
 print('%d failures' % fails); sys.exit(fails != 0)

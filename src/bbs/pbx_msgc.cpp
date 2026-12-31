@@ -447,6 +447,44 @@ struct Center
 
    bool readMsg(Message& m, long n) { return m.read(n, area) && m.readAccess(); }
 
+   /* a new-message scan starts with the new ones; the older ones are read from the base when the caller goes
+      up to them, a few at a time.  older: they start below this number (0: there are none to add) */
+   long older = 0;
+   bool olderToMe = false;              /* only the ones to the caller */
+   /* puts up to "count" of them in front (or all from number "downTo" on); how many came */
+   int loadOlder(int count, long downTo = 0)
+   {
+      if(older <= 1) return 0;
+      std::vector<long> v;                                  /* newest first */
+      if(olderToMe)
+      {
+         std::vector<long> all = newToMe(area, 0);          /* JAM's index makes this quick */
+         for(size_t i = all.size(); i-- > 0; ) if(all[i] < older) v.push_back(all[i]);
+         older = 0;
+      }
+      else
+      {
+         const long low = std::max(1L, ma.lowMsg());
+         Message m;
+         if(!m.setArea(area)) return 0;
+         while(older > low && (downTo ? older > downTo : int(v.size()) < count))
+         {
+            long got = m.msgBase()->readMsg(m, -(older - 1));     /* that one, or the first before it */
+            if(got < low || got >= older) { older = 0; break; }
+            older = got;
+            if(m.readAccess()) v.push_back(got);
+         }
+      }
+      nums.insert(nums.begin(), v.rbegin(), v.rend());
+      return int(v.size());
+   }
+   int find(long n)                     /* J: the first message from number n on; -1 = none */
+   {
+      if(n < older) loadOlder(0, std::max(1L, n));
+      for(size_t i = 0; i < nums.size(); i++) if(nums[i] >= n) return int(i);
+      return -1;
+   }
+
    /* --------------------------------------------------------- index */
    int index(int start)
    {
@@ -476,6 +514,11 @@ struct Center
             pbx_mc_goto(1, yq);
             int k = pbx_mc_key();
             int ku = k < 256 ? toupper(k) : k;
+            if(older && (((k == MK_UP || k == MK_HOME) && sel == 0) || ((k == MK_PGUP || k == MK_LEFT || k == 3) && top < rows)))
+            {
+               int n = k == MK_HOME ? loadOlder(0, 1) : loadOlder(rows);      /* Home once more: to the area's first message */
+               if(n) { sel += n; top += n; redraw = true; }
+            }
             int old = sel;
             if(k == MK_UP) sel--;
             else if(k == MK_DOWN) sel++;
@@ -512,7 +555,8 @@ struct Center
                pbx_mc_goto(1, yq);
                pbx_mc_info({ std::to_string(nums.empty() ? 0 : nums.back()) });
                long n = atol(pbx_mc_ask(S_MC_JUMP_TO, 7, "").c_str());
-               for(size_t i = 0; i < nums.size(); i++) if(nums[i] >= n) { sel = int(i); break; }
+               int at = find(n);
+               if(at >= 0) sel = at;
                break;
             }
             else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, 'A')) { if(!fromAreas) pbx_mc_areas(); return R_QUIT; }     /* fromAreas: the area index is waiting for us */
@@ -665,7 +709,7 @@ struct Center
             if(k == MK_DOWN) { if(top + rows < int(text.size())) top++; continue; }
             if(k == MK_UP) { if(top > 0) top--; continue; }
             if(k == MK_RIGHT || K('N')) { pos++; break; }
-            if(k == MK_LEFT || K('P')) { if(single && pos == 0) return R_PREVMSG; if(pos > 0) pos--; break; }
+            if(k == MK_LEFT || K('P')) { if(single && pos == 0) return R_PREVMSG; if(pos == 0) pos += loadOlder(1); if(pos > 0) pos--; break; }
             if(art.is && bar && art.view.colors && K('Z')) { artScreen(text); break; }
             if(art.is && (k == '<' || k == '>') && pbx_mc_cols() < 80)      /* a narrow screen: the rest of the picture */
             {
@@ -686,7 +730,8 @@ struct Center
                pbx_mc_goto(1, pbx_mc_rows());
                pbx_mc_info({ std::to_string(nums.empty() ? 0 : nums.back()) });
                long n = atol(pbx_mc_ask(S_MC_JUMP_TO, 7, "").c_str());
-               for(size_t i = 0; i < nums.size(); i++) if(nums[i] >= n) { pos = int(i); break; }
+               int at = find(n);
+               if(at >= 0) pos = at;
                break;
             }
             if(K('H'))
@@ -723,6 +768,7 @@ struct Center
             if(K('[') || K(']') || K('+'))
             {
                long to = K('[') ? m.prev : m.next;
+               if(to && to < older) pos += loadOlder(0, to);
                auto it = std::find(nums.begin(), nums.end(), to);
                if(!to || it == nums.end())
                {
@@ -1116,6 +1162,7 @@ static void doScan(int scope, bool toMeOnly, const std::string& search, const st
       c.nums = keep;
       c.filtered = true;
       c.scanning = true;
+      if(search.empty()) { c.older = keep.front(); c.olderToMe = toMeOnly; }      /* a search has looked at them all */
       int r = c.start(0);
       if(r == R_QUIT) { pbx_mc_cls(); return; }
    }
