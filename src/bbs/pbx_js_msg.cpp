@@ -643,7 +643,8 @@ static int64_t propInt(JSContext *ctx, JSValueConst o, const char *name, int64_t
    return r;
 }
 
-/* write the body to MSGTMP (the file the node's message code posts from) */
+/* write the body to MSGTMP (the file the node's message code posts from).  Every line ends in CR LF, whether the
+   module gave CR LF, LF or CR: Message::addOrigin reads the file as text, where a CR alone is no line end */
 static bool writeMsgTmp(const std::string& body)
 {
    FILE *f = fopen("MSGTMP", "wb");
@@ -651,9 +652,9 @@ static bool writeMsgTmp(const std::string& body)
    for(size_t i = 0; i < body.size(); i++)
    {
       char c = body[i];
-      if(c == '\r' && i + 1 < body.size() && body[i + 1] == '\n') { fputc('\r', f); i++; continue; }
-      if(c == '\n') { fputc('\r', f); continue; }
-      fputc(c, f);
+      if(c != '\r' && c != '\n') { fputc(c, f); continue; }
+      if(c == '\r' && i + 1 < body.size() && body[i + 1] == '\n') i++;
+      fputs("\r\n", f);
    }
    fclose(f);
    return true;
