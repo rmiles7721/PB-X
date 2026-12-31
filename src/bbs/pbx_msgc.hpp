@@ -25,6 +25,7 @@ bool pbx_mc_can_write(MsgArea& ma);
 bool pbx_mc_in_group(MsgArea& ma, int group);
 std::vector<long> pbx_mc_numbers(int area, long after = 0);   /* after: only the ones past this number */
 std::vector<std::string> pbx_mc_text(Message& m, bool kludges, int width);
+std::vector<std::string> pbx_mc_quote(Message& m, int width);     /* what a reply quotes */
 
 std::string pbx_mc_kludge(Message& m, const char *name);      /* the value of one ("REPLYADDR"), "" = none */
 /* before msg.add(): the reply to an Internet email carries the address it goes to, so pbxmail can send
@@ -46,6 +47,12 @@ void pbx_mc_edit(int area, Message& m);              /* edit an existing message
 /* the editor: writes MSGTMP; quote = the original's lines for the quote window */
 bool pbx_mystic_editor(const std::string& to, std::string& subj, const std::vector<std::string>& quote,
                        const std::string& quoteFrom, const std::string& quoteDate, bool startFromMsgtmp);
+
+/* ProBoard's own message functions (27 write, the old reader's reply): a new message in the same editor.
+   usable: a caller with a screen, and no external editor set by the sysop.  edit: false = aborted or kept as a draft (no MSGTMP) */
+bool pbx_new_message_editor();
+bool pbx_edit_new_message(int area, bool netmail, const char *to, char *subj, size_t size, bool fromMsgtmp);
+extern bool pbx_not_logged_in;                       /* login.cpp: a message from someone whose password was wrong */
 
 int  pbx_mc_read_one(int area, long num, bool& deleted);   /* 0 list, 1 next, 2 previous, 3 quit */
 bool pbx_mc_to_me(Message& m);

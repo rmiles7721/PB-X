@@ -844,7 +844,7 @@ static long postWith(int area, Message *orig, const std::string& presetTo)
    std::string qd;
    if(orig)
    {
-      q = pbx_mc_text(*orig, false, 72);
+      q = pbx_mc_quote(*orig, 72);
       char b[32];
       snprintf(b, sizeof b, "%02d %s %d", orig->postDate[0], months_short[orig->postDate[1]], orig->postDate.year());
       qd = b;
@@ -878,6 +878,30 @@ static long postWith(int area, Message *orig, const std::string& presetTo)
    LOG(1, "Msg #%ld entered (Area %d)%s", msg.msgBase()->msgNum(*msg.msgArea, nr), target, orig ? " (reply)" : "");
    io << S_MC_SAVED;
    return msg.msgBase()->msgNum(*msg.msgArea, nr);
+}
+
+bool pbx_not_logged_in = false;
+
+bool pbx_new_message_editor() { return (ansi_mode || avatar) && (cfg.internalfsed || !cfg.editorname[0]); }
+
+bool pbx_edit_new_message(int area, bool netmail, const char *to, char *subj, size_t size, bool fromMsgtmp)
+{
+   PbxShownArea shown(area);                                 /* |MB = where the message goes */
+   /* a draft has no place for a netmail address; and someone who isn't logged in gets nothing of the account's */
+   g_draftArea = netmail || pbx_not_logged_in ? 0 : area; g_draftTo = to; g_draftReply = 0;
+   std::string s = subj;
+   if(!pbx_mystic_editor(to, s, {}, "", "", fromMsgtmp))
+   {
+      if(!pbx_editor_draft) io << "\n\n" << S_MESSAGE_ABORTED << '\n';
+      return false;
+   }
+   snprintf(subj, size, "%s", s.c_str());
+   if(!pbx_not_logged_in)
+   {
+      pbx_add_signature("MSGTMP");
+      pbx_add_tagline("MSGTMP");
+   }
+   return true;
 }
 
 /* E: the author or sysop edits a message (its text is replaced) */

@@ -294,7 +294,10 @@ if(pbx_debug_on())
    pbx_debug("write message area %d \"%s\" to \"%s\" subj \"%s\" (fsed %d ansi %d avatar %d, editor \"%s\" internalfsed %d, returnvalue %d before)",
              int(msg.areaNum()), (char *)ma.name, msg.to, msg.subj, int(fsed_mode), int(ansi_mode), int(avatar),
              cfg.editorname, int(cfg.internalfsed), int(returnvalue));
-edit_message();
+if(pbx_new_message_editor())                          // PB-X: the same editor as in the message center
+   pbx_edit_new_message(msg.areaNum(), ma.msgKind == MSG_NET, msg.to, msg.subj, sizeof msg.subj, false);
+else
+   edit_message();
 if(pbx_debug_on())
    pbx_debug("write message: after editor MSGTMP %s", access("MSGTMP",0) ? "missing (aborted)" : "exists (saving)");
 

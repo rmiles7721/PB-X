@@ -256,4 +256,17 @@ for late in (os.environ['LATE'] == '1',):
         key(b'6\r'); check(any('No new messages' in T.text(y) for y in range(25)), 'scanarea again: nothing new')
     for T, key in session(late, b'3\r'):
         key(b'\x1b[F'); key(b'\r'); key(b'n'); check(not ask(T), 'the scan of messages to the caller: not asked')
+    print('posting and replying'); scr = lambda T: [T.text(y) for y in range(25)]
+    for T, key in session(late, b'2\r'):
+        key(b'e'); key(b'\r'); key(b'\r'); key(b' ')
+        shows(T, 61, 61, 'E and nothing written, in a scan: the same list'); key(U); shows(T, 60, 60, 'and one older one above it')
+    for T, key in session(late, b'4\r'):
+        key(b'\x1b[F'); key(b'\r'); key(b'n'); key(b'y')
+        key(b'All\r'); key(b'Mine\r'); key(b'\r'); key(b'Hello there\r')      # not private
+        key(b'\x1a'); key(b'\r'); time.sleep(.3); key(b'')
+        check(menu(T), 'posted: the menu')
+        hr = open(B + '/JAM/A3.JHR', 'rb').read(); lr = struct.unpack('<IIII', open(B + '/JAM/A3.JLR', 'rb').read()[:16]); check(b'Mine' in hr and lr[3] == 41, 'the message is there and not new to its writer: %r' % (lr[2:],))
+    for T, key in session(late):
+        key(b'\x1b[H'); key(b'\r'); T.odd.clear(); key(b'r'); key(b'\r'); key(b'\r'); key(b'\x11')
+        check(any('> ' + 'A' * 70 in x for x in scr(T)) and any('> ' + 'B' * 70 in x for x in scr(T)) and not any('[A' in x or '[33C' in x for x in scr(T)) and not T.odd, 'a reply quotes what the picture shows %r' % T.odd[:2])
 print('%d failures' % fails); sys.exit(fails != 0)
