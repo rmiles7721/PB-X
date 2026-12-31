@@ -58,6 +58,24 @@ with tempfile.TemporaryDirectory() as t:
     for f in os.listdir(g): os.utime(g + f, (1e9, 1e9))
     o = run(); l = {x.split()[0]: x.split('[0] ')[1] for x in listed('games').replace('\n' + ' ' * 31 + '| ', '/').splitlines()}
     check(l.get('TOOL.TXZ') == 'Tool//It does things.' and l.get('DOOR.ZIP') == '|12Door 1.0/|12Fun' and l.get('PIC.GIF') == 'A picture' and l.get('NONE.GIF') == 'No description', 'descriptions ' + repr(l))
+    # -u: only entries that say "No description", first shown, then put in
+    tar('OLD.TXZ', 'old/README', b'[beta] Old tool\nDoes more.\n'); tar('HAND.TXZ', 'README', b'Not this\n'); tar('MORE.TXZ', 'README', b'Not this\n')
+    tar('My long file.tar.xz', 'FILE_ID.DIZ', b'Long one\n'); tar('FTP.TXZ', 'README', b'By FTP\n'); tar('PLAIN.TXZ', 'README', b'[beta] Plain\n')
+    before = (b'; Games\r\nOLD.TXZ  01-02-1995  1234 [17] No description\r\nHAND.TXZ  01-02-1995  9 [2] It has No description\r\n'
+              b'MORE.TXZ  01-02-1995  9 [2] No description\r\n' + b' ' * 31 + b'| typed by hand\r\n"My long file.tar.xz"  01-02-1995  9 [0] no description\r\n'
+              b'GONE.ZIP  01-02-1995  9 [0] No description\r\nFTP.TXZ (uploaded by FTP, no description)\r\nPLAIN.TXZ   No description\nNONE.GIF  No description')
+    open(t + '/games.bbs', 'wb').write(before); raw = lambda: open(t + '/games.bbs', 'rb').read()
+    o = run('-u', '-w'); check('run it with -u alone first' in o and raw() == before, '-u -w before -u: nothing done')
+    o = run('-u'); rep = open(t + '/NEWDESC.TXT').read()
+    check('4 descriptions found, 2 files have none inside, 1 are not on the disk' in o and raw() == before and 'OLD.TXZ\n    [beta] Old tool\n    Does more.' in rep, '-u shows, changes nothing ' + o[-300:])
+    new = before + b'\r\nLATER.ZIP  Came in later\r\n'; open(t + '/games.bbs', 'wb').write(new)
+    o = run('-u', '-w')
+    want = new.replace(b'[17] No description\r\n', b'[17] [beta] Old tool\r\n' + b' ' * 31 + b'| Does more.\r\n').replace(b'[0] no description', b'[0] Long one')\
+              .replace(b'(uploaded by FTP, no description)', b'By FTP').replace(b'PLAIN.TXZ   No description\n', b'PLAIN.TXZ   [0] [beta] Plain\n')
+    check(raw() == want and '4 descriptions put in' in o, '-u -w puts them in, all else stays as it was ' + repr(raw()))
+    k = [f for f in os.listdir(t) if f.startswith('before-descriptions-')]
+    check(len(k) == 1 and open(t + '/' + k[0] + '/AREA2.BBS', 'rb').read() == new and 'AREA2.BBS' in open(t + '/' + k[0] + '/RESTORE.BAT').read(), 'the old list is kept')
+    o = run('-u', '-w'); check('0 descriptions put in' in o and raw() == want, 'a second -w changes nothing')
     left = [f for r, _, fs in os.walk(t) for f in fs if f.endswith('.COM')]
     check(len(left) == 3, 'no file was touched')
 sys.exit(1 if fails else 0)

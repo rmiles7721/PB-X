@@ -1,0 +1,9 @@
+{{>wikibar}}
+<p class="path"><a href="/wiki/{{slug}}">{{title}}</a> / <a href="/wiki/{{slug}}/history">History</a></p>
+<h1>Changes in {{title}}</h1>
+<p>{{#a_when}}<a href="/wiki/{{slug}}?rev={{a}}">Version {{a}}</a> <span class="dim">{{a_when}} by {{a_by}}</span> to {{/a_when}}<a href="/wiki/{{slug}}?rev={{b}}">version {{b}}</a> <span class="dim">{{b_when}} by {{b_by}}</span></p>
+{{#b_note}}<p>{{b_note}}</p>{{/b_note}}
+{{#b_title}}<div class="diff del">-Title: {{a_title}}</div><div class="diff add">+Title: {{b_title}}</div>{{/b_title}}
+{{#lines}}<div class="diff {{kind}}">{{text}}</div>
+{{/lines}}
+{{^lines}}<p>The text is the same.</p>{{/lines}}

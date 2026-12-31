@@ -98,6 +98,7 @@ Menu item, function 7: `python C:\PB\SYSTOOLS\MASSUPLD.PY -p`.
 | `-f` | look in every folder; without it, only in folders that changed since the last run |
 | `-a12` | only area 12 |
 | `-k` | also list the files an earlier run found infected: you looked, they were false alarms. With `-a12` only those of area 12 |
+| `-u` | no upload: look for descriptions of files that have none, below |
 | `-p` | wait for a key at the end, for a menu |
 | `-D<dir>`, `-M<dir>=<folder>` | as for pbxd; pbxd's own `-M` also counts |
 
@@ -109,6 +110,24 @@ areas with Virus Scan = No aren't scanned. Files named
 go in PBX.INI `[Uploads] MassIgnore`, with spaces between them. CD-ROM areas
 are left alone. The scanner command of pbxcfg isn't run. The log is
 `LOGS\MASSUPLD.LOG`.
+
+### Files that say "No description"
+
+Files that came into the lists before PB-X could read their archive or README
+can get their description afterwards, in two steps:
+
+1. `python C:\PB\SYSTOOLS\MASSUPLD.PY -u` looks in every file whose text in a
+   list is only "No description" (or FTP's "uploaded by FTP, no description"),
+   and shows what it finds. All of it is in `LOGS\NEWDESC.TXT`. No list is
+   changed. Many files take a while; the board can stay up.
+2. `python C:\PB\SYSTOOLS\MASSUPLD.PY -u -w` puts exactly those into the lists,
+   where they still say "No description". Every other line, the date, the size
+   and the download counter stay as they are.
+
+`-a12` with either does only area 12. The lists as they were are in
+`before-descriptions-<date>` in PB-X's folder; `RESTORE.BAT` there puts them
+back (files listed since then would be missing from them again). A list
+the board is using at that moment is left alone and reported: run `-u -w` again.
 
 ## File search (menu function 35)
 

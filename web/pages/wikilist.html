@@ -1,0 +1,28 @@
+{{>wikibar}}
+{{#list_recent}}<h1>Recent changes</h1>
+{{^changes}}<p>Nothing yet.</p>{{/changes}}
+<table>
+{{#changes}}<tr><td class="n">{{when}}</td><td><a href="/wiki/{{slug}}">{{title}}</a>{{#first}} <span class="new">new</span>{{/first}}</td><td>{{by}}</td><td class="n">{{size}}</td><td>{{#hidden}}<span class="dim">hidden by the sysop</span> {{/hidden}}{{note}}{{#before}} <a href="/wiki/{{slug}}/diff?a={{before}}&amp;b={{rev}}">changes</a>{{/before}}</td></tr>
+{{/changes}}</table>
+<p class="pager">{{#newer}}<a href="/wiki/recent?page={{newer}}">Newer</a>{{/newer}} {{#older}}<a href="/wiki/recent?page={{older}}">Older</a>{{/older}}</p>{{/list_recent}}
+{{#list_all}}<h1>All pages</h1>
+<p class="dim">{{count}} pages</p>{{/list_all}}
+{{#list_orphans}}<h1>Orphans</h1>
+<p class="dim">Pages no other page links to.</p>
+{{^pages}}<p>None.</p>{{/pages}}{{/list_orphans}}
+{{#list_deleted}}<h1>Deleted pages</h1>
+<p class="dim">Only the sysop sees these. Open one to restore it or erase it for good.</p>
+{{^pages}}<p>None.</p>{{/pages}}{{/list_deleted}}
+{{#list_wanted}}<h1>Wanted pages</h1>
+<p class="dim">Linked to, but not written yet.</p>
+{{^wanted}}<p>None.</p>{{/wanted}}
+<table>
+{{#wanted}}<tr><td><a class="missing" href="/wiki/{{slug}}">{{slug}}</a></td><td>wanted by {{#from}}<a href="/wiki/{{slug}}">{{title}}</a> {{/from}}{{#more}}and {{more}} more{{/more}}</td></tr>
+{{/wanted}}</table>{{/list_wanted}}
+{{#list_search}}<h1>Search{{#q}}: {{q}}{{/q}}</h1>
+{{#searched}}<p class="dim">{{count}} found{{#cut}}, the first 100 are here{{/cut}}</p>
+{{#pages}}<div class="hit"><a href="/wiki/{{slug}}">{{title}}</a><div class="dim">{{left}}<mark>{{hit}}</mark>{{right}}</div></div>
+{{/pages}}{{/searched}}
+{{^searched}}<p>Words must all be on the page. "Words in quotes" stay together, -word leaves pages out.</p>{{/searched}}{{/list_search}}
+{{^list_search}}{{#pages}}<div class="hit"><a href="/wiki/{{slug}}">{{title}}</a>{{#locked}} <span class="dim">locked</span>{{/locked}} <span class="dim">{{when}} by {{by}}</span></div>
+{{/pages}}{{/list_search}}

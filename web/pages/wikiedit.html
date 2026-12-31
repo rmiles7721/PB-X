@@ -1,0 +1,41 @@
+{{>wikibar}}
+{{#new}}
+<h1>New page</h1>
+<form class="box" action="/wiki/new">
+  <label>Title <input name="title" maxlength="100" required autofocus></label>
+  <button>Next</button>
+</form>
+{{/new}}
+{{^new}}
+<h1>{{#is_new}}New page{{/is_new}}{{^is_new}}Edit{{/is_new}}: {{title}}</h1>
+{{#error}}<p class="error">{{error}}</p>{{/error}}
+{{#lines}}<div class="diff {{kind}}">{{text}}</div>
+{{/lines}}
+{{#preview}}<h2>Preview, not saved yet</h2>
+<article class="wiki preview">
+{{{preview_html}}}</article>{{/preview}}
+<form class="box full" method="post" action="/wiki/{{slug}}/edit">
+  <input type="hidden" name="csrf" value="{{csrf}}">
+  <input type="hidden" name="base" value="{{base}}">
+  <label>Title <input name="title" value="{{title}}" maxlength="{{title_most}}"></label>
+  <label>Text <textarea name="body" rows="24" maxlength="{{body_most}}">
+{{body}}</textarea></label>
+  <label>What did you change? <input name="note" value="{{note}}" maxlength="{{note_most}}"></label>
+  <button>Save</button> <button name="preview" value="1">Preview</button> <a href="/wiki/{{slug}}">Cancel</a>
+</form>
+<details class="wikihelp"><summary>How to write a page</summary>
+<table>
+<tr><td><code>[[Door games]]</code></td><td>a link to the page "Door games"; red when nobody has written it yet</td></tr>
+<tr><td><code>[[Door games|the games]]</code></td><td>the same link with other words</td></tr>
+<tr><td><code>[[Door games#LORD]]</code></td><td>a link to a heading on that page</td></tr>
+<tr><td><code># Heading</code> &nbsp; <code>## Smaller</code></td><td>headings</td></tr>
+<tr><td><code>**bold**</code> &nbsp; <code>*italic*</code> &nbsp; <code>~~gone~~</code></td><td><strong>bold</strong> &nbsp; <em>italic</em> &nbsp; <del>gone</del></td></tr>
+<tr><td><code>- one</code> &nbsp; <code>1. one</code></td><td>lists; two or three spaces in front make a list inside a list</td></tr>
+<tr><td><code>[PB-X](https://example.com)</code></td><td>a link to another site. An address by itself becomes a link too</td></tr>
+<tr><td><code>![Callers](/pictures/lastcallers.png)</code></td><td>a picture that is on this site</td></tr>
+<tr><td><code>&gt; text</code></td><td>a quote</td></tr>
+<tr><td><code>`text`</code>, or lines between <code>```</code></td><td>as it is, in the BBS font</td></tr>
+<tr><td><code>| Name | Port |</code><br><code>|------|------|</code><br><code>| telnet | 23 |</code></td><td>a table</td></tr>
+</table>
+</details>
+{{/new}}

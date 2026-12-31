@@ -1,0 +1,33 @@
+{{>wikibar}}
+{{^missing}}
+{{#deleted}}<p class="error">This page is deleted. Only the sysop sees it.</p>{{/deleted}}
+{{#old}}<p class="notice">This is version {{old}}, saved {{when}} by {{by}}. <a href="/wiki/{{slug}}">Read the page as it is now</a> or <a href="/wiki/{{slug}}/diff?a={{old}}">see what changed since</a>.</p>{{/old}}
+<h1>{{title}}{{#locked}} <span class="dim">locked</span>{{/locked}}</h1>
+<article class="wiki">
+{{{body}}}</article>
+<div class="wikifoot">
+  {{^old}}{{^deleted}}{{#can_edit}}<a class="button" href="/wiki/{{slug}}/edit">Edit</a>{{/can_edit}}{{#log_in}}{{^locked}}<a href="/login?back=/wiki/{{slug}}/edit">Log in to edit</a>{{/locked}}{{/log_in}}{{/deleted}}
+  <a href="/wiki/{{slug}}/history">History</a> <span class="dim">Last changed {{when}} by {{by}}</span>{{/old}}
+  {{#old}}{{#can_edit}}<form method="post" action="/wiki/{{slug}}/revert"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="rev" value="{{old}}"><button>Bring this version back</button></form>{{/can_edit}} <a href="/wiki/{{slug}}/history">History</a>{{/old}}
+</div>
+{{#wiki_sysop}}{{^old}}
+<details class="wikisysop"><summary>Sysop</summary>
+  {{^deleted}}
+  <form method="post" action="/wiki/{{slug}}/{{#locked}}unlock{{/locked}}{{^locked}}lock{{/locked}}"><input type="hidden" name="csrf" value="{{csrf}}"><button>{{#locked}}Unlock{{/locked}}{{^locked}}Lock{{/locked}}</button> <span class="dim">A locked page can only be changed by the sysop.</span></form>
+  <form method="post" action="/wiki/{{slug}}/delete"><input type="hidden" name="csrf" value="{{csrf}}"><button>Delete</button> <span class="dim">Nobody else sees it any more. You can restore it.</span></form>
+  <form method="post" action="/wiki/{{slug}}/rename"><input type="hidden" name="csrf" value="{{csrf}}"><button>Change address</button> <span>/wiki/</span><input name="to" value="{{slug}}" maxlength="80" aria-label="New address"> <span class="dim">The old address keeps working.</span></form>
+  {{/deleted}}
+  {{#deleted}}
+  <form method="post" action="/wiki/{{slug}}/restore"><input type="hidden" name="csrf" value="{{csrf}}"><button>Restore</button></form>
+  <form method="post" action="/wiki/{{slug}}/erase"><input type="hidden" name="csrf" value="{{csrf}}"><button>Erase for good</button> <label class="tick"><input type="checkbox" name="sure" value="1"> Yes, the page and its whole history</label></form>
+  {{/deleted}}
+</details>
+{{/old}}{{/wiki_sysop}}
+{{/missing}}
+{{#missing}}
+{{#is_home}}<h1>Wiki</h1>
+<p>Pages written by the callers of {{bbs}}. There is no first page yet.</p>{{/is_home}}
+{{^is_home}}<h1>{{title}}</h1>
+<p>Nobody has written this page yet.</p>{{/is_home}}
+<p>{{#can_edit}}<a class="button" href="/wiki/{{slug}}/edit?title={{#is_home}}Home{{/is_home}}{{^is_home}}{{new_title}}{{/is_home}}">Write it</a>{{/can_edit}}{{#log_in}}<a href="/login?back=/wiki/{{slug}}/edit">Log in to write it</a>{{/log_in}}</p>
+{{/missing}}

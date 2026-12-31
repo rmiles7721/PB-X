@@ -3,6 +3,8 @@
 file areas go into the file lists.
 
     massupld.py [-D<dir>] [-M<dir>=<folder>] [-n] [-f] [-a<area>] [-k] [-p]
+    massupld.py -u [-a<area>]     look for descriptions of files that have none
+    massupld.py -u -w             put the ones it found into the lists
 
     -D<dir>           PB-X's folder (default: the folder above this script's)
     -M<dir>=<folder>  as pbxd's -M; pbxd's own ones are used when it starts this
@@ -12,6 +14,10 @@ file areas go into the file lists.
     -k                also list the files an earlier run found infected (they were
                       false alarms); with -a, only those of that area
     -p                wait for a key at the end (for a menu)
+    -u                no upload: look in the files whose text in the lists is "No
+                      description", and show what would be put there
+                      (LOGS\\NEWDESC.TXT); no list is changed
+    -u -w             do what the last -u showed; the old lists are kept
 
 For each new file: a virus scan (PBX.INI [Uploads] VirusScan, ClamAV), the
 description from the archive (FILE_ID.DIZ, else DESC.SDI, an .NFO, a README or
@@ -148,6 +154,108 @@ class Clam:
         return '' if a.endswith('OK') else None
 
 
+# ------------------------------------------- files that say "No description"
+NODESC = re.compile(rb'("[^"]+"|[^\s"]\S*)(?:\s+\d\d?[-/.]\d\d?[-/.]\d{2,4})?(?:\s+\d+)?(\s+\[\d+\])?\s+'
+                    rb'((?:\|\d\d)*(?:No description|\(uploaded by FTP, no description\))\s*)', re.I)
+
+
+def nodesc(lines):
+    """the entries of a list (its lines) without a description: [(line number, name, match)]"""
+    v = []
+    for i, l in enumerate(lines):
+        m = NODESC.fullmatch(l) if l and l[0] > 32 and l[:1] not in b'-+|!;*' else None
+        if not m: continue
+        j = i + 1                               # more lines with text below it: somebody wrote those
+        while j < len(lines) and lines[j].strip()[:1] in (b'+', b'|') and not lines[j].strip()[1:].strip(): j += 1
+        if j < len(lines) and lines[j].strip()[:1] in (b'+', b'|'): continue
+        v.append((i, m[1].strip(b'"').decode(NAMES, 'replace'), m))
+    return v
+
+
+def look(areas, plan, report, ini, pbxdiz, say):
+    """-u: what could be put there, into the plan (for -w) and the report (to read)"""
+    found = none = gone = failed = 0
+    done = set()
+    with open(plan + '.$$$', 'w') as out, open(report, 'w', encoding='cp437', errors='replace') as rep:
+        for a, name, lst, folder in areas:
+            if os.path.normcase(lst) in done: continue
+            done.add(os.path.normcase(lst))
+            try:
+                todo = nodesc(open(lst, 'rb').read().splitlines())
+                if not todo: continue
+                here = {e.name.upper(): e.path for e in os.scandir(folder) if e.is_file()}
+            except FileNotFoundError: continue
+            except OSError as e:
+                say("area %d %s: can't be read (%s)" % (a, name, e.strerror)); failed += 1; continue
+            say('area %d %s: %d without a description' % (a, name, len(todo)))
+            ion, new = ion_file(folder), {}
+            for _, n, _ in todo:
+                p = here.get(n.upper())
+                if not p: gone += 1; continue
+                d, why = description(p, ini, pbxdiz, ion)
+                if why: say('area %d %s: %s %s' % (a, name, n, why))
+                while d and not plain(d[0]).strip(): d.pop(0)
+                if not d: none += 1; continue
+                new[n.upper()] = [l.rstrip() for l in d]
+                found += 1
+                say('area %d %s: %s  %s' % (a, name, n, d[0].strip()))
+                rep.write('Area %d %s: %s\n%s\n\n' % (a, name, n, '\n'.join('    ' + plain(l) for l in d)))
+            if new: out.write(json.dumps([a, name, lst, new]) + '\n')
+    os.replace(plan + '.$$$', plan)
+    say('%d description%s found, %d files have none inside, %d are not on the disk%s. No list was changed.' % (
+        found, '' if found == 1 else 's', none, gone, ', %d areas with a problem' % failed if failed else ''))
+    if found: say('To read them: %s.  To put them in the lists: the same command with -w added.' % report)
+    return 1 if failed else 0
+
+
+def fill_in(plan, root, only, say):
+    """-u -w: what the plan says, only where the list still says "No description" """
+    try: todo = [json.loads(l) for l in open(plan)]
+    except (OSError, ValueError): say('nothing to put in: run it with -u alone first, and look at what it shows'); return 1
+    keep = os.path.join(root, 'before-descriptions-' + datetime.datetime.now().strftime('%Y%m%d-%H%M%S'))
+    count = failed = 0
+    left = []
+    for job in todo:
+        a, name, lst, new = job
+        if only and a != only: left.append(job); continue
+        try:
+            lst = os.path.realpath(lst)
+            was = os.stat(lst)
+            old = open(lst, 'rb').read()
+            lines = old.splitlines(True)
+            n = 0
+            for i, f, m in nodesc([l.rstrip(b'\r\n') for l in lines]):
+                d = new.get(f.upper())
+                if not d: continue
+                eol = lines[i][len(lines[i].rstrip(b'\r\n')):] or b'\r\n'
+                first = d[0].strip()
+                if not m[2] and first[:1] == '[': first = '[0] ' + first       # else it is taken for the download counter
+                lines[i] = lines[i][:m.start(3)] + first.encode('cp437', 'replace') + eol + b''.join(
+                    b' ' * 31 + b'| ' + l.encode('cp437', 'replace') + eol for l in d[1:])
+                n += 1
+            if not n: continue
+            os.makedirs(keep, exist_ok=True)
+            copy = 'AREA%d.BBS' % a
+            with open(os.path.join(keep, copy), 'wb') as f: f.write(old)
+            with open(os.path.join(keep, 'RESTORE.BAT'), 'ab') as f:
+                f.write(('copy /y "%%~dp0%s" "%s"\r\n' % (copy, lst.replace('%', '%%'))).encode(NAMES, 'replace'))
+            with open(lst + '.$$$', 'wb') as f: f.write(b''.join(lines))
+            now = os.stat(lst)
+            if (now.st_size, now.st_mtime_ns) != (was.st_size, was.st_mtime_ns):
+                os.remove(lst + '.$$$')
+                raise OSError(0, 'the board just changed it')
+            os.replace(lst + '.$$$', lst)
+            count += n
+            say('area %d %s: %d description%s put in' % (a, name, n, '' if n == 1 else 's'))
+        except OSError as e:
+            say("area %d %s: the list can't be changed now (%s); run -u -w again later" % (a, name, e.strerror)); failed += 1
+            left.append(job)
+    with open(plan + '.$$$', 'w') as f: f.writelines(json.dumps(j) + '\n' for j in left)
+    os.replace(plan + '.$$$', plan)
+    say('%d description%s put in%s' % (count, '' if count == 1 else 's', '; the old lists are in ' + keep if count else ''))
+    return 1 if failed else 0
+
+
 # ------------------------------------------------------------------- areas
 def is83(n):
     b, d, e = n.partition('.')
@@ -167,7 +275,7 @@ def listed(path):
 
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(sys.argv[0])))
-    maps, dry, full, only, pause, known = [], False, False, 0, False, False
+    maps, dry, full, only, pause, known, undesc, write = [], False, False, 0, False, False, False, False
     for m in filter(None, os.environ.get('PBX_MAP', '').split('|')):
         maps.append(m)
     for a in sys.argv[1:]:
@@ -177,8 +285,11 @@ def main():
         elif a == '-f': full = True
         elif a == '-p': pause = True
         elif a == '-k': known = True
+        elif a == '-u': undesc = True
+        elif a == '-w': write = True
         elif a[:2] == '-a' and a[2:].isdigit(): only = int(a[2:])
         else: print(__doc__); return 2
+    if write and not undesc: print(__doc__); return 2
     maps = sorted((tuple(m.split('=', 1)) for m in maps if '=' in m), key=lambda m: -len(m[0]))
     root = root.rstrip('\\/')
     data = os.path.join(root, 'DATA') if os.path.isfile(os.path.join(root, 'DATA', 'FILECFG.PRO')) else root
@@ -223,6 +334,18 @@ def main():
         say('a mass upload is running already')
         return end(1)
     ini = Ini(os.path.join(data, 'PBX.INI'))
+    if undesc:
+        plan, areas = os.path.join(data, 'MASSUPLD.NEW'), []
+        if write: return end(fill_in(plan, root, only, say))
+        pbxdiz = find_pbxdiz(root)
+        if not pbxdiz: say("the program pbxdiz isn't in %s: nothing done" % root); return end(1)
+        for a in range(1, len(cfg) // AREA + 1):
+            r = cfg[(a - 1) * AREA:a * AREA]
+            name, lst, path = cstr(r[:80]), cstr(r[80:160]), cstr(r[160:240])
+            if name and path and (not only or a == only):
+                areas.append((a, name, host(lst or path.rstrip('\\') + '\\FILES.BBS'), host(path.rstrip('\\') if len(path) > 3 else path)))
+        say('looking for descriptions; nothing is changed')
+        return end(look(areas, plan, os.path.join(logdir, 'NEWDESC.TXT'), ini, pbxdiz, say))
     pbxdiz = None if ini.get('Uploads', 'Description', 'Yes').lower() == 'no' else find_pbxdiz(root)
     if not pbxdiz and ini.get('Uploads', 'Description', 'Yes').lower() != 'no':      # not thousands of files without a description
         say("the program pbxdiz isn't in %s: nothing done.  (Description = No in PBX.INI [Uploads] does without it.)" % root)

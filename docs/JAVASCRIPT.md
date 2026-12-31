@@ -14,7 +14,7 @@ reachable.
 | Where | How |
 |---|---|
 | Menu | Function **81 - Run JavaScript module**. Data: the script and its arguments, e.g. `gttrivia/gttrivia.js` or `C:\PB\JS\mods\game.js one two` |
-| Display files and prompts | `|JS<script args>|` |
+| Display files and prompts | `\|JS<script args>\|` |
 
 The script name can be a full path. Otherwise PB-X looks for it in
 ModsDir, ExecDir, ExecDir\load and the running script's folder, with or
