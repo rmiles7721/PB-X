@@ -39,7 +39,8 @@ Alt-A).
 The list shows the areas in **your own order**, which is kept apart from the numbers
 (`MSGORDER.PBX`, `FILORDER.PBX` in DATA; without them: by number). Ins makes a new area
 at that place in the list, Alt-M moves the marked areas to where the bar is and Alt-S
-sorts them by name: only the order changes. New areas from echoes and Alt-A come
+sorts them by name: only the order changes. Marks stay on their areas when the
+list changes; Alt-F and Alt-O take them off, so nothing out of sight is ever changed. New areas from echoes and Alt-A come
 last. Scans, file lists and "next area" (`/M=+`, `/F=+`) follow this order; the lists
 callers pick from stay sorted by name, and callers see them numbered 1, 2, 3 ... down
 the list (groups too), not with the numbers used here. A new area without a name isn't made.

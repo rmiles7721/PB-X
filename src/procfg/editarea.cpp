@@ -114,8 +114,24 @@ saveOrder(int fa, const std::vector<int>& nums)
    KB.get();
 }
 
+/* the numbers of the areas in the list, row by row */
+static std::vector<int>
+viewNums()
+{
+   std::vector<int> v;
+   for(int i : g_view) v.push_back(i + 1);
+   return v;
+}
+
 static void
-makeView(int fa)
+unmark()
+{
+   area->selStart(-1);
+   area->selEnd(-1);
+}
+
+static void
+fillView(int fa)
 {
    static const char *kinds[] = { "Local", "NetMail", "EchoMail", "Pvt EchoMail", "QWK", "Newsgroup" };
    const std::string& flt = g_filter[fa];
@@ -157,6 +173,27 @@ makeView(int fa)
          int c = stricmp((char *)x.a.c_str(), (char *)y.a.c_str());
          return c ? c < 0 : stricmp((char *)x.b.c_str(), (char *)y.b.c_str()) < 0; });
    for(const K& k : v) g_view.push_back(k.i);
+}
+
+/* The marks are rows, so they go along with their areas when the list changes.
+   Where they can't be seen (a filter, another order), or when the areas are no
+   longer side by side, there are no marks: nothing is done to an area that
+   isn't shown as marked. */
+static void
+makeView(int fa)
+{
+   std::vector<int> marked;
+   for(int i = area->selStart(); i >= 0 && i <= area->selEnd() && i < (int)g_view.size(); i++) marked.push_back(g_view[i]);
+   unmark();
+   fillView(fa);
+   if(!g_plain || marked.empty()) return;
+   std::sort(marked.begin(), marked.end());
+   int first = -1, last = -1, found = 0;
+   for(int i = 0; i < (int)g_view.size(); i++)
+      if(std::binary_search(marked.begin(), marked.end(), g_view[i])) { if(first < 0) first = i; last = i; found++; }
+   if(!found || last - first + 1 != found) return;
+   area->selStart(first);
+   area->selEnd(last);
 }
 
 static std::string
@@ -221,7 +258,7 @@ static void
 changeGroups(int fa)
 {
    std::vector<int> nums;
-   const bool marked = g_plain && area->selStart() >= 0;      // marks are rows of the whole list
+   const bool marked = area->selStart() >= 0;
    for(int i = 0; i < (int)g_view.size(); i++)
       if(!marked || (i >= area->selStart() && i <= area->selEnd())) nums.push_back(g_view[i] + 1);
    if(nums.empty()) { tsw_beep(); return; }
@@ -499,8 +536,7 @@ edit_areas(int fa)
 
                case KEY_ALTU:
                   {
-                     area->selStart(-1);
-                     area->selEnd(-1);
+                     unmark();
 
                      continue;
                   }
@@ -530,8 +566,7 @@ edit_areas(int fa)
                            removeArea(g_view[i] + 1);
                         }
 
-                        area->selStart(-1);
-                        area->selEnd(-1);
+                        unmark();
                      }
                      else
                      {
@@ -560,8 +595,7 @@ edit_areas(int fa)
 
                      for(int i=area->selStart();i<=area->selEnd() && i < (int)g_view.size();i++)
                         area->clear(g_view[i]+1);
-                     area->selStart(-1);
-                     area->selEnd(-1);
+                     unmark();
                   }
                   else
                   {
@@ -582,7 +616,7 @@ edit_areas(int fa)
                {
                   if(area->selStart() >= 0 && area->selEnd() > area->selStart() && area->selEnd() < (int)g_view.size())
                   {
-                     std::vector<int> v = ownOrder(fa);
+                     std::vector<int> v = viewNums();           // the rows on the screen: a cleared area still has one
                      std::stable_sort(v.begin() + area->selStart(), v.begin() + area->selEnd() + 1, [fa](int x, int y) {
                         return stricmp((char *)areaName(fa, x).c_str(), (char *)areaName(fa, y).c_str()) < 0; });
                      saveOrder(fa, v);
@@ -599,7 +633,7 @@ edit_areas(int fa)
                   const int from = area->selStart(), to = area->selEnd();
                   if(from >= 0 && to < (int)g_view.size() && (row < from || row > to))
                   {
-                     std::vector<int> v = ownOrder(fa), m(v.begin() + from, v.begin() + to + 1);
+                     std::vector<int> v = viewNums(), m(v.begin() + from, v.begin() + to + 1);
                      v.erase(v.begin() + from, v.begin() + to + 1);
                      const int at = std::min(row > to ? row - int(m.size()) : row, int(v.size()));
                      v.insert(v.begin() + at, m.begin(), m.end());
@@ -610,8 +644,7 @@ edit_areas(int fa)
                   }
                   else tsw_beep();
 
-                  area->selStart(-1);
-                  area->selEnd  (-1);
+                  unmark();
 
                   continue;
                }
@@ -709,7 +742,7 @@ edit_areas(int fa)
          if(areaName(fa, freshNum).empty()) { while(area->numAreas() > had) area->remove(area->numAreas()); num_areas = area->numAreas(); }
          else if(freshRow >= 0)
          {
-            std::vector<int> v = ownOrder(fa);
+            std::vector<int> v = viewNums();
             v.erase(std::remove(v.begin(), v.end(), freshNum), v.end());
             v.insert(v.begin() + std::min(freshRow, int(v.size())), freshNum);
             saveOrder(fa, v);

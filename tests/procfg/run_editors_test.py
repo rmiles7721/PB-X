@@ -185,4 +185,29 @@ c.key(DN, ENT); check(c.until('Record %d/' % (first + 5)) and 'Eve Fifth' in c.t
 c.key('\x1bd'); c.pump(1); c.key(PGUP); c.until('Save Changes'); c.key(ENT); c.until('Record %d/' % (first + 4)); c.key(PGDN); check(c.until('Record %d/' % (first + 5)), 'a deleted user is still shown')
 c.key('\x1ba'); check(c.until('Record %d/%d ' % (total + 1, total + 1)), 'a new user comes at the end'); c.close()
 c = Cfg('UE', str(first + 4)); check(c.until('Record %d/' % (first + 4)), 'pbxcfg UE <number> opens that number'); c.close()
+# 8. marks go along with their areas, whatever happens to the list; what isn't shown as marked stays
+ALTF, ALTO, ALTC, ALTM, ALTS, HOME, INS = '\x1bf', '\x1bo', '\x1bc', '\x1bm', '\x1bs', '\x1b[H', '\x1b[2~'
+NAMES = ['Kiwi', 'Apple', 'Plum', 'Fig', 'Lime', 'Date']
+def names(): d = open(FA, 'rb').read(); return [d[i:i + 80].split(b'\0')[0].decode() for i in range(0, len(d), len(area(b'', [0] * 4)))]
+def shown(c):                                            # the names in the list, top to bottom
+    return [m[1] for m in re.finditer(r'(?m)^.{3,12}\d+ . (\w+) ', c.text())]
+def fresh(row, count, *a):                               # a new board, the list open, count areas marked from row on
+    for r, _, fs in os.walk(B):
+        for f in fs:
+            if f == 'FILORDER.PBX': os.remove(os.path.join(r, f))
+    put(*[area(n.encode(), [0] * 4) for n in NAMES]); c = Cfg('FA'); c.until('Select file area'); c.key(HOME, *[DN] * row); c.key(*[' '] * count); return c
+def without(*gone): return ['' if n in gone else n for n in NAMES]
+def sure(c, what, how): check(c.until(what), how + ': asks for the right thing'); c.key('y'); c.pump(.5)
+c = fresh(1, 2); check(shown(c) == NAMES, 'the test reads the list: %s' % shown(c)); c.key(DEL); sure(c, 'Delete all marked', 'Delete'); check(names() == without('Apple', 'Plum'), 'Delete takes the marked areas: %s' % names()); c.close()
+c = fresh(1, 2); c.key(ALTF, 'Lime', ENT); c.until('only "Lime"'); c.key(DEL); sure(c, 'Delete current area', 'filter, Delete'); check(names() == without('Lime'), 'marks, a filter, Delete: the area under the bar only: %s' % names()); c.close()
+c = fresh(0, 1); c.key(ALTF, 'Lime', ENT); c.until('only "Lime"'); c.key(ALTC); sure(c, 'Clear this area', 'filter, Clear'); check(names() == without('Lime'), 'marks, a filter, Clear: the area under the bar only: %s' % names()); c.close()
+c = fresh(1, 2); c.key(ALTO, ALTO); c.until('by name'); c.key(HOME, DEL); sure(c, 'Delete current area', 'order, Delete'); check(names() == without('Apple'), 'marks, another order, Delete: the area under the bar only: %s' % names()); c.close()
+c = fresh(1, 2); c.key(ALTF, 'Lime', ENT); c.until('only "Lime"'); c.key(ALTF, ' ', ENT); c.pump(.5); check('only' not in c.text() and shown(c) == NAMES, 'the whole list again'); c.key(DN, DN, DN, DEL); sure(c, 'Delete current area', 'filter off again'); check(names() == without('Fig'), 'and the marks are gone: %s' % names()); c.close()
+c = fresh(1, 2); c.key(HOME, INS); c.until('Area name'); c.key('New', ESC); c.until('Save'); c.key(ENT); c.pump(.5)
+check(shown(c) == ['New'] + NAMES, 'a new area above the marked ones: %s' % shown(c)); c.key(ALTG); check(c.until('Groups of the 2 marked'), 'Alt-G: still two'); c.key('Y'); c.until('for 2 file areas'); c.key('Y'); c.until('2 areas changed'); c.key(' ')
+check([e for _, e in got()] == [0, 1, 1, 0, 0, 0, 0], 'Alt-G: the marked ones: %s' % got()); c.key(DEL); sure(c, 'Delete all marked', 'Delete after Insert'); check(names() == without('Apple', 'Plum') + ['New'], 'Delete: the marked ones: %s' % names()); c.close()
+c = fresh(1, 4); c.key(ALTS); c.pump(.5); check(shown(c) == ['Kiwi', 'Apple', 'Fig', 'Lime', 'Plum', 'Date'], 'Alt-S sorts the marked ones: %s' % shown(c)); c.key(DEL); sure(c, 'Delete all marked', 'Delete after Sort'); check(names() == without('Apple', 'Plum', 'Fig', 'Lime'), 'the same ones are marked after it: %s' % names()); c.close()
+c = fresh(0, 0); c.key(ALTC); sure(c, 'Clear this area', 'Clear'); c.key(HOME, DN, DN, ' ', ' ', HOME, DN, ALTM); c.pump(.5); check([n for n in shown(c) if n in NAMES] == ['Plum', 'Fig', 'Apple', 'Lime', 'Date'], 'a cleared area above, Alt-M: the marked ones move: %s' % shown(c)); check(names() == without('Kiwi'), 'and keep their numbers'); c.close()
+c = fresh(0, 0); c.key(ALTC); sure(c, 'Clear this area', 'Clear'); c.key(HOME, DN, DN, ' ', ' ', ALTS); c.pump(.5); check([n for n in shown(c) if n in NAMES] == ['Apple', 'Fig', 'Plum', 'Lime', 'Date'], 'a cleared area above, Alt-S: the marked ones are sorted: %s' % shown(c)); c.close()
+c = fresh(1, 2); c.key(ALTF, 'Lime', ENT); c.until('only "Lime"'); c.key(ALTM); check(c.until('Only in the whole list'), 'Alt-M: not in a filtered list'); c.key(' '); c.key(ALTF, ' ', ENT); c.pump(.5); c.key(DN, DN, DN, DN, ALTM); c.pump(.5); check(shown(c) == NAMES, 'and moves nothing after it without new marks: %s' % shown(c)); c.close()
 print('%d failed' % fails); sys.exit(1 if fails else 0)
