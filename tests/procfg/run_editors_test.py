@@ -127,6 +127,10 @@ check(open(FC, 'rb').read()[264] == 1, 'Virus Scan = No is saved')
 c = Cfg('MA'); c.until('Select Message Area'); c.key(ENT); c.until('Group #1'); c.key(*[DN] * 18); c.key(' ')
 check(c.until('Select Message Area Group') and ' 2  FidoNet' in c.text(), 'message area: Space opens its own groups')
 c.key('\x1b[F', ENT); check(c.until(r'Group #1: 2 '), 'and Enter takes one'); c.close()
+MP = B + '/DATA/MESSAGES.PB' if os.path.exists(B + '/DATA/MESSAGES.PB') else B + '/MESSAGES.PB'
+for was, k, want in (('Yes', 'n', 2), ('No', 'y', 0)):
+    c = Cfg('MA'); c.until('Select Message Area'); c.key(ENT); check(c.until('Color codes: ' + was), 'message area: Color codes is ' + was); c.key(*[DN] * 27); c.key(k, ENT, ESC); c.until('Save'); c.key(ENT); c.pump(.5); c.close()
+    check(open(MP, 'rb').read()[499] & 3 == want, 'and changing it is saved, nothing else in that byte')
 
 # 4a. the groups of new areas (FidoNet): a list, numbers, names
 def fini(more=''): write(B + '/FTN.INI', '[FTN]\r\nSysopName = Joe\r\n[New Areas]\r\nCreateAreas = Yes\r\n%s[Link 2:250/2]\r\nName = Up\r\n' % more)

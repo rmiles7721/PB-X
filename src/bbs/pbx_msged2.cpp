@@ -734,7 +734,7 @@ static std::string trimS(std::string s)
    return i == std::string::npos ? "" : s.substr(i);
 }
 
-static long postWith(int area, Message *orig, const std::string& presetTo);
+static long postWith(int area, Message *orig, const std::string& presetTo, bool kludges = false);
 /* the email area (PBX.INI [Email] MailArea), 0 = none */
 static int pbx_email_area()
 {
@@ -784,11 +784,11 @@ void pbx_mc_post_draft(int area, Message *orig, const std::string& subj, const s
    g_resuming = false;
 }
 
-void pbx_mc_post(int area, Message *orig) { postWith(area, orig, ""); }
+void pbx_mc_post(int area, Message *orig, bool kludges) { postWith(area, orig, "", kludges); }
 long pbx_mc_post_to(int area, const std::string& to) { return postWith(area, nullptr, to); }
 
 /* returns the new message's number, 0 if none was saved */
-static long postWith(int area, Message *orig, const std::string& presetTo)
+static long postWith(int area, Message *orig, const std::string& presetTo, bool kludges)
 {
    MsgArea ma;
    if(!ma.read(area)) return 0;
@@ -845,7 +845,7 @@ static long postWith(int area, Message *orig, const std::string& presetTo)
    std::string qd;
    if(orig)
    {
-      q = pbx_mc_quote(*orig, 72);
+      q = pbx_mc_quote(*orig, 72, kludges);
       char b[32];
       snprintf(b, sizeof b, "%02d %s %d", orig->postDate[0], months_short[orig->postDate[1]], orig->postDate.year());
       qd = b;

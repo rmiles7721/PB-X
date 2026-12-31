@@ -223,6 +223,10 @@ std::vector<long> pbx_mc_numbers(int area, long after)
    return v;
 }
 
+/* PB-X: |00 to |31 in this area's messages are shown as colours (pbxcfg "Color codes"); the area record's
+   last spare byte, bit 1, says no */
+bool pbx_mc_codes(MsgArea& ma) { return (ma.extra[sizeof ma.extra - 1] & 2) == 0; }
+
 static std::string wholeText(Message& m)
 {
    std::string all;
@@ -254,7 +258,8 @@ static std::vector<std::string> messageText(Message& m, bool kludges, int width,
       bool kl = !s.empty() && s[0] == 1;
       if(!kl && s.compare(0, 8, "SEEN-BY:") == 0) kl = true;
       if(kl && !kludges) return;
-      if(kl) s[0] = '@';
+      if(kl && s[0] == 1) s[0] = '@';
+      else if(kl) s.insert(0, 1, '@');
       if(width < 10) width = 79;
       while((int)s.size() > width)
       {
@@ -266,7 +271,7 @@ static std::vector<std::string> messageText(Message& m, bool kludges, int width,
       }
       out.push_back(s);
    };
-   if(art && pbx_is_art(all))
+   if(art && (pbx_is_art(all) || (art->view.codes && pbx_has_codes(all))))
    {
       art->is = true;
       std::string pic;
@@ -308,12 +313,12 @@ static std::vector<std::string> messageText(Message& m, bool kludges, int width,
 }
 std::vector<std::string> pbx_mc_text(Message& m, bool kludges, int width) { return messageText(m, kludges, width, nullptr); }
 /* for a reply: characters only, what an ANSI message shows and not its codes */
-std::vector<std::string> pbx_mc_quote(Message& m, int width)
+std::vector<std::string> pbx_mc_quote(Message& m, int width, bool kludges)
 {
    ArtText art;
    art.view.colors = false;
    std::vector<std::string> out;
-   for(std::string s : messageText(m, false, width, &art))
+   for(std::string s : messageText(m, kludges, width, &art))
    {
       for(char& c : s) if(c != '\t') c = pbx_safe_char(c);
       while(int(s.size()) > width)                          /* a row of a picture is cut, text goes on in the next line */
@@ -459,6 +464,7 @@ struct Center
       area = a;
       if(!ma.read(a)) return false;
       pbx_shown_area = a;
+      seen = ma.highMsg();
       return true;
    }
    bool load(int a, long after = 0)
@@ -471,6 +477,54 @@ struct Center
    void setLastRead(long n) { if(n > lastRead()) ma.setLastRead(user_recnr, n); }
 
    bool readMsg(Message& m, long n) { return m.read(n, area) && m.readAccess(); }
+
+   /* what came in since the area was opened goes at the end: in an area or a new-message scan everything,
+      in a search or a scan for the caller's mail only what the caller wrote.  True: there was something */
+   long seen = 0;                       /* looked at up to this number */
+   bool wrote = false;                  /* the caller posted here */
+   long added = 0;                      /* the first number that came later (0: none) */
+   long ownShown = 0;                   /* the caller read their own ones up to here */
+   bool addLater()
+   {
+      if(single || (!toLast && !wrote)) return false;
+      const size_t before = nums.size();
+      for(long n : pbx_mc_numbers(area, std::max(seen, nums.empty() ? 0L : nums.back())))
+      {
+         seen = n;
+         Message m;
+         if(!readMsg(m, n) || (!toLast && !fromMe(m))) continue;
+         nums.push_back(n);
+         if(!added) added = n;
+      }
+      return nums.size() > before;
+   }
+   /* the caller's own new messages that they haven't read yet: the place of the first, -1 = none */
+   int ownUnread()
+   {
+      if(!wrote || single) return -1;
+      addLater();
+      for(size_t i = 0; added && i < nums.size(); i++)
+      {
+         Message m;
+         if(nums[i] >= added && nums[i] > ownShown && readMsg(m, nums[i]) && fromMe(m)) return int(i);
+      }
+      return -1;
+   }
+   /* a message is on the screen.  One that came later can be read before older new ones: those stay new */
+   void markRead(Message& m, long n)
+   {
+      if(added && n >= added)
+      {
+         if(fromMe(m)) ownShown = std::max(ownShown, n);
+         for(long x : pbx_mc_numbers(area, lastRead()))
+         {
+            Message o;
+            if(x >= n) break;
+            if(readMsg(o, x)) return;
+         }
+      }
+      setLastRead(n);
+   }
 
    /* a new-message scan starts with the new ones; the older ones are read from the base when the caller goes
       up to them, a few at a time.  older: they start below this number (0: there are none to add) */
@@ -574,7 +628,14 @@ struct Center
             else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, 'Q') || k == MK_ESC) { pbx_mc_goto(1, yq); return R_QUIT; }
             else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, 'G') && scanning) return R_NEXTAREA;
             else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, '?')) { pbx_mc_help("AMSGHLP1"); break; }
-            else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, 'E')) { pbx_mc_post(area, nullptr); if(!filtered) load(area); break; }     /* a scan stays what it is, as after a reply */
+            else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, 'E'))
+            {
+               pbx_mc_post(area, nullptr);
+               wrote = true;
+               const int own = ownUnread();             /* the bar goes to it */
+               if(own >= 0) sel = own;
+               break;
+            }
             else if(ku == key(S_MC_INDEX_KEYS, IX_ORDER, 'J'))
             {
                pbx_mc_goto(1, yq);
@@ -646,15 +707,18 @@ struct Center
          if(pos >= int(nums.size()))
          {
             if(single) return R_NEXTMSG;
-            if(toLast && pbx_mc_can_write(ma) && !pbx_mail_area(area, ma))
+            if(addLater()) continue;                /* also what the caller wrote here: now the newest */
+            if(asked) ;                             /* once is enough */
+            else if(toLast && pbx_mc_can_write(ma) && !pbx_mail_area(area, ma))
             {
                pbx_mc_goto(1, pbx_mc_rows());
                io << S_MC_POST_ASK;
                asked = true;
                if(io.ask(0))
                {
-                  const long n = pbx_mc_post_to(area, "");
-                  if(n && !nums.empty() && n == nums.back() + 1 && lastRead() == nums.back()) setLastRead(n);      /* the caller's own isn't new to them */
+                  pbx_mc_post_to(area, "");
+                  wrote = true;
+                  if(addLater()) continue;
                }
             }
             else if(!scanning) { pbx_mc_goto(1, pbx_mc_rows()); pbx_fit_line(S_MC_END_OF_AREA); }
@@ -665,7 +729,7 @@ struct Center
          lastPos = pos;
          Message m;
          if(!readMsg(m, nums[size_t(pos)])) { pos++; continue; }
-         setLastRead(nums[size_t(pos)]);
+         markRead(m, nums[size_t(pos)]);
          if(toMe(m) && !(m.attr & MSGATTR_RECEIVED)) { m.setFlag(MSGATTR_RECEIVED); }
 
          long highest = single ? ma.highMsg() : (nums.empty() ? 0 : nums.back());
@@ -690,7 +754,7 @@ struct Center
          if(y2 < y1) y2 = y1;
          int rows = y2 - y1 + 1;
          ArtText art;
-         art.view.attr = attr; art.view.cols = pbx_mc_cols(); art.view.colors = ansi_mode || avatar;
+         art.view.attr = attr; art.view.cols = pbx_mc_cols(); art.view.colors = ansi_mode || avatar; art.view.codes = pbx_mc_codes(ma);
          std::vector<std::string> text = messageText(m, kludges, pbx_mc_cols() - 1, &art);
          if(!art.is) for(std::string& l : text) for(char& c : l) if(c != '\t') c = pbx_safe_char(c);
          struct Ice { bool on = false; ~Ice() { if(on) pbx_mc_raw("\x1b[?33l"); } } ice;      /* off again with this message */
@@ -756,9 +820,13 @@ struct Center
                continue;
             }
             if(K('A')) break;
-            if(K('Q')) return R_QUIT;
+            if(K('Q') || (K('G') && scanning))
+            {
+               const int own = ownUnread();             /* first what the caller wrote here; the same key again leaves */
+               if(own >= 0) { pos = own; break; }
+               return K('Q') ? R_QUIT : R_NEXTAREA;
+            }
             if(K('L')) return R_LIST;
-            if(K('G') && scanning) return R_NEXTAREA;
             if(K('?')) { pbx_mc_help("AMSGHLP2"); break; }
             if((K('K') || (ku == 'V' && !strchr(S_MC_READER_KEYS, 'V'))) && ma.sysopAccess())     /* V as in Mystic */
             { kludges = !kludges; break; }
@@ -782,7 +850,9 @@ struct Center
             }
             if(K('I'))
             {
-               if(!nums.empty()) ma.setLastRead(user_recnr, nums.back());
+               long end = nums.empty() ? 0 : nums.back();
+               if(!toLast && added) { end = 0; for(long n : nums) if(n < added) end = n; }     /* what they wrote during a search says nothing about the rest */
+               if(end) ma.setLastRead(user_recnr, end);
                if(scanning)
                {
                   pbx_mc_goto(1, pbx_mc_rows());
@@ -819,11 +889,9 @@ struct Center
             if(K('R'))
             {
                if(!pbx_mc_can_write(ma)) { pbx_mc_goto(1, pbx_mc_rows()); io << S_MC_NO_POST_ACCESS; pbx_mc_key(); break; }
-               pbx_mc_post(area, &m);
-               long keep = nums[size_t(pos)];
-               nums = filtered ? nums : pbx_mc_numbers(area);
-               auto it = std::find(nums.begin(), nums.end(), keep);
-               pos = it == nums.end() ? pos : int(it - nums.begin());
+               pbx_mc_post(area, &m, kludges);           /* V on: those lines can be quoted too */
+               wrote = true;
+               addLater();
                break;
             }
             bool owner = fromMe(m) || ma.sysopAccess() || (mailbox && toMe(m));
@@ -1155,6 +1223,8 @@ static void doMandatory()
          if(ma.read(a) && ma.lastRead(user_recnr) < fresh[i]) ma.setLastRead(user_recnr, fresh[i]);
          if(r == 2 && i > 0) { i--; continue; }        /* previous */
          i++;                                          /* next, list or quit: on to the next one */
+         if(i == fresh.size())                         /* and what the caller answered, now the newest */
+            for(long n : pbx_mc_numbers(a, fresh.back())) fresh.push_back(n);
       }
    }
    pbx_mc_cls();

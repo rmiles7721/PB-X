@@ -700,19 +700,20 @@ static void listPage(const Req& q, Resp& r, Session *se, int area)
 }
 
 /* message text as HTML: colours when it has them, else plain lines with quotes and links marked */
-static S bodyHtml(const std::vector<S>& lines)
+static S bodyHtml(const std::vector<S>& lines, bool pipes)
 {
    bool ansi = false, codes = false;
    for(const S& l : lines)
    {
       if(l.find("\x1b[") != S::npos) ansi = true;
-      for(size_t i = l.find('|'); i != S::npos && i + 2 < l.size(); i = l.find('|', i + 1))
+      for(size_t i = pipes ? l.find('|') : S::npos; i != S::npos && i + 2 < l.size(); i = l.find('|', i + 1))
          if(isdigit((unsigned char)l[i + 1]) && isdigit((unsigned char)l[i + 2]) && l[i + 1] < '4') codes = true;
    }
    S o;
    if(ansi || codes)
    {
       AnsiScreen s(ansi ? 80 : 160, codes, 2000);
+      s.colorsOnly = true;
       for(const S& l : lines) s.feed(l + "\r\n");
       return s.html(0, s.lastRow());
    }
@@ -762,7 +763,7 @@ static void readPage(Resp& r, Session *se, int area, long num)
    v["name"] = U(bbs_trim(ma.name));
    v["from"] = U(bbs_trim(m.from)); v["to"] = U(bbs_trim(m.to)); v["subject"] = U(bbs_trim(m.subj)); v["date"] = msgDate(m);
    if(m.attr & MSGATTR_PRIVATE) v["private"] = "1";
-   v["body"] = bodyHtml(pbx_mc_text(m, false, 100000));
+   v["body"] = bodyHtml(pbx_mc_text(m, false, 100000), pbx_mc_codes(ma));
    if(g.post && pbx_mc_can_write(ma)) v["can_reply"] = "1";
    if(se && user_recnr >= 0)
    {
