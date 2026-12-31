@@ -1,0 +1,12 @@
+{{>wikibar}}
+<p class="path"><a href="/wiki/{{slug}}">{{title}}</a></p>
+<h1>History of {{title}}</h1>
+<form action="/wiki/{{slug}}/diff" id="compare"></form>
+{{#several}}<p><button form="compare">Compare the two picked versions</button></p>{{/several}}
+<table>
+<tr>{{#several}}<th>Pick</th>{{/several}}<th>Version</th><th>Saved</th><th>By</th><th>Size</th><th>What changed</th><th></th></tr>
+{{#revs}}<tr>{{#several}}<td class="n">{{#open}}<input type="radio" form="compare" name="a" value="{{rev}}" aria-label="From version {{rev}}"{{#pick_a}} checked{{/pick_a}}> <input type="radio" form="compare" name="b" value="{{rev}}" aria-label="To version {{rev}}"{{#current}} checked{{/current}}>{{/open}}</td>{{/several}}
+<td class="n">{{#open}}<a href="/wiki/{{slug}}?rev={{rev}}">{{rev}}</a>{{/open}}{{^open}}{{rev}}{{/open}}{{#current}} now{{/current}}</td><td class="n">{{when}}</td><td>{{by}}</td><td class="n">{{size}}</td>
+<td>{{#hidden}}<span class="dim">hidden by the sysop</span> {{/hidden}}{{note}}{{#before}} <a href="/wiki/{{slug}}/diff?a={{before}}&amp;b={{rev}}">changes</a>{{/before}}</td>
+<td>{{#open}}{{^current}}{{#can_edit}}<form method="post" action="/wiki/{{slug}}/revert"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="rev" value="{{rev}}"><button>Bring back</button></form>{{/can_edit}}{{#wiki_sysop}} <form method="post" action="/wiki/{{slug}}/{{#hidden}}show{{/hidden}}{{^hidden}}hide{{/hidden}}"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="rev" value="{{rev}}"><button>{{#hidden}}Show{{/hidden}}{{^hidden}}Hide{{/hidden}}</button></form>{{/wiki_sysop}}{{/current}}{{/open}}</td></tr>
+{{/revs}}</table>

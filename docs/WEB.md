@@ -44,6 +44,9 @@ To try it first: `Port = 8088`, `TLSPort = 0`, no host name, and open
 | `MaxUploadMB` | 50 | |
 | `SignUp` | No | new callers can make an account on the web site |
 | `SignUpsPerDay` | 3 | accounts a day from one address; 0 = no limit |
+| `Wiki` | No | the wiki at `/wiki/`: everybody can read it |
+| `WikiLevel` | 25 | level needed to write in it |
+| `WikiChangesPerHour` | 30 | changes one caller can save in an hour; 0 = no limit. The sysop has none |
 | `LoginLevel` | 0 | level needed for the web login |
 | `LoginNeedsTLS` | Yes | no passwords over plain http (except on this computer) |
 | `SessionMinutes` | 60 | logged out after so long without a click |
@@ -107,6 +110,50 @@ With a new user level of 0 the board is private and nobody can sign up.
 Against programs: a small sum that works once, a field people don't see, nothing
 accepted within 3 seconds, and `SignUpsPerDay`.  The screens and the questionnaire
 of new callers (NEWUSER, NEWUSER1, NEWUSER2) are not shown on the web.
+
+## The wiki
+
+With `Wiki = Yes` the site has a wiki at `/wiki/`: pages the callers write
+together.  Everybody can read it, also without logging in.  Callers from
+`WikiLevel` can write new pages and change all others.  Set the level to the one
+callers get when their email address is verified (docs/EMAILVAL.md), so a new
+account can't fill the wiki with advertising.  Settings are read when pbxweb
+starts: restart pbxd.
+
+Pages are written in Markdown: headings, lists, tables, quotes, code.
+`[[Door games]]` links to the page "Door games", `[[Door games|other words]]`
+shows other words, `[[Door games#LORD]]` goes to a heading.  A link to a page
+nobody has written is red, and starts it.  "How to write a page" under the text
+box has it all.  A page called Home is the wiki's front page.
+
+Every version is kept.  "History" shows them, compares any two and brings an old
+one back, which makes a new version of it.  When two callers change a page at the
+same time, the second one sees what the first one changed and keeps their own
+text.  Recent changes, All pages, Wanted (linked to, not written), Orphans
+(nothing links to them) and the search are at the top.
+
+The sysop (level 255 or the sysop's name) also has, under "Sysop" at the foot of a page:
+
+| | |
+|---|---|
+| Lock | only the sysop can change the page |
+| Delete, Restore | the page and its history are gone for everybody else until it is restored ("Deleted") |
+| Erase for good | after Delete: the file goes, with every version |
+| Change address | the old address keeps working |
+| Hide, in History | one version with something that must not be read. Bring an older one back first |
+
+Changes show the caller's handle, never the real name.  `WEB.LOG` has who saved
+or changed what, with the address.  HTML in a page is shown as text; links go only to
+web pages, mail, telnet, ssh, ftp, gopher, gemini and irc addresses, and tell search
+engines not to count them; pictures come only from this site (`![Callers](/pictures/lastcallers.png)`).
+
+A page can have 60000 bytes.  Each is one file in the data folder, `WIKI\DOOR-GAMES.WIK`,
+which holds all its versions as plain text and only grows; copy the folder to
+back it up.  Don't edit the files while pbxweb runs.
+
+The pages are `wiki.html`, `wikiedit.html`, `wikihistory.html`, `wikidiff.html`,
+`wikilist.html` and `wikibar.html`.  A `layout.html` or `TEXTS.INI` of your own
+needs the new lines for the wiki from the ones in the package.
 
 ## The front page, links and tutorials
 
@@ -172,6 +219,7 @@ Most played doors come from the DOORSTAT add-on's DATA\DOORSTAT.CSV.
 
 ## From others
 
-xterm.js and its image addon (MIT), zmodem.js (Apache 2.0), the IBM VGA font of
+The wiki follows the one of ANetBBS (anetonline, MIT) and reads Markdown with
+MD4C (Martin Mitas, MIT).  xterm.js and its image addon (MIT), zmodem.js (Apache 2.0), the IBM VGA font of
 The Ultimate Oldschool PC Font Pack by VileR (CC BY-SA 4.0).  Their licenses
 are in `WEB\WWW\term\licenses`.
