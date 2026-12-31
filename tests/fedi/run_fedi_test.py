@@ -152,6 +152,43 @@ try:
     # ---- the area became one that goes to a network: posts wait
     ini('1 general@' + THEM, more='[QWK Hub 2]\nID = Y\nArea = 1 2002 g\n'); send(announce(page('w', 'waits'))); t = fedi(); check('sends that area to a network' in t and 'waits' not in dump(), 'area in a QWK network ' + t)
     check('following' in fedi('status'), 'still following'); 
+    # ---- what callers write goes out, with the word post
+    sn = lambda *a: subprocess.run([SN, a[0], B, *a[1:]], capture_output=True).stdout.decode('cp437')
+    sn('adduser', 'Real Person', 'pw', '20', 'Zapper'); sn('adduser', 'Shy Person', 'pw', '20')
+    num = lambda t: t.split('#')[1].split('\n')[0]
+    out = lambda: [g[3] for g in got if g[0] == 'POST']
+    ini('1 general@' + THEM); got.clear(); sn('post', '1', 'Real Person', 'Before', 'too early'); fedi(); check(not out() and 'callers can post' not in fedi('status'), 'without the word nothing goes out')
+    ini('1 general@' + THEM + ' reply'); check('the word post' in fedi('check'), 'another word'); ini('1 general@' + THEM + ' post', '1 other@' + THEM); check('only have one line' in fedi('check'), 'two on one area')
+    time.sleep(1.1); ini('1 general@' + THEM + ' post'); t = fedi(); check(not out() and 'from now on goes there' in t and 'callers can post' in fedi('status'), 'nothing old goes out ' + t)
+    time.sleep(1.1)
+    a = num(sn('post', '1', 'Real Person', 'Hello <there>', 'I am \x1b[1;31mred\x1b[0m & <b>bold</b>\r\nsecond')); sn('post', '1', 'Some Feed', 'News', 'feed'); sn('bbsmail', '1', 'Real Person', 'Shy Person', 'Secret', 'private')
+    up = [x for x in dump().split('#') if 'subj=[Subject]' in x][0].split(' ')[0]; b = num(sn('reply', '1', up, 'Shy Person', 'my answer'))
+    t = fedi(); o = out(); check(len(o) == 2 and all(g[2] for g in got if g[0] == 'POST') and [g[1] for g in got if g[0] == 'POST'] == ['/c/general/inbox'] * 2, 'two go out, signed ' + t + str(o))
+    p, r = o[0]['object'], o[1]['object']; me = 'http://%s/fedi/board' % US
+    check(o[0]['type'] == 'Create' and p['type'] == 'Page' and p['name'] == 'Hello <there>' and p['content'] == '<p>Zapper wrote on Test BBS:</p><p>I am red &amp; &lt;b&gt;bold&lt;/b&gt;<br>second</p>' and p['audience'] == G and set(p['to']) == {G, PUB} and p['attributedTo'] == o[0]['actor'] == me, 'a new topic %s' % p)
+    check(r['type'] == 'Note' and r['inReplyTo'] == 'http://%s/post/1' % THEM and 'A caller wrote' in r['content'] and 'my answer' in r['content'], 'an answer %s' % r)
+    check('Real Person' not in json.dumps(o) and 'Shy' not in json.dumps(o), 'no real names')
+    path = lambda x: x['id'].split(US)[1]; st, t, h = req('GET', path(p)); check(st == 200 and json.loads(t)['content'] == p['content'] and req('GET', '/fedi/p/' + '0' * 24)[0] == 404 and req('GET', '/fedi/p/../BOARD.KEY')[0] == 404, 'can be fetched')
+    n = dump(); send(announce(p)); send(announce(r)); got.clear(); fedi(); check(not out() and dump() == n, 'our own come back: nothing twice')
+    # ---- answers to ours, and to a long address; a deleted FOLLOWS or SENT sends nothing again
+    send(announce(page('u1', 'to you', None, 'Note', 'bob', inReplyTo=p['id']))); fedi(); m = [x for x in dump().split('#') if 'to you' in x][0]; check('prev=%s ' % a in m and 'Re: Hello <there>' in m and 'to=[Real Person]' in m, 'an answer to ours ' + m)
+    time.sleep(1.1); up = [x for x in dump().split('#') if 'subj=[Long id]' in x][0].split(' ')[0]; sn('reply', '1', up, 'Zapper', 'long one'); time.sleep(1.1); c = num(sn('reply', '1', a, 'Shy Person', 'to a caller')); fedi(); o = out()
+    check(len(o) == 2 and o[0]['object']['inReplyTo'].endswith('L' * 200) and o[1]['object']['inReplyTo'] == p['id'], 'answers to a long address and to ours %s' % o)
+    got.clear(); os.remove(F() + 'SENT.TXT'); t = fedi(); check(not out() and 'from now on goes there' in t, 'SENT.TXT is gone: nothing again ' + t)
+    # ---- five a run
+    time.sleep(1.1)
+    for i in range(7): sn('post', '1', ('Zapper', 'Real Person', 'Shy Person')[i % 3], 'N%d' % i, 'x'); time.sleep(1.05 if i % 3 == 2 else 0)
+    fedi(); o = [x['object']['name'] for x in out()]; check(o == ['N0', 'N1', 'N2', 'N3', 'N4'], 'five a run %s' % o); fedi(); check([x['object']['name'] for x in out()][5:] == ['N5', 'N6'], 'then the rest')
+    # ---- deleted here
+    N = lambda s: [x for x in dump().split('#') if 'subj=[%s]' % s in x][0].split(' ')[0]
+    got.clear(); sn('delete', '1', N('N1')); t = fedi(); o = out(); check(len(o) == 1 and o[0]['type'] == 'Delete' and o[0]['object'].startswith('http://%s/fedi/p/' % US) and req('GET', o[0]['object'].split(US)[1])[0] == 410, 'taken back %s %s' % (t, o)); fedi(); check(len(out()) == 1, 'once')
+    send(announce(out()[0]['object'], 'Delete')); send(announce('http://%s%s' % (US, '/fedi/p/x'), 'Delete')); fedi(); check('N2' in dump(), 'only here can ours be deleted')
+    got.clear(); answer[0] = 500; time.sleep(1.1); x = num(sn('post', '1', 'Zapper', 'Oops', 'oops')); fedi(); sn('delete', '1', x); answer[0] = 202; got.clear(); fedi()
+    for q_ in os.listdir(F() + 'OUT'): s = open(F() + 'OUT/' + q_).read().split('\t'); s[2] = '0'; open(F() + 'OUT/' + q_, 'w').write('\t'.join(s))
+    fedi(); check([z['type'] for z in out()] == ['Delete'], 'deleted while it waited: never sent after it %s' % out())
+    # ---- a network gets the area: nothing goes out
+    got.clear(); time.sleep(1.1); sn('post', '1', 'Zapper', 'Held', 'x'); ini('1 general@' + THEM + ' post', more='[QWK Hub 2]\nID = Y\nArea = 1 2002 g\n'); fedi(); check(not out(), 'not from a network area')
+    ini('1 general@' + THEM); fedi(); time.sleep(1.1); ini('1 general@' + THEM + ' post'); fedi(); check(not out(), 'switched off and on: nothing from before %s' % out())
     # ---- stop
     ini(); got.clear(); t = fedi(); check([g[3]['type'] for g in got if g[0] == 'POST'] == ['Undo'] and got[-1][3]['object']['id'] == fol['id'] and 'general' not in fedi('status'), 'stopped ' + t)
     check(send(announce(page('z'))) == 403, 'after the stop')

@@ -3,7 +3,9 @@
  *
  * The areas and communities of PBX.INI ([Fediverse] Follow = <area> <name@host>)
  * are followed from the board's own account; what they send (pbxweb takes it in)
- * is posted in a local area here.  From the schedule, every few minutes.
+ * is posted in a local area here.  With the word post behind it, what callers write
+ * in that area goes to the other board, from the board's one account.  From the
+ * schedule, every few minutes.
  * docs/FEDIVERSE.md
  *
  * Copyright (C) 2026 PB-X contributors.  GPL 3.
@@ -27,6 +29,8 @@
 #include "session.hpp"
 #include "pbx_platform.h"
 #include "pbx_settings.hpp"
+#include "pbx_jampack.hpp"
+#include "pbx_public.hpp"
 #include "pbx_dbglog.hpp"
 #include "pbx_version.h"
 #include "article.hpp"
@@ -49,6 +53,8 @@ static FediCfg g;
 static S g_dir;                                     /* DATA\FEDI\ */
 static std::vector<FediState> g_state;
 static const int PER_RUN = 200;                     /* messages of one run: the rest waits for the next */
+static const int OUT_RUN = 5;                       /* what goes to one area in a run: bbs-rs drops more than 5 a minute from one account */
+static const int OUT_DAYS = 7;                      /* older than this: it doesn't go out any more */
 
 static void say(const char *fmt, ...)
 {
@@ -204,6 +210,19 @@ static bool areaOk(const PbxSettings& st, int num, S& why)
    return true;
 }
 
+/* the address of a message from here.  Made from who wrote it and when, never from its
+   number; with the board's secret, or somebody could try real names on it */
+static S g_secret;
+static S localId(const char *from, const S& when) { return fedi_sha256_hex(g_secret + "\n" + from + "\n" + when).substr(0, 24); }
+static S stamp(const Message& m)
+{
+   Date d = m.postDate; Time t = m.postTime;
+   char b[40];
+   snprintf(b, sizeof b, "%04d-%02d-%02d %02d:%02d:%02d", int(d.year()), int(d.month()), int(d.day()), int(t.hour()), int(t[1]), int(t[2]));
+   return b;
+}
+static S stamp(uint32_t jam) { time_t t = time_t(jam); struct tm g0 = *gmtime(&t); char b[40]; strftime(b, sizeof b, "%Y-%m-%d %H:%M:%S", &g0); return b; }
+
 static S msgId(const S& uri) { return uri.size() <= 100 ? uri : "fedi:" + fedi_sha256_hex(uri).substr(0, 40); }
 
 /* by MSGID, never by a number: the bases are packed every night */
@@ -222,7 +241,9 @@ static long findMsg(int area, const S& uri)
          Message msg;
          std::vector<S> kl;
          if(!msg.read(n, area) || msg.testFlag(MSGATTR_DELETED) || !msg.msgBase()->readKludges(msg, kl)) continue;
-         for(const S& l : kl) if(l.compare(0, 7, "MSGID: ") == 0) m.insert({ l.substr(7), msg.num });
+         bool id = false;
+         for(const S& l : kl) if(l.compare(0, 7, "MSGID: ") == 0) { m.insert({ l.substr(7), msg.num }); id = true; }
+         if(!id && msg.testFlag(MSGATTR_LOCAL) && !msg.testFlag(MSGATTR_PRIVATE)) m.insert({ msgId(fedi_post_url(g, localId(msg.from, stamp(msg)))), msg.num });
       }
       i = g_ids.find(area);
    }
@@ -266,6 +287,7 @@ static void put(char *to, size_t n, const S& s) { snprintf(to, n, "%s", s.substr
 /* 1 = posted, 0 = had it, -1 = can't write now */
 static int post(const FediState& f, const FediPost& p)
 {
+   if(!fedi_post_id(g, p.id).empty()) return 0;     /* our own, told to everybody there */
    S key = seenKey(f.actor, p.id);
    if(g_seen.count(key)) return 0;
    Message m;
@@ -317,6 +339,12 @@ static int post(const FediState& f, const FediPost& p)
    bool ok = fwrite(out.data(), 1, out.size(), o) == out.size();
    ok = fclose(o) == 0 && ok;
    /* noted first: a stop between the two loses one message, never posts it twice */
+   if(ok && msgId(p.id) != p.id)                    /* the MSGID is short: an answer needs the whole address */
+   {
+      FILE *l = fopen((g_dir + "LONGIDS.TXT").c_str(), "ab");
+      ok = l && fputs((msgId(p.id) + "\t" + p.id + "\n").c_str(), l) >= 0;
+      if(l) ok = fclose(l) == 0 && ok;
+   }
    if(!ok || !addSeen(key)) { remove(pbx_msgtmp.c_str()); say("!can't write in DATA\\FEDI"); return -1; }
    long n = m.msgBase()->appendMsg(m);
    remove(pbx_msgtmp.c_str());
@@ -328,6 +356,7 @@ static int post(const FediState& f, const FediPost& p)
 
 static void drop(const FediState& f, const FediPost& p)
 {
+   if(!fedi_post_id(g, p.id).empty()) return;       /* what was written here stays here, whatever they do with it */
    addSeen(seenKey(f.actor, p.id));                 /* the post may still be on its way */
    long n = findMsg(f.area, p.id);
    Message m;
@@ -396,6 +425,232 @@ static bool takeIn(const std::set<int>& bad, bool answers)
    }
    for(auto& c : count) say("%s: %d new", c.first.c_str(), c.second);
    return ok;
+}
+
+/* ------------------------------------------------------------------ */
+/* what callers write                                                  */
+/* ------------------------------------------------------------------ */
+
+/* SENT.TXT: id, the area over there, when; the same with "-" when it was taken back.
+   Written before anything is sent: a stop between the two loses one message, never
+   sends it twice */
+struct Sent { S group; bool gone = false; };
+static std::map<S, Sent> g_sent;
+static bool loadSent()
+{
+   S t;
+   if(!fedi_read(g_dir + "SENT.TXT", t)) return false;
+   for(size_t p = 0; p < t.size();)
+   {
+      size_t e = t.find('\n', p); if(e == S::npos) e = t.size();
+      S l = t.substr(p, e - p);
+      p = e + 1;
+      size_t a = l.find('\t'), b = a == S::npos ? a : l.find('\t', a + 1);
+      if(a != 24) continue;
+      Sent& s = g_sent[l.substr(0, a)];
+      S grp = l.substr(a + 1, b == S::npos ? b : b - a - 1);
+      if(grp == "-") s.gone = true; else s.group = grp;
+   }
+   return true;
+}
+static bool addSent(const S& id, const S& group)
+{
+   FILE *f = fopen((g_dir + "SENT.TXT").c_str(), "ab");
+   if(!f) return false;
+   bool ok = fputs((id + "\t" + group + "\t" + std::to_string((long long)time(nullptr)) + "\n").c_str(), f) >= 0;
+   ok = fclose(f) == 0 && ok;
+   if(ok) { if(group == "-") g_sent[id].gone = true; else g_sent[id].group = group; }
+   return ok;
+}
+
+/* the clock of a JAM base: local time as if it were UTC */
+static long long jamTime(long long t)
+{
+   time_t x = time_t(t);
+   struct tm l = *localtime(&x);
+#ifdef _WIN32
+   return (long long)_mkgmtime(&l);
+#else
+   return (long long)timegm(&l);
+#endif
+}
+
+static long long written(const Message& m)
+{
+   Date d = m.postDate; Time t = m.postTime;
+   struct tm l;
+   memset(&l, 0, sizeof l);
+   l.tm_year = d.year() - 1900; l.tm_mon = d.month() - 1; l.tm_mday = d.day();
+   l.tm_hour = t.hour(); l.tm_min = t[1]; l.tm_sec = t[2]; l.tm_isdst = -1;
+   return (long long)mktime(&l);
+}
+
+/* only what a caller wrote: feeds, ads and programs post under other names */
+static bool callerName(const char *name, S& handle)
+{
+   _User u;
+   if(!name[0]) return false;
+   if(!(u.search((char *)name) && !stricmp(u.name, name)) && !(u.search((char *)name, true, false, true) && !stricmp(u.alias, name))) return false;
+   handle = pbx_public_name(name);
+   return !handle.empty();
+}
+
+static S bodyOf(Message& m)
+{
+   S all, o;
+   char buf[4096];
+   while(all.size() < 200000)
+   {
+      word n = m.readText(buf, long(all.size()), sizeof buf);
+      if(!n) break;
+      all.append(buf, n);
+   }
+   for(size_t i = 0; i < all.size(); i++)
+   {
+      unsigned char c = (unsigned char)all[i];
+      if(c == 1) { while(i < all.size() && all[i] != '\r') i++; continue; }
+      if(c == 27)                                   /* colours and the like */
+      {
+         if(i + 1 < all.size() && all[i + 1] == '[') { i += 2; while(i < all.size() && ((unsigned char)all[i] < 0x40 || (unsigned char)all[i] > 0x7E)) i++; }
+         continue;
+      }
+      if(c == '\r') { while(!o.empty() && o.back() == ' ') o.pop_back(); o += '\n'; }
+      else if(c == '\t') o += ' ';
+      else if(c >= 32) o += char(c);
+   }
+   while(!o.empty() && (o.back() == '\n' || o.back() == ' ')) o.pop_back();
+   if(o.size() > 50000) o = o.substr(0, 50000) + "\n[The rest was too long]";
+   return cp437_to_utf8(o);
+}
+
+/* the message that this one answers.  PB-X hangs an answer behind the last one of the
+   thread, so the link alone isn't it: it is the nearest one by the person it is to */
+static long answered(const Message& m, int area)
+{
+   long n = m.prev;
+   for(int k = 0; n > 0 && k < 200; k++)
+   {
+      Message p;
+      if(!p.read(n, area) || p.num != n) break;
+      if(!stricmp(p.from, m.to)) return n;
+      if(p.prev >= n) break;
+      n = p.prev;
+   }
+   return m.prev;
+}
+
+/* what a message answers, as the other board knows it; "" = nothing they have */
+static S answers(Message& m, int area)
+{
+   Message p;
+   std::vector<S> kl;
+   const long up = answered(m, area);
+   if(up < 1 || !p.read(up, area) || p.num != up || !p.msgBase()->readKludges(p, kl)) return "";
+   for(const S& l : kl)
+   {
+      if(l.compare(0, 7, "MSGID: ") != 0) continue;
+      S id = l.substr(7), t;
+      if(!fedi_url_host(id).empty()) return id;
+      if(id.compare(0, 5, "fedi:") != 0 || !fedi_read(g_dir + "LONGIDS.TXT", t)) return "";
+      size_t a = t.find(id + "\t");
+      if(a == S::npos) return "";
+      a += id.size() + 1;
+      return t.substr(a, t.find('\n', a) - a);
+   }
+   S id = p.testFlag(MSGATTR_LOCAL) ? localId(p.from, stamp(p)) : S();
+   auto s = g_sent.find(id);
+   return s == g_sent.end() || s->second.gone || s->second.group.empty() ? S() : fedi_post_url(g, id);
+}
+
+/* a message that was deleted here (not one that got too old) is taken back there */
+static bool takeBack(const FediState& f)
+{
+   MsgArea ma;
+   if(!ma.read(f.area)) return true;
+   char host[1024];
+   jamMsgBase->close();
+   std::vector<JamGone> gone;
+   S why;
+   pbx_host_path(ma.path, host, sizeof host);
+#ifndef _WIN32
+   pbx_resolve_case(host, sizeof host);
+#endif
+   if(!jam_deleted(host, gone, why)) { if(!why.empty()) say("!area %d: %s", f.area, why.c_str()); return why.empty(); }
+   const long long now = jamTime(time(nullptr));
+   for(const JamGone& d : gone)
+   {
+      if(!d.local) continue;
+      const S id = localId(d.from.c_str(), stamp(d.written)), url = fedi_post_url(g, id);
+      auto s = g_sent.find(id);
+      if(s == g_sent.end() || s->second.gone || s->second.group != f.actor) continue;
+      if(findMsg(f.area, url)) continue;            /* it is still there */
+      const long days = long(now / 86400 - (d.processed > 86400 ? d.processed : d.written) / 86400);
+      if((ma.msgKillDays && days >= ma.msgKillDays) || (ma.rcvKillDays && days >= ma.rcvKillDays)) continue;
+      if(ma.maxMsgs && ma.numMsgs() >= ma.maxMsgs && d.num < ma.lowMsg()) continue;
+      if(!addSent(id, "-") || !fedi_write(fedi_object_file(g_dir, id), fedi_tombstone_json(g, id))) { say("!can't write in DATA\\FEDI"); return false; }
+      for(const S& o : ftn_list_dir(g_dir + "OUT"))         /* still waiting: it may not arrive after this */
+      {
+         S t, path = g_dir + "OUT" + SEP + o;
+         if(fedi_read(path, t) && t.find(mj::quote(url + "#create")) != S::npos) remove(path.c_str());
+      }
+      queue(f.inbox, "taking back a message in " + f.handle, fedi_delete_json(g, id, f.actor));
+   }
+   return true;
+}
+
+static bool sendOut(const FediState& f)
+{
+   MsgArea ma;
+   if(!ma.read(f.area)) return true;
+   const long long now = time(nullptr), from = std::max(f.since, now - OUT_DAYS * 86400LL), old = jamTime(from) - 86400;
+   const long long ready = jamTime(now) - (fedi_test() ? 0 : 120);         /* two minutes to think again */
+   std::vector<long> v;
+   long low = ma.lowMsg(), n = ma.highMsg();
+   for(int k = 0; n >= low && n > 0 && k < 20000; n--, k++)
+   {
+      Message m;
+      if(!m.read(n, f.area) || m.num != n) continue;
+      if(m.arrived > 86400 && (long long)m.arrived < old) break;
+      if((long long)m.arrived > ready || !m.testFlag(MSGATTR_LOCAL) || m.testFlag(MSGATTR_DELETED) || m.testFlag(MSGATTR_PRIVATE)) continue;
+      const long long w = written(m);
+      if(w <= from || w > now + 86400 || g_sent.count(localId(m.from, stamp(m)))) continue;
+      v.push_back(n);
+   }
+   std::reverse(v.begin(), v.end());                /* oldest first: an answer after what it answers */
+   int sent = 0;
+   for(long num : v)
+   {
+      Message m;
+      std::vector<S> kl;
+      FediOut o;
+      S handle;
+      if(!m.read(num, f.area) || m.num != num || !m.msgBase()->readKludges(m, kl)) continue;
+      bool id = false;
+      for(const S& l : kl) if(l.compare(0, 7, "MSGID: ") == 0) id = true;
+      if(id || !callerName(m.from, handle)) continue;       /* from elsewhere, or not a caller's */
+      if(sent >= OUT_RUN) { say("%s: more than %d messages, the rest goes with the next run", f.handle.c_str(), OUT_RUN); break; }
+      o.id = localId(m.from, stamp(m));
+      o.group = f.actor; o.handle = cp437_to_utf8(handle); o.board = g.title;
+      o.subject = cp437_to_utf8(m.subj); o.text = bodyOf(m); o.reply = answers(m, f.area); o.when = written(m);
+      if(o.text.empty()) continue;
+      if(o.subject.empty() && o.reply.empty()) o.subject = "(no subject)";
+      if(!addSent(o.id, f.actor) || !fedi_write(fedi_object_file(g_dir, o.id), fedi_object_json(g, o)) ||
+         !queue(f.inbox, "a message of " + handle + " to " + f.handle, fedi_create_json(g, o))) { say("!can't write in DATA\\FEDI"); return false; }
+      sent++;
+   }
+   return true;
+}
+
+/* the word post in PBX.INI: from now on, never what is there already */
+static void posting(bool fresh)
+{
+   for(FediState& s : g_state)
+   {
+      bool want = false;
+      for(const FediFollow& f : g.follow) if(f.handle == s.handle) want = f.post;
+      if(!want) { if(s.since) say("%s: what callers write stays here from now on", s.handle.c_str()); s.since = 0; }
+      else if(!s.since || fresh) { s.since = time(nullptr); say("%s: what callers write in area %d from now on goes there", s.handle.c_str(), s.area); }
+   }
 }
 
 /* ------------------------------------------------------------------ */
@@ -510,7 +765,7 @@ static int run(int argc, char **argv)
 
    if(what.empty())
    {
-      ftn_mkdirs(data + "FEDI"); ftn_mkdirs(g_dir + "IN"); ftn_mkdirs(g_dir + "OUT");
+      ftn_mkdirs(data + "FEDI"); ftn_mkdirs(g_dir + "IN"); ftn_mkdirs(g_dir + "OUT"); ftn_mkdirs(g_dir + "P");
       g_log = fopen((g_dir + "PBXFEDI.LOG").c_str(), "a");
       if(g_log && ftell(g_log) > 1000000) { fclose(g_log); remove((g_dir + "PBXFEDI.OLD").c_str()); rename((g_dir + "PBXFEDI.LOG").c_str(), (g_dir + "PBXFEDI.OLD").c_str()); g_log = fopen((g_dir + "PBXFEDI.LOG").c_str(), "a"); }
    }
@@ -518,7 +773,7 @@ static int run(int argc, char **argv)
    if(what == "status")
    {
       printf("%s@%s\n", g.name.c_str(), g.host.c_str());
-      for(const FediState& s : g_state) printf("  %-40s area %-5d %s\n", s.handle.c_str(), s.area, s.state.c_str());
+      for(const FediState& s : g_state) printf("  %-40s area %-5d %s%s\n", s.handle.c_str(), s.area, s.state.c_str(), s.since ? ", callers can post" : "");
       printf("  waiting: %d in, %d out\n", int(ftn_list_dir(g_dir + "IN").size()), int(ftn_list_dir(g_dir + "OUT").size()));
       return 0;
    }
@@ -534,7 +789,7 @@ static int run(int argc, char **argv)
       {
          FediState s; S title, why;
          /* unsigned: before the first run nobody knows us */
-         if(lookUp(f.handle, s, title, why, !fedi_public_pem(g_dir).empty())) printf("  %s: %s, into area %d\n", f.handle.c_str(), utf8_to_cp437(title.substr(0, 60)).c_str(), f.area);
+         if(lookUp(f.handle, s, title, why, !fedi_public_pem(g_dir).empty())) printf("  %s: %s, into area %d%s\n", f.handle.c_str(), utf8_to_cp437(title.substr(0, 60)).c_str(), f.area, f.post ? "; what callers write there goes out" : "");
          else { printf("  %s: %s\n", f.handle.c_str(), why.c_str()); wrong++; }
       }
       return wrong ? 1 : 0;
@@ -547,6 +802,7 @@ static int run(int argc, char **argv)
 
    if(g.follow.empty() && g_state.empty()) { say("Nothing to follow yet: add one in pbxcfg (Networks, Fediverse)"); return 0; }
    S why;
+   bool fresh = !ftn_exists(g_dir + "BOARD.KEY");            /* without the key or SENT.TXT nobody knows what went out before */
    if(!fedi_make_key(g_dir, why)) { say("!%s", why.c_str()); return 2; }
    if(!ftn_exists(g_dir + "ACTOR.TXT") && !fedi_write(g_dir + "ACTOR.TXT", g.name + "@" + g.host + "\r\n")) { say("!can't write in DATA\\FEDI"); return 2; }
    {
@@ -554,12 +810,23 @@ static int run(int argc, char **argv)
       for(const FediFollow& f : g.follow) { bool old = false; for(const FediState& s : g_state) if(s.handle == f.handle) old = true; if(old || !bad.count(f.area)) ok.push_back(f); }
       g.follow = ok;
    }
+   if(!fedi_read(g_dir + "BOARD.KEY", g_secret)) { say("!can't read BOARD.KEY"); return 2; }
+   g_secret = fedi_sha256_hex(g_secret);
+   if(!loadSent())
+   {
+      if(ftn_exists(g_dir + "SENT.TXT") || !fedi_write(g_dir + "SENT.TXT", "")) { say("!can't use SENT.TXT"); return 2; }
+      fresh = true;
+   }
    loadSeen();
    newKey();
    wrong += follows();
    takeIn(bad, true);
    for(FediState& s : g_state) if(s.state == "following" && !s.first && !bad.count(s.area)) s.first = firstPosts(s);
    if(!takeIn(bad, false)) wrong++;
+   posting(fresh);
+   if(!fedi_save(g_dir, g_state)) { say("!can't write FOLLOWS.TXT"); return 1; }            /* before anything goes out: since when */
+   for(const FediState& s : g_state)
+      if(s.state == "following" && !bad.count(s.area) && (!takeBack(s) || (s.since && !sendOut(s)))) wrong++;
    if(!fedi_save(g_dir, g_state)) { say("!can't write FOLLOWS.TXT"); wrong++; }
    sendAll();
    return wrong ? 1 : 0;

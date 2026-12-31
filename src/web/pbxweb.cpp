@@ -1945,6 +1945,11 @@ static bool fedi(Req& q, const S& target, const S& body, Resp& r)
    if(post) r.code = 405;
    else if(q.path == "/.well-known/webfinger") { r.body = fedi_webfinger(g_fedi, q.arg("resource")); r.type = "application/jrd+json"; }
    else if(q.path == "/fedi/board") r.body = fedi_actor_json(g_fedi, g_fediDir);
+   else if(q.path.compare(0, 8, "/fedi/p/") == 0)
+   {
+      S f = fedi_object_file(g_fediDir, q.path.substr(8));
+      if(!f.empty() && fedi_read(f, r.body) && r.body.find("\"type\":\"Tombstone\"") != S::npos) r.code = 410;
+   }
    else if(q.path == "/fedi/outbox" || q.path == "/fedi/followers") r.body = list;
    if(r.body.empty()) { if(r.code == 200) r.code = 404; r.type = "text/plain"; r.body = "Not here\n"; }
    return true;
@@ -1957,7 +1962,7 @@ static bool fedi(Req& q, const S& target, const S& body, Resp& r)
 static const char *reason(int c)
 {
    switch(c) { case 200: return "OK"; case 202: return "Accepted"; case 303: return "See Other"; case 304: return "Not Modified"; case 400: return "Bad Request"; case 401: return "Unauthorized";
-               case 403: return "Forbidden"; case 404: return "Not Found"; case 409: return "Conflict"; case 405: return "Method Not Allowed"; case 413: return "Payload Too Large"; case 429: return "Too Many Requests"; case 503: return "Service Unavailable"; default: return "Error"; }
+               case 403: return "Forbidden"; case 404: return "Not Found"; case 409: return "Conflict"; case 410: return "Gone"; case 405: return "Method Not Allowed"; case 413: return "Payload Too Large"; case 429: return "Too Many Requests"; case 503: return "Service Unavailable"; default: return "Error"; }
 }
 
 static void serve(long long s)

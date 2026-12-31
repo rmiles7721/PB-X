@@ -14,7 +14,7 @@
 
 struct PbxSettings;
 
-struct FediFollow { int area = 0; std::string handle; };         /* name@host, lower case */
+struct FediFollow { int area = 0; std::string handle; bool post = false; };         /* name@host, lower case; what callers write there goes out */
 
 struct FediCfg
 {
@@ -46,6 +46,7 @@ struct FediState
    std::string state;               /* "asked", "following", "refused" */
    long long   asked = 0;
    bool        first = false;       /* the first posts were fetched */
+   long long   since = 0;           /* what callers write goes out from then on; 0 = nothing does */
 };
 bool fedi_load(const std::string& dir, std::vector<FediState>& v);         /* false: can't be read now */
 bool fedi_save(const std::string& dir, const std::vector<FediState>& v);
@@ -91,3 +92,14 @@ int fedi_inbox(const FediCfg& c, const std::string& dir, const std::string& targ
 struct FediPost { std::string id, from, subject, text, reply, link; long long when = 0; };
 enum { FEDI_NOTHING, FEDI_POST, FEDI_DELETE };
 int fedi_announced(const mj::Value& activity, const std::string& group, FediPost& p);
+
+/* a message from here, for the area of another board.  All UTF-8; text with line ends.
+   Its address is <base>/fedi/p/<id>; the thing itself is in DATA\FEDI\P */
+struct FediOut { std::string id, group, handle, board, subject, text, reply; long long when = 0; };
+std::string fedi_post_url(const FediCfg& c, const std::string& id);
+std::string fedi_post_id(const FediCfg& c, const std::string& url);        /* "" = not one of ours */
+std::string fedi_object_json(const FediCfg& c, const FediOut& o);
+std::string fedi_create_json(const FediCfg& c, const FediOut& o);
+std::string fedi_delete_json(const FediCfg& c, const std::string& id, const std::string& group);
+std::string fedi_tombstone_json(const FediCfg& c, const std::string& id);
+std::string fedi_object_file(const std::string& dir, const std::string& id);   /* "" = not an id */

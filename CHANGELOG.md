@@ -6,6 +6,7 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 
 **Mail and messages**
 - Message areas of other boards on the fediverse (bbs-rs) and Lemmy communities can be followed into a local area (docs/FEDIVERSE.md)
+- Where the sysop allows it, callers can post and answer in those areas; the post comes from the board's account and names the caller's handle
 
 ## 0.3.0 - not released yet
 

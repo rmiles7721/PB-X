@@ -82,11 +82,19 @@ FediCfg fedi_config(const PbxSettings& st, const S& boardName)
       FediFollow f;
       f.area = atoi(l.c_str());
       size_t sp = l.find_first_of(" \t");
-      if(f.area < 1 || sp == S::npos || !fedi_handle(l.substr(sp), n, h)) { c.wrong = "Follow = " + l.substr(0, 80) + ": it is <area number> <name@host>"; continue; }
+      S who = sp == S::npos ? S() : trim(l.substr(sp)), more;
+      size_t s2 = who.find_first_of(" \t");
+      if(s2 != S::npos) { more = low(trim(who.substr(s2))); who.erase(s2); }
+      if(f.area < 1 || !fedi_handle(who, n, h) || (!more.empty() && more != "post")) { c.wrong = "Follow = " + l.substr(0, 80) + ": it is <area number> <name@host>, and the word post when callers may write there"; continue; }
       f.handle = n + "@" + h;
+      f.post = !more.empty();
       for(const FediFollow& x : c.follow) if(x.handle == f.handle) c.wrong = f.handle + " is there twice";
       c.follow.push_back(f);
    }
+   /* or one message would go to two places */
+   for(const FediFollow& a : c.follow)
+      for(const FediFollow& b : c.follow)
+         if(a.post && a.handle != b.handle && a.area == b.area) c.wrong = "area " + std::to_string(a.area) + " is there twice: an area with the word post can only have one line";
    return c;
 }
 
@@ -160,6 +168,7 @@ bool fedi_load(const S& dir, std::vector<FediState>& v)
       FediState s;
       s.handle = f[0]; s.area = atoi(f[1].c_str()); s.state = f[2]; s.asked = atoll(f[3].c_str()); s.first = f[4] == "1";
       s.actor = f[5]; s.inbox = f[6]; s.outbox = f[7]; s.followId = f[8]; s.keyId = f[9]; s.key = f[10];
+      if(f.size() > 11) s.since = atoll(f[11].c_str());
       v.push_back(s);
    }
    return true;
@@ -170,7 +179,7 @@ bool fedi_save(const S& dir, const std::vector<FediState>& v)
    S t;
    for(const FediState& s : v)
       t += field(s.handle) + "\t" + std::to_string(s.area) + "\t" + s.state + "\t" + std::to_string(s.asked) + "\t" + (s.first ? "1" : "0") + "\t" +
-           field(s.actor) + "\t" + field(s.inbox) + "\t" + field(s.outbox) + "\t" + field(s.followId) + "\t" + field(s.keyId) + "\t" + field(s.key) + "\n";
+           field(s.actor) + "\t" + field(s.inbox) + "\t" + field(s.outbox) + "\t" + field(s.followId) + "\t" + field(s.keyId) + "\t" + field(s.key) + "\t" + std::to_string(s.since) + "\n";
    return fedi_write(dir + "FOLLOWS.TXT", t);
 }
 
@@ -581,4 +590,76 @@ int fedi_announced(const mj::Value& a, const S& group, FediPost& p)
    long long now = time(nullptr);
    if(p.when <= 0 || p.when > now) p.when = now;
    return FEDI_POST;
+}
+
+/* ------------------------------------------------------------------ */
+/* what goes out                                                       */
+/* ------------------------------------------------------------------ */
+
+static bool goodId(const S& id) { return id.size() == 24 && id.find_first_not_of("0123456789abcdef") == S::npos; }
+
+S fedi_post_url(const FediCfg& c, const S& id) { return c.base() + "/fedi/p/" + id; }
+
+S fedi_post_id(const FediCfg& c, const S& url)
+{
+   const S b = c.base() + "/fedi/p/";
+   return url.compare(0, b.size(), b) == 0 && goodId(url.substr(b.size())) ? url.substr(b.size()) : S();
+}
+
+S fedi_object_file(const S& dir, const S& id) { return goodId(id) ? dir + "P" + S(1, dir.back()) + id + ".AP" : S(); }
+
+static S html(const S& s)
+{
+   S o;
+   for(char c : s)
+   {
+      if(c == '&') o += "&amp;";
+      else if(c == '<') o += "&lt;";
+      else if(c == '>') o += "&gt;";
+      else if(c == '\n') o += "<br>";
+      else if((unsigned char)c >= 32) o += c;
+   }
+   return o;
+}
+
+static S isoTime(long long t)
+{
+   time_t x = time_t(t);
+   struct tm g = *gmtime(&x);
+   char b[40];
+   strftime(b, sizeof b, "%Y-%m-%dT%H:%M:%SZ", &g);
+   return b;
+}
+
+static S toWhom(const S& group) { return ",\"to\":[" + mj::quote(group) + "," + mj::quote(PUBLIC) + "],\"cc\":[],\"audience\":" + mj::quote(group); }
+static const char *CONTEXT = "\"@context\":\"https://www.w3.org/ns/activitystreams\",";
+
+/* one account for everybody here: the text says who wrote it */
+static S object(const FediCfg& c, const FediOut& p)
+{
+   auto q = mj::quote;
+   S o = "\"id\":" + q(fedi_post_url(c, p.id)) + ",\"type\":" + (p.reply.empty() ? "\"Page\"" : "\"Note\"") + ",\"attributedTo\":" + q(c.actor()) + toWhom(p.group);
+   if(!p.reply.empty()) o += ",\"inReplyTo\":" + q(p.reply);
+   if(!p.subject.empty()) o += ",\"name\":" + q(p.subject);
+   return o + ",\"content\":" + q("<p>" + html(p.handle + " wrote on " + p.board) + ":</p><p>" + html(p.text) + "</p>") +
+          ",\"mediaType\":\"text/html\",\"attachment\":[],\"sensitive\":false,\"published\":" + q(isoTime(p.when)) + "}";
+}
+
+S fedi_object_json(const FediCfg& c, const FediOut& p) { return S("{") + CONTEXT + object(c, p); }
+
+S fedi_create_json(const FediCfg& c, const FediOut& p)
+{
+   return S("{") + CONTEXT + "\"id\":" + mj::quote(fedi_post_url(c, p.id) + "#create") + ",\"type\":\"Create\",\"actor\":" + mj::quote(c.actor()) + toWhom(p.group) +
+          ",\"published\":" + mj::quote(isoTime(p.when)) + ",\"object\":{" + object(c, p) + "}";
+}
+
+S fedi_delete_json(const FediCfg& c, const S& id, const S& group)
+{
+   return S("{") + CONTEXT + "\"id\":" + mj::quote(fedi_post_url(c, id) + "#delete") + ",\"type\":\"Delete\",\"actor\":" + mj::quote(c.actor()) + toWhom(group) +
+          ",\"object\":" + mj::quote(fedi_post_url(c, id)) + "}";
+}
+
+S fedi_tombstone_json(const FediCfg& c, const S& id)
+{
+   return S("{") + CONTEXT + "\"id\":" + mj::quote(fedi_post_url(c, id)) + ",\"type\":\"Tombstone\"}";
 }

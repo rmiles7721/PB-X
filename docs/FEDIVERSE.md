@@ -5,8 +5,9 @@ ActivityPub: Mastodon, Lemmy, and bulletin boards such as bbs-rs. PB-X follows a
 **message area of a bbs-rs board** or a **Lemmy community**: its new posts come
 into a local message area here, with their threads.
 
-This is one way. Nothing that is written on this board goes out, and no caller is
-named to anybody: only the board has an account there.
+Where you allow it, area by area, what your callers write there goes to the other
+board too. Everywhere else nothing goes out. Only the board has an account on the
+fediverse; a caller is named by the handle, never by the real name.
 
 ## Before you start
 
@@ -50,7 +51,7 @@ Nobody answers? It is tried ten times in about four days, and asked again later.
 | `Name` | the BBS name, only its letters and digits | the board's account is `Name@HostName`; can't change later |
 | `Title` | the BBS name | what people see |
 | `FirstPosts` | 10 | posts fetched when a follow is accepted (0 to 50) |
-| `Follow` | | `<area> <name@host>`, one line each. `!name@host` is fine too |
+| `Follow` | | `<area> <name@host>`, one line each. `!name@host` is fine too. With the word `post` behind it, callers can write there (below) |
 
 Take a line out to stop following; the messages stay. Another area number: new
 posts go there from then on. Restart pbxd after a change of the other settings.
@@ -66,6 +67,41 @@ posts go there from then on. Restart pbxd after a change of the other settings.
 * At most 200 messages a run; the rest comes with the next one.
 * What you delete here doesn't come back.
 
+## Callers write there too
+
+Put the word `post` behind the line:
+
+        Follow  = 40 general@bbs.example.com post
+
+From then on new messages and answers that callers write in area 40 go to the other
+board, and from there to everybody who follows it. Nothing that was written before
+goes out.
+
+* **Tell your callers.** What they write in that area is public on the internet and
+  can't be called back for certain. The area's name or the menu is a good place.
+* The post comes from the board's account and begins with "Zapper wrote on My
+  Board:". Callers without a handle are "A caller". Check what callers put in their
+  signatures: that goes out as they wrote it.
+* Only public messages of callers of this board go out. Feeds, ads and other
+  programs that post under another name stay here, and so do private messages.
+* An answer goes under the message it answers. PB-X takes the nearest one in the
+  thread that is from the person it is to.
+* A message waits two minutes, then goes with the next run, at most five a run for
+  each area (bbs-rs throws away more than five a minute from one account). After
+  seven days it doesn't go out any more.
+* Delete a message here and it is taken back there. That needs a run of pbxfedi
+  before the nightly `pbxmaint` packs the area. A message that `pbxmaint` removes
+  because it is old stays there. Edits are not sent.
+* A bbs-rs board can't take back a post that somebody there has answered (seen with
+  bbs-rs 0.3.1): PB-X tries for four days, then gives up. Ask its sysop.
+* What the other board does with the post is up to them. If they delete it, it stays
+  here.
+* An area with `post` can only have one `Follow` line.
+* No message goes out twice, also when the numbers change or a file is put back from
+  a backup. If `SENT.TXT` or `BOARD.KEY` is gone, only what is written from then on
+  goes out.
+* Take the word out to stop. What went out stays there.
+
 ## Safety
 
 * Only what a followed area has signed is taken in. Everything else is refused.
@@ -78,8 +114,9 @@ posts go there from then on. Restart pbxd after a change of the other settings.
 
 In `DATA\FEDI`: `BOARD.KEY` (the board's secret key: **back it up and give it to
 nobody**; without it nobody believes this board any more), `ACTOR.TXT` (the name it
-has), `FOLLOWS.TXT`, `SEEN.TXT` (what was posted, so nothing comes twice), `IN` and
-`OUT` (waiting), `PBXFEDI.LOG`. What other servers ask and what is refused is in
+has), `FOLLOWS.TXT`, `SEEN.TXT` (what came in, so nothing comes twice), `SENT.TXT` (what
+went out), `P` (the posts that went out: other servers may ask for them),
+`LONGIDS.TXT` (addresses too long for a message), `IN` and `OUT` (waiting), `PBXFEDI.LOG`. What other servers ask and what is refused is in
 `LOGS\WEB.LOG`.
 
 A busy community sends every vote. When WEB.LOG or their sysop says that this board
