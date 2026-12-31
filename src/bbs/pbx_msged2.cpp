@@ -844,7 +844,7 @@ static long postWith(int area, Message *orig, const std::string& presetTo)
    std::string qd;
    if(orig)
    {
-      q = pbx_mc_text(*orig, false, 72);
+      q = pbx_mc_quote(*orig, 72);
       char b[32];
       snprintf(b, sizeof b, "%02d %s %d", orig->postDate[0], months_short[orig->postDate[1]], orig->postDate.year());
       qd = b;

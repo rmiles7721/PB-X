@@ -18,7 +18,7 @@ xmsg2message(XMSG *xmsg,Message *msg)
 {
  strcpy(msg->from , (char *)xmsg->from);   // PB-X: casts below - MSGAPI 2.00 uses byte strings
  strcpy(msg->to   , (char *)xmsg->to);
- strcpy(msg->subj , (char *)xmsg->subj);
+ snprintf(msg->subj , sizeof msg->subj , "%.65s" , (char *)xmsg->subj);   // PB-X: longer there than here
 
  msg->origZone  = xmsg->orig.zone;
  msg->origNet   = xmsg->orig.net;

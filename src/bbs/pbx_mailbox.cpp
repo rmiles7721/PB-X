@@ -525,6 +525,7 @@ void lookForMail()
    }
 }
 } // namespace
+bool pbx_mail_area(int area, MsgArea& ma) { return ma.msgKind == MSG_NET || (ma.msgKind == MSG_LOCAL && ma.msgType == MSG_PVT) || area == mailArea(); }
 
 bool pbx_mail_waiting()
 {
