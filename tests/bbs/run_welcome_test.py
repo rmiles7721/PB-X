@@ -14,7 +14,7 @@ def call(name, prompt821=None, screen=False, prompt000=None, ini=''):
     subprocess.check_call([SN, 'setup', B], **q); subprocess.check_call([SI, 'board', B]); os.makedirs(B + '/DATA', exist_ok=True); os.makedirs(L)
     shutil.copytree(TH + '/TXTFILES', L + '/TXTFILES'); os.makedirs(L + '/MENUS')
     for e in ('ANS', 'ASC'): open(L + '/TXTFILES/INTRO.' + e, 'w').write('\r\nTHE-WELCOME\r\n')
-    if screen: open(L + '/TXTFILES/MAILMON.ASC', 'w').write('\r\nOUR-SCREEN\r\n')
+    if screen: os.makedirs(B + '/TXTFILES'); open(B + '/TXTFILES/MAILMON.ASC', 'w').write('\r\n|12OUR-SCREEN|07\r\n')      # the system's: for every theme
     t = open(TH + '/ENGLISH.TXT', 'rb').read()
     if prompt000 is not None: t = t.replace(b'|DFINTRO|', prompt000)
     if prompt821: t += b'821 MAILMON_NOTICE             12  15   0   0 "" "' + prompt821 + b'"\r\n'
