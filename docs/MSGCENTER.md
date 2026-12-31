@@ -38,7 +38,7 @@ Everything is outside the program, per theme (language):
 | `scanme` | new messages to the caller, every area |
 | `searchc` / `searchg` / `searcha` | search (from, to, subject and text) in the area / group / every area |
 
-The new scan is ProBoard's combined-areas selection (function 17 and T in the reader change it).
+The new scan is ProBoard's combined-areas selection (function 28 and T in the reader change it).
 
 `setread` asks a date and sets the last-read pointers of all areas to it (A =
 everything read).
@@ -47,8 +47,8 @@ everything read).
 
 | File | Codes |
 |---|---|
-| `ANSIMLST` | message index. `|!1` top line of the list, `|!2` bottom line, `|!3` where the cursor goes on quit |
-| `ANSIMRD` | reader. `|!1` top of the text window, `|!2` bottom; `|&1` from, `|&2` to, `|&3` subject, `|&4` date, `|&0` time, `|&5` number, `|&6` highest number, `|&7` reply to, `|&8` next reply, `|&9` status (prompt 428) |
+| `ANSIMLST` | message index. `\|!1` top line of the list, `\|!2` bottom line, `\|!3` where the cursor goes on quit |
+| `ANSIMRD` | reader. `\|!1` top of the text window, `\|!2` bottom; `\|&1` from, `\|&2` to, `\|&3` subject, `\|&4` date, `\|&0` time, `\|&5` number, `\|&6` highest number, `\|&7` reply to, `\|&8` next reply, `\|&9` status (prompt 428) |
 | `AMSGHLP1` / `AMSGHLP2` | index / reader help |
 | `MSG_INDEX` (+ `MSG_INDEX.INI`, help `MSG_INDEX_HELP`) | area index |
 | `MSG_EDITOR` (+ `MSG_EDITOR.INI`), `MSG_EDITOR_QUOTE`, `MSG_EDITOR_HELP` | editor |

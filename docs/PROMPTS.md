@@ -3,7 +3,8 @@
 Every line PB-X shows is a language prompt: change it for one theme in
 `LANG\<theme>\<theme>.TXT` or pbxcfg's language editor.  A theme that doesn't
 have a number uses the built-in text (`src/pb2/pbx_newprompts.hpp`).
-Prompts 0-399 are ProBoard's; 400-469 are in MSGCENTER.md.
+Prompts 0-494 are in [PROMPTS-0-494.md](PROMPTS-0-494.md); the codes you can use in
+[DISPLAY-CODES.md](DISPLAY-CODES.md#codes-in-language-prompts).
 
 `|&1` `|&2` ... are the values.  Before one, `|$R##` pads it on the right,
 `|$L##` on the left, `|$C##` centres it; in PB-X's lists a longer value is cut
