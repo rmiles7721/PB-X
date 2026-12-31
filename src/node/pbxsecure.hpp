@@ -50,7 +50,7 @@ struct WebCfg
 {
    std::string host;                       /* the name people type; others are sent there */
    std::vector<std::string> extraOrigins;  /* other sites whose pages may open the terminal; other names of this one */
-   std::vector<std::string> frameSites;    /* https://name: sites that may show /terminal in a frame */
+   std::vector<std::string> frameSites;    /* https://name: sites that may show /terminal and /watch in a frame */
    int  tlsPort = 0;                       /* 0 = no https */
    bool redirect = true, hsts = true;      /* http -> https; tell browsers to stay on https */
    int  backPort = 0;                      /* pbxweb on 127.0.0.1 */

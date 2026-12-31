@@ -2,6 +2,7 @@
 #include <string>
 #include <tswin.hpp>
 #include "proboard.hpp"
+#include "pbx_hooks.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_fit.hpp"
 
@@ -76,6 +77,8 @@ pagesysop(char *data)
    }
 
    LOG(1,"Sysop paged: %s",reason);
+
+   if(!pbx_invisible) pbx_hook("Page", { { "who", pbx_public_name(user.name) }, { "node", std::to_string(node_number) } });     // PB-X: web hooks (not the reason)
 
    num_yells++;                                    // Increment yell-count
    io << "\n\n" << data << char(0xFF);             // Show "Yelling..."

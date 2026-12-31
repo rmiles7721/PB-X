@@ -1,0 +1,20 @@
+<p class="live"><b>Live</b> <span id="clock">{{clock}}</span></p>
+<h2>On the board now{{#one}}: 1 caller{{/one}}{{#more}}: {{count}} callers{{/more}}</h2>
+{{#names}}
+<table>
+{{#online}}<tr><td class="n">Node {{node}}</td><td class="caller">{{name}}</td><td>{{doing}}</td></tr>
+{{/online}}</table>
+{{^online}}<p>Waiting for a caller...</p>{{/online}}
+{{/names}}
+{{^names}}{{^one}}{{^more}}<p>Waiting for a caller...</p>{{/more}}{{/one}}{{/names}}
+<p>Calls today: <b>{{calls_today}}</b></p>
+{{#names}}
+{{#has_badges}}<h2>New badges</h2>
+<table>
+{{#badges}}<tr><td class="caller">{{name}}</td><td>{{badge}}</td><td class="n">{{date}}</td></tr>
+{{/badges}}</table>{{/has_badges}}
+<h2>Last callers</h2>
+<table>
+{{#callers}}<tr><td class="caller">{{name}}</td><td class="dim">{{city}}</td><td class="n">{{date}}</td><td class="n">{{time}}</td></tr>
+{{/callers}}</table>
+{{/names}}

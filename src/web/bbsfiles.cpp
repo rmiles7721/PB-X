@@ -14,6 +14,7 @@
 #include <vector>
 #include <sys/stat.h>
 #include "proboard.hpp"
+#include "pbx_hooks.hpp"
 #include "session.hpp"
 #include "pbx_desc.hpp"
 #include "pbx_platform.h"
@@ -274,6 +275,7 @@ int uploadStore(const S& temp, const S& dir, const S& list, const S& name, std::
          for(size_t i = 1; i < desc.size(); i++) fprintf(f, "+%s\r\n", desc[i].c_str());
          fclose(f);
       }
+      pbx_hook_file(name, dir, user.name, desc.empty() ? "" : desc[0]);
    }
    User u;
    if(u.read(user_recnr) && same(u.name, user.name)) { u.numUploads++; u.kbUploaded += uint32_t(size / 1024); u.write(FALSE); }

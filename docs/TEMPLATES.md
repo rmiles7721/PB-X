@@ -387,7 +387,7 @@ server: [WEB.md](WEB.md).
 
 **In every page:** `{{bbs}}` `{{sysop}}` `{{host}}` `{{year}}` `{{page}}`.  Not empty
 when true: `{{user}}` (the visitor's name, when logged in), `{{lists}}` (the visitor
-may see who called), `{{has_messages}}` `{{has_files}}` `{{can_sign_up}}`, and
+may see who called), `{{has_messages}}` `{{has_files}}` `{{has_watch}}` `{{can_sign_up}}`, and
 `{{at_home}}` `{{at_files}}` `{{at_messages}}` `{{at_mail}}` `{{at_links}}`
 `{{at_account}}` for the page the visitor is on.  `{{csrf}}` must stay in every form.
 
@@ -396,8 +396,10 @@ may see who called), `{{has_messages}}` `{{has_files}}` `{{can_sign_up}}`, and
 | Page | For | Values |
 |---|---|---|
 | `layout.html` | the frame around every page | `{{{content}}}` |
-| `home.html` | front page | lists `games` (`name` `url` `text` `picture` `outside`), `banners` (the same), `pictures` (`picture` `title`), `online` (`node` `name` `city` `doing`), `callers` (`name` `city` `date` `time` `node`), `doors` (`rank` `door` `plays` `last`), and `calls_today` |
-| `callers.html` | who called | lists `online`, `callers`, `top_callers` and `top_posters` (`rank` `name` `number` `city`) |
+| `home.html` | front page | lists `games` (`name` `url` `text` `picture` `outside`), `banners` (the same), `pictures` (`picture` `title`), `online` (`node` `name` `city` `doing`), `callers` (`name` `city` `date` `time` `node`), `doors` (`rank` `door` `plays` `last`), `badges` (`name` `badge` `date`; `has_badges` when there are any), and `calls_today` |
+| `callers.html` | who called | lists `online`, `callers`, `top_callers` and `top_posters` (`rank` `name` `number` `city`), `badges`, `has_badges` |
+| `watch.html` | who is on now, `/watch` | `telnet`, and those of the next one |
+| `watchnow.html` | the part of it that changes | `clock` `count` `one` `more` `calls_today`; `names` when everybody may see who called, then the lists `online` (`node` `name` `doing`), `callers` (`name` `city` `date` `time`), `badges`, and `has_badges` |
 | `areas.html` | message areas | list `groups` (`group`), in it `areas` (`area` `name` `count` `new`) |
 | `list.html` | messages in an area | `name`, `can_post`, `area`, list `messages` (`num` `area` `subject` `from` `to` `date` `new` `mine` `private`), `newer`, `older` |
 | `read.html` | one message | `area` `num` `name` `subject` `from` `to` `date` `body` `private` `previous` `next` `can_reply` |
@@ -411,7 +413,7 @@ may see who called), `{{has_messages}}` `{{has_files}}` `{{can_sign_up}}`, and
 | `login.html` | log in | `name` `back` `error` |
 | `code.html` | two-factor code | `back` `error` |
 | `signup.html` | become a caller | `key` `name` `alias` `email` `city` `state` `country` `phone` `birthdate` `password_min` `two_words` `need_birthdate` `sex_2` `sum_a` `sum_b` `error`; what the board asks: `ask_alias` `ask_email` `ask_state` `ask_country` `ask_phone` `ask_birthdate` `ask_sex`; `has_themes`, list `themes` (`theme` `theme_name` `chosen`) |
-| `account.html` | the caller's account | `name` `alias` `city` `email` `verified` `unverified` `level` `expires` `calls` `first_call` `last_call` `time_online` `posts` `uploads` `upload_size` `downloads` `download_size` `download_limit` `password_min` `signature` `signature_lines` `two_factor` `done` `error`, and `set_reader` `set_quote` `set_msgindex` `set_mailindex` `set_filelist` `set_nodechat` `set_available` `set_autosig` `set_qwke` |
+| `account.html` | the caller's account | `name` `alias` `city` `email` `verified` `unverified` `level` `expires` `calls` `first_call` `last_call` `time_online` `posts` `uploads` `upload_size` `downloads` `download_size` `download_limit` `password_min` `signature` `signature_lines` `two_factor` `done` `error`, and `set_reader` `set_quote` `set_msgindex` `set_mailindex` `set_filelist` `set_nodechat` `set_available` `set_autosig` `set_qwke`; `has_badges`, list `badges` (`badge` `text` `date`) |
 | `links.html` | links | list `sections` (`section`), in it `links` (`name` `url` `text` `outside`); list `feeds` (`feed`), in it `items` (`title` `url` `date`) |
 | `term.html` | "call the board" | `telnet` |
 | `terminal.html` | the web terminal | `cols` = the columns asked for |

@@ -1286,5 +1286,14 @@
 #define S_MB_VERIFY_ASK pb_lang[ 831 ].s
 #define S_EV_OWN_ADDRESS pb_lang[ 832 ].s
 #define S_MC_POST_ASK pb_lang[ 833 ].s
+#define S_BD_EARNED pb_lang[ 834 ].s
+#define S_BD_MANY pb_lang[ 835 ].s
+#define S_BD_TOLD pb_lang[ 836 ].s
+#define S_BD_HEAD pb_lang[ 837 ].s
+#define S_BD_ROW pb_lang[ 838 ].s
+#define S_BD_NEXT_HEAD pb_lang[ 839 ].s
+#define S_BD_NEXT_ROW pb_lang[ 840 ].s
+#define S_BD_FOOT pb_lang[ 841 ].s
+#define S_BD_NONE pb_lang[ 842 ].s
 #define S_QUOTE_LINE                                         pb_lang[ 630 ].s
 #define K_QUOTE_LINE                                         pb_lang[ 630 ].hotkeys

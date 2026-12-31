@@ -46,6 +46,7 @@ The complete lists, for when you are setting up menus and screens.
 |---|---|
 | [Menu keys](MENUKEYS.md) | long keys, timers, prompts for each width |
 | [Callers' settings](CALLERSET.md) | what callers can change themselves |
+| [Badges](BADGES.md) | what callers earn by calling, writing, sending files |
 | [Access lists](ACCESS.md) | who may connect: addresses and countries |
 | [Two-factor login](2FA.md) | |
 | [Email check](EMAILVAL.md) | verify a caller's email address |
@@ -104,6 +105,7 @@ The complete lists, for when you are setting up menus and screens.
 | [Web server](WEB.md) | pages, web terminal, pictures |
 | [SSH, TLS, WebSockets](SECURE.md) | and the certificate |
 | [IPv4 and IPv6](NETWORK.md) | |
+| [Posts to Discord, Slack ...](WEBHOOKS.md) | when something happens on the board |
 | [MQTT and Home Assistant](MQTT.md) | |
 | [pclink](PCLINK.md) | Claude works on another computer in your network |
 

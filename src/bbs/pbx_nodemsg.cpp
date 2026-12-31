@@ -206,6 +206,17 @@ pbx_node_message_check()
    }
 }
 
+/* a line from the board itself to everybody else who is on */
+void
+pbx_system_note(const std::string& t)
+{
+   for(int i = 1; i <= cfg.numnodes; i++)
+   {
+      std::string nm;
+      if(i != node_number && node_online(i, nm)) put(i, 'S', t);
+   }
+}
+
 /* the call ends: a line to everybody on (PBX.INI [Login] LogoutAlert, default Yes) */
 void
 pbx_logout_alert()
@@ -215,10 +226,5 @@ pbx_logout_alert()
    std::string on = st.get("Login", "LogoutAlert", "Yes");
    if(!on.empty() && toupper((unsigned char)on[0]) == 'N') return;
    std::string t = pbx_fill(fill(S_LOGOUT_ALERT).c_str(), {});
-   if(t.empty()) return;
-   for(int i = 1; i <= cfg.numnodes; i++)
-   {
-      std::string nm;
-      if(i != node_number && node_online(i, nm)) put(i, 'S', t);
-   }
+   if(!t.empty()) pbx_system_note(t);
 }

@@ -447,7 +447,8 @@ char *menufunctions[]=
           "98 - QWK mail packets",
           "99 - News reader (RSS)",
           "100 - AI chat",
-          "101 - Approve uploads"   // PB-X: pbx_hold (docs/UPLOADS.md)
+          "101 - Approve uploads",             // PB-X: pbx_hold (docs/UPLOADS.md)
+          "102 - The caller's badges"          // PB-X: pbx_badges (docs/BADGES.md)
           };
 
 static void simulate();

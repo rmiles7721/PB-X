@@ -462,7 +462,8 @@ void (*menufunctions[])(char *) =
      (void (*)(char *)) pbx_qwk_mail,     // function 98 -> PB-X: QWK / QWKE mail packets
      (void (*)(char *)) pbx_rss,          // function 99 -> PB-X: news reader (RSS)
      (void (*)(char *)) pbx_ai,           // function 100 -> PB-X: AI chat
-     (void (*)(char *)) pbx_approve       // function 101 -> PB-X: approve uploads
+     (void (*)(char *)) pbx_approve,      // function 101 -> PB-X: approve uploads
+     (void (*)(char *)) pbx_badges        // function 102 -> PB-X: the caller's badges
     };
 
 // PB-X: the table size, for callers outside menus (PEX MenuFunction)
@@ -1070,6 +1071,7 @@ menu_processor()
        }
 
     if(!pbx_matrix_on) pbx_mail_notify();    // PB-X: "You've got mail" (pbx_mailbox.cpp)
+    if(!pbx_matrix_on) pbx_badge_check();                       // PB-X: a new badge (pbx_badges.cpp)
     if(!pbx_matrix_on) pbx_node_message_check();                // PB-X: node messages (pbx_nodemsg.cpp)
     io.disablestop();
     {

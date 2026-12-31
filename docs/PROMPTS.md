@@ -390,3 +390,12 @@ screen, month names, and what add-ons print (they have their own settings).
 | 831 | MB_VERIFY_ASK | ... verify it now? (Yes: function 84's questions) |
 | 832 | EV_OWN_ADDRESS | function 84: the address given is one of this BBS |
 | 833 | MC_POST_ASK | the message reader, after an area's last message: post one? Yes / No follows. Not in mail areas (internet email, netmail, local ones for private messages only), without write access, or in searches and lists of the caller's own messages |
+| 834 | BD_EARNED | a badge earned ([BADGES.md](BADGES.md)): &1 its name, &2 its text |
+| 835 | BD_MANY | many at once, for what was done before: &1 how many |
+| 836 | BD_TOLD | the line for the others on: &1 who, &2 the badge; shown with 473 |
+| 837 | BD_HEAD | menu function 102: &1 how many, &2 of how many |
+| 838 | BD_ROW | one of the caller's: &1 name &2 date &3 text |
+| 839 | BD_NEXT_HEAD | over the next ones |
+| 840 | BD_NEXT_ROW | a next one: &1 name, &2 of &3, &4 calls, messages ... |
+| 841 | BD_FOOT | under the list |
+| 842 | BD_NONE | function 102 while badges are off |

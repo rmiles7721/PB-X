@@ -841,11 +841,12 @@ std::vector<std::string> web_frame_sites(const std::string& typed, std::vector<s
    return v;
 }
 
-/* no page may be shown inside another site's page, except the terminal by the sites under FrameSites */
+/* no page may be shown inside another site's page, except the terminal and the watch page by the sites under FrameSites */
 static std::string webHeaders(bool tls, const std::string& target = "")
 {
    std::string by;
-   if(target.substr(0, target.find('?')) == "/terminal") for(const std::string& x : W.frameSites) by += " " + x;
+   const std::string page = target.substr(0, target.find('?'));
+   if(page == "/terminal" || page == "/watch") for(const std::string& x : W.frameSites) by += " " + x;
    std::string h = std::string("X-Content-Type-Options: nosniff\r\n") + (by.empty() ? "X-Frame-Options: DENY\r\n" : "") + "Referrer-Policy: same-origin\r\n"
                    "Permissions-Policy: camera=(), microphone=(), geolocation=()\r\n";
    if(tls && W.hsts) h += "Strict-Transport-Security: max-age=31536000\r\n";

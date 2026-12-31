@@ -44,6 +44,8 @@
 #include "pbx_hold.hpp"
 #include "pbx_callerset.hpp"
 #include "bbsdata.hpp"
+#include "pbx_badges.hpp"
+#include "pbx_hooks.hpp"
 #include "pbx_public.hpp"
 #include "bbsfiles.hpp"
 #include "ansiscreen.hpp"
@@ -84,7 +86,7 @@ static struct
    bool uploads = true, signUp = false;
    int uploadLevel = 0, uploadArea = 0, signUpsPerDay = 3;
    long long uploadMost = 50LL << 20;
-   bool wiki = false;
+   bool wiki = false, watch = false;
    int wikiLevel = 25, wikiPerHour = 30;
 } g;
 
@@ -205,6 +207,7 @@ static void page(Resp& r, const S& name, Vars& v, Session *se)
    if(g.files) v["has_files"] = "1";
    if(g.signUp) v["can_sign_up"] = "1";
    if(g.wiki) v["has_wiki"] = "1";
+   if(g.watch) v["has_watch"] = "1";
    if(se && !se->needCode) { v["user"] = U(se->user); v["csrf"] = se->csrf; }
    if(g.guestLists || (se && !se->needCode)) v["lists"] = "1";
    S t = pageFile(name);
@@ -566,6 +569,7 @@ static void signUpPage(const Req& q, Resp& r, Session *se)
          {
             { std::lock_guard<std::mutex> l(g_sessMx); g_signed[q.peer].push_back(time(nullptr)); if(g_signed.size() > 5000) g_signed.clear(); }
             wlog("%s: new user %s", q.peer.c_str(), u.name);
+            pbx_hook("NewUser", { { "who", pbx_public_name(u.name) } });
             if(!mayLogin(u, g.level)) { message(r, 200, text("SignedUpWait"), nullptr); return; }
             startSession(q, r, u, false);
             redirect(r, "/account?done=Welcome");
@@ -919,6 +923,7 @@ static void postPage(const Req& q, Resp& r, Session *se, int area)
    long shown = msg.msgBase()->msgNum(*msg.msgArea, nr);
    User u;
    if(u.read(user_recnr) && same(u.name, se->user)) { u.msgsPosted++; u.write(FALSE); }
+   pbx_hook_post(*msg.msgArea, user.name, msg.subj, msg.attr & MSGATTR_PRIVATE);
    wlog("%s: %s posted message %ld in area %d", q.peer.c_str(), user.name, shown, target);
    redirect(r, "/messages/" + std::to_string(target) + "/" + std::to_string(shown));
 }
@@ -1235,6 +1240,22 @@ static void addRows(Vars& v, const char *list, const std::vector<BbsRow>& rows, 
    }
 }
 
+/* the newest badges: hidden and deleted users aren't in it */
+static void badgeNews(Vars& v)
+{
+   if(!pbx_badges_on()) return;
+   for(const PbxBadgeNews& b : pbx_badge_news(60))
+   {
+      User u;
+      if(!u.search((char *)b.realName.c_str()) || (u.uFlags & (UFLAG_DELETED | UFLAG_HIDDEN | UFLAG_GUEST))) continue;
+      v["has_badges"] = "1";
+      Vars& x = v.add("badges");
+      x["name"] = U(pbx_public_name(u.name)); x["badge"] = U(b.badge);
+      x["date"] = b.date.size() == 8 ? b.date.substr(0, 4) + "-" + b.date.substr(4, 2) + "-" + b.date.substr(6) : "";
+      if(v.lists["badges"].size() >= 10) break;
+   }
+}
+
 static std::vector<S> pictures() { return webos_files(bbs_host(g.root + "PICTURES"), ".png"); }
 
 static void board(Vars& v, Session *se, int callers)
@@ -1246,6 +1267,7 @@ static void board(Vars& v, Session *se, int callers)
    addRows(v, "top_callers", bbs_top_users("callers", 10), { "rank", "name", "number", "city" });
    addRows(v, "top_posters", bbs_top_users("posters", 10), { "rank", "name", "number", "city" });
    v["calls_today"] = std::to_string(bbs_calls_today());
+   badgeNews(v);
    for(const S& p : pictures())
    {
       Vars& x = v.add("pictures");
@@ -1404,6 +1426,15 @@ static void accountPage(const Req& q, Resp& r, Session *se, const S& id)
    v["time_online"] = hm;
    if(!(user.uFlags & UFLAG_IGNORE)) v["download_limit"] = kbText(double(download_limit));
    v["expires"] = dateText(user.expDate);
+   if(pbx_badges_on())
+      for(const PbxBadge& b : pbx_badge_rules())
+      {
+         S d = pbx_badge_date(user_recnr, b);
+         if(d.size() != 8) continue;
+         v["has_badges"] = "1";
+         Vars& x = v.add("badges");
+         x["badge"] = U(b.name); x["text"] = U(b.text); x["date"] = d.substr(0, 4) + "-" + d.substr(4, 2) + "-" + d.substr(6);
+      }
    v["password_min"] = std::to_string(std::max<int>(1, cfg.min_passlength));
    v["two_factor"] = pbx_2fa_state() == 1 ? "1" : "";
    for(int i = 0; pbx_caller_set_name(i); i++) if(pbx_caller_set(i)) v[S("set_") + pbx_caller_set_name(i)] = "1";
@@ -1796,8 +1827,51 @@ static void wikiPages(const Req& q, Resp& r, Session *se, const WikiGuest& w)
 
 /* ------------------------------------------------------------------ */
 
+/* /watch: who is on and what they do, for everybody (also inside a page of the sites under FrameSites).
+   /watch/now is only the changing part (WATCHNOW.HTML), which WATCH.JS asks for every few seconds: one
+   look at the board serves everybody who watches */
+static void watchPage(const S& p, Resp& r)
+{
+   static std::mutex mx;
+   static Vars seen;
+   static time_t when = 0;
+   Vars v;
+   {
+      std::lock_guard<std::mutex> l(mx);
+      if(time(nullptr) - when >= 5 || time(nullptr) < when)
+      {
+         std::lock_guard<std::mutex> l2(g_bbs);
+         Vars n;
+         std::vector<BbsRow> on = bbs_online();
+         n["count"] = std::to_string(on.size());
+         if(!on.empty()) n[on.size() == 1 ? "one" : "more"] = "1";
+         n["calls_today"] = std::to_string(bbs_calls_today());
+         if(g.guestLists)                               /* PublicLists = No: only the numbers */
+         {
+            n["names"] = "1";
+            for(BbsRow& row : on) row.erase(row.begin() + 2);      /* not the city, live */
+            addRows(n, "online", on, { "node", "name", "doing" });
+            badgeNews(n);
+            addRows(n, "callers", bbs_last_callers(8), { "name", "city", "time", "date" });
+         }
+         seen = n;
+         when = time(nullptr);
+      }
+      v = seen;
+   }
+   v["bbs"] = g.name;
+   v["telnet"] = g.termName;
+   time_t t = time(nullptr);
+   char b[16]; strftime(b, sizeof b, "%H:%M:%S", localtime(&t));
+   v["clock"] = b;
+   S page = pageFile(p == "/watch" ? "watch" : "watchnow");
+   if(page.empty()) { message(r, 404, text("NoSuchPage"), nullptr); return; }
+   r.body = template_fill(page, v, pageFile);
+}
+
 static void handle(const Req& q, Resp& r)
 {
+   if(g.watch && q.method != "POST" && (q.path == "/watch" || q.path == "/watch/now")) { watchPage(q.path, r); return; }   /* before the login: watching doesn't keep one alive */
    S id;
    Session copy, *se = nullptr;
    {
@@ -2072,6 +2146,7 @@ int main(int argc, char **argv)
    g.signUp = yes(get("SignUp", ""), false);
    g.signUpsPerDay = atoi(get("SignUpsPerDay", "3").c_str());
    g.wiki = yes(get("Wiki", ""), false);
+   g.watch = yes(get("Watch", ""), false);
    g.wikiLevel = atoi(get("WikiLevel", "25").c_str());
    g.wikiPerHour = atoi(get("WikiChangesPerHour", "30").c_str());
    g.emailArea = atoi(st.get("Email", "MailArea", "0").c_str());

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""[Web] FrameSites: only /terminal, only for the sites in it: run_frame_test.py pbxd smoke_import smoke_news web-folder scratch
+"""[Web] FrameSites: only /terminal and /watch, only for the sites in it: run_frame_test.py pbxd smoke_import smoke_news web-folder scratch
 A real pbxd and pbxweb, asked over http."""
 import os, shutil, socket, subprocess, sys, time
 PBXD, SI, SN, WEB, D = [os.path.abspath(a) for a in sys.argv[1:6]]
@@ -22,7 +22,7 @@ def board(sites):
     subprocess.check_call([SN, 'setup', B], stdout=subprocess.DEVNULL); subprocess.check_call([SI, 'board', B]); os.makedirs(B + '/DATA', exist_ok=True)
     shutil.copytree(WEB, B + '/WEB')
     tel, web = port(), port()
-    open(B + '/DATA/PBX.INI', 'a').write('\n[Telnet]\nEnabled = Yes\nPort = %d\n[Web]\nEnabled = Yes\nPort = %d\nTLSPort = 0\nFrameSites = %s\n' % (tel, web, sites))
+    open(B + '/DATA/PBX.INI', 'a').write('\n[Telnet]\nEnabled = Yes\nPort = %d\n[Web]\nEnabled = Yes\nWatch = Yes\nPort = %d\nTLSPort = 0\nFrameSites = %s\n' % (tel, web, sites))
     log = open(D + '/pbxd.out', 'wb')
     p = subprocess.Popen([PBXD, '-D' + B, '-p%d' % tel, '-n2', '-q'], cwd=B, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
     end = time.time() + 20
@@ -40,10 +40,10 @@ try:
 finally: stop(p)
 p, web = board('Example.com, https://www.example.com/blog/ http://old.example.com:8080 * https://*.evil.com x;y\'z')
 try:
-    for path in ('/terminal', '/terminal?cols=40'):
+    for path in ('/terminal', '/terminal?cols=40', '/watch'):
         h = head(web, path)
         check('frame-ancestors https://example.com https://www.example.com http://old.example.com:8080 https://x;' in h and 'X-Frame-Options' not in h, path + ': the sites, cleaned up, and no *')
-    for path in ('/', '/?home=1', '/login', '/files', '/terminal/', '/terminalx', '/term/term.js', '/nothing?x=/terminal'): check(closed(head(web, path)), path + ' stays closed')
+    for path in ('/', '/?home=1', '/login', '/files', '/terminal/', '/terminalx', '/watch/now', '/watchx', '/term/term.js', '/nothing?x=/terminal'): check(closed(head(web, path)), path + ' stays closed')
     s = open(D + '/pbxd.out', 'rb').read() + b''.join(open(os.path.join(r, f), 'rb').read() for r, _, fs in os.walk(D + '/PB') for f in fs if f.upper() == 'PBXD.LOG')
     check(s.count(b'is not a site name') >= 3, 'what is no site name is in the log')
 finally: stop(p)

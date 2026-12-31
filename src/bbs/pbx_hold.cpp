@@ -8,6 +8,7 @@
  * Copyright (C) 2026 PB-X contributors.  GPL 3.
  */
 #include "proboard.hpp"
+#include "pbx_hooks.hpp"
 #include "pbx_desc.hpp"
 #include "pbx_hold.hpp"
 #include "pbx_browse.hpp"
@@ -256,6 +257,7 @@ pbx_hold_approve(PbxHeld& h, S& why)
    if(!pbx_file_move(hostOf(h.dos()), to)) { why = "move"; return false; }
    if(!pbx_list_append(h.list, h.name, h.desc)) { pbx_file_move(to, hostOf(h.dos())); why = "list"; return false; }
    pbx_hold_remove(h);
+   pbx_hook_file(h.name, h.dir, h.user, h.desc.empty() ? "" : h.desc[0]);
    LOG(1, "Upload %s of %s approved: %s", h.name.c_str(), h.user.c_str(), h.dir.c_str());
    return true;
 }
