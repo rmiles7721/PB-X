@@ -425,6 +425,8 @@ struct Center
    std::vector<long> nums;              /* the messages being read */
    bool scanning = false;               /* in a new-message scan (G, I) */
    bool filtered = false;
+   bool toLast = false;                 /* the last of these is the area's last message: after it, ask about posting one */
+   bool asked = false;                  /* ... asked: a single area is done then, back to the menu */
    bool single = false;                 /* the mailbox: one message, N/P go back to it */
    bool mailbox = false;                /* the mailbox: the receiver may delete too */
    long high = 0;
@@ -621,7 +623,14 @@ struct Center
          if(pos >= int(nums.size()))
          {
             if(single) return R_NEXTMSG;
-            if(!scanning) { pbx_mc_goto(1, pbx_mc_rows()); io << S_MC_END_OF_AREA; }
+            if(toLast && pbx_mc_can_write(ma) && !pbx_mail_area(area, ma))
+            {
+               pbx_mc_goto(1, pbx_mc_rows());
+               io << S_MC_POST_ASK;
+               asked = true;
+               if(io.ask(0)) pbx_mc_post(area, nullptr);
+            }
+            else if(!scanning) { pbx_mc_goto(1, pbx_mc_rows()); io << S_MC_END_OF_AREA; }
             lastPos = int(nums.size()) - 1;
             atEnd = true;
             return scanning ? R_NEXTAREA : R_LIST;
@@ -1073,6 +1082,7 @@ static void doRead(int area)
       c.nums = keep;
       c.filtered = true;
    }
+   c.toLast = !c.filtered;
    c.start(start);
    pbx_mc_cls();
 }
@@ -1162,7 +1172,7 @@ static void doScan(int scope, bool toMeOnly, const std::string& search, const st
       c.nums = keep;
       c.filtered = true;
       c.scanning = true;
-      if(search.empty()) { c.older = keep.front(); c.olderToMe = toMeOnly; }      /* a search has looked at them all */
+      if(search.empty()) { c.older = keep.front(); c.olderToMe = toMeOnly; c.toLast = !toMeOnly; }      /* a search has looked at them all */
       int r = c.start(0);
       if(r == R_QUIT) { pbx_mc_cls(); return; }
    }
@@ -1222,20 +1232,22 @@ static void doGroups()
 }
 
 /* the area's messages, from the first new one (none new: the last one).
-   noIndex: straight into the reader (MSG_INDEX.INI no_index) */
-static void openArea(int area, bool fromAreas, bool noIndex)
+   noIndex: straight into the reader (MSG_INDEX.INI no_index); true: read to the end and asked about posting */
+static bool openArea(int area, bool fromAreas, bool noIndex)
 {
    Center c;
-   if(!c.load(area) || !pbx_mc_can_read(c.ma)) { io << S_MC_AREA_NO_ACCESS; return; }
-   if(c.nums.empty()) { io << S_MC_EMPTY_AREA; io << S_PRESS_ENTER_TO_CONTINUE; return; }
+   if(!c.load(area) || !pbx_mc_can_read(c.ma)) { io << S_MC_AREA_NO_ACCESS; return false; }
+   if(c.nums.empty()) { io << S_MC_EMPTY_AREA; io << S_PRESS_ENTER_TO_CONTINUE; return false; }
    long lr = c.lastRead();
    int start = int(c.nums.size()) - 1;
    for(size_t i = 0; i < c.nums.size(); i++) if(c.nums[i] > lr) { start = int(i); break; }
    c.fromAreas = fromAreas;
+   c.toLast = true;
    if(fromAreas) c.start(start, noIndex); else c.index(start);
    pbx_mc_cls();
+   return c.asked;
 }
-void pbx_mc_open_area(int area, bool noIndex) { openArea(area, true, noIndex); }
+bool pbx_mc_open_area(int area, bool noIndex) { return openArea(area, true, noIndex); }
 
 void pbx_mc_areas()
 {
@@ -1251,6 +1263,7 @@ void pbx_msgcenter(char *data)
    if(mode.empty() || mode == "read") doRead(area);
    else if(mode == "list") openArea(area, false, false);
    else if(mode == "scan") doScan(1, false, "");
+   else if(mode == "scanarea") doScan(0, false, "");
    else if(mode == "scanall") doScan(2, false, "");
    else if(mode == "scanme") doScan(2, true, "");
    else if(mode == "searchc" || mode == "searchg" || mode == "searcha")

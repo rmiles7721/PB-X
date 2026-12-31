@@ -7,6 +7,10 @@ import os, re, shutil, socket, struct, subprocess, sys, time, zlib
 PBX, TXT, SI, SN, TH, D = [os.path.abspath(a) for a in sys.argv[1:7]]
 EXTRA = sys.argv[7] if len(sys.argv) > 7 else None
 THEME = sys.argv[8] if len(sys.argv) > 8 else None
+if not EXTRA and 'LATE' not in os.environ:       # both kinds of terminal at the same time
+    shutil.rmtree(D, ignore_errors=True); os.makedirs(D)
+    ps = [subprocess.Popen([sys.executable, '-u', __file__, *sys.argv[1:6], D + '/' + l], env=dict(os.environ, LATE=l), stdout=subprocess.PIPE) for l in '01']
+    outs = [p.communicate()[0] for p in ps]; sys.stdout.buffer.write(b''.join(outs)); sys.exit(any(p.returncode for p in ps))
 fails = 0
 def check(ok, what):
     global fails
@@ -122,13 +126,13 @@ else:
     open(L + '/TXTFILES/ANSIMRD.ANS', 'wb').write(b'\x1b[2J' + b'\r\n'.join(HEAD) + b'\r\n|!1' + b'\x1b[19;1H|!2\x1b[20;1H' + b'-' * 79 + b'\r\nfooter')
     open(L + '/TXTFILES/ANSIMLST.ANS', 'wb').write(b'\x1b[2JList\x1b[3;1H|!1\x1b[20;1H|!2\x1b[22;1Hfooter|!3')
 subprocess.check_call([TXT, 'txt2lang', L + '/ENGLISH.TXT', L + '/ENGLISH.PBL'], **q)
-open(L + '/MENUS/TOP.MNU', 'w', newline='').write('[Menu]\r\nPrompt = "PICK-ONE:"\r\nColor = 7\r\nHighlight = 3\r\nAttr = 0\r\nRIP = ""\r\n\r\n[Items]\r\n1 82 7 "list /A=1" "" terminals=255\r\n2 82 7 "scanall" "" terminals=255\r\n3 82 7 "scanme" "" terminals=255\r\n')
+open(L + '/MENUS/TOP.MNU', 'w', newline='').write('[Menu]\r\nPrompt = "PICK-ONE:"\r\nColor = 7\r\nHighlight = 3\r\nAttr = 0\r\nRIP = ""\r\n\r\n[Items]\r\n1 82 7 "list /A=1" "" terminals=255\r\n2 82 7 "scanall" "" terminals=255\r\n3 82 7 "scanme" "" terminals=255\r\n4 82 7 "list /A=3" "" terminals=255\r\n5 82 7 "areas index" "" terminals=255\r\n6 82 7 "scanarea" "" terminals=255\r\n')
 open(B + '/LIMITS.PRO', 'wb').write(struct.pack('<Hhhh6sHBHHhh3x', 25, 60, 1000, 0, b'TEST', 0, 0, 1000, 0, 0, 60))
 subprocess.check_call([SN, 'adduser', B, 'Mia Mixed', 'secret99', '25', '', 'ansi'], **q)
 rec = open(B + '/MESSAGES.PB', 'rb').read(); r = bytearray(rec[:len(rec) // 2]); struct.pack_into('<HH', r, 0, 1, 1); os.makedirs(B + '/JAM', exist_ok=True)
 r[4:85] = b'Pictures'.ljust(81, b'\0'); r[88:169] = b'C:\\PB\\JAM\\A1'.ljust(81, b'\0'); struct.pack_into('<H', r, 170, 0); struct.pack_into('<H', r, 190, 255)
-r2 = bytearray(r); struct.pack_into('<HH', r2, 0, 2, 2); r2[4:85] = b'Long'.ljust(81, b'\0'); r2[88:169] = b'C:\\PB\\JAM\\A2'.ljust(81, b'\0'); r2[-1] = 1      # mandatory: always scanned
-open(B + '/MESSAGES.PB', 'wb').write(bytes(r + r2))
+r2 = bytearray(r); struct.pack_into('<HH', r2, 0, 2, 2); r2[4:85] = b'Long'.ljust(81, b'\0'); r2[88:169] = b'C:\\PB\\JAM\\A2'.ljust(81, b'\0'); r3 = bytearray(r); struct.pack_into('<HH', r3, 0, 3, 3); r3[4:85] = b'Robots'.ljust(81, b'\0'); r3[88:169] = b'C:\\PB\\JAM\\A3'.ljust(81, b'\0'); r2[-1] = 1      # mandatory: always scanned
+open(B + '/MESSAGES.PB', 'wb').write(bytes(r + r2 + r3))
 
 def ideal(text):
     """the picture on an endless screen that waits in column 80"""
@@ -136,8 +140,9 @@ def ideal(text):
 
 N = 100; NEW = 61          # the second area: all subjects too long, new from number 61 on, every tenth to the caller
 LONG = [(b'Writer %d with a name that goes on' % n, b'Mia Mixed' if n % 10 == 0 else b'Everybody who reads this area', b'Number %d and a subject that is much longer than the column it is in, really' % n, b'Text of %d\r' % n) for n in range(1, N + 1)]
+ROBOT = [(b'UA9278SWL test robot', (b'ROBERT WOLFE', b'Stephen Atkins')[n % 2], b'Re: test', b'Robot %d\r' % n) for n in range(40)]      # exactly 80 columns, or more, uncut
 def session(late, start=b'1\r'):
-    base(B + '/JAM/A1', [m[1:] for m in MSGS], len(MSGS) if start != b'1\r' else None); base(B + '/JAM/A2', LONG, NEW - 1)
+    base(B + '/JAM/A1', [m[1:] for m in MSGS], len(MSGS) if start != b'1\r' else None); base(B + '/JAM/A2', LONG, NEW - 1); base(B + '/JAM/A3', ROBOT, len(ROBOT))
     a, b = socket.socketpair(); a.settimeout(.05); T = Term(25, late); got = b''
     p = subprocess.Popen([PBX, '-D' + B, '-N1', '-H%d' % b.fileno(), '-B38400', '-RAWraw'], pass_fds=[b.fileno()], cwd=B, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **q); b.close()
     def pump(quiet=.06 if EXTRA else .12, secs=8):
@@ -186,7 +191,7 @@ if EXTRA:
             shots[m[0]] = shot; key(b'n')
     pickle.dump(shots, open(D + '/shots.pkl', 'wb')); print(len(shots), 'messages,', fails, 'failures'); sys.exit(fails != 0)
 
-for late in (False, True):
+for late in (os.environ['LATE'] == '1',):
     print('--- a terminal that %s in column 80' % ('waits' if late else 'goes on')); n = {m[0]: m for m in MSGS}
     for T, key in session(late):
         rows = [T.text(2 + i) for i in range(len(MSGS))]
@@ -230,4 +235,25 @@ for late in (False, True):
     for T, key in session(late, b'3\r'):
         w = lambda: [T.text(2 + i)[:6].strip('* ') for i in range(ROWS)]
         check(w()[:5] == ['70', '80', '90', '100', ''], 'new ones to the caller: %r' % w()[:6]); key(U); key(b'\x1b[H'); check(w()[:11] == [str(n) for n in range(10, 101, 10)] + [''], 'and the older ones to the caller: %r' % w())
+    print('arrowing over names that are too long')
+    for T, key in session(late, b'4\r'):
+        w = lambda a: [('%6d %-39s %s %s' % (n, 'Re: test', 'UA9278SWL test ', ('ROBERT WOLFE', 'Stephen Atkins')[(n - 1) % 2])).rstrip() for n in range(a, a + ROWS)]
+        for what, k in (('Up', U * 21), ('Down', DN * 25), ('Left', L), ('Up', U * 30), ('Down', DN * 5)):
+            for c in re.findall(rb'\x1b\[.', k): key(c)
+            r = [T.text(2 + i) for i in range(ROWS)]; n = int(r[0].split()[0]); check(r == w(n) and T.text(21) == 'footer' and T.text(0) == 'List', '%s %d times: every row there, from %d %r' % (what, len(k) // 3, n, [x for x in zip(r, w(n)) if x[0] != x[1]][:2]))
+    print('after the last message')
+    ask = lambda T: any('Post a message here?' in T.text(y) for y in range(25)); menu = lambda T: any('PICK-ONE' in T.text(y) for y in range(25))
+    for T, key in session(late, b'4\r'):
+        key(b'\x1b[F'); key(b'\r'); check(T.text(W1) == 'Robot 39' and not ask(T), 'the last one is read'); key(b'n'); check(ask(T), 'then the question'); key(b'n'); check(menu(T), 'No, one area: the menu')
+        key(b'4\r'); key(b'\r'); key(b' '); check(ask(T), 'Space asks too'); key(b'y'); check(not menu(T) and any('To' in T.text(y) for y in range(25)), 'Yes: a new message %r' % [T.text(y) for y in range(20, 25)])
+    for T, key in session(late, b'5\r'):
+        key(b'\x1b[F'); key(b'\r'); key(b'\x1b[F'); key(b'\r'); key(b'n'); check(ask(T), 'from the area index: asked'); key(b'n'); check(menu(T), 'No: the menu')
+    for T, key in session(late, b'2\r'):
+        key(b'\x1b[F'); key(b'\r'); key(b'n'); check(ask(T), 'a scan: asked'); key(b'\r'); check(not ask(T), 'No with Enter: goes on')
+    for T, key in session(late, b'5\r'):          # scanarea: the area picked in the index
+        key(b'\x1b[H'); key(b'\r'); key(b'\x1b'); key(b'\x1b'); check(menu(T), 'Quit, Quit: the menu')
+        key(b'6\r'); shows(T, 61, 61, 'scanarea: the new ones of that area'); key(b'\x1b[F'); key(b'\r'); key(b'n'); check(ask(T), 'asked'); key(b'n'); check(menu(T), 'No: the menu')
+        key(b'6\r'); check(any('No new messages' in T.text(y) for y in range(25)), 'scanarea again: nothing new')
+    for T, key in session(late, b'3\r'):
+        key(b'\x1b[F'); key(b'\r'); key(b'n'); check(not ask(T), 'the scan of messages to the caller: not asked')
 print('%d failures' % fails); sys.exit(fails != 0)
