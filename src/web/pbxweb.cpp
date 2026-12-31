@@ -49,6 +49,7 @@
 #include "ansiscreen.hpp"
 #include "template.hpp"
 #include "webos.hpp"
+#include "wiki.hpp"
 #include "pbx_rssfeed.hpp"
 #include "pbx_themes.hpp"
 #ifdef _WIN32
@@ -83,6 +84,8 @@ static struct
    bool uploads = true, signUp = false;
    int uploadLevel = 0, uploadArea = 0, signUpsPerDay = 3;
    long long uploadMost = 50LL << 20;
+   bool wiki = false;
+   int wikiLevel = 25, wikiPerHour = 30;
 } g;
 
 static bool yes(const S& v, bool d) { return v.empty() ? d : strchr("YyTt1", v[0]) != nullptr; }
@@ -192,7 +195,7 @@ static void page(Resp& r, const S& name, Vars& v, Session *se)
    v["sysop"] = g.sysop;
    v["page"] = name;
    {
-      static const std::map<S, S> under = { { "areas", "messages" }, { "list", "messages" }, { "read", "messages" }, { "post", "messages" }, { "fileareas", "files" }, { "search", "files" }, { "upload", "files" }, { "signup", "login" }, { "code", "login" }, { "callers", "home" } };
+      static const std::map<S, S> under = { { "areas", "messages" }, { "list", "messages" }, { "read", "messages" }, { "post", "messages" }, { "fileareas", "files" }, { "search", "files" }, { "upload", "files" }, { "signup", "login" }, { "code", "login" }, { "callers", "home" }, { "wikiedit", "wiki" }, { "wikihistory", "wiki" }, { "wikidiff", "wiki" }, { "wikilist", "wiki" } };
       auto u = under.find(name);
       v["at_" + (u == under.end() ? name : u->second)] = "1";              /* the menu shows where the visitor is */
    }
@@ -201,6 +204,7 @@ static void page(Resp& r, const S& name, Vars& v, Session *se)
    if(g.messages) v["has_messages"] = "1";
    if(g.files) v["has_files"] = "1";
    if(g.signUp) v["can_sign_up"] = "1";
+   if(g.wiki) v["has_wiki"] = "1";
    if(se && !se->needCode) { v["user"] = U(se->user); v["csrf"] = se->csrf; }
    if(g.guestLists || (se && !se->needCode)) v["lists"] = "1";
    S t = pageFile(name);
@@ -1454,6 +1458,343 @@ static bool staticFile(const Req& q, Resp& r)
 }
 
 /* ------------------------------------------------------------------ */
+/* the wiki (wiki.hpp): everybody reads, callers from WikiLevel write   */
+/* ------------------------------------------------------------------ */
+
+static Wiki g_wiki;
+struct WikiGuest { int level = 0; bool sysop = false, may = false; S handle; };
+static const size_t WIKI_TEXT = 60000, WIKI_TITLE = 100, WIKI_NOTE = 200;
+
+static S wikiDate(time_t t) { char b[32]; strftime(b, sizeof b, "%Y-%m-%d %H:%M", localtime(&t)); return b; }
+
+/* a version as a line of a list; the one before it gives the size of the change */
+static void wikiRow(Vars& x, const WikiPage& p, size_t i, bool sysop)
+{
+   const WikiRev& v = p.revs[i];
+   x["slug"] = p.slug; x["title"] = p.last().title; x["rev"] = std::to_string(v.num);
+   x["when"] = wikiDate(v.when); x["by"] = v.by;
+   if(p.locked) x["locked"] = "1";
+   if(v.hidden) x["hidden"] = "1";
+   if(v.hidden && !sysop) return;
+   x["note"] = v.note; x["open"] = "1";
+   long d = long(v.bytes) - (i ? long(p.revs[i - 1].bytes) : 0);
+   x["size"] = (d > 0 ? "+" : "") + std::to_string(d);
+   if(!i) x["first"] = "1";
+   else if(!p.revs[i - 1].hidden || sysop) x["before"] = std::to_string(p.revs[i - 1].num);
+}
+
+static void wikiSearch(Vars& v, const S& q)
+{
+   PbxQuery query;
+   query.parse(wiki_fold(q));
+   struct Hit { int rank; const WikiPage *p; size_t at, n; };
+   std::vector<Hit> hits;
+   for(auto& i : g_wiki.pages)
+   {
+      const WikiPage& p = i.second;
+      if(p.deleted || query.terms.empty()) continue;
+      S title = wiki_fold(p.last().title), body = wiki_fold(p.body);
+      Hit h = { 0, &p, S::npos, 0 };
+      bool ok = false;
+      for(const auto& t : query.terms)
+      {
+         size_t a = title.find(t.s), b = body.find(t.s);
+         if((a != S::npos || b != S::npos) == t.no) { ok = false; break; }
+         if(t.no) continue;
+         ok = true;
+         if(a != S::npos) h.rank += title == t.s ? 1000 : 100;
+         int n = 0;
+         for(size_t k = b; k != S::npos && n < 20; k = body.find(t.s, k + t.s.size())) n++;
+         h.rank += n;
+         if(h.at == S::npos && b != S::npos) { h.at = b; h.n = t.s.size(); }
+      }
+      if(ok) hits.push_back(h);
+   }
+   std::stable_sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.rank > b.rank; });
+   v["count"] = std::to_string(hits.size());
+   for(size_t i = 0; i < hits.size() && i < 100; i++)
+   {
+      const Hit& h = hits[i];
+      const S& b = h.p->body;
+      Vars& x = v.add("pages");
+      x["slug"] = h.p->slug; x["title"] = h.p->last().title;
+      size_t at = h.at == S::npos ? 0 : h.at, from = at > 80 ? at - 80 : 0, to = std::min(b.size(), at + h.n + 120);
+      while(from < at && (b[from] & 0xC0) == 0x80) from++;
+      while(to < b.size() && (b[to] & 0xC0) == 0x80) to++;
+      x["left"] = (from ? "..." : "") + b.substr(from, at - from); x["hit"] = b.substr(at, h.n);
+      x["right"] = b.substr(at + h.n, to - at - h.n) + (to < b.size() ? "..." : "");
+   }
+   if(hits.size() > 100) v["cut"] = "1";
+}
+
+static void wikiList(const Req& q, Resp& r, Session *se, const WikiGuest& w, Vars& v, const S& what)
+{
+   std::vector<const WikiPage *> list;
+   v["list_" + what] = "1";
+   if(what == "recent")
+   {
+      std::vector<std::pair<const WikiPage *, size_t>> all;
+      for(auto& i : g_wiki.pages) if(!i.second.deleted) for(size_t k = 0; k < i.second.revs.size(); k++) all.push_back({ &i.second, k });
+      std::stable_sort(all.begin(), all.end(), [](const std::pair<const WikiPage *, size_t>& a, const std::pair<const WikiPage *, size_t>& b)
+                       { const WikiRev &x = a.first->revs[a.second], &y = b.first->revs[b.second]; return x.when != y.when ? x.when > y.when : x.num > y.num; });
+      size_t pages = std::max<size_t>(1, (all.size() + 49) / 50), pg = size_t(std::min(long(pages), std::max(1L, q.num("page", 1))));
+      for(size_t i = (pg - 1) * 50; i < all.size() && i < pg * 50; i++) wikiRow(v.add("changes"), *all[i].first, all[i].second, w.sysop);
+      if(pg > 1) v["newer"] = std::to_string(pg - 1);
+      if(pg < pages) v["older"] = std::to_string(pg + 1);
+   }
+   else if(what == "search") { S s = wiki_clean(q.arg("q"), 100); v["q"] = s; if(!s.empty()) { v["searched"] = "1"; wikiSearch(v, s); } }
+   else if(what == "wanted")
+   {
+      std::map<S, std::vector<const WikiPage *>> from;
+      for(auto& i : g_wiki.pages) if(!i.second.deleted) for(const S& l : i.second.links) { WikiPage *p = g_wiki.find(l); if(!p) from[l].push_back(&i.second); }
+      std::vector<std::pair<S, std::vector<const WikiPage *>>> s(from.begin(), from.end());
+      std::stable_sort(s.begin(), s.end(), [](const std::pair<S, std::vector<const WikiPage *>>& a, const std::pair<S, std::vector<const WikiPage *>>& b) { return a.second.size() > b.second.size(); });
+      for(size_t i = 0; i < s.size() && i < 500; i++)
+      {
+         Vars& x = v.add("wanted");
+         x["slug"] = s[i].first;
+         for(size_t k = 0; k < s[i].second.size() && k < 5; k++) { Vars& y = x.add("from"); y["slug"] = s[i].second[k]->slug; y["title"] = s[i].second[k]->last().title; }
+         if(s[i].second.size() > 5) x["more"] = std::to_string(s[i].second.size() - 5);
+      }
+   }
+   else
+   {
+      std::set<S> linked;
+      if(what == "orphans")
+         for(auto& i : g_wiki.pages) if(!i.second.deleted) for(const S& l : i.second.links) { WikiPage *p = g_wiki.find(l); if(p && p != &i.second) linked.insert(p->slug); }
+      for(auto& i : g_wiki.pages) if(i.second.deleted == (what == "deleted") && (what != "orphans" || (i.first != "home" && !linked.count(i.first)))) list.push_back(&i.second);
+      std::stable_sort(list.begin(), list.end(), [](const WikiPage *a, const WikiPage *b) { return wiki_fold(a->last().title) < wiki_fold(b->last().title); });
+      for(const WikiPage *p : list) wikiRow(v.add("pages"), *p, p->revs.size() - 1, w.sysop);
+      v["count"] = std::to_string(list.size());
+   }
+   page(r, "wikilist", v, se);
+}
+
+static void wikiLines(Vars& v, const S& a, const S& b)
+{
+   for(const WikiDiff& d : wiki_diff(a, b))
+   {
+      Vars& x = v.add("lines");
+      x["kind"] = d.kind == '+' ? "add" : d.kind == '-' ? "del" : d.kind == '@' ? "where" : "same";
+      x["text"] = d.kind == '@' ? d.text : d.kind + d.text;
+   }
+}
+
+static bool wikiTooFast(const S& name, bool count)         /* changes of one caller in the last hour */
+{
+   static std::map<S, std::vector<time_t>> done;
+   auto& d = done[name];
+   time_t now = time(nullptr);
+   d.erase(std::remove_if(d.begin(), d.end(), [&](time_t t) { return now - t > 3600; }), d.end());
+   if(count) d.push_back(now);
+   return g.wikiPerHour > 0 && int(d.size()) >= g.wikiPerHour;
+}
+
+/* g_wiki.mx held */
+static void wikiPages(const Req& q, Resp& r, Session *se, const WikiGuest& w)
+{
+   std::vector<S> part;
+   for(size_t i = 6; i <= q.path.size();) { size_t e = std::min(q.path.size(), q.path.find('/', i)); part.push_back(q.path.substr(i, e - i)); i = e + 1; }
+   const bool post = q.method == "POST", home = part.empty() || part[0].empty();
+   S first = home ? "home" : part[0], act = part.size() > 1 ? part[1] : "";
+   Vars v;
+   if(w.may) v["can_edit"] = "1";
+   if(!se) v["log_in"] = "1";
+   if(w.sysop) v["wiki_sysop"] = "1";
+   auto say = [&](int code, const char *t) { message(r, code, text(t), se); };
+   auto mayWrite = [&]
+   {
+      if(!se) { redirect(r, "/login?back=" + urlEncode(q.path)); return false; }
+      if(!w.may) { say(403, "WikiLevel"); return false; }
+      return true;
+   };
+   if(part.size() > 2 || (post && home)) { say(404, "NoSuchPage"); return; }
+
+   if(part.size() == 1 && (first == "all" || first == "recent" || first == "search" || first == "wanted" || first == "orphans" || (first == "deleted" && w.sysop))) { wikiList(q, r, se, w, v, first); return; }
+   if(part.size() == 1 && first == "new")
+   {
+      if(!mayWrite()) return;
+      S t = wiki_clean(q.arg("title"), WIKI_TITLE), s = wiki_slug(t);
+      if(!s.empty()) { WikiPage *p = g_wiki.find(s); redirect(r, "/wiki/" + (p ? p->slug : s + "/edit?title=" + urlEncode(t))); return; }
+      v["new"] = "1";
+      page(r, "wikiedit", v, se);
+      return;
+   }
+
+   S slug = wiki_slug(first);
+   if(slug.empty()) { say(404, "NoSuchPage"); return; }
+   WikiPage *p = g_wiki.find(slug);
+   if(!post && (slug != first || (p && p->slug != slug)))              /* another way to write it, or its old address */
+   {
+      S t = q.arg("title");
+      redirect(r, "/wiki/" + (p ? p->slug : slug) + (act.empty() ? "" : "/" + act) + (p || t.empty() ? "" : "?title=" + urlEncode(t)));
+      return;
+   }
+   if(p) slug = p->slug;
+   if(p && p->deleted && !w.sysop) { say(404, "WikiDeleted"); return; }
+   v["slug"] = slug;
+   if(slug == "home") v["is_home"] = "1";
+   const S here = "/wiki/" + slug;
+   if(p)
+   {
+      v["title"] = p->last().title; v["rev"] = std::to_string(p->last().num); v["when"] = wikiDate(p->last().when); v["by"] = p->last().by;
+      if(p->locked) v["locked"] = "1";
+      if(p->deleted) v["deleted"] = "1";
+      if(p->locked && !w.sysop) v.v.erase("can_edit");
+   }
+
+   if(act == "edit")
+   {
+      if(!mayWrite()) return;
+      if(p && p->locked && !w.sysop) { say(403, "WikiLocked"); return; }
+      if(p && p->deleted) { say(403, "WikiDeleted"); return; }
+      S title, body, note, err;
+      int now = p ? p->last().num : 0, base = now;
+      if(!post) { title = p ? p->last().title : wiki_clean(q.arg("title"), WIKI_TITLE); if(p) body = p->body; }
+      else
+      {
+         title = wiki_clean(q.arg("title"), WIKI_TITLE); note = wiki_clean(q.arg("note"), WIKI_NOTE); base = int(q.num("base"));
+         body = wiki_clean(q.arg("body"), WIKI_TEXT + 1, true);
+         if(!q.arg("preview").empty()) { v["preview"] = "1"; v["preview_html"] = g_wiki.html(body.substr(0, WIKI_TEXT)); }
+         else if(title.empty() || (!p && wiki_slug(title).empty())) err = text("WikiNoTitle");
+         else if(body.empty()) err = text("NoText");
+         else if(body.size() > WIKI_TEXT) err = text("WikiTooLong");
+         else if(p && title == p->last().title && body == p->body) { redirect(r, here); return; }
+         else if(base != now)
+         {
+            /* somebody else saved it meanwhile: show what they changed, keep this text, and let the visitor put them together */
+            err = text("WikiChanged");
+            S was;
+            if(p && base > 0 && p->rev(base) && !p->rev(base)->hidden) g_wiki.text(*p, base, was);
+            if(p) wikiLines(v, was, p->body);
+            base = now;
+         }
+         else if(!w.sysop && wikiTooFast(se->user, false)) err = text("WikiTooFast");
+         else
+         {
+            WikiRev n;
+            n.when = time(nullptr); n.title = title; n.note = note; n.by = w.handle; n.name = U(se->user);
+            if(g_wiki.save(slug, n, body))
+            {
+               wikiTooFast(se->user, true);
+               wlog("%s: %s saved the wiki page %s, version %d", q.peer.c_str(), se->user.c_str(), slug.c_str(), now + 1);
+               redirect(r, here);
+               return;
+            }
+            wlog("wiki: %s could not be saved", slug.c_str());
+            err = text("SaveFailed");
+         }
+      }
+      if(!p) v["is_new"] = "1";
+      v["error"] = err; v["title"] = title; v["body"] = body; v["note"] = note; v["base"] = std::to_string(base);
+      v["title_most"] = std::to_string(WIKI_TITLE); v["note_most"] = std::to_string(WIKI_NOTE); v["body_most"] = std::to_string(WIKI_TEXT);
+      page(r, "wikiedit", v, se);
+      if(!err.empty()) r.code = base != int(q.num("base")) ? 409 : 400;
+      return;
+   }
+
+   if(!p)
+   {
+      if(!act.empty() || post) { say(404, "NoSuchPage"); return; }
+      S t = wiki_clean(q.arg("title"), WIKI_TITLE);
+      v["missing"] = "1"; v["title"] = t.empty() ? slug : t; v["new_title"] = urlEncode(t);
+      page(r, "wiki", v, se);
+      if(slug != "home") r.code = 404;
+      return;
+   }
+
+   if(post)
+   {
+      int n = int(q.num("rev"));
+      const WikiRev *x = p->rev(n);
+      bool ok = false;
+      S to = here, did = act;
+      if(act == "revert")
+      {
+         if(!mayWrite()) return;
+         if(p->locked && !w.sysop) { say(403, "WikiLocked"); return; }
+         if(!w.sysop && wikiTooFast(se->user, false)) { say(429, "WikiTooFast"); return; }
+         S body;
+         if(!x || p->deleted || (x->hidden && !w.sysop) || !g_wiki.text(*p, n, body)) { say(404, "WikiNoRev"); return; }
+         if(x == &p->last()) { redirect(r, here); return; }
+         WikiRev v2;
+         v2.when = time(nullptr); v2.title = x->title; v2.by = w.handle; v2.name = U(se->user); v2.note = text("WikiReverted") + " " + std::to_string(n);
+         ok = g_wiki.save(slug, v2, body);
+         if(ok) wikiTooFast(se->user, true);
+         did = "revert to " + std::to_string(n);
+      }
+      else if(!w.sysop) { say(403, "WikiSysop"); return; }
+      else if(act == "lock" || act == "unlock") ok = g_wiki.set(*p, "lock", act == "lock" ? "1" : "0");
+      else if(act == "delete" || act == "restore") ok = g_wiki.set(*p, "delete", act == "delete" ? "1" : "0");
+      else if(act == "hide" || act == "show")
+      {
+         if(!x || (act == "hide" && x == &p->last())) { say(400, "WikiHideLast"); return; }
+         ok = g_wiki.set(*p, act, std::to_string(n));
+         to += "/history"; did += " version " + std::to_string(n);
+      }
+      else if(act == "rename")
+      {
+         S s = wiki_slug(q.arg("to"));
+         WikiPage *o = g_wiki.find(s);
+         if(s.empty() || (o && o != p) || s == slug) { say(400, "WikiNameTaken"); return; }
+         ok = g_wiki.rename(slug, s);
+         to = "/wiki/" + s; did = "rename to " + s;
+      }
+      else if(act == "erase")
+      {
+         if(!p->deleted || q.arg("sure").empty()) { say(400, "WikiNotSure"); return; }
+         ok = g_wiki.erase(slug);
+         to = "/wiki/deleted";
+      }
+      else { say(404, "NoSuchPage"); return; }
+      wlog("%s: %s, wiki page %s: %s%s", q.peer.c_str(), se->user.c_str(), slug.c_str(), did.c_str(), ok ? "" : " FAILED");
+      if(ok) redirect(r, to); else say(500, "SaveFailed");
+      return;
+   }
+
+   if(act.empty())
+   {
+      int n = int(q.num("rev", p->last().num));
+      const WikiRev *x = p->rev(n);
+      S body;
+      if(!x || (x->hidden && !w.sysop) || !g_wiki.text(*p, n, body)) { say(404, "WikiNoRev"); return; }
+      if(x != &p->last()) { v["old"] = std::to_string(n); v["title"] = x->title; v["when"] = wikiDate(x->when); v["by"] = x->by; }
+      v["body"] = g_wiki.html(body);
+      page(r, "wiki", v, se);
+      return;
+   }
+   if(act == "history")
+   {
+      for(size_t i = p->revs.size(); i-- > 0;)
+      {
+         Vars& x = v.add("revs");
+         wikiRow(x, *p, i, w.sysop);
+         if(i + 1 == p->revs.size()) x["current"] = "1";
+         if(i + 2 == p->revs.size()) x["pick_a"] = "1";
+      }
+      if(p->revs.size() > 1) v["several"] = "1";
+      page(r, "wikihistory", v, se);
+      return;
+   }
+   if(act == "diff")
+   {
+      int a = int(q.num("a")), b = int(q.num("b", p->last().num));
+      if(a > b) std::swap(a, b);
+      const WikiRev *ra = p->rev(a), *rb = p->rev(b);
+      S ta, tb;
+      if(!rb || (a && !ra) || ((rb->hidden || (ra && ra->hidden)) && !w.sysop) || !g_wiki.text(*p, b, tb) || (ra && !g_wiki.text(*p, a, ta))) { say(404, "WikiNoRev"); return; }
+      v["a"] = std::to_string(a); v["b"] = std::to_string(b);
+      if(ra) { v["a_when"] = wikiDate(ra->when); v["a_by"] = ra->by; }
+      v["b_when"] = wikiDate(rb->when); v["b_by"] = rb->by; v["b_note"] = rb->note;
+      if(ra && ra->title != rb->title) { v["a_title"] = ra->title; v["b_title"] = rb->title; }
+      wikiLines(v, ta, tb);
+      page(r, "wikidiff", v, se);
+      return;
+   }
+   say(404, "NoSuchPage");
+}
+
+/* ------------------------------------------------------------------ */
 
 static void handle(const Req& q, Resp& r)
 {
@@ -1488,6 +1829,24 @@ static void handle(const Req& q, Resp& r)
    if(p == "/terminal") { Vars v; v["cols"] = q.arg("cols"); S t = pageFile("terminal"); if(t.empty()) { message(r, 404, text("NoSuchPage"), in ? se : nullptr); return; }
                           v["bbs"] = g.name; v["host"] = g.host; v["telnet"] = g.termName; r.body = template_fill(t, v, pageFile); return; }
    if(p == "/" && g.termFirst && q.arg("home").empty() && !in) { redirect(r, "/terminal"); return; }
+
+   if(g.wiki && (p == "/wiki" || p.compare(0, 6, "/wiki/") == 0))
+   {
+      WikiGuest w;
+      if(in)
+      {
+         std::lock_guard<std::mutex> l(g_bbs);
+         in = become(se);
+         w.level = user.level;
+         w.sysop = in && pbx_sees_invisible();
+         w.may = in && (w.sysop || user.level >= g.wikiLevel);
+         w.handle = user.alias[0] ? U(user.alias) : PBX_NO_HANDLE;
+      }
+      if(se && !se->needCode && !in) { std::lock_guard<std::mutex> l(g_sessMx); g_sess.erase(id); }
+      std::lock_guard<std::mutex> l(g_wiki.mx);
+      wikiPages(q, r, in ? se : nullptr, w);
+      return;
+   }
 
    bool msgs = p == "/messages" || p.compare(0, 10, "/messages/") == 0, mail = p == "/mail";
    bool files = p == "/files" || p.compare(0, 7, "/files/") == 0;
@@ -1571,7 +1930,7 @@ static void handle(const Req& q, Resp& r)
 static const char *reason(int c)
 {
    switch(c) { case 200: return "OK"; case 303: return "See Other"; case 304: return "Not Modified"; case 400: return "Bad Request"; case 401: return "Unauthorized";
-               case 403: return "Forbidden"; case 404: return "Not Found"; case 405: return "Method Not Allowed"; case 413: return "Payload Too Large"; case 429: return "Too Many Requests"; default: return "Error"; }
+               case 403: return "Forbidden"; case 404: return "Not Found"; case 409: return "Conflict"; case 405: return "Method Not Allowed"; case 413: return "Payload Too Large"; case 429: return "Too Many Requests"; default: return "Error"; }
 }
 
 static void serve(long long s)
@@ -1712,6 +2071,9 @@ int main(int argc, char **argv)
    g.uploadMost = std::max(1LL, atoll(get("MaxUploadMB", "50").c_str())) << 20;
    g.signUp = yes(get("SignUp", ""), false);
    g.signUpsPerDay = atoi(get("SignUpsPerDay", "3").c_str());
+   g.wiki = yes(get("Wiki", ""), false);
+   g.wikiLevel = atoi(get("WikiLevel", "25").c_str());
+   g.wikiPerHour = atoi(get("WikiChangesPerHour", "30").c_str());
    g.emailArea = atoi(st.get("Email", "MailArea", "0").c_str());
    S logs = bbs_dos + "LOGS\\";
    pbx_mkdir(logs.c_str());
@@ -1721,6 +2083,12 @@ int main(int argc, char **argv)
       File f;
       if(f.open(FileName(syspath, "LIMITS.PRO"))) { num_limits = f.read(limit, 50 * sizeof(limits)) / int(sizeof(limits)); f.close(); }
       if(num_limits < 1) num_limits = 1;
+   }
+   if(g.wiki)
+   {
+      S w = bbs_data + "WIKI";
+      pbx_mkdir(w.c_str());
+      g_wiki.open(w + bbs_data.back(), [](const S& s) { wlog("%s", s.c_str()); });
    }
    /* its own folder for MSGTMP: pbxmail and the nodes write theirs elsewhere */
    S tmp = bbs_dos + "WEB\\TMP";
