@@ -13,7 +13,7 @@ os.makedirs(B + '/WEB')
 shutil.copytree(SRC + '/pages', B + '/WEB/PAGES')
 shutil.copytree(SRC + '/www', B + '/WEB/WWW')
 with open(B + '/PBX.INI', 'a') as f:
-    f.write('\n[Web]\nEnabled = Yes\nTitle = Test <Board>\nSignUp = Yes\nSignUpsPerDay = 2\nMaxUploadMB = 1\nUploadArea = 1\n[NewUsers]\nAskEmail = Yes\n[Uploads]\nVirusScan = None\n')
+    f.write('\n[Badges]\nEnabled = Yes\n[Webhook 1]\nEnabled = Yes\nUrl = https://hook.test/x\nNewUser = Yes\n[Web]\nEnabled = Yes\nTitle = Test <Board>\nSignUp = Yes\nWatch = Yes\nSignUpsPerDay = 2\nMaxUploadMB = 1\nUploadArea = 1\n[NewUsers]\nAskEmail = Yes\n[Uploads]\nVirusScan = None\n')
 os.makedirs(B + '/F1')
 open(B + '/F1/GAME.ZIP', 'wb').write(bytes(range(256)) * 1000)
 open(B + '/F1/FILES.BBS', 'wb').write(b'GAME.ZIP  [12] A game\r\n + with \x01 more\r\n + [Uploader: Joe Caller]\r\n + [Uploader: Low Level]\r\n + [Uploader: Road Runner]\r\nGONE.ZIP  Not here\r\n')
@@ -63,6 +63,12 @@ try:
     check(st == 200 and 'Test &lt;Board&gt;' in t, 'front page')
     for page in ('/', '/callers'):
         t = req('GET', page)[1]; check('Road Runner' in t and 'A caller' in t and 'Oldie' in t and 'sysop Boss' in t and not [n for n in REAL if n in t], 'handles only, not logged in: ' + page)
+    open(B + '/DATA/BADGES.TXT' if os.path.isdir(B + '/DATA') else B + '/BADGES.TXT', 'w').write('20261231\tJoe Caller\tFirst <Post>\r\n20261231\tNobody Known\tGone\r\n')
+    time.sleep(5)
+    for page in ('/watch', '/watch/now'):
+        st, t, h = req('GET', page); check(st == 200 and 'Road Runner' in t and 'Oldie' in t and 'First &lt;Post&gt;' in t and 'Gone' not in t and '{{' not in t and not [n for n in REAL if n in t], 'watch page: ' + page)
+    check('/watch.js' in req('GET', '/watch')[1] and 'Set-Cookie' not in h and '<html' not in t and req('GET', '/watch.js')[0] == 200, 'watch: the changing part alone, the script')
+    check('href="/watch"' in req('GET', '/')[1], 'watch: in the menu')
     try: req('GET', '/', key='wrong'); check(False, 'answers without the key')
     except http.client.HTTPException: pass
     except OSError: pass
@@ -180,6 +186,10 @@ try:
     check(not os.path.exists(B + '/F1/n.zip') and not [x for x in os.listdir(B + '/WEB/TMP') if x.startswith('up')], 'nothing left over')
 finally:
     p.terminate(); p.wait(10)
+hd = B + ('/DATA' if os.path.isdir(B + '/DATA/HOOKS') else '') + '/HOOKS'
+ev = [open(hd + '/' + n, encoding='utf-8').read() for n in sorted(os.listdir(hd))]
+for k in ('Post', 'Upload', 'NewUser'): check(any('kind=%s\n' % k in e for e in ev), 'for web hooks: ' + k)
+check(not [n for n in REAL if n in str(ev)], 'web hooks: no real names'); print('\n'.join(e.replace('\n', ' ') for e in ev))
 # pbxpng
 open(D + '/a.ans', 'wb').write(b'\x1b[1;31mHello\x1b[0m |10World\r\n\x1b[44m   \x1b[0m\r\n\x1aSAUCE')
 subprocess.check_call([PNG, D + '/a.ans', D + '/a.png', '-w20'])

@@ -10,6 +10,7 @@
  * pbxcfg doesn't show are kept.  A setting left at its default isn't
  * written unless it was already in the file.  Both files hold passwords.
  */
+#include "pbx_badgelist.hpp"
 #include "pbx_dbglog.hpp"
 #include <string.h>
 #include <stdlib.h>
@@ -1918,6 +1919,78 @@ editAi()
    }
 }
 
+/* [Webhook 1] ... [Webhook 5]: docs/WEBHOOKS.md */
+static void
+editHooks()
+{
+   static const char *forms[] = { "Auto", "Discord", "Slack", "JSON", NULL };
+   static const Item it[] = {
+      { "On"                          , "Enabled"     , K_YES, 0, "No", NULL },
+      { "Name (for the log)"          , "Name"        , K_STR, 30, "", NULL },
+      { "Address (secret)"            , "Url"         , K_PASS, 250, "", NULL },
+      { "Form"                        , "Format"      , K_CHOICE, 0, "Auto", forms },
+      { "Callers logging on"          , "Logon"       , K_YES, 0, "Yes", NULL },
+      { "... and off"                 , "Logoff"      , K_YES, 0, "No", NULL },
+      { "New messages (public areas)" , "Post"        , K_YES, 0, "Yes", NULL },
+      { "New files"                   , "Upload"      , K_YES, 0, "Yes", NULL },
+      { "... of areas up to level"    , "AreaLevel"   , K_STR, 5, "", NULL },
+      { "Badges earned"               , "Badge"       , K_YES, 0, "Yes", NULL },
+      { "New users"                   , "NewUser"     , K_YES, 0, "No", NULL },
+      { "Callers paging the sysop"    , "Page"        , K_YES, 0, "No", NULL },
+   };
+   for(;;)
+   {
+      Ini ini;
+      ini.load("PBX.INI");
+      const int N = 5;
+      char txt[N][60];
+      menu_item m[N + 1];
+      for(int i = 0; i < N; i++)
+      {
+         std::string sec = "Webhook " + std::to_string(i + 1), n = ini.get(sec, "Name"), on = ini.get(sec, "Enabled", "No");
+         bool there = !ini.get(sec, "Url").empty();
+         snprintf(txt[i], sizeof txt[i], " %d  %-24.24s %-3s ", i + 1, !n.empty() ? n.c_str() : there ? "(no name)" : "-", !there ? "" : !on.empty() && strchr("YyTt1", on[0]) ? "On" : "Off");
+         m[i] = { word('1' + i), 2, 1, txt[i] };
+      }
+      m[N] = { 0, 0, 0, NULL };
+      int k = pickMenu(m, "Posts to Discord, Slack ...", 38, 12, 76, 18);
+      if(k < 1) return;
+      std::string sec = "Webhook " + std::to_string(k);
+      saved(ini, editItems(ini, sec, ("Web hook " + std::to_string(k) + " (PBX.INI [" + sec + "])").c_str(), it, sizeof it / sizeof *it,
+                           "Level blank: what a new user may read.  Works at once.  docs/WEBHOOKS.md"));
+   }
+}
+
+/* [Badges]: docs/BADGES.md */
+static void
+editBadges()
+{
+   static const Item it[] = {
+      { "Callers earn badges"         , "Enabled"     , K_YES, 0, "No", NULL },
+      { "The others on are told"      , "TellOthers"  , K_YES, 0, "No", NULL },
+   };
+   for(;;)
+   {
+      menu_item m[] = {
+         { 'O', 6, 6, "     On or off" },
+         { 'L', 6, 6, "     The list of badges" },
+         { 0, 0, 0, NULL }
+      };
+      int k = pickMenu(m, "Badges", 44, 18, 76, 21);
+      if(k < 1) return;
+      Ini ini;
+      ini.load("PBX.INI");
+      if(k == 1) saved(ini, editItems(ini, "Badges", "Badges (PBX.INI [Badges])", it, sizeof it / sizeof *it,
+                              "For calls, messages, files, hours, years.  Menu function 102 shows a caller's"));
+      if(k == 2)
+      {
+         std::vector<std::string> was = ini.getAll("Badges", "Badge");
+         if(was.empty()) ini.setAll("Badges", "Badge", std::vector<std::string>(std::begin(pbx_badge_defaults), std::end(pbx_badge_defaults)));
+         saved(ini, editList(ini, "Badges", "Badge", "Badges", 60, "<what> <how many>;<name>;<text>   calls posts uploads downloads hours years"));
+      }
+   }
+}
+
 /* [RSS Feed 1] ...: pbxrss, menu function 99, docs/RSS.md */
 static void
 editFeeds()
@@ -2060,6 +2133,7 @@ edit_pbx_menu()
       { "Wiki (everybody can read)"  , "Wiki"        , K_YES, 0 , "No", NULL },
       { "... changes from level"     , "WikiLevel"   , K_STR, 5 , "25", NULL },
       { "... an hour from one caller", "WikiChangesPerHour", K_STR, 4, "30", NULL },
+      { "Watch page: who is on now"  , "Watch"       , K_YES, 0 , "No", NULL },
       { "Level to log in"            , "LoginLevel"  , K_STR, 5 , "0", NULL },
       { "Log in only over https"     , "LoginNeedsTLS", K_YES, 0, "Yes", NULL },
       { "Logged out after (minutes)" , "SessionMinutes", K_STR, 4, "60", NULL },
@@ -2080,7 +2154,7 @@ edit_pbx_menu()
       { "Bans file (DATA\\WEBBANS.TXT)", "BansFile" , K_STR, 70, "", NULL },
       { "Folder: node addresses"     , "NodeAddressFolder", K_STR, 70, "", NULL },
       { "Other names / origins"      , "ExtraOrigins", K_STR, 79, "", NULL },
-      { "Sites showing the terminal" , "FrameSites"  , K_STR, 79, "", NULL },
+      { "Sites showing it in a page" , "FrameSites"  , K_STR, 79, "", NULL },
       { "Log file (LOGS\\WEB.LOG)"   , "LogFile"     , K_STR, 70, "", NULL },
       { "Repeat https errors (min)"  , "TLSFailRepeatMinutes", K_STR, 4, "10", NULL },
       { "Record web terminals"       , "Capture"     , K_YES, 0 , "No", NULL },
@@ -2267,9 +2341,10 @@ edit_pbx_menu()
             { 'F', 6, 6, "     FTP server" },
             { 'V', 6, 6, "     Fediverse (follow areas)" },
             { 'W', 6, 6, "     WAN addresses (monitor)" },
+            { 'S', 6, 6, "     Posts to Discord, Slack .." },
             { 0, 0, 0, NULL }
          };
-         int k = pickMenu(nets, "Networks", 40, 10, 76, 23);
+         int k = pickMenu(nets, "Networks", 40, 9, 76, 23);
          if(k < 1) break;
          Ini ini;
          ini.load("PBX.INI");
@@ -2298,6 +2373,7 @@ edit_pbx_menu()
          if(k == 6) editQwkLinks(false);
          if(k == 8) editFeeds();
          if(k == 9) editPosts();
+         if(k == 13) editHooks();
          if(k == 3) saved(ini, editItems(ini, "MRC", "Multi Relay Chat (PBX.INI [MRC])", mrc, sizeof mrc / sizeof *mrc,
                                    "Menu function 92 (data = a room).  Restart pbxd after a change"));
          if(k == 2) saved(ini, editItems(ini, "DoorParty", "DoorParty (PBX.INI [DoorParty])", doorparty, sizeof doorparty / sizeof *doorparty,
@@ -2310,12 +2386,14 @@ edit_pbx_menu()
             { 'M', 6, 6, "     Matrix login" },
             { 'C', 6, 6, "     Callers' settings: the defaults" },
             { 'B', 6, 6, "     Message area list" },
+            { 'A', 6, 6, "     Badges callers earn" },
             { 0, 0, 0, NULL }
          };
-         int k = pickMenu(lg, "Login", 38, 14, 76, 19);
+         int k = pickMenu(lg, "Login", 38, 14, 76, 20);
          if(k < 1) break;
          Ini ini;
          ini.load("PBX.INI");
+         if(k == 5) editBadges();
          if(k == 2) saved(ini, editItems(ini, "Matrix", "Matrix login (PBX.INI [Matrix])", matrix, sizeof matrix / sizeof *matrix,
                               "A menu before the name is asked.  Functions 95-97.  Blank: no password"));
          if(k == 4) saved(ini, editItems(ini, "Messages", "Message area list (PBX.INI [Messages])", areaList, sizeof areaList / sizeof *areaList,

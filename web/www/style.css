@@ -116,3 +116,15 @@ td input[type=radio] { display: inline; width: auto; margin: 0 4px; }
 .hit { padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 mark { background: var(--accent); color: #000; }
 @media (max-width: 720px) { nav { order: 3; flex-basis: 100%; } header { justify-content: space-between; } main { padding: 12px 10px 30px; } }
+
+/* the watch page: an old text screen */
+.watch { background: #000; }
+.watch main { max-width: 900px; font: 16px/1.4 "IBM VGA", monospace; color: #aaa; }
+.watch h1 { font: 32px "IBM VGA", monospace; color: var(--main); text-align: center; }
+.watch h2 { font: 16px "IBM VGA", monospace; color: var(--accent); border-bottom: 1px solid #555; }
+.watch td { font: inherit; }
+.watch .caller { color: #fff; }
+.watch .live { text-align: center; }
+.watch .live b { color: #f55; }
+.watch .go { text-align: center; margin-top: 28px; }
+.watch .go a { margin: 0 10px; }

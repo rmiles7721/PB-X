@@ -11,6 +11,7 @@
 #include <vector>
 #include "pbx_desc.hpp"
 #include "proboard.hpp"
+#include "pbx_hooks.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_prompt.hpp"
 #include "pbx_upload.hpp"
@@ -529,7 +530,12 @@ process_uploads(protocol& p , char *dir , LinkedList<String>& uploads , bool pvt
             if(cfg.addUploaderName) lines.push_back(std::string("[Uploader: ") + (user.alias[0] ? user.alias : user.name) + "]");
             std::string t = pbx_tags(pbx_mc_ask((char *)S_UL_ASK_TAGS, 60, ""));
             if(!t.empty()) lines.push_back(t);
-            if(hf == held.end()) { pbx_list_append((char *)FileName(uploadpath, list), (char *)uploads.get(), lines); return; }
+            if(hf == held.end())
+            {
+               pbx_list_append((char *)FileName(uploadpath, list), (char *)uploads.get(), lines);
+               if(strcmp(list, "FILES.PVT")) pbx_hook_file((char *)uploads.get(), (char *)uploadpath, user.name, lines.empty() ? "" : lines[0]);
+               return;
+            }
             hf->second.desc = lines;
             hf->second.list = (char *)FileName(uploadpath, list);
             pbx_hold_save(hf->second);

@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{bbs}} - live</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<script src="/watch.js" defer></script>
+</head>
+<body class="watch">
+<main>
+<h1>{{bbs}}</h1>
+<div id="now" data-seconds="10" data-lost="No answer from the board. Trying again.">
+{{>watchnow}}
+</div>
+<p class="go"><a class="button big" href="/terminal" target="_blank" rel="noopener">Call the board</a>
+<a href="/?home=1" target="_top">Home page</a>{{#telnet}} <span class="dim">telnet {{telnet}}</span>{{/telnet}}</p>
+</main>
+</body>
+</html>

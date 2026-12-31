@@ -37,6 +37,7 @@
 #include <dirent.h>
 
 #include "proboard.hpp"
+#include "pbx_hooks.hpp"
 #include "pbx_prompt.hpp"
 #include "pbx_codes.hpp"
 #include "pbx_msgc.hpp"
@@ -875,6 +876,7 @@ static long postWith(int area, Message *orig, const std::string& presetTo)
    if(nr < 1) { io << S_SAVING_MESSAGE_ERROR; pbx_mc_key(); return 0; }
    if(orig && target == area) msg.addReply(*orig);
    user.msgsPosted++;
+   pbx_hook_post(*msg.msgArea, user.name, msg.subj, msg.attr & MSGATTR_PRIVATE);
    LOG(1, "Msg #%ld entered (Area %d)%s", msg.msgBase()->msgNum(*msg.msgArea, nr), target, orig ? " (reply)" : "");
    io << S_MC_SAVED;
    return msg.msgBase()->msgNum(*msg.msgArea, nr);

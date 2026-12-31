@@ -18,6 +18,7 @@
 #include <new>
 #include <tswin.hpp>
 #include "proboard.hpp"
+#include "pbx_hooks.hpp"
 #include "pbx_rlogin.hpp"
 #include "pbx_platform.h"
 #include "session.hpp"
@@ -267,6 +268,7 @@ node_main(int argc,char *argv[])
    if(login()) exit_proboard();
 
    pbx_ask_invisible();                      // PB-X: PBX.INI [Login] InvisibleLevel
+   if(!pbx_invisible) pbx_hook("Logon", { { "who", pbx_public_name(user.name) }, { "node", std::to_string(node_number) } });      // PB-X: web hooks
    if(!pbx_invisible) pbx_addon_event("logon", user.name);      // PB-X: add-ons (e.g. Telegram post)
 
    LOG(1,"Calling from %s - Level %u",user.city,user.level);

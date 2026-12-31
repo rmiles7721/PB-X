@@ -33,7 +33,7 @@ To try it first: `Port = 8088`, `TLSPort = 0`, no host name, and open
 | `RedirectToTLS` | Yes | http callers are sent to https once there is a certificate |
 | `HSTS` | Yes | browsers remember to use https only |
 | `ExtraOrigins` | | other names of this site, or sites whose pages may open the terminal |
-| `FrameSites` | | sites that may show the terminal inside their own pages, such as `example.com www.example.com` (see below) |
+| `FrameSites` | | sites that may show the terminal and the watch page inside their own pages, such as `example.com www.example.com` (see below) |
 | `Title` | the BBS name | |
 | `TelnetAddress` | | shown under the terminal |
 | `FrontPage` | Home | `Terminal`: visitors who aren't logged in get the terminal first |
@@ -47,6 +47,7 @@ To try it first: `Port = 8088`, `TLSPort = 0`, no host name, and open
 | `Wiki` | No | the wiki at `/wiki/`: everybody can read it |
 | `WikiLevel` | 25 | level needed to write in it |
 | `WikiChangesPerHour` | 30 | changes one caller can save in an hour; 0 = no limit. The sysop has none |
+| `Watch` | No | the page `/watch`: who is on now, for everybody (see below) |
 | `LoginLevel` | 0 | level needed for the web login |
 | `LoginNeedsTLS` | Yes | no passwords over plain http (except on this computer) |
 | `SessionMinutes` | 60 | logged out after so long without a click |
@@ -176,7 +177,7 @@ page is left: leaving it hangs up.
 
 No page of the board can be shown inside another site, so nobody can trick a
 caller who is logged in.  `FrameSites` makes one exception: the sites in it may
-show `/terminal`, and only that page, in an iframe.  Write names with spaces
+show `/terminal` and `/watch`, and only those pages, in an iframe.  Write names with spaces
 between them; `www.example.com` and `example.com` are two names.  A name counts
 for https; for an http site write `http://` in front.  Restart pbxd after a
 change.  In the page of the other site:
@@ -188,6 +189,23 @@ change.  In the page of the other site:
 The font follows the size of the frame: 648 x 440 pixels gives 16 pixel letters,
 808 x 540 gives 20, 976 x 640 gives 24.  Touch screens need 54 more for the key
 bar.  Phones get 40 columns.
+
+## Who is on now: /watch
+
+With `Watch = Yes` everybody can open `/watch`: who is on and what they do, calls
+today, the newest [badges](BADGES.md) and the last callers.  It looks like an old
+text screen and brings itself up to date every ten seconds.  The menu of the site
+gets a link to it.  In pbxcfg: PB-X Settings, Web server, Site, "Watch page".
+
+It shows handles, never real names; the city only in the list of last callers.
+Callers who logged on invisibly aren't on it.  With `PublicLists = No` it shows
+only the numbers.  The sites under `FrameSites` may show it in their own page:
+
+    <iframe src="https://bbs.example.com/watch" title="Who is on the BBS"
+      style="width:100%;height:520px;border:0"></iframe>
+
+`watch.html` is the page, `watchnow.html` the part that changes, and `watch.js`
+in `WEB\WWW` asks for it.
 
 ## Changing the pages
 

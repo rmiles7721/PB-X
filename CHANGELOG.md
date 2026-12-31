@@ -4,9 +4,17 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 
 ## 0.4.0 - not released yet
 
+**Callers' screens**
+- Callers earn badges for calls, messages, files, hours and years; a new one is shown like a node message,
+  and menu function 102 lists them. Off until you switch it on ([docs/BADGES.md](docs/BADGES.md))
+
 **Mail and messages**
 - Message areas of other boards on the fediverse (bbs-rs) and Lemmy communities can be followed into a local area (docs/FEDIVERSE.md)
 - Where the sysop allows it, callers can post and answer in those areas; the post comes from the board's account and names the caller's handle
+
+**For the sysop**
+- A page on the web site that shows live who is on and what they do, `/watch`. Off until you switch it on
+- Logons, new messages, files and badges can be posted to Discord, Slack or any web hook ([docs/WEBHOOKS.md](docs/WEBHOOKS.md))
 
 ## 0.3.0 - 2026-12-31
 

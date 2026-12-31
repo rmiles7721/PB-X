@@ -5,6 +5,7 @@
 #include <ctype.h>
 #include <string.h>
 #include "proboard.hpp"
+#include "pbx_hooks.hpp"
 #include "pbx_fit.hpp"
 #include "pbx_prompt.hpp"
 #include "pbx_msgc.hpp"
@@ -326,6 +327,7 @@ if(!access("MSGTMP",0))
         {
         pbx_say((char *)S_MSG_NUMBER, { std::to_string(nr) });
         user.msgsPosted++;
+        pbx_hook_post(*msg.msgArea, user.name, msg.subj, msg.attr & MSGATTR_PRIVATE);     // PB-X: web hooks
         LOG(1,"Msg #%ld entered (Area %d)",nr,msg.areaNum());
         if(ma.msgKind == MSG_NET) user.pending += cost;
         }

@@ -8,6 +8,7 @@ bool pbx_theme_picker();
 #include <dos.h>
 #include <tswin.hpp>
 #include "proboard.hpp"
+#include "pbx_hooks.hpp"
 #include "pbx_scr.hpp"
 #include "pbx_dbglog.hpp"
 #include "pbx_prompt.hpp"
@@ -1275,7 +1276,9 @@ bool newuser( char *username )
 
 
      pbx_debug_where = "new user";
-     return  user.write( TRUE );
+     bool written = user.write( TRUE );
+     if ( written ) pbx_hook( "NewUser", { { "who", pbx_public_name( user.name ) } } );      // PB-X: web hooks
+     return written;
 }
 
 

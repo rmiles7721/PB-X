@@ -72,6 +72,7 @@
 #include "pbxmrc.hpp"
 #include "pbxmsp.hpp"
 #include "pbxwan.hpp"
+#include "pbxhooks.hpp"
 #define PBXD_VERSION PBX_VERSION
 
 struct Node
@@ -1954,6 +1955,7 @@ mqttTick()
    msp_users(on);
    for(const std::string& l : msp_take_log()) logLine("%s", l.c_str());
    for(const std::string& l : wan_take_log()) logLine("%s", l.c_str());
+   for(const std::string& l : hooks_take_log()) logLine("%s", l.c_str());
    for(const std::string& l : mrc_take_log()) logLine("%s", l.c_str());
 }
 
@@ -2363,6 +2365,7 @@ main(int argc, char **argv)
    mqtt_configure(sysDir, pbx_data_dir() ? std::string(pbx_data_dir()) : sysDir);
    mrc_start(sysDir);
    wan_start(sysDir);
+   hooks_start(sysDir);
    msp_start(sysDir, pbx_data_dir() ? std::string(pbx_data_dir()) : sysDir);
 
    time_t lastDraw = 0;

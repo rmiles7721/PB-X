@@ -8,6 +8,8 @@
 <tr><td>Uploads</td><td>{{uploads}} <span class="dim">{{upload_size}}</span></td><td>Downloads</td><td>{{downloads}} <span class="dim">{{download_size}}</span></td></tr>
 {{#download_limit}}<tr><td>Downloads a day</td><td>{{download_limit}}</td><td></td><td></td></tr>{{/download_limit}}
 </table>
+{{#has_badges}}<h2>Badges</h2>
+<table>{{#badges}}<tr><td>{{badge}}</td><td class="dim">{{text}}</td><td class="n">{{date}}</td></tr>{{/badges}}</table>{{/has_badges}}
 <div class="forms">
 <div>
 <form class="box" method="post" action="/account">

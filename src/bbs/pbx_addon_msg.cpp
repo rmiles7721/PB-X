@@ -13,6 +13,7 @@
 #include <cstring>
 #include <exception>
 #include "proboard.hpp"
+#include "pbx_hooks.hpp"
 #include "pbx_platform.h"
 #include "pbx_msgc.hpp"
 #include "pbx_callerset.hpp"
@@ -225,6 +226,7 @@ h_msg_post(const PbxMsg *p)
       unlink("MSGTMP");
       if(nr < 1) return -1;
       user.msgsPosted++;
+      pbx_hook_post(ma, user.name, msg.subj, msg.attr & MSGATTR_PRIVATE);
       return nr;
    }
    CATCH(-1)

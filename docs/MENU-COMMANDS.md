@@ -1,6 +1,6 @@
 # Menu commands: the complete list
 
-Every function a menu item can run, 0 to 101, with everything you can type in
+Every function a menu item can run, 0 to 102, with everything you can type in
 its Data field.  [All pages](README.md) · [Display codes](DISPLAY-CODES.md) ·
 [Display files](DISPLAY-FILES.md) · [Templates](TEMPLATES.md)
 
@@ -118,8 +118,9 @@ You set these in pbxcfg (Menus), or in the menu's text file (`MENUS\NAME.MNU`,
 | 99 | news feeds ([RSS.md](RSS.md)) | `[number]` or `[name]` of one feed |
 | 100 | AI chat ([AI.md](AI.md)) | empty = the first one the caller may use; `<name> [text]` |
 | 101 | the sysop looks at held uploads ([UPLOADS.md](UPLOADS.md)) | `check` = only says when there are any |
+| 102 | the caller's badges ([BADGES.md](BADGES.md)) | |
 
-A number above 101 does nothing.
+A number above 102 does nothing.
 
 ## By what you want
 
@@ -133,7 +134,7 @@ A number above 101 does nothing.
 | talk to others | 11 50 53 83 92 93 100 |
 | let callers change their details | 6 16 17 57 58 59 71 72 73 84 85 |
 | let callers change settings | 18 19 20 21 41 42 56 62 63 66 67 69 70 94 |
-| lists and statistics | 8 10 13 14 26 29 48 50 51 64 89 99 |
+| lists and statistics | 8 10 13 14 26 29 48 50 51 64 89 99 102 |
 | for the sysop | 46 47 52 80 101 |
 | ask something | 12 79 |
 | before the login (matrix menu) | 95 96 97 |

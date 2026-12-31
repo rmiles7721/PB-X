@@ -462,9 +462,18 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 831, "MB_VERIFY_ASK", 7, 15, 15, 1, "YN", "|CR|09Verify your email address now? " },   /* under 830; the questions of function 84 follow */
    { 832, "EV_OWN_ADDRESS", 7, 15, 0, 0, "", "|CR|12That address is on this BBS.  Give your own address somewhere else.|CR|PA" },
    { 833, "MC_POST_ASK", 7, 15, 15, 1, "YN", "|CR|14End of messages in this area.|CR|09Post a message here? " },   /* the reader, after the last message */
+   { 834, "BD_EARNED", 7, 15, 0, 0, "", "|CR|CR|14You earned a badge: |15|&1|CR|07|&2|CR|PA" },   /* pbx_badges.cpp */
+   { 835, "BD_MANY", 7, 15, 0, 0, "", "|CR|CR|14This board gives badges now.|CR|07You have |15|&1|07 of them already.|CR|PA" },
+   { 836, "BD_TOLD", 7, 15, 0, 0, "", "|&1 earned the badge |&2" },                /* to the others on; the text of 473 */
+   { 837, "BD_HEAD", 7, 15, 0, 0, "", "|CL|14Your badges |08(|15|&1|08 of |15|&2|08)|CR|CR" },
+   { 838, "BD_ROW", 7, 15, 0, 0, "", " |15|$R23|&1 |08|$R10|&2 |07|&3|CR" },
+   { 839, "BD_NEXT_HEAD", 7, 15, 0, 0, "", "|CR|14Next|CR|CR" },
+   { 840, "BD_NEXT_ROW", 7, 15, 0, 0, "", " |07|$R21|&1 |11|$L05|&2|08 of |11|$R05|&3 |07|&4|CR" },
+   { 841, "BD_FOOT", 7, 15, 0, 0, "", "|CR|PA" },
+   { 842, "BD_NONE", 7, 15, 0, 0, "", "|CR|07This board gives no badges.|CR|PA" },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 834;                  /* 0 .. 833: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 843;                  /* 0 .. 842: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)
