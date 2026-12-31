@@ -374,3 +374,4 @@ screen, month names, and what add-ons print (they have their own settings).
 | 830 | MB_NOT_VERIFIED | Internet email refused: the caller's address isn't verified |
 | 831 | MB_VERIFY_ASK | ... verify it now? (Yes: function 84's questions) |
 | 832 | EV_OWN_ADDRESS | function 84: the address given is one of this BBS |
+| 833 | MC_POST_ASK | the message reader, after an area's last message: post one? Yes / No follows. Not in mail areas (internet email, netmail, local ones for private messages only), without write access, or in searches and lists of the caller's own messages |

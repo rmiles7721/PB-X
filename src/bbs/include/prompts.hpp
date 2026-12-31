@@ -1285,5 +1285,6 @@
 #define S_MB_NOT_VERIFIED pb_lang[ 830 ].s
 #define S_MB_VERIFY_ASK pb_lang[ 831 ].s
 #define S_EV_OWN_ADDRESS pb_lang[ 832 ].s
+#define S_MC_POST_ASK pb_lang[ 833 ].s
 #define S_QUOTE_LINE                                         pb_lang[ 630 ].s
 #define K_QUOTE_LINE                                         pb_lang[ 630 ].hotkeys

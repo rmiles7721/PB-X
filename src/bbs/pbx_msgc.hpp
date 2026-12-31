@@ -33,7 +33,7 @@ void pbx_mail_reply_to(Message& reply, Message& orig);
 
 void pbx_mc_copy(Message& m, int toArea, bool move);
 void pbx_mc_areas();
-void pbx_mc_open_area(int area, bool noIndex);       /* the area index opens an area's messages */
+bool pbx_mc_open_area(int area, bool noIndex);       /* the area index opens an area's messages; true: on to the menu */
 void pbx_mc_area_index(const std::string& style);   /* "list", "index", "" = the setting */
 void pbx_mc_search_areas(const std::vector<int>& areas, const std::string& text);
 //                          /* pbx_msgc_areas.cpp: MSG_INDEX */
@@ -64,6 +64,7 @@ void pbx_tagline_mode_menu();                        /* function 82 "tagmode" */
 void pbx_set_tagline_mode(const std::string& mode);  /* On / Off / Global / Personal */
 /* pbx_msged2.cpp: drafts (DATA\DRAFTS) */
 void pbx_drafts(bool scanOnly);                      /* function 82 "drafts" ( /SCAN: only ask when there are some) */
+bool pbx_mail_area(int area, MsgArea& ma);             /* personal mail: internet email, netmail, local areas for private messages only */
 void pbx_mc_post_draft(int area, Message *orig, const std::string& subj, const std::string& to);
 void pbx_editor_emergency_draft();                   /* exit_proboard while the editor is open */
 void pbx_mc_help(const char *name);                  /* help screen + a key (none if it paused itself) */
