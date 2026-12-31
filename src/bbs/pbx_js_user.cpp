@@ -158,7 +158,8 @@ static JSValue userGet(JSContext *ctx, JSValueConst this_val, int, JSValueConst 
       case P_CURDIR: return S(std::to_string(u.fileArea));
       case P_CURXTRN: return S("");
       case P_EDITOR: case P_SHELL: return S("");
-      case P_SETTINGS: return N(0);
+      case P_SETTINGS:                                  /* only what the terminal has; another user: as in the record */
+         return N(pbx_js_term_flags(live ? ansi_mode : (u.uFlags & UFLAG_ANSI) != 0, live && rip_mode, (u.uFlags & UFLAG_NOIBM) != 0));
       case P_QWK: case P_CHAT: case P_MAILSET: return N(0);
       case P_TMPEXT: return S("zip");
       case P_NEWFILE: return N((double)dateTime(u.lastNewFilesCheck));

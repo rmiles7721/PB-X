@@ -710,14 +710,15 @@ JSFN(con_true)    { UNUSED; return JS_TRUE; }
 
 /* what the caller's terminal can do, as Synchronet's USER_ flags (userdefs.js).
    Text goes out as CP437 (a Commodore's is translated afterwards), so never UTF-8 or PETSCII */
-static int termFlags()
+int pbx_js_term_flags(bool ansi, bool rip, bool noIbm)
 {
    int f = 0;
-   if(ansi_mode) f |= 1 << 1 | 1 << 2;                    /* USER_ANSI, USER_COLOR */
-   if(rip_mode) f |= 1 << 3;                              /* USER_RIP */
-   if(user.uFlags & UFLAG_NOIBM) f |= 1 << 15;            /* USER_NO_EXASCII */
+   if(ansi) f |= 1 << 1 | 1 << 2;                         /* USER_ANSI, USER_COLOR */
+   if(rip) f |= 1 << 3;                                   /* USER_RIP */
+   if(noIbm) f |= 1 << 15;                                /* USER_NO_EXASCII */
    return f;
 }
+static int termFlags() { return pbx_js_term_flags(ansi_mode, rip_mode, (user.uFlags & UFLAG_NOIBM) != 0); }
 /* term_supports(flags): all of them?  term_supports(): the flags */
 JSFN(con_term_supports)
 {

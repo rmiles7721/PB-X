@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""console.term_supports and console.autoterm in the real pbx tell what the caller has, as in Synchronet (they said yes to everything, so
+"""console.term_supports, console.autoterm and user.settings in the real pbx tell what the caller has, as in Synchronet (they said yes to everything, so
 Flight Sim sent RIP graphics to everybody): a caller with ANSI, one without, one with RIP, one who turned IBM characters off.
 run_jsterm_test.py pbx pbxtext smoke_import smoke_news theme-folder scratch"""
 import os, re, shutil, socket, struct, subprocess, sys, time
@@ -15,9 +15,9 @@ open(B + '/LIMITS.PRO', 'wb').write(struct.pack('<Hhhh6sHBHHhh3x', 25, 60, 1000,
 for n in (['Ann Ansi', 'secret99', '25', 'Ann', 'ansi'], ['Pat Plain', 'secret99', '25']): subprocess.check_call([SN, 'adduser', B, *n], stdout=subprocess.DEVNULL)
 open(B + '/JS/mods/show.js', 'w').write("""var ANSI = 1<<1, COLOR = 1<<2, RIP = 1<<3, NOEX = 1<<15, PET = 1<<26, ICE = 1<<28, UTF8 = 1<<29, MOUSE = 1<<31;
 var c = console, r = [c.term_supports(ANSI), c.term_supports(COLOR), c.term_supports(ANSI|COLOR), c.term_supports(RIP), c.term_supports(ANSI|RIP), c.term_supports(NOEX), c.term_supports(PET), c.term_supports(ICE), c.term_supports(UTF8), c.term_supports(MOUSE)];
-console.write("<" + r.map(function(x) { return x === true ? "Y" : x === false ? "n" : "?"; }).join("") + " " + c.term_supports() + " " + c.term_supports(null) + " " + c.term_supports(undefined) + " " + c.autoterm + ">ALL-DONE");
+console.write("<" + r.map(function(x) { return x === true ? "Y" : x === false ? "n" : "?"; }).join("") + " " + c.term_supports() + " " + c.term_supports(null) + " " + c.term_supports(undefined) + " " + c.autoterm + " " + user.settings + " " + [1, 2].map(function(n) { var u = new User(n); return u.alias.substr(0, 3) + "=" + u.settings; }).join(",") + ">ALL-DONE");
 """)
-fails = 0
+fails = 0; OTHERS = []
 def check(ok, what):
     global fails
     print(('ok   ' if ok else 'FAIL ') + what); fails += not ok
@@ -46,10 +46,11 @@ def call(name, rip=False, noibm=False):
         except subprocess.TimeoutExpired: p.kill(); p.wait()
     m = re.search(rb'<([Yn?]{10} [^>]*)>', got)
     if not m: print(got[-500:])
-    return m[1].decode() if m else ''
-ALL = lambda f: ' '.join([str(f)] * 4)
+    OTHERS.append(m[1].decode().split(' ', 6)[6] if m else ''); return ' '.join(m[1].decode().split(' ')[:6]) if m else ''
+ALL = lambda f: ' '.join([str(f)] * 5)
 r = call('Ann Ansi');       check(r == 'YYYnnnnnnn ' + ALL(6), 'ANSI: colours, no RIP: ' + r)
 r = call('Pat Plain');      check(r == 'nnnnnnnnnn ' + ALL(0), 'no ANSI: nothing: ' + r)
 r = call('Ann Ansi', True); check(r == 'YYYYYnnnnn ' + ALL(14), 'a RIP terminal: ' + r)
 r = call('Ann Ansi', noibm=True); check(r == 'YYYnnYnnnn ' + ALL(6 | 1 << 15), 'IBM characters off: ' + r)
+check(OTHERS[:3] == ['Ann=6,Pat=0', 'Ann=6,Pat=0', 'Ann=14,Pat=0'], 'user.settings of other users: ANSI as in the record: %r' % OTHERS)
 print('%d failures' % fails); sys.exit(fails != 0)
