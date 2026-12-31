@@ -18,6 +18,7 @@
 #include "pbx_callerset.hpp"
 #include "pbx_prompt.hpp"
 #include "pbx_areaorder.hpp"
+#include "pbx_fit.hpp"
 
 static char *valid="ABCDEFGHIJKLMNOPQRSTUVWXYZ_1234567890#$";
 
@@ -105,6 +106,7 @@ filelist_more()
 
    for(;;)
    {
+      const int before = pbx_fit_lines;
 
       if(eol)
          io << S_END_OF_LIST_TAG;
@@ -118,7 +120,8 @@ filelist_more()
       else
          rep = wait_language_hotkeys(keys);
 
-      io << '\r' << String(' ',79) << '\r';
+      if(pbx_narrow()) pbx_fit_wipe(before);
+      else io << '\r' << String(' ',79) << '\r';
 
       if(rep == '\r') rep = 0;
 
@@ -176,11 +179,13 @@ filelist_more()
                taglist.add(local_tags[j]);
          }
 
+         const int tagged_at = pbx_fit_lines;
          io << '\r' << S_X_FILES_TAGGED(form("%d",taglist.count()));
 
          io.wait('\r');
 
-         io << "\7\r" << String(' ',language_string_length(S_X_FILES_TAGGED(form("%d",taglist.count())))) << '\r';
+         if(pbx_narrow()) pbx_fit_wipe(tagged_at);
+         else io << "\7\r" << String(' ',language_string_length(S_X_FILES_TAGGED(form("%d",taglist.count())))) << '\r';
 
       }
 
@@ -188,13 +193,15 @@ filelist_more()
       {
          io.show_remote = TRUE;
 
+         const int which = pbx_fit_lines;
          io << '\r' << S_FV_WHICH;
 
          char c = toupper(io.wait());
          int j = 0;
          while(tag_chars[j] && tag_chars[j] != c) j++;
 
-         io << '\r' << String(' ',79) << '\r';
+         if(pbx_narrow()) pbx_fit_wipe(which);
+         else io << '\r' << String(' ',79) << '\r';
 
          if(c != '\r' && tag_chars[j] && j < num_local_tags)
          {
@@ -275,6 +282,8 @@ first_nonblank( char *line )
 static int
 display_areaname(int areanum, char *areaname , int prevsize)
 {
+   PbxFitTable line;                             // PB-X: one line on a narrow screen
+   PbxFitTable::Row one(line);
    pbx_say((char *)S_AREA_PROGRESS, { std::to_string(areanum), (char *)form("%*s",-prevsize,areaname) });
    io << "\r\xFF";
 

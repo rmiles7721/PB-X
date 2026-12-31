@@ -308,7 +308,7 @@ void send()
 void drawLine(std::vector<MailItem>& v, int i, int x, int y, bool bar, bool tmpl)
 {
    pbx_mc_goto(x, y);
-   if(i < 0 || i >= int(v.size())) { io << "\x1b[0m"; if(!tmpl) io.clreol(); else { for(int k = x; k < 80; k++) io << ' '; } return; }
+   if(i < 0 || i >= int(v.size())) { io << "\x1b[0m"; if(!tmpl) io.clreol(); else { for(int k = x; k < std::min(80, pbx_mc_cols()); k++) io << ' '; } return; }
    MailItem& it = v[size_t(i)];
    MsgArea ma;
    ma.read(it.area);

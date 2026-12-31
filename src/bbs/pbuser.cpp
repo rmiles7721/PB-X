@@ -6,6 +6,7 @@
 #include <string.h>
 #include "proboard.hpp"
 #include "pbx_prompt.hpp"
+#include "pbx_fit.hpp"
 
 
 
@@ -15,8 +16,13 @@ void User::list( char *s,
      struct User tuser;
 
 
-     io << S_USER_LIST_HEADER 
-        << '\n';
+     const PbxFitTable fit( S_USERLIST_ROW, { 1, 2 } );           // PB-X: name and city on a narrow screen
+
+     {
+          PbxFitTable::Row head( fit );
+          io << S_USER_LIST_HEADER;
+     }
+     io << '\n';
 
 
      linecounter( 2 );
@@ -82,12 +88,14 @@ void User::list( char *s,
           int  calls;
           pbx_shown_last_call( tuser, rec, ld, lt, calls );
 
+          PbxFitTable::Row *row = new PbxFitTable::Row( fit );
           pbx_say( (char *) S_USERLIST_ROW,
                    { (char *) shown, (char *) tuser.city,
                      (char *) ( ld[ 1 ] ? form( "%02d %s %02d", ld[ 0 ], months_short[ ld[ 1 ] ], ld[ 2 ] % 100 )
                                                       : form( "--  -  --" ) ),      // never called / unknown
                      (char *) form( "%02d:%02d", lt[ 0 ], lt[ 1 ] ),
                      std::to_string( calls ), (char *) id } );
+          delete row;
 
           if ( stopped )
           {

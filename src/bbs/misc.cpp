@@ -6,6 +6,8 @@
 #include <string.h>
 #include <tswin.hpp>
 #include "proboard.hpp"
+#include "pbx_msgc.hpp"
+#include "pbx_fit.hpp"
 #include "fossil.hpp"
 #include "session.hpp"
 
@@ -239,6 +241,7 @@ int linecounter( int reset )
                
                
 
+               const int before = pbx_fit_lines;
                io << S_MORE;
 
 
@@ -254,6 +257,9 @@ int linecounter( int reset )
                     rep  =  wait_language_hotkeys( K_MORE );
 
 
+               if ( pbx_fit_lines > before )                 // PB-X: more than one line on a narrow screen
+                    pbx_fit_wipe( before );
+               else
                io  <<  '\r' 
                    <<  String( ' ', prompt_len ) 
                    <<  '\r';

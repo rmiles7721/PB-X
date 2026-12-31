@@ -2,6 +2,8 @@
 #include <string>
 #include <tswin.hpp>
 #include "proboard.hpp"
+#include "pbx_msgc.hpp"
+#include "pbx_fit.hpp"
 
 static int near ring_bell(char *);
 
@@ -172,9 +174,9 @@ chat()
                s << (char)k;                    // Any other key
          }
 
-         if(s.len()>78)                               // Wordwrap needed??
+         if(s.len()>pbx_fit_width(78))                               // Wordwrap needed??
          {
-            int l = wordwrap(s,wrap,78);                // Yep, do it!
+            int l = wordwrap(s,wrap,pbx_fit_width(78));                // Yep, do it!
 
             for(int i=0;i<l;i++) io << "\b \b\xFF";   // Delete last word
 

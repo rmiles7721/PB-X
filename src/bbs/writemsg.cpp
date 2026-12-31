@@ -5,6 +5,7 @@
 #include <ctype.h>
 #include <string.h>
 #include "proboard.hpp"
+#include "pbx_fit.hpp"
 #include "pbx_prompt.hpp"
 #include "pbx_msgc.hpp"
 
@@ -149,7 +150,10 @@ if(!msg.to[0])
     {
      io.enablestop();
 
-     io << "\n\n" << S_FUZZY_SEARCH_LIST_HEADER << '\n';
+     const PbxFitTable fit(S_USERSEARCH_ROW, { 1, 2 });
+     io << "\n\n";
+     { PbxFitTable::Row r(fit); io << S_FUZZY_SEARCH_LIST_HEADER; }
+     io << '\n';
 
      linecounter(2);
 
@@ -157,7 +161,7 @@ if(!msg.to[0])
      while(found)
        {
         if(!(tuser.uFlags & UFLAG_HIDDEN))
-         pbx_say((char *)S_USERSEARCH_ROW, { tuser.name, tuser.city, tuser.country });
+         { PbxFitTable::Row r(fit); pbx_say((char *)S_USERSEARCH_ROW, { tuser.name, tuser.city, tuser.country }); }
         if(stopped || linecounter()) break;
         found = tuser.searchNext();
        }

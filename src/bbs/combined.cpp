@@ -5,6 +5,7 @@
 #include "proboard.hpp"
 #include "pbx_prompt.hpp"
 #include "pbx_areaorder.hpp"
+#include "pbx_fit.hpp"
 
 void
 combined_select(char *data)
@@ -35,6 +36,7 @@ combined_select(char *data)
 
 
       int count = 0;   // PB-X: was declared in for()
+      const int per = pbx_narrow() ? 1 : 2;
 
 
       for(int i : shown)
@@ -59,7 +61,7 @@ combined_select(char *data)
 
          if(stopped) break;
 
-         if(!((++count)%2))
+         if(!((++count)%per))
          {
             io << '\n';
             MoreNumber n;
@@ -67,7 +69,7 @@ combined_select(char *data)
          }
       }
 
-      if(count%2) io << '\n';
+      if(count%per) io << '\n';
 
       io << '\n' << S_SELECT_AREAS_TO_TOGGLE;
 

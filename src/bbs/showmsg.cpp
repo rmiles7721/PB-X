@@ -3,11 +3,13 @@
 #include <ctype.h>
 #include <string.h>
 #include "proboard.hpp"
+#include "pbx_msgc.hpp"
+#include "pbx_fit.hpp"
 #include "pbx_codes.hpp"
 
 #define SEND_HEADER_LINE()         \
     {                              \
-     k = io.send(s,hotkeys);       \
+     { PbxFitFields fit; k = io.send(s,hotkeys); }  \
      switch(k)                     \
        {                           \
        case 0:  break;             \
@@ -212,9 +214,9 @@ for(long txt_off = 0; !msgdone ;txt_off += 255)
        if(x>=' ' || x==0x1B) line[index++] = x;
       }
 
-    if(index>79)
+    if(index>pbx_fit_width(79))
        {
-       wordwrap(line,wrap,79);
+       wordwrap(line,wrap,pbx_fit_width(79));
        if(strncmp(line,"SEEN-BY",7))
          {
           pbx_caller_text = true; io << line; pbx_caller_text = false; io << '\n';

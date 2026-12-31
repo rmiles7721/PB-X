@@ -14,11 +14,13 @@
 #include "pbx_prompt.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_browse.hpp"
+#include "pbx_fit.hpp"
 
 void
 pbx_say(const char *prompt, std::initializer_list<std::string> v)
 {
    pbx_mc_info(v);
+   PbxFitFields fit;
    pbx_show_fields(prompt);
 }
 

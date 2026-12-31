@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <ctime>
 #include "proboard.hpp"
+#include "pbx_fit.hpp"
 #include "pbx_platform.h"
 #include "pbx_settings.hpp"
 #include "pbx_msgc.hpp"
@@ -141,7 +142,8 @@ static void add(const std::string& file)
    int k = wait_language_hotkeys(K_BL_ASK_TYPE);
    if(k < 0 || k > 2) k = 1;
    r.type = uint8_t(k);
-   io << type_name(k).c_str() << "\r\n";
+   { PbxFitFields fit; io << type_name(k).c_str(); }
+   io << "\r\n";
    if(k != 1) { pset(r.phone, trim(pbx_mc_ask(S_BL_ASK_PHONE, 15, ""))); pset(r.baud, trim(pbx_mc_ask(S_BL_ASK_BAUD, 6, ""))); }
    if(k != 0) pset(r.telnet, trim(pbx_mc_ask(S_BL_ASK_TELNET, 40, "")));
    pset(r.location, trim(pbx_mc_ask(S_BL_ASK_LOCATION, 25, "")));
@@ -157,13 +159,14 @@ static void add(const std::string& file)
 
 static void brief(const std::vector<BbiRec>& v)
 {
-   io << S_BL_HEAD;
+   const PbxFitTable fit(S_BL_LINE, { 1, 3 });
+   { PbxFitTable::Row r(fit); io << S_BL_HEAD; }
    linecounter(4);
    for(const BbiRec& r : v)
    {
       if(r.deleted) continue;
       pbx_mc_info({ pget(r.name), type_name(r.type), r.type == 0 ? pget(r.phone) : pget(r.telnet), pget(r.software) });
-      pbx_show_fields((char *)S_BL_LINE);
+      { PbxFitTable::Row w(fit); pbx_show_fields((char *)S_BL_LINE); }
       if(linecounter()) break;
    }
    io << S_BL_FOOT;

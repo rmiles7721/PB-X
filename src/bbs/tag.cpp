@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "proboard.hpp"
+#include "pbx_fit.hpp"
 #include "pbx_prompt.hpp"
 
 void
@@ -28,6 +29,8 @@ edit_taglist(char *)
 
          fa.read(taglist.get().area);
 
+         PbxFitTable line;                             // PB-X: one line on a narrow screen
+         PbxFitTable::Row one(line);
          pbx_say((char *)S_TAGGED_ROW, { std::to_string(i), (char *)taglist.get().name, fa.name });
       }
 

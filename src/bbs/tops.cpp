@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include "proboard.hpp"
 #include "pbx_prompt.hpp"
+#include "pbx_fit.hpp"
 
 void
 tops(char *data)
@@ -54,17 +55,19 @@ tops(char *data)
 
      LOG(2,"Tops requested : %s",headers[type*2]);
 
-     pbx_say((char *)S_TOPS_HEAD, { (char *)headers[type*2], (char *)headers[type*2+1] });
+     const PbxFitTable fit(S_TOPS_ROW, { 1, 2, 3 });
+     { PbxFitTable::Row r(fit); pbx_say((char *)S_TOPS_HEAD, { (char *)headers[type*2], (char *)headers[type*2+1] }); }
      for(int i=0;i<num;i++)
      {
      if(stopped || !tp[i].n) break;
      std::string val = (char *)form(" %6lu ",(unsigned long)tp[i].n);
      if(type==6) val = pbx_fill((char *)S_TOPS_TIME, { (char *)form("%3ld",tp[i].n/60L), (char *)form("%02ld",tp[i].n%60L) });
-     pbx_say((char *)S_TOPS_ROW, { std::to_string(i+1), tp[i].name, val });
+     { PbxFitTable::Row r(fit); pbx_say((char *)S_TOPS_ROW, { std::to_string(i+1), tp[i].name, val }); }
      if(linecounter()) break;
      }
 
-     if(!stopped) io << S_TOPS_FOOT << '\n' << S_PRESS_ENTER_TO_CONTINUE;
+     if(!stopped) { PbxFitTable::Row r(fit); io << S_TOPS_FOOT; }
+     if(!stopped) io << '\n' << S_PRESS_ENTER_TO_CONTINUE;
 
      delete [] tp;
 

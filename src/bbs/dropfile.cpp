@@ -581,7 +581,9 @@ void doordrop(const std::string& dir, const Caller& c, int mode)
    fprintf(f, "[terminal]\r\n");
    key(f, "TERM_TYPE", c.avt ? "avatar" : c.ansi ? "ansi" : "dumb", true);
    key(f, "TERM_COLS", c.cols);
-   key(f, "TERM_ROWS", c.rows);
+   /* the caller's own setting; on a narrow screen (a phone) the height it has now */
+   const int live = pbx_session_console ? pbx_session_console->termRows() : 0;
+   key(f, "TERM_ROWS", c.cols < 80 && live > 10 ? live : c.rows);
    if(c.rip) key(f, "TERM_RIP", "unknown");
    key(f, "TERM_CHARSET", "CP437");
 

@@ -5,6 +5,8 @@
 #include "proboard.hpp"
 #include "pbx_prompt.hpp"
 #include "pbx_areaorder.hpp"
+#include "pbx_msgc.hpp"
+#include "pbx_fit.hpp"
 void pbx_msggroup_screen();
 
 void select_filegroup(char *);
@@ -83,6 +85,9 @@ set_msgarea(char *data)
       io << '\n';
    }
 
+   if(pbx_narrow() || columns < 1) columns = 1;
+   const int width = pbx_narrow() ? pbx_mc_cols() - 10 : 80/columns-10;
+
    listed.clear();
    for(int a : pbx_msgareas_shown(group)) if(arealist[a]) listed.push_back(a);
 
@@ -90,9 +95,12 @@ set_msgarea(char *data)
    {
       if(!listareas)
       {
-         io << '\n' << S_ENTER_MESSAGE_AREA_NUMBER;
-         if(!shown) io << S_PRESS_ENTER_TO_LIST;
-         io << ": ";
+         {
+            PbxFitScope one;                     // PB-X: one text on a narrow screen
+            io << '\n' << S_ENTER_MESSAGE_AREA_NUMBER;
+            if(!shown) io << S_PRESS_ENTER_TO_LIST;
+            io << ": ";
+         }
          if(io.read(areanum,5)>=0) break;
 
          if(shown) return;
@@ -131,7 +139,7 @@ set_msgarea(char *data)
             if(ma.lastRead(user_recnr) < ma.highMsg())
                newmail = S_NEWMAIL_MARK;
 
-         pbx_say((char *)S_MSGAREA_ITEM, { std::to_string(at + 1), (char *)newmail, (char *)form("%-*.*s",80/columns-10,80/columns-10,ma.name) });
+         pbx_say((char *)S_MSGAREA_ITEM, { std::to_string(at + 1), (char *)newmail, (char *)form("%-*.*s",width,width,ma.name) });
 
          if(stopped) break;
 
@@ -223,14 +231,20 @@ if(group_specified && group == 0)
 //       question, so a number typed without looking is the one in the list
 create_arealist(param,npara,arealist);
 
+if(pbx_narrow() || columns < 1) columns = 1;
+const int width = pbx_narrow() ? pbx_mc_cols() - 8 : 80/columns-8;
+
 std::vector<int> areas;
 for(int a : pbx_fileareas_shown(group)) if(!list_specified || arealist[a]) areas.push_back(a);
 
 for(bool shown=FALSE;;shown=TRUE)
   {
-   io << '\n' << S_ENTER_FILE_AREA_NUMBER;
-   if(!shown) io << S_PRESS_ENTER_TO_LIST;
-   io << ": ";
+   {
+      PbxFitScope one;                           // PB-X: one text on a narrow screen
+      io << '\n' << S_ENTER_FILE_AREA_NUMBER;
+      if(!shown) io << S_PRESS_ENTER_TO_LIST;
+      io << ": ";
+   }
    if(io.read(areanum,4)>=0) break;
 
    if(shown) return;
@@ -246,7 +260,7 @@ for(bool shown=FALSE;;shown=TRUE)
      {
       if(!fa.read(areas[at])) continue;
 
-      pbx_say((char *)S_FILEAREA_ITEM, { std::to_string(at + 1), (char *)form("%-*.*s",80/columns-8,80/columns-8,fa.name) });
+      pbx_say((char *)S_FILEAREA_ITEM, { std::to_string(at + 1), (char *)form("%-*.*s",width,width,fa.name) });
 
       if(stopped) break;
       if(!((++count)%columns))
@@ -289,6 +303,7 @@ select_filegroup(char *)
    io.enablestop();
 
    int count = 0;   // PB-X: was declared in for()
+   const int per = pbx_narrow() ? 1 : 2;
 
    const std::vector<int> groups = pbx_groups_shown(true);   // PB-X: the caller's numbers: 1, 2, 3 ... down the list
 
@@ -302,7 +317,7 @@ select_filegroup(char *)
 
       if(stopped) break;
 
-      if((count++)%2)
+      if((count++)%per == per-1)
       {
          io <<'\n';
          MoreNumber n;
@@ -310,7 +325,7 @@ select_filegroup(char *)
       }
    }
 
-   if(count%2) io << '\n';
+   if(count%per) io << '\n';
 
    int groupnum = 0;
 
@@ -355,6 +370,7 @@ select_msggroup(char *)
    io.enablestop();
 
    int count = 0;   // PB-X: was declared in for()
+   const int per = pbx_narrow() ? 1 : 2;
 
    const std::vector<int> groups = pbx_groups_shown(false);   // PB-X: the caller's numbers: 1, 2, 3 ... down the list
 
@@ -368,7 +384,7 @@ select_msggroup(char *)
 
       if(stopped) break;
 
-      if((count++)%2)
+      if((count++)%per == per-1)
       {
          io <<'\n';
          MoreNumber n;
@@ -376,7 +392,7 @@ select_msggroup(char *)
       }
    }
 
-   if(count%2) io << '\n';
+   if(count%per) io << '\n';
 
    int groupnum = 0;
 

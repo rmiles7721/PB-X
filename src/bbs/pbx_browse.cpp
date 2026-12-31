@@ -26,6 +26,7 @@
 #include <ctime>
 #include <sys/stat.h>
 #include "proboard.hpp"
+#include "pbx_fit.hpp"
 #include "pbx_platform.h"
 #include "pbx_settings.hpp"
 #include "pbx_codes.hpp"
@@ -501,7 +502,7 @@ view(const std::string& path, const Entry& e, const std::string& title, bool gal
       {
          pbx_mc_goto(1, sh);
          pbx_mc_info({ std::to_string(pct) });
-         io << S_FB_VIEW_FOOT;
+         pbx_fit_line(S_FB_VIEW_FOOT);
       }
       pbx_mc_goto(sw, sh);
       io.flush();
@@ -531,7 +532,7 @@ view(const std::string& path, const Entry& e, const std::string& title, bool gal
                        std::to_string(pg.rows.size()), std::to_string(pg.cols), std::to_string(baud) });
          pbx_show_fields(ini.get("prompts", "str2", ""));
       }
-      if(!tmpl) { pbx_mc_goto(1, 1); pbx_mc_info({ title }); io << S_FB_VIEW_HEAD; }
+      if(!tmpl) { pbx_mc_goto(1, 1); pbx_mc_info({ title }); pbx_fit_line(S_FB_VIEW_HEAD); }
       page();
    };
    full();
@@ -759,7 +760,7 @@ Browser::status()
    {
       pbx_mc_goto(1, rowsScr);
       pbx_mc_info({ std::to_string(list.empty() ? 0 : sel + 1), std::to_string(list.size()), search });
-      io << (gallery ? S_FB_GALLERY_FOOT : S_FB_TEXT_FOOT);
+      pbx_fit_line(gallery ? S_FB_GALLERY_FOOT : S_FB_TEXT_FOOT);
    }
    pbx_mc_goto(cols, rowsScr);
    io.flush();
@@ -808,7 +809,7 @@ Browser::full()
    {
       pbx_mc_goto(1, 1);
       pbx_mc_info({ shown() });
-      io << S_FB_HEAD;
+      pbx_fit_line(S_FB_HEAD);
    }
    place();
    rowsAll();
