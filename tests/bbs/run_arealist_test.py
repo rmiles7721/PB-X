@@ -88,6 +88,12 @@ try:
     r = ask(4, rb'Group: ?'); a.sendall(b'2\r'); where()
     a.sendall(b'8\r'); until(b'List'); a.sendall(b'\r'); r = ask(None, rb'Message Area[^\n]*: ?'); check(rows(r) == want('Echo'), 'the group every area is in as well: each area once'); a.sendall(b'59\r'); w = where(); check(w[0] == 'Echo 60', 'its last area: %r' % w)
     r = ask(6, rb'umber.*: ?'); check(re.findall(rb'(\d)\) +(Net \w+)', ANSI.sub(b'', r)) == [(b'1', b'Net Alpha'), (b'2', b'Net Mike'), (b'3', b'Net Zulu')], 'groups in the message center'); a.sendall(b'1\r'); w = where(); check(w[2] == 'Net Alpha', 'group 1: %r' % w)
+    # the theme's heading over the groups, and the group's own screen when it is joined
+    open(L + '/TXTFILES/MG_HEAD.ANS', 'w').write('\x05\x0c Msg Groups\r\n ' + '-' * 78)
+    open(L + '/TXTFILES/NETMIKE.ANS', 'w').write('Welcome to Mike\r\n')
+    r = ask(6, rb'umber.*: ?'); t = ANSI.sub(b'', r); check(re.search(rb'Msg Groups\r+\n -{78}\r+\n +1\) +Net Alpha', t) is not None, 'groups: the heading MG_HEAD, and the first row on a line of its own: %r' % t[-200:])
+    a.sendall(b'2\r'); r = until(b'Welcome to Mike'); check(b'\x1b[2J' in r, 'group 2: its own screen NETMIKE, on an empty screen'); w = where(); check(w[2] == 'Net Mike', 'group 2: %r' % w)
+    ask(6, rb'umber.*: ?'); a.sendall(b'1\r'); w = where(); check(w[2] == 'Net Alpha', 'group 1 has no screen: %r' % w)
     r = ask(5, rb'Group: ?'); check(rows(r) == [(1, 'Shelf Alpha'), (2, 'Shelf Mike'), (3, 'Shelf Zulu')], 'file groups'); a.sendall(b'1\r'); w = where(); check(w[3] == 'Shelf Alpha', 'file group 1: %r' % w)
     a.sendall(b'9\r'); until(b'List'); a.sendall(b'\r'); r = ask(None, rb'File Area[^\n]*: ?')
     check(rows(r) == want('Dir', only=1), 'file areas of the group'); a.sendall(b'2\r'); w = where(); check(w[1] == want('Dir', only=1)[1][1], 'the 2nd of the group: %r' % w)
