@@ -1,6 +1,7 @@
 /*
  * pbx_addons.cpp - loads the add-ons PBX.INI [Addons] names (see pbx_addon.h)
  */
+#include <algorithm>
 #include <cctype>
 #include <cstdarg>
 #include <cstdio>
@@ -18,6 +19,9 @@
 #  include <strings.h>
 #  define SEP "/"
 #endif
+
+static thread_local std::string g_starting;
+const std::string& PbxAddons::starting() { return g_starting; }
 
 void
 PbxAddons::say(const char *fmt, ...)
@@ -124,7 +128,10 @@ PbxAddons::loadOne(const std::string& name, PbxLoadedAddon& la, bool quiet)
       closeLib(lib);
       return false;
    }
-   if(a->load && a->load(&host) != 0)
+   g_starting = name;
+   const bool good = !a->load || a->load(&host) == 0;
+   g_starting.clear();
+   if(!good)
    {
       say("add-on %s: refused to load", name.c_str());
       closeLib(lib);
@@ -143,29 +150,62 @@ PbxAddons::loadAll(const PbxSettings& st, const PbxHost& h)
    host.size = sizeof(PbxHost);
    addonDir = std::string(h.sys_dir ? h.sys_dir : "") + "ADDONS" SEP;
    host.addon_dir = addonDir.c_str();
-   std::string u = st.get("Addons", "LoadOnUse", "Yes");
-   onUse = u.empty() || toupper((unsigned char)u[0]) != 'N';
+   loadNamed(st);
+}
 
+/* the names in [Addons] Load, in order, in capitals */
+static std::vector<std::string>
+namesOf(const PbxSettings& st)
+{
+   std::vector<std::string> v;
    for(std::string line : st.getAll("Addons", "Load"))
    {
-      for(char& c : line) if(c == ',' || c == ';' || c == '\t') c = ' ';
+      for(char& c : line) c = c == ',' || c == ';' || c == '\t' ? ' ' : (char)toupper((unsigned char)c);
       size_t p = 0;
       while(p < line.size())
       {
          size_t e = line.find(' ', p);
          if(e == std::string::npos) e = line.size();
-         std::string name = line.substr(p, e - p);
+         if(e > p) v.push_back(line.substr(p, e - p));
          p = e + 1;
-         if(name.empty()) continue;
-         for(char& c : name) c = (char)toupper((unsigned char)c);
-         bool dup = false;
-         for(auto& a : list) if(a.name == name) dup = true;
-         if(dup) continue;
-
-         PbxLoadedAddon la;
-         if(loadOne(name, la, false)) list.push_back(la);
       }
    }
+   return v;
+}
+
+void
+PbxAddons::loadNamed(const PbxSettings& st)
+{
+   std::string u = st.get("Addons", "LoadOnUse", "Yes");
+   onUse = u.empty() || toupper((unsigned char)u[0]) != 'N';
+
+   for(const std::string& name : namesOf(st))
+   {
+      bool dup = false;
+      for(auto& a : list) if(a.name == name) dup = true;
+      if(dup) continue;
+
+      PbxLoadedAddon la;
+      if(loadOne(name, la, false)) list.push_back(la);
+   }
+}
+
+void
+PbxAddons::change(const PbxSettings& st, const std::set<std::string>& again)
+{
+   const std::vector<std::string> names = namesOf(st);
+   for(size_t i = list.size(); i-- > 0; )
+   {
+      PbxLoadedAddon a = list[i];
+      if(!again.count(a.name) && std::find(names.begin(), names.end(), a.name) != names.end()) continue;
+      if(a.started && a.addon->stop) a.addon->stop();
+      if(a.addon->unload) a.addon->unload();
+      closeLib(a.lib);
+      list.erase(list.begin() + long(i));
+      say("add-on %s stopped", a.name.c_str());
+   }
+   loadNamed(st);
+   startAll();
 }
 
 void
@@ -174,7 +214,10 @@ PbxAddons::startAll()
    for(auto& a : list)
       if(a.addon->start && !a.started)
       {
-         if(a.addon->start() == 0) a.started = true;
+         g_starting = a.name;
+         const int r = a.addon->start();
+         g_starting.clear();
+         if(r == 0) a.started = true;
          else say("add-on %s: service didn't start", a.name.c_str());
       }
 }

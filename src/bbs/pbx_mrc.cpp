@@ -788,6 +788,7 @@ pbx_mrc(char *data)
    c.redraw();
    c.say(S_MRC_WELCOME, { c.me, c.room });
 
+   time_t triedAt = 0;
    while(!c.done)
    {
       if(pbx_mc_key_within(30)) { c.key(pbx_mc_key()); continue; }
@@ -805,6 +806,13 @@ pbx_mrc(char *data)
          }
       }
       time_t now = time(nullptr);
+      if(c.sock < 0 && now - triedAt >= 5)                 /* pbxd took over other settings, or was started again */
+      {
+         triedAt = now;
+         PbxSettings s2; s2.load(syspath);
+         c.in.clear();
+         c.sock = pbx_tcp_connect("127.0.0.1", atoi(s2.get("MRC", "LocalPort", "5005").c_str()));
+      }
       c.beat(now);
       if(!c.banners.empty() && now - c.bannerAt >= 10)
       {

@@ -19,7 +19,7 @@
 #include <set>
 #include <unistd.h>
 
-MailCfg g_mail;
+std::atomic<const MailCfg *> g_mailCfg(new MailCfg);
 std::mutex g_pbLock;
 static std::mutex g_logLock;
 bool forward_is_reply_address(const std::string& addr);                                      /* forward.cpp */
@@ -40,8 +40,8 @@ mail_log(const char *fmt, ...)
    printf("%s %s\n", ts, b);
    fflush(stdout);
    pbx_logf(pbx_log_guess(b), "%s", b);
-   if(!g_mail.logFile.empty())
-      if(FILE *f = fopen(g_mail.logFile.c_str(), "a")) { fprintf(f, "%s %s\n", ts, b); fclose(f); }
+   if(!g_mail().logFile.empty())
+      if(FILE *f = fopen(g_mail().logFile.c_str(), "a")) { fprintf(f, "%s %s\n", ts, b); fclose(f); }
 }
 
 static bool
@@ -171,7 +171,7 @@ readUsers()
    {
       if(!u.read(r) || (u.uFlags & UFLAG_DELETED)) continue;
       MailUser m = { cstr(u.name, sizeof u.name), cstr(u.alias, sizeof u.alias),
-                     u.level >= g_mail.minLevel && u.level != 0 && !(u.uFlags & UFLAG_GUEST),
+                     u.level >= g_mail().minLevel && u.level != 0 && !(u.uFlags & UFLAG_GUEST),
                      u.email[0] && (u.pbxFlags & PBXU_VERIFIED), u.firstDate.year() * 10000L + u.firstDate.month() * 100L + u.firstDate.day() };
       const std::string sysop = trim(cfg.sysopname);
       if(!sysop.empty() && (!strcasecmp_pbx(m.name.c_str(), sysop.c_str()) || !strcasecmp_pbx(m.alias.c_str(), sysop.c_str()))) m.verified = true;
@@ -191,7 +191,7 @@ findUser(const std::vector<MailUser>& users, const std::string& who0)
    size_t at = who.rfind('@');
    if(at != std::string::npos)
    {
-      if(lower(who.substr(at + 1)) != g_mail.domain) return "";
+      if(lower(who.substr(at + 1)) != g_mail().domain) return "";
       lp = lower(who.substr(0, at));
       if(lp == POSTMASTER) { lp.clear(); who = trim(cfg.sysopname); }
    }
@@ -240,7 +240,7 @@ userNamed(const std::vector<MailUser>& users, const std::string& who)
 bool
 mail_internet_ok(const std::string& who0, std::string& why)
 {
-   if(!g_mail.verifiedOnly) return true;
+   if(!g_mail().verifiedOnly) return true;
    const std::string who = trim(who0);
    const std::vector<MailUser> users = readUsers();
    if(const MailUser *u = userNamed(users, who))
@@ -274,7 +274,7 @@ mail_identity(const std::string& who0, MailIdentity& id, std::string& err)
    if(u && !u->alias.empty())
    {
       id.name = u->alias;
-      id.addr = mail_local_part(u->alias) + "@" + g_mail.domain;
+      id.addr = mail_local_part(u->alias) + "@" + g_mail().domain;
       std::string owner = findUser(users, id.addr), gate;
       FtnAddr net;
       if(id.addr[0] != '@' && id.addr.compare(0, sizeof POSTMASTER, std::string(POSTMASTER) + "@") != 0 &&
@@ -286,8 +286,8 @@ mail_identity(const std::string& who0, MailIdentity& id, std::string& err)
    /* the board itself, and a sysop without a handle */
    if(same(who, "Mail system") || same(who, bbs) || same(who, sysop) || (u && (same(u->name, sysop) || same(u->alias, sysop))))
    {
-      id.name = same(who, "Mail system") ? who : bbs.empty() ? g_mail.domain : bbs;
-      id.addr = std::string(POSTMASTER) + "@" + g_mail.domain;
+      id.name = same(who, "Mail system") ? who : bbs.empty() ? g_mail().domain : bbs;
+      id.addr = std::string(POSTMASTER) + "@" + g_mail().domain;
       return true;
    }
    return false;
@@ -298,7 +298,7 @@ mail_address_of(const std::string& userName)
 {
    MailIdentity id;
    std::string err;
-   return mail_identity(userName, id, err) ? id.addr : mail_local_part(userName) + "@" + g_mail.domain;
+   return mail_identity(userName, id, err) ? id.addr : mail_local_part(userName) + "@" + g_mail().domain;
 }
 
 std::string
@@ -323,7 +323,7 @@ static bool
 identityOfAddress(const std::string& addr, MailIdentity& id)
 {
    size_t at = addr.rfind('@');
-   if(at == std::string::npos || lower(trim(addr.substr(at + 1))) != g_mail.domain) return false;
+   if(at == std::string::npos || lower(trim(addr.substr(at + 1))) != g_mail().domain) return false;
    std::string u = findUser(recentUsers(), addr), err;
    return !u.empty() && mail_identity(u, id, err);
 }
@@ -401,7 +401,7 @@ mail_from_name(const BbsMail& m, bool local)
    MailIdentity id;
    std::string err, ra = m.kludge("REPLYADDR");
    size_t at = ra.rfind('@');
-   if(!ra.empty() && lower(ra.substr(at == std::string::npos ? 0 : at + 1)) != g_mail.domain) return m.from;   /* from the Internet */
+   if(!ra.empty() && lower(ra.substr(at == std::string::npos ? 0 : at + 1)) != g_mail().domain) return m.from;   /* from the Internet */
    if(!ra.empty()) return identityOfAddress(ra, id) ? id.name : "A caller";
    if(!local) return m.from;
    return mail_identity(m.from, id, err) ? id.name : "A caller";
@@ -417,7 +417,7 @@ mail_check_password(const std::string& user, const std::string& pw)
       snprintf(nm, sizeof nm, "%s", user.c_str());
       if(!u.search(nm) || (u.uFlags & UFLAG_DELETED) || pw.empty()) return false;
       /* locked out (level 0 or the Locked setting), guests, and levels below MinLevel have no mailbox login */
-      if(u.level == 0 || (u.pbxFlags & PBXU_LOCKED) || (u.uFlags & UFLAG_GUEST) || u.level < g_mail.minLevel) return false;
+      if(u.level == 0 || (u.pbxFlags & PBXU_LOCKED) || (u.uFlags & UFLAG_GUEST) || u.level < g_mail().minLevel) return false;
    }
    return u.checkPassword(pw.c_str());            /* takes a moment (PBKDF2): not under the lock */
 }
@@ -484,7 +484,7 @@ writeBbs(const std::string& from, const std::string& to, const std::string& subj
          const std::vector<std::string>& kludges, const std::vector<std::string>& text, std::string& err)
 {
    Message msg;
-   if(!msg.setArea(g_mail.mailArea)) { err = "mail area " + std::to_string(g_mail.mailArea) + " can't be opened"; return -1; }
+   if(!msg.setArea(g_mail().mailArea)) { err = "mail area " + std::to_string(g_mail().mailArea) + " can't be opened"; return -1; }
    snprintf(msg.from, sizeof msg.from, "%s", fit(from, 35).c_str());
    snprintf(msg.to, sizeof msg.to, "%s", fit(to, 35).c_str());
    snprintf(msg.subj, sizeof msg.subj, "%s", fit(subj, 65).c_str());
@@ -611,11 +611,11 @@ saveAttachments(const Article& a, const std::string& user, const std::string& fr
       for(char c : utf8_to_cp437(p.filename.empty() ? "attachment" + std::to_string(++k) + ".bin" : p.filename))
          name += (strchr("\\/:*?\"<>|", c) || (unsigned char)c < 32) ? '_' : c;
       if(name.size() > 60) name = name.substr(name.size() - 60);
-      std::string dosDir = g_mail.attachDos + std::to_string(g_mail.mailArea) + "_" + std::to_string(num) + "\\";
+      std::string dosDir = g_mail().attachDos + std::to_string(g_mail().mailArea) + "_" + std::to_string(num) + "\\";
       char host[1024];
       pbx_host_path(dosDir.c_str(), host, sizeof host);
       std::string hd = host;
-      pbx_mkdir(g_mail.attachHost.c_str());
+      pbx_mkdir(g_mail().attachHost.c_str());
       pbx_mkdir(hd.c_str());
       std::string hp = hd + (hd.back() == '/' || hd.back() == '\\' ? "" : "/") + name;
       FILE *f = fopen(hp.c_str(), "wb");
@@ -646,7 +646,7 @@ saveAttachments(const Article& a, const std::string& user, const std::string& fr
          fclose(r);
       }
       notes.push_back("[Attachment: " + name + " (" + std::to_string(p.data.size()) + " bytes) - download it with "
-                      "\"personal files\"; kept " + std::to_string(g_mail.attachKeepDays) + " days]");
+                      "\"personal files\"; kept " + std::to_string(g_mail().attachKeepDays) + " days]");
    });
    return notes;
 }
@@ -671,7 +671,7 @@ mail_deliver(const std::vector<std::string>& rfc, const std::string& user, std::
    {
       /* the files first (their notes go into the text), under the number the message will get */
       MsgArea ma;
-      long next = (ma.read(g_mail.mailArea) && ma.msgBase) ? ma.highMsg() + 1 : 0;
+      long next = (ma.read(g_mail().mailArea) && ma.msgBase) ? ma.highMsg() + 1 : 0;
       if(ma.msgBase) ma.msgBase->close();
       std::vector<std::string> notes = saveAttachments(a, user, fromName, next);
       if(!notes.empty()) { text.push_back(""); for(auto& x : notes) text.push_back(x); }
@@ -690,7 +690,7 @@ static std::vector<std::string>
 heldFiles()
 {
    std::vector<std::string> v;
-   if(DIR *d = opendir((g_mail.workDir + "/HELD").c_str()))
+   if(DIR *d = opendir((g_mail().workDir + "/HELD").c_str()))
    {
       while(struct dirent *e = readdir(d))
       {
@@ -746,7 +746,7 @@ mail_receive(const std::vector<std::string>& rfc, const std::string& user, std::
    const MailUser *u = userNamed(users, user);
    if(!u) { err = why; return false; }
    std::lock_guard<std::mutex> g(g_heldLock);
-   const std::string dir = g_mail.workDir + "/HELD";
+   const std::string dir = g_mail().workDir + "/HELD";
    pbx_mkdir(dir.c_str());
    bool told = false;                               /* one notice, however many are waiting */
    for(const std::string& n : heldFiles())
@@ -775,7 +775,7 @@ mail_receive(const std::vector<std::string>& rfc, const std::string& user, std::
                                      "callers with a verified email address can read and send Internet email.", "",
                                      "Verify your email address here on the BBS: a code is mailed to it, and you",
                                      "type the code.  A moment later your mail is in your mailbox." };
-      if(g_mail.heldDays > 0) t.push_back("It is kept for " + std::to_string(g_mail.heldDays) + " days.");
+      if(g_mail().heldDays > 0) t.push_back("It is kept for " + std::to_string(g_mail().heldDays) + " days.");
       t.push_back("");
       t.push_back("Mail from other callers here always arrives.  You get this message once,");
       t.push_back("even when more email is waiting.");
@@ -798,7 +798,7 @@ mail_release_held(bool list)
    int n = 0;
    for(const std::string& name : files)
    {
-      const std::string path = g_mail.workDir + "/HELD/" + name;
+      const std::string path = g_mail().workDir + "/HELD/" + name;
       if(delivered.count(name)) { if(remove(path.c_str()) == 0) delivered.erase(name); continue; }
       std::vector<std::string> l = readLines(path, true);
       long since = 0;
@@ -806,7 +806,7 @@ mail_release_held(bool list)
       if(l.empty() || !heldFor(l[0], since, who)) continue;
       const MailUser *u = userNamed(users, who);
       if(u && (u->name != who || u->since != since)) u = nullptr;      /* somebody else took the name later */
-      if(u && (u->verified || !g_mail.verifiedOnly))
+      if(u && (u->verified || !g_mail().verifiedOnly))
       {
          std::string err;
          l = readLines(path, false);
@@ -819,7 +819,7 @@ mail_release_held(bool list)
          continue;
       }
       const long days = (long(time(NULL)) - atol(name.c_str())) / 86400;
-      if(g_mail.heldDays > 0 && days >= g_mail.heldDays)
+      if(g_mail().heldDays > 0 && days >= g_mail().heldDays)
       {
          mail_log("mail kept for %s for %ld days is removed: the email address was never verified", who.c_str(), days);
          remove(path.c_str());
@@ -847,7 +847,7 @@ mail_queue_outgoing(const std::vector<std::string>& rfc, const std::string& user
    if(n > 0)
    {
       /* the message as the mail program sent it goes out (attachments and all) */
-      if(FILE *f = fopen((g_mail.workDir + "/OUT_" + std::to_string(n) + ".EML").c_str(), "wb"))
+      if(FILE *f = fopen((g_mail().workDir + "/OUT_" + std::to_string(n) + ".EML").c_str(), "wb"))
       {
          for(const std::string& l : rfc) { fwrite(l.data(), 1, l.size(), f); fwrite("\r\n", 1, 2, f); }
          fclose(f);
@@ -863,12 +863,12 @@ mail_list(const std::string& user)
    std::vector<BbsMail> v;
    std::lock_guard<std::mutex> g(g_pbLock);
    MsgArea ma;
-   if(!ma.read(g_mail.mailArea) || !ma.msgBase) return v;
+   if(!ma.read(g_mail().mailArea) || !ma.msgBase) return v;
    long hi = ma.highMsg();
    for(long n = ma.lowMsg(); n > 0 && n <= hi; n++)
    {
       Message msg;
-      if(!msg.read(n, g_mail.mailArea)) continue;
+      if(!msg.read(n, g_mail().mailArea)) continue;
       if(msg.attr & MSGATTR_DELETED) continue;
       if(strcasecmp_pbx(trim(msg.to).c_str(), user.c_str())) continue;
       BbsMail m;
@@ -883,7 +883,7 @@ mail_read(long num, BbsMail& m)
 {
    std::lock_guard<std::mutex> g(g_pbLock);
    Message msg;
-   if(!msg.read(num, g_mail.mailArea)) return false;
+   if(!msg.read(num, g_mail().mailArea)) return false;
    mail_load_bbs(msg, m);
    return true;
 }
@@ -893,9 +893,9 @@ mail_delete(long num)
 {
    std::lock_guard<std::mutex> g(g_pbLock);
    Message msg;
-   if(!msg.read(num, g_mail.mailArea)) return false;
+   if(!msg.read(num, g_mail().mailArea)) return false;
    bool ok = true;
-   if(g_mail.pop3Delete) ok = msg.msgBase()->deleteMsg(msg);
+   if(g_mail().pop3Delete) ok = msg.msgBase()->deleteMsg(msg);
    else msg.setFlag(MSGATTR_RECEIVED);
    msg.msgBase()->close();
    return ok;
@@ -956,7 +956,7 @@ mail_to_rfc(const BbsMail& m, const std::string& toAddr)
    r += "Date: " + format_date(m.when > 0 ? m.when : time(NULL)) + "\r\n";
    std::string id = m.kludge("RFCID");
    if(id.empty() || m.attr & MSGATTR_LOCAL)
-      id = "<" + std::to_string(m.num) + "." + std::to_string(g_mail.mailArea) + "." + std::to_string(long(m.when)) + "@" + g_mail.domain + ">";
+      id = "<" + std::to_string(m.num) + "." + std::to_string(g_mail().mailArea) + "." + std::to_string(long(m.when)) + "@" + g_mail().domain + ">";
    r += "Message-ID: " + angle(id) + "\r\n";
    std::string re = m.kludge("IN-REPLY-TO");
    if(!re.empty()) r += "In-Reply-To: " + angle(re) + "\r\nReferences: " + angle(re) + "\r\n";
@@ -993,7 +993,7 @@ std::vector<std::pair<std::string, std::string>>
 mail_attachments_of(long num)
 {
    std::vector<std::pair<std::string, std::string>> v;
-   std::string dos = g_mail.attachDos + std::to_string(g_mail.mailArea) + "_" + std::to_string(num) + "\\";
+   std::string dos = g_mail().attachDos + std::to_string(g_mail().mailArea) + "_" + std::to_string(num) + "\\";
    char host[1024];
    pbx_host_path(dos.c_str(), host, sizeof host);
 #ifndef _WIN32
@@ -1083,8 +1083,8 @@ smtp_send(const std::string& from, const std::vector<std::string>& to, const std
           std::string& err, bool& permanent)
 {
    permanent = false;
-   const std::string data = dkim_outgoing(unsignedData, g_mail.direct);
-   if(g_mail.direct)                                     /* PB-X: no relay, straight to their MX */
+   const std::string data = dkim_outgoing(unsignedData, g_mail().direct);
+   if(g_mail().direct)                                     /* PB-X: no relay, straight to their MX */
    {
       bool all = true;
       for(const std::string& r : to)
@@ -1095,10 +1095,10 @@ smtp_send(const std::string& from, const std::vector<std::string>& to, const std
       }
       return all;
    }
-   if(g_mail.relayHost.empty()) { err = "no relay (PBX.INI [Email] Relay)"; return false; }
+   if(g_mail().relayHost.empty()) { err = "no relay (PBX.INI [Email] Relay)"; return false; }
    NetConn c;
-   bool implicitTls = !strcasecmp_pbx(g_mail.relayTls.c_str(), "TLS");
-   if(!c.open(g_mail.relayHost, g_mail.relayPort, implicitTls, 60)) { err = c.error(); return false; }
+   bool implicitTls = !strcasecmp_pbx(g_mail().relayTls.c_str(), "TLS");
+   if(!c.open(g_mail().relayHost, g_mail().relayPort, implicitTls, 60)) { err = c.error(); return false; }
    std::string t;
    auto cmd = [&](const std::string& s, int want) -> bool
    {
@@ -1113,23 +1113,23 @@ smtp_send(const std::string& from, const std::vector<std::string>& to, const std
       return true;
    };
    if(!cmd("", 220)) return false;
-   if(!cmd("EHLO " + g_mail.domain, 250)) return false;
-   if(!implicitTls && !strcasecmp_pbx(g_mail.relayTls.c_str(), "StartTLS"))
+   if(!cmd("EHLO " + g_mail().domain, 250)) return false;
+   if(!implicitTls && !strcasecmp_pbx(g_mail().relayTls.c_str(), "StartTLS"))
    {
       if(!cmd("STARTTLS", 220)) { permanent = false; return false; }
-      if(!c.startTls(g_mail.relayHost)) { err = c.error(); return false; }
-      if(!cmd("EHLO " + g_mail.domain, 250)) return false;
+      if(!c.startTls(g_mail().relayHost)) { err = c.error(); return false; }
+      if(!cmd("EHLO " + g_mail().domain, 250)) return false;
    }
-   if(!g_mail.relayUser.empty())
+   if(!g_mail().relayUser.empty())
    {
       std::string caps = lower(t);
       if(caps.find("plain") != std::string::npos)
       {
-         if(!cmd("AUTH PLAIN " + b64(std::string("\0", 1) + g_mail.relayUser + std::string("\0", 1) + g_mail.relayPass), 235)) { permanent = false; return false; }
+         if(!cmd("AUTH PLAIN " + b64(std::string("\0", 1) + g_mail().relayUser + std::string("\0", 1) + g_mail().relayPass), 235)) { permanent = false; return false; }
       }
       else
       {
-         if(!cmd("AUTH LOGIN", 334) || !cmd(b64(g_mail.relayUser), 334) || !cmd(b64(g_mail.relayPass), 235))
+         if(!cmd("AUTH LOGIN", 334) || !cmd(b64(g_mail().relayUser), 334) || !cmd(b64(g_mail().relayPass), 235))
          { err = "AUTH LOGIN refused"; permanent = false; return false; }
       }
    }
@@ -1157,7 +1157,7 @@ static std::map<long, time_t>
 loadQueue()
 {
    std::map<long, time_t> q;
-   if(FILE *f = fopen((g_mail.workDir + "/QUEUE.TXT").c_str(), "rt"))
+   if(FILE *f = fopen((g_mail().workDir + "/QUEUE.TXT").c_str(), "rt"))
    {
       long n, t;
       while(fscanf(f, "%ld %ld", &n, &t) == 2) q[n] = t;
@@ -1169,7 +1169,7 @@ loadQueue()
 static void
 saveQueue(const std::map<long, time_t>& q)
 {
-   if(FILE *f = fopen((g_mail.workDir + "/QUEUE.TXT").c_str(), "wt"))
+   if(FILE *f = fopen((g_mail().workDir + "/QUEUE.TXT").c_str(), "wt"))
    {
       for(auto& x : q) fprintf(f, "%ld %ld\n", x.first, long(x.second));
       fclose(f);
@@ -1202,12 +1202,12 @@ mail_send_queue()
    {
       std::lock_guard<std::mutex> g(g_pbLock);
       MsgArea ma;
-      if(!ma.read(g_mail.mailArea) || !ma.msgBase) return 0;
+      if(!ma.read(g_mail().mailArea) || !ma.msgBase) return 0;
       long hi = ma.highMsg();
       for(long n = ma.lowMsg(); n > 0 && n <= hi; n++)
       {
          Message msg;
-         if(!msg.read(n, g_mail.mailArea)) continue;
+         if(!msg.read(n, g_mail().mailArea)) continue;
          if(!(msg.attr & MSGATTR_LOCAL) || (msg.attr & (MSGATTR_SENT | MSGATTR_DELETED))) continue;
          BbsMail m;
          mail_load_bbs(msg, m);
@@ -1217,12 +1217,12 @@ mail_send_queue()
          if(to.empty() && m.to.find('@') != std::string::npos) to = m.to;
          /* a second reply hangs on the first one, not on the message it answers: go back up the chain.  Only for new
             mail: one that has been lying here for longer isn't sent, or reported, all of a sudden */
-         const bool fresh = time(NULL) - m.when < g_mail.giveUpHours * 3600L;
+         const bool fresh = time(NULL) - m.when < g_mail().giveUpHours * 3600L;
          std::set<long> seen;
          for(long up = m.prev; to.empty() && up > 0 && seen.insert(up).second && (fresh || seen.size() == 1); )
          {
             Message p;
-            if(!p.read(up, g_mail.mailArea)) break;
+            if(!p.read(up, g_mail().mailArea)) break;
             BbsMail pm;
             mail_load_bbs(p, pm);
             std::string ra = pm.kludge("REPLYADDR");
@@ -1249,7 +1249,7 @@ mail_send_queue()
       {
          std::lock_guard<std::mutex> g(g_pbLock);
          Message msg;
-         if(!msg.read(m.num, g_mail.mailArea)) continue;
+         if(!msg.read(m.num, g_mail().mailArea)) continue;
          msg.setFlag(MSGATTR_SENT);                  /* told once */
          msg.msgBase()->close();
       }
@@ -1266,7 +1266,7 @@ mail_send_queue()
       std::string err;
       bool permanent = false, ok;
       std::string data = mail_to_rfc(m, to);
-      std::string raw = g_mail.workDir + "/OUT_" + std::to_string(m.num) + ".EML";
+      std::string raw = g_mail().workDir + "/OUT_" + std::to_string(m.num) + ".EML";
       bool haveRaw = false;
       if(FILE *f = fopen(raw.c_str(), "rb"))
       {
@@ -1292,12 +1292,12 @@ mail_send_queue()
       else if(!mail_sender(m.from, me, err)) { ok = false; permanent = true; }      /* not verified, or no handle (never the real name): back to the writer */
       else ok = smtp_send(me.addr, { to }, data, err, permanent);
       if(!q.count(m.num)) q[m.num] = time(NULL);
-      bool giveUp = !ok && (permanent || time(NULL) - q[m.num] > g_mail.giveUpHours * 3600L);
+      bool giveUp = !ok && (permanent || time(NULL) - q[m.num] > g_mail().giveUpHours * 3600L);
       if(ok || giveUp)
       {
          std::lock_guard<std::mutex> g(g_pbLock);
          Message msg;
-         if(msg.read(m.num, g_mail.mailArea)) { msg.setFlag(MSGATTR_SENT); msg.msgBase()->close(); }
+         if(msg.read(m.num, g_mail().mailArea)) { msg.setFlag(MSGATTR_SENT); msg.msgBase()->close(); }
          q.erase(m.num);
          if(haveRaw) remove(raw.c_str());
       }

@@ -57,7 +57,7 @@ static bool
 findMsg(int& area, long& num, unsigned long id)
 {
    if(!id || isMsg(area, num, id)) return true;        /* 0: a token from before the ids */
-   for(int a : { g_mail.mailArea, g_mail.forwardNetmailArea })
+   for(int a : { g_mail().mailArea, g_mail().forwardNetmailArea })
    {
       MsgArea ma;
       if(a < 1 || !ma.read(a) || !ma.msgBase) continue;
@@ -70,7 +70,7 @@ static std::map<std::string, std::string>
 forwards()
 {
    std::map<std::string, std::string> m;
-   if(FILE *f = fopen(g_mail.forwardFile.c_str(), "rt"))
+   if(FILE *f = fopen(g_mail().forwardFile.c_str(), "rt"))
    {
       char b[512];
       while(fgets(b, sizeof b, f))
@@ -87,7 +87,7 @@ forwards()
    return m;
 }
 
-static std::string tokensFile() { return g_mail.workDir + "/TOKENS.TXT"; }
+static std::string tokensFile() { return g_mail().workDir + "/TOKENS.TXT"; }
 
 static std::map<std::string, Token>
 loadTokens()
@@ -131,8 +131,8 @@ bool
 forward_is_reply_address(const std::string& a)
 {
    std::string l = lower(a);
-   return l.compare(0, strlen(PREFIX), PREFIX) == 0 && l.size() > g_mail.domain.size() &&
-          l.compare(l.size() - g_mail.domain.size() - 1, std::string::npos, "@" + g_mail.domain) == 0;
+   return l.compare(0, strlen(PREFIX), PREFIX) == 0 && l.size() > g_mail().domain.size() &&
+          l.compare(l.size() - g_mail().domain.size() - 1, std::string::npos, "@" + g_mail().domain) == 0;
 }
 
 /* new mail for users with forwarding: send a copy.  ptr file MAIL\FORWARD.PTR "<area> <last> <which message> <when it came>" */
@@ -146,11 +146,11 @@ forward_scan()
       std::string why;
       if(mail_internet_ok(it->first, why)) ++it; else it = fw.erase(it);
    }
-   std::vector<int> areas = { g_mail.mailArea };
-   if(g_mail.forwardNetmailArea > 0) areas.push_back(g_mail.forwardNetmailArea);
+   std::vector<int> areas = { g_mail().mailArea };
+   if(g_mail().forwardNetmailArea > 0) areas.push_back(g_mail().forwardNetmailArea);
    struct Ptr { long last = 0; unsigned long id = 0, came = 0; };
    std::map<int, Ptr> ptr, was;
-   std::string pf = g_mail.workDir + "/FORWARD.PTR";
+   std::string pf = g_mail().workDir + "/FORWARD.PTR";
    if(FILE *f = fopen(pf.c_str(), "rt")) { char b[128]; while(fgets(b, sizeof b, f)) { int a; Ptr p; if(sscanf(b, "%d %ld %lx %lu", &a, &p.last, &p.id, &p.came) >= 2) was[a] = p; } fclose(f); }
    std::map<std::string, Token> tokens = loadTokens();
    std::mt19937 rng((unsigned)time(NULL) ^ (unsigned)(uintptr_t)&rng);
@@ -215,22 +215,22 @@ forward_scan()
          snprintf(tok, sizeof tok, "%08x%04x", unsigned(rng()), unsigned(rng() & 0xFFFF));
          Token t;
          t.id = j.id; t.user = trim(j.m.to); t.area = area; t.num = j.m.num; t.created = long(time(NULL));
-         t.kind = area != g_mail.mailArea ? 'N' : j.m.kludge("REPLYADDR").empty() ? 'L' : 'I';
-         std::string from = std::string(PREFIX) + tok + "@" + g_mail.domain;
+         t.kind = area != g_mail().mailArea ? 'N' : j.m.kludge("REPLYADDR").empty() ? 'L' : 'I';
+         std::string from = std::string(PREFIX) + tok + "@" + g_mail().domain;
          const std::string writer = mail_from_name(j.m, t.kind != 'N' || (j.m.attr & MSGATTR_LOCAL));
          MailIdentity own;
          std::string why;
          const char *what = t.kind == 'N' ? "netmail" : t.kind == 'I' ? "email" : "BBS email";
-         std::string head = "From: " + mail_mailbox(writer + " via " + g_mail.domain, from) + "\r\n" +
+         std::string head = "From: " + mail_mailbox(writer + " via " + g_mail().domain, from) + "\r\n" +
                             "To: <" + j.to + ">\r\nSubject: " + encode_words(cp437_to_utf8(j.m.subj)) + "\r\n" +
                             "Date: " + format_date(j.m.when > 0 ? j.m.when : time(NULL)) + "\r\n" +
-                            "Message-ID: <fwd." + std::string(tok) + "@" + g_mail.domain + ">\r\n";
-         std::vector<std::string> text = { "[" + std::string(what) + (mail_identity(t.user, own, why) ? " for " + cp437_to_utf8(own.name) : "") + " on " + g_mail.domain +
+                            "Message-ID: <fwd." + std::string(tok) + "@" + g_mail().domain + ">\r\n";
+         std::vector<std::string> text = { "[" + std::string(what) + (mail_identity(t.user, own, why) ? " for " + cp437_to_utf8(own.name) : "") + " on " + g_mail().domain +
                                            " from " + cp437_to_utf8(writer) + " - reply to this email to answer it]", "" };
          for(const std::string& l : j.m.text) text.push_back(cp437_to_utf8(l));
          std::string err;
          bool perm;
-         if(smtp_send(from, { j.to }, mail_mime(head, text, area == g_mail.mailArea ? mail_attachments_of(j.m.num) : decltype(mail_attachments_of(0))()), err, perm))
+         if(smtp_send(from, { j.to }, mail_mime(head, text, area == g_mail().mailArea ? mail_attachments_of(j.m.num) : decltype(mail_attachments_of(0))()), err, perm))
          {
             tokens[tok] = t;
             sent++;
@@ -320,7 +320,7 @@ forward_handle_reply(const std::vector<std::string>& lines, const std::string& r
       }
       std::string head = "From: " + mail_mailbox(me.name, me.addr) + "\r\nTo: <" + to + ">\r\n" +
                          "Subject: " + encode_words(cp437_to_utf8(subj)) + "\r\nDate: " + format_date(time(NULL)) + "\r\n" +
-                         "Message-ID: <" + tok + "." + std::to_string(long(time(NULL))) + "@" + g_mail.domain + ">\r\n";
+                         "Message-ID: <" + tok + "." + std::to_string(long(time(NULL))) + "@" + g_mail().domain + ">\r\n";
       std::string ref = orig.kludge("RFCID");
       if(!ref.empty()) head += "In-Reply-To: " + ref + "\r\nReferences: " + ref + "\r\n";
       bool perm;

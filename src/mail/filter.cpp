@@ -35,7 +35,7 @@ clamav(const std::string& data, FilterResult& r)
 {
    std::string host;
    int port;
-   hostPort(g_mail.virusHost, 3310, host, port);
+   hostPort(g_mail().virusHost, 3310, host, port);
    NetConn c;
    if(!c.open(host, port, false, 60)) { mail_log("!ClamAV at %s:%d: %s - mail not scanned", host.c_str(), port, c.error().c_str()); return false; }
    std::string out("zINSTREAM\0", 10);
@@ -66,7 +66,7 @@ spamassassin(const std::string& data, FilterResult& r)
 {
    std::string host;
    int port;
-   hostPort(g_mail.spamHost, 783, host, port);
+   hostPort(g_mail().spamHost, 783, host, port);
    NetConn c;
    if(!c.open(host, port, false, 120)) { mail_log("!SpamAssassin at %s:%d: %s - mail not checked", host.c_str(), port, c.error().c_str()); return false; }
    std::string req = "CHECK SPAMC/1.5\r\nContent-length: " + std::to_string(data.size()) + "\r\n\r\n" + data;
@@ -91,7 +91,7 @@ rspamd(const std::string& data, const std::string& ip, const std::string& from, 
 {
    std::string host;
    int port;
-   hostPort(g_mail.spamHost, 11333, host, port);
+   hostPort(g_mail().spamHost, 11333, host, port);
    NetConn c;
    if(!c.open(host, port, false, 120)) { mail_log("!Rspamd at %s:%d: %s - mail not checked", host.c_str(), port, c.error().c_str()); return false; }
    std::string req = "POST /checkv2 HTTP/1.0\r\nContent-Length: " + std::to_string(data.size()) + "\r\n";
@@ -134,14 +134,14 @@ mail_filter(const std::vector<std::string>& lines, const std::string& ip, const 
 {
    FilterResult r;
    std::string data = join(lines);
-   std::string vf = lower(g_mail.virusFilter), sf = lower(g_mail.spamFilter);
+   std::string vf = lower(g_mail().virusFilter), sf = lower(g_mail().spamFilter);
    if(vf == "clamav") clamav(data, r);
    if(r.virus) { r.reject = true; return r; }
    if(spamCheck)
    {
       if(sf == "spamassassin") spamassassin(data, r);
       else if(sf == "rspamd") rspamd(data, ip, from, rcpts, helo, r);
-      if(r.checked && g_mail.spamRejectScore > 0 && r.score >= g_mail.spamRejectScore) r.reject = true;
+      if(r.checked && g_mail().spamRejectScore > 0 && r.score >= g_mail().spamRejectScore) r.reject = true;
    }
    return r;
 }
@@ -152,12 +152,12 @@ mail_tag_spam(std::vector<std::string>& lines, const FilterResult& r)
 {
    char st[160];
    snprintf(st, sizeof st, "X-Spam-Status: %s, score=%.1f required=%.1f (PB-X: %s)", r.spam ? "Yes" : "No", r.score, r.required,
-            g_mail.spamFilter.c_str());
+            g_mail().spamFilter.c_str());
    size_t end = 0;
    while(end < lines.size() && !lines[end].empty()) end++;
    if(r.spam)
       for(size_t i = 0; i < end; i++)
-         if(!strncasecmp(lines[i].c_str(), "Subject:", 8)) { lines[i] = "Subject: " + g_mail.spamSubject + " " + trim(lines[i].substr(8)); break; }
+         if(!strncasecmp(lines[i].c_str(), "Subject:", 8)) { lines[i] = "Subject: " + g_mail().spamSubject + " " + trim(lines[i].substr(8)); break; }
    lines.insert(lines.begin(), st);
    if(r.spam) lines.insert(lines.begin(), "X-Spam-Flag: YES");
 }

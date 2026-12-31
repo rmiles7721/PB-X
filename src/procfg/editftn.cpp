@@ -457,7 +457,7 @@ editEmail()
       Ini ini;
       ini.load("PBX.INI");
       bool ch = false;
-      const char *foot = "Ports: 0 = off.  Restart PBXMAIL to use changes.  See docs\\EMAIL.md";
+      const char *foot = "Ports: 0 = off.  Changes count at once.  See docs\\EMAIL.md";
       if(c == 1) ch = editItems(ini, "Email", "Email - servers and security", servers, sizeof servers / sizeof *servers, foot);
       if(c == 2) ch = editItems(ini, "Email", "Email - relay and catch-all mailbox", relay, sizeof relay / sizeof *relay,
                                 "Relay: sends mail out.  Catch-all: the mailbox at your web host");
@@ -2322,9 +2322,9 @@ edit_pbx_menu()
          Ini ini;
          ini.load("PBX.INI");
          if(k == 1) saved(ini, editItems(ini, "Web", "Web server (PBX.INI [Web])", webItems, sizeof webItems / sizeof *webItems,
-                              "Uses the certificate under Certificate.  pbxd restart needed.  docs/WEB.md"));
+                              "Uses the certificate under Certificate.  Changes count at once.  docs/WEB.md"));
          if(k == 2) saved(ini, editItems(ini, "Web", "Web server: limits, bans, logs", webLimits, sizeof webLimits / sizeof *webLimits,
-                              "ALLOWLIST.TXT and DENYLIST.TXT count here too.  pbxd restart needed"));
+                              "ALLOWLIST.TXT and DENYLIST.TXT count here too.  Changes count at once"));
       }
       if(c == 18) for(;;)
       {
@@ -2359,7 +2359,7 @@ edit_pbx_menu()
             saved(ini, ch);
          }
          if(k == 10) saved(ini, editItems(ini, "FTP", "FTP server (PBX.INI [FTP])", ftpd, sizeof ftpd / sizeof *ftpd,
-                                   "Restart pbxd after a change.  The port and passive ports must reach this PC"));
+                                   "Changes count at once.  The port and passive ports must reach this PC"));
          if(k == 11)
          {
             bool ch = editItems(ini, "Fediverse", "Fediverse (PBX.INI [Fediverse])", fediv, sizeof fediv / sizeof *fediv,
@@ -2375,7 +2375,7 @@ edit_pbx_menu()
          if(k == 9) editPosts();
          if(k == 13) editHooks();
          if(k == 3) saved(ini, editItems(ini, "MRC", "Multi Relay Chat (PBX.INI [MRC])", mrc, sizeof mrc / sizeof *mrc,
-                                   "Menu function 92 (data = a room).  Restart pbxd after a change"));
+                                   "Menu function 92 (data = a room).  Changes count at once"));
          if(k == 2) saved(ini, editItems(ini, "DoorParty", "DoorParty (PBX.INI [DoorParty])", doorparty, sizeof doorparty / sizeof *doorparty,
                                    "Don't change the callers' password later (empty: name).  Add-on DOORPARTY, function 87"));
       }
@@ -2431,7 +2431,7 @@ edit_pbx_menu()
          Ini ini;
          ini.load("PBX.INI");
          saved(ini, editItems(ini, "PETSCII", "PETSCII ports (PBX.INI [PETSCII])", pet, sizeof pet / sizeof *pet,
-                              "Every caller on these ports is PETSCII at that width.  pbxd restart needed"));
+                              "Every caller on these ports is PETSCII at that width.  Changes count at once"));
       }
       if(c == 4 || c == 5)
       {
@@ -2467,9 +2467,9 @@ edit_pbx_menu()
          if(c == 9)  ch = editItems(ini, "SSH", "SSH server (PBX.INI [SSH])", sshItems, sizeof sshItems / sizeof *sshItems,
                                     "Callers log on to the BBS after SSH.  Blank key: DATA\\SSHHOST.KEY");
          if(c == 10) ch = editItems(ini, "TelnetTLS", "Telnet over TLS (PBX.INI [TelnetTLS])", tlsItems, sizeof tlsItems / sizeof *tlsItems,
-                                    "Uses the certificate below (or the mail server's).  pbxd restart needed");
+                                    "Uses the certificate below (or the mail server's).  Changes count at once");
          if(c == 11) ch = editItems(ini, "WebSocket", "WebSocket (PBX.INI [WebSocket])", wsItems, sizeof wsItems / sizeof *wsItems,
-                                    "For web terminals (fTelnet, xterm.js).  pbxd restart needed");
+                                    "For web terminals (fTelnet, xterm.js).  Changes count at once");
          bool filled = c == 12 && fillCertificate(ini);
          if(c == 12) ch = editItems(ini, "Certificate", "Certificate (PBX.INI [Certificate])", certItems, sizeof certItems / sizeof *certItems,
                                     "Blank files: the mail server's.  Domain + port 80: ssacme.py renews it");
@@ -2538,7 +2538,7 @@ editMqtt()
       ini.load("PBX.INI");
       if(c == 1)
          saved(ini, editItems(ini, "MQTT", "MQTT (PBX.INI [MQTT])", broker, sizeof broker / sizeof *broker,
-                              "pbxd publishes the BBS to Home Assistant.  pbxd restart needed"));
+                              "pbxd publishes the BBS to Home Assistant.  Changes count at once"));
       if(c == 2)
       {
          for(;;)
@@ -2559,7 +2559,7 @@ editMqtt()
             std::string sec = "MQTT Sub " + std::to_string(k);
             saved(ini, editItems(ini, sec, ("MQTT subscription " + std::to_string(k) + " (PBX.INI [" + sec + "])").c_str(),
                                  sub, sizeof sub / sizeof *sub,
-                                 "flag: file made/deleted  file: text written  run: command.  pbxd restart needed"));
+                                 "flag: file made/deleted  file: text written  run: command.  Changes count at once"));
          }
       }
    }
@@ -2623,7 +2623,7 @@ edit_events()
          };
          Ini m;
          m.load("PBX.INI");
-         saved(m, editItems(m, "Maintenance", "Weekly clean-up (PBX.INI [Maintenance])", weekly, 7, "The limits are set in each message area.  pbxmaint weekly; restart pbxd"));
+         saved(m, editItems(m, "Maintenance", "Weekly clean-up (PBX.INI [Maintenance])", weekly, 7, "The limits are set in each message area.  pbxmaint weekly"));
          continue;
       }
       if(c == 7)
@@ -2650,7 +2650,7 @@ edit_events()
          };
          ini.load("PBX.INI");
          saved(ini, editItems(ini, "AI Bridge", "Claude bridge (PBX.INI [AI Bridge])", br, 2,
-                              "For AI chats of the kind Claude, docs/AI.md.  Works after pbxd is restarted"));
+                              "For AI chats of the kind Claude, docs/AI.md.  pbxd starts and stops it at once"));
          continue;
       }
       if(c == 2 || c == 5)
@@ -2828,7 +2828,7 @@ addonSettings(const std::string& name)
       }
       Ini ini;
       ini.load(file);
-      if(!it.empty()) saved(ini, editItems(ini, f.section, (f.title + " (" + file + " [" + f.section + "])").c_str(), it.data(), int(it.size()), "The add-on reads this when it starts: restart pbxd after a change"));
+      if(!it.empty()) saved(ini, editItems(ini, f.section, (f.title + " (" + file + " [" + f.section + "])").c_str(), it.data(), int(it.size()), "pbxd starts the add-on again with this; nodes: from the next call"));
       if(forms.size() == 1) return;
    }
 }
@@ -2940,7 +2940,7 @@ addonsFromGitHub()
       if(!askTwo(a.name.c_str(), t, "Install", "Don't install")) continue;
       if(!addon_install(p, sys, err)) { showText(a.name.c_str(), "Stopped: " + err); continue; }
       pbx_logf(PBXL_NORMAL, "add-on installed from %s: %s %s", repo.c_str(), a.name.c_str(), a.tag.c_str());
-      std::string done = p.addons.empty() ? "Installed." : "Installed. It is loaded when a menu item runs it. One that works\nin the background: Always loaded, then restart pbxd (R in its window).";
+      std::string done = p.addons.empty() ? "Installed." : "Installed. It is loaded when a menu item runs it. One that works\nin the background: switch on Always loaded.";
       if(!p.notes.empty()) done += "\n";
       for(auto& l : p.notes) done += "\n" + l;
       showText(a.name.c_str(), done);
@@ -3012,7 +3012,7 @@ edit_addons()
          if(isOn(n)) on.erase(std::remove(on.begin(), on.end(), n), on.end()); else on.push_back(n);
          ini.setAll("Addons", "Load", on);
          saved(ini, true);
-         showText("Add-ons", "Always loaded: for add-ons that work in the background (TGRELAY,\nWEATHER).  The others are loaded when a menu item runs them.\n\npbxd loads add-ons when it starts: restart it (R in its window).\nNodes: from the next call.");
+         showText("Add-ons", "Always loaded: for add-ons that work in the background (TGRELAY,\nWEATHER).  The others are loaded when a menu item runs them.\n\npbxd loads or stops it within a few seconds.\nNodes: from the next call.");
       }
       if(a == 2) addonSettings(n);
    }

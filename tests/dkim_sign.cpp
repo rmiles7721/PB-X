@@ -1,7 +1,7 @@
 /* dkim_sign <domain> <selector> <keyfile>: signs the message on stdin (checked by dkimpy: tests/run_dkim_test.sh) */
 #include "mailcore.hpp"
 #include <stdio.h>
-MailCfg g_mail;
+std::atomic<const MailCfg *> g_mailCfg(new MailCfg);
 void mail_log(const char *, ...) {}
 int main(int, char **v)
 {

@@ -407,7 +407,7 @@ private:
    std::set<long> deleted;
 
    bool send(const std::string& s) { return c.writeAll(s + "\r\n"); }
-   std::string flagFile() { return g_mail.workDir + "/IMAP/" + mail_local_part(user) + ".FLG"; }
+   std::string flagFile() { return g_mail().workDir + "/IMAP/" + mail_local_part(user) + ".FLG"; }
    void loadExtra()
    {
       extra.clear();
@@ -415,7 +415,7 @@ private:
    }
    void saveExtra()
    {
-      pbx_mkdir((g_mail.workDir + "/IMAP").c_str());
+      pbx_mkdir((g_mail().workDir + "/IMAP").c_str());
       if(FILE *f = fopen(flagFile().c_str(), "wt")) { for(auto& x : extra) if(x.second) fprintf(f, "%ld %d\n", x.first, x.second); fclose(f); }
    }
    std::vector<Msg> scan(const std::string& f)
@@ -425,12 +425,12 @@ private:
       if(uf == "TRASH") return v;
       std::lock_guard<std::mutex> g(g_pbLock);
       MsgArea ma;
-      if(!ma.read(g_mail.mailArea) || !ma.msgBase) return v;
+      if(!ma.read(g_mail().mailArea) || !ma.msgBase) return v;
       long hi = ma.highMsg();
       for(long n = ma.lowMsg(); n > 0 && n <= hi; n++)
       {
          Message msg;
-         if(!msg.read(n, g_mail.mailArea) || (msg.attr & MSGATTR_DELETED)) continue;
+         if(!msg.read(n, g_mail().mailArea) || (msg.attr & MSGATTR_DELETED)) continue;
          bool mine = uf == "INBOX" ? !strcasecmp_pbx(trim(msg.to).c_str(), user.c_str())
                                     : !strcasecmp_pbx(trim(msg.from).c_str(), user.c_str()) && (msg.attr & MSGATTR_LOCAL);
          if(!mine) continue;
@@ -467,7 +467,7 @@ private:
    {
       std::lock_guard<std::mutex> g(g_pbLock);
       Message msg;
-      if(!msg.read(uid, g_mail.mailArea)) return;
+      if(!msg.read(uid, g_mail().mailArea)) return;
       if(on && !(msg.attr & MSGATTR_RECEIVED)) msg.setFlag(MSGATTR_RECEIVED);
       if(!on && (msg.attr & MSGATTR_RECEIVED)) msg.clearFlag(MSGATTR_RECEIVED);
       msg.msgBase()->close();
@@ -525,7 +525,7 @@ ImapSession::select(const std::string& f0, bool ro)
    send("* FLAGS (\\Answered \\Flagged \\Deleted \\Seen)");
    send(std::string("* OK [PERMANENTFLAGS (") + (readOnly ? "" : "\\Answered \\Flagged \\Deleted \\Seen") + ")] Limited");
    if(unseen) send("* OK [UNSEEN " + std::to_string(unseen) + "] First unseen");
-   send("* OK [UIDVALIDITY " + std::to_string(1000 + g_mail.mailArea) + "] UIDs valid");
+   send("* OK [UIDVALIDITY " + std::to_string(1000 + g_mail().mailArea) + "] UIDs valid");
    send("* OK [UIDNEXT " + std::to_string(next) + "] Predicted next UID");
    selected = true;
    return true;
@@ -769,12 +769,12 @@ ImapSession::idle(const std::string& tag)
 void
 ImapSession::run()
 {
-   if(implicitTls && !c.startServerTls(g_mail.certFile, g_mail.keyFile)) { mail_log("IMAPS %s: %s", peer.c_str(), c.error().c_str()); return; }
+   if(implicitTls && !c.startServerTls(g_mail().certFile, g_mail().keyFile)) { mail_log("IMAPS %s: %s", peer.c_str(), c.error().c_str()); return; }
    auto caps = [&]()
    {
       std::string s = "IMAP4rev1 LITERAL+ IDLE ID NAMESPACE UNSELECT MOVE CHILDREN";
       if(!c.isTls() && mail_tls_ready()) s += " STARTTLS";
-      if(c.isTls() || !g_mail.authNeedsTls) s += " AUTH=PLAIN AUTH=LOGIN";
+      if(c.isTls() || !g_mail().authNeedsTls) s += " AUTH=PLAIN AUTH=LOGIN";
       else s += " LOGINDISABLED";
       return s;
    };
@@ -822,7 +822,7 @@ ImapSession::run()
       {
          if(c.isTls() || !mail_tls_ready()) { send(tag + " BAD STARTTLS not available"); continue; }
          send(tag + " OK Begin TLS negotiation now");
-         if(!c.startServerTls(g_mail.certFile, g_mail.keyFile)) return;
+         if(!c.startServerTls(g_mail().certFile, g_mail().keyFile)) return;
          continue;
       }
       if(user.empty())
@@ -830,7 +830,7 @@ ImapSession::run()
          std::string who;
          if(cmd == "LOGIN" || cmd == "AUTHENTICATE")
          {
-            if(!c.isTls() && g_mail.authNeedsTls) { send(tag + " NO [PRIVACYREQUIRED] Use STARTTLS first"); continue; }
+            if(!c.isTls() && g_mail().authNeedsTls) { send(tag + " NO [PRIVACYREQUIRED] Use STARTTLS first"); continue; }
             if(cmd == "LOGIN")
             {
                who = mail_find_user(arg(0));
@@ -890,7 +890,7 @@ ImapSession::run()
                else if(u == "RECENT") o += " RECENT 0";
                else if(u == "UNSEEN") o += " UNSEEN " + std::to_string(unseen);
                else if(u == "UIDNEXT") o += " UIDNEXT " + std::to_string(v.empty() ? 1 : v.back().uid + 1);
-               else if(u == "UIDVALIDITY") o += " UIDVALIDITY " + std::to_string(1000 + g_mail.mailArea);
+               else if(u == "UIDVALIDITY") o += " UIDVALIDITY " + std::to_string(1000 + g_mail().mailArea);
             }
          send("* STATUS " + quote(f == "INBOX" ? "INBOX" : f == "SENT" ? "Sent" : "Trash") + " (" + trim(o) + ")");
          send(tag + " OK STATUS completed");

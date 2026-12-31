@@ -17,7 +17,7 @@ which means no telnet commands.
 
 All of these are in pbxcfg under Shift-F4 (PB-X Settings): SSH server,
 Telnet over TLS, WebSocket, Certificate, and Get a new certificate now.
-Restart pbxd after changing them.
+A change counts at once; callers who are on stay on.
 
 ## The certificate
 
@@ -30,7 +30,7 @@ To let PB-X get and renew it from Let's Encrypt:
 
 pbxd runs it when fewer than `RenewDaysLeft` days are left, and when pbxcfg's "Get a new certificate now" asks.
 - The new `fullchain.pem` / `domain.key` are copied over `CertFile` / `KeyFile`. The old files are kept as `.old`.
-- New TLS callers get the new certificate at once. Restart pbxmail for mail.
+- New TLS callers get the new certificate at once, mail and FTP too.
 - A failed try waits 12 hours. The request's own messages are in `<Folder>\acme.log`.
 
 With PB-X's web server on (docs/WEB.md), its port 80 answers the check and

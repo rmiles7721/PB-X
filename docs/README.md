@@ -21,6 +21,7 @@ The complete lists, for when you are setting up menus and screens.
 | | |
 |---|---|
 | [pbxcfg](PBXCFG.md) | the configuration program: what is new in it |
+| [Changing settings](SETTINGS.md) | what counts at once while the board runs, and what needs a restart |
 | [Building PB-X](../BUILDING.md) | make the programs yourself |
 | [Docker](DOCKER.md) | run PB-X in a container |
 | [Import from Mystic](IMPORT.md) | bring users, messages and files over |

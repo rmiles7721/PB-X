@@ -128,7 +128,13 @@ static void run(Cfg c)
 #else
    SetHandleInformation((HANDLE)(intptr_t)ls, HANDLE_FLAG_INHERIT, 0);
 #endif
-   if(bind(ls, (struct sockaddr *)&a, sizeof a) != 0 || listen(ls, 16) != 0)
+   bool ok = false;
+   for(int i = 0; i < 10 && !ok && !g_stop; i++)        /* after new settings the port can need a moment */
+   {
+      if(i) std::this_thread::sleep_for(std::chrono::seconds(1));
+      ok = bind(ls, (struct sockaddr *)&a, sizeof a) == 0 && listen(ls, 16) == 0;
+   }
+   if(!ok)
    {
       say("MRC: port %d on this computer is in use - chat is off ([MRC] LocalPort)", c.local);
       closesock(ls);

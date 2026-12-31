@@ -23,6 +23,12 @@ pbx_dial(const struct addrinfo *list, int lastSeconds = 25)
    {
       intptr_t s = (intptr_t)socket(a->ai_family, a->ai_socktype, a->ai_protocol);
       if(s == -1) continue;
+      /* not for programs started meanwhile: they would keep the connection open when this one closes it */
+#ifdef _WIN32
+      SetHandleInformation((HANDLE)s, HANDLE_FLAG_INHERIT, 0);
+#else
+      fcntl((int)s, F_SETFD, FD_CLOEXEC);
+#endif
 #ifdef _WIN32
       u_long on = 1; ioctlsocket((SOCKET)s, FIONBIO, &on);
       int r = connect((SOCKET)s, a->ai_addr, (int)a->ai_addrlen);

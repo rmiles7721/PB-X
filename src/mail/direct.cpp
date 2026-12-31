@@ -115,7 +115,7 @@ struct StsPolicy
 static std::string
 sts_cache_path(const std::string& domain)
 {
-   std::string d = g_mail.workDir + "/MTASTS";
+   std::string d = g_mail().workDir + "/MTASTS";
    pbx_mkdir(d.c_str());
    return d + "/" + domain + ".TXT";
 }
@@ -180,11 +180,11 @@ static bool
 fetch_policy(const std::string& domain, std::string& body, std::string& err)
 {
    std::string host = "mta-sts." + domain;
-   FILE *ca = fopen(g_mail.caFile.c_str(), "rb");
-   if(!ca) { err = "no CA list (" + g_mail.caFile + ") to check " + host; return false; }
+   FILE *ca = fopen(g_mail().caFile.c_str(), "rb");
+   if(!ca) { err = "no CA list (" + g_mail().caFile + ") to check " + host; return false; }
    fclose(ca);
    NetConn c;
-   if(!c.open(host, port_of("PBX_TEST_HTTPS_PORT", 443), true, 30, true, g_mail.caFile)) { err = c.error(); return false; }
+   if(!c.open(host, port_of("PBX_TEST_HTTPS_PORT", 443), true, 30, true, g_mail().caFile)) { err = c.error(); return false; }
    if(!c.writeAll("GET /.well-known/mta-sts.txt HTTP/1.0\r\nHost: " + host + "\r\nUser-Agent: PB-X pbxmail\r\nConnection: close\r\n\r\n"))
    { err = c.error(); return false; }
    std::string all;
@@ -273,7 +273,7 @@ try_server(const std::string& mx, TlsNeed need, const std::vector<Tlsa>& tlsa,
 {
    NetConn c;
    if(!c.open(mx, port_of("PBX_TEST_SMTP_PORT", 25), false, 60)) { err = mx + ": " + c.error(); return 0; }
-   std::string t, helo = g_mail.heloName.empty() ? g_mail.domain : g_mail.heloName;
+   std::string t, helo = g_mail().heloName.empty() ? g_mail().domain : g_mail().heloName;
    int perm = 0;
    auto cmd = [&](const std::string& s, int want) -> bool
    {
@@ -300,7 +300,7 @@ try_server(const std::string& mx, TlsNeed need, const std::vector<Tlsa>& tlsa,
       if(cmd("STARTTLS", 220))
       {
          bool verify = need == TLS_PKIX;
-         if(!c.startTls(mx, verify, g_mail.caFile))
+         if(!c.startTls(mx, verify, g_mail().caFile))
          {
             err = mx + ": " + c.error();
             return 0;
@@ -345,14 +345,15 @@ try_server(const std::string& mx, TlsNeed need, const std::vector<Tlsa>& tlsa,
 }
 
 /* ------------------------------------------------------------ public */
-static bool g_dnsSet = false;
+static std::atomic<bool> g_dnsSet(false);
+void direct_new_settings() { g_dnsSet = false; }
 
 bool
 direct_send(const std::string& from, const std::string& to, const std::string& data,
             std::string& err, bool& permanent)
 {
    permanent = false;
-   if(!g_dnsSet) { dns_set_servers(g_mail.dnsServers); g_dnsSet = true; }
+   if(!g_dnsSet) { dns_set_servers(g_mail().dnsServers); g_dnsSet = true; }
    std::string domain = domain_of(to);
    if(domain.empty()) { err = "bad address " + to; permanent = true; return false; }
 
@@ -363,7 +364,7 @@ direct_send(const std::string& from, const std::string& to, const std::string& d
 
    StsPolicy sts;
    std::string stsNote;
-   if(g_mail.mtaSts) find_policy(domain, sts, stsNote);
+   if(g_mail().mtaSts) find_policy(domain, sts, stsNote);
    bool enforce = sts.mode == "enforce";
 
    std::string lastErr;
@@ -372,7 +373,7 @@ direct_send(const std::string& from, const std::string& to, const std::string& d
    {
       TlsNeed need = TLS_TRY;
       std::vector<Tlsa> tlsa;
-      if(g_mail.dane && mxSecure)
+      if(g_mail().dane && mxSecure)
       {
          bool tsec = false;
          std::string e;
@@ -401,7 +402,7 @@ direct_send(const std::string& from, const std::string& to, const std::string& d
 int
 direct_check(const std::string& domainIn)
 {
-   dns_set_servers(g_mail.dnsServers);
+   dns_set_servers(g_mail().dnsServers);
    g_dnsSet = true;
    std::string domain = lower(trim(domainIn));
    if(domain.find('@') != std::string::npos) domain = domain_of(domain);
@@ -444,18 +445,18 @@ direct_check(const std::string& domainIn)
 void
 direct_check_ca()
 {
-   if(!g_mail.direct || !g_mail.mtaSts) return;
+   if(!g_mail().direct || !g_mail().mtaSts) return;
    std::string problem;
    struct stat sb;
-   if(stat(g_mail.caFile.c_str(), &sb) != 0) problem = "the CA list " + g_mail.caFile + " is missing";
+   if(stat(g_mail().caFile.c_str(), &sb) != 0) problem = "the CA list " + g_mail().caFile + " is missing";
    else
    {
       long days = long((time(NULL) - sb.st_mtime) / 86400);
-      if(g_mail.caWarnDays > 0 && days > g_mail.caWarnDays)
-         problem = "the CA list " + g_mail.caFile + " is " + std::to_string(days) + " days old";
+      if(g_mail().caWarnDays > 0 && days > g_mail().caWarnDays)
+         problem = "the CA list " + g_mail().caFile + " is " + std::to_string(days) + " days old";
    }
    /* what the updater (tools/pbxcaupd.py) said last: <CaFile>.STATUS "OK <time>" / "FAIL <time> <why>" */
-   std::string status = g_mail.caFile + ".STATUS";
+   std::string status = g_mail().caFile + ".STATUS";
    if(FILE *f = fopen(status.c_str(), "rt"))
    {
       char l[512] = "";
@@ -471,7 +472,7 @@ direct_check_ca()
    mail_log("!CA list: %s", problem.c_str());
 
    /* tell the sysop, at most once a day */
-   std::string stamp = g_mail.workDir + "/CAWARN.TXT";
+   std::string stamp = g_mail().workDir + "/CAWARN.TXT";
    long last = 0;
    if(FILE *f = fopen(stamp.c_str(), "rt")) { if(fscanf(f, "%ld", &last) != 1) last = 0; fclose(f); }
    if(time(NULL) - last < 86400) return;
@@ -481,13 +482,13 @@ direct_check_ca()
    time_t now = time(NULL);
    strftime(date, sizeof date, "%a, %d %b %Y %H:%M:%S +0000", gmtime(&now));
    std::vector<std::string> msg = {
-      "From: PB-X pbxmail <postmaster@" + g_mail.domain + ">",
+      "From: PB-X pbxmail <postmaster@" + g_mail().domain + ">",
       "To: " + mail_address_of(sysop),
       "Subject: pbxmail: the CA list needs updating",
       std::string("Date: ") + date,
       "",
       "pbxmail delivers mail directly and checks MTA-STS certificates with the",
-      "CA list in " + g_mail.caFile + ".",
+      "CA list in " + g_mail().caFile + ".",
       "",
       "Problem: " + problem + ".",
       "",

@@ -181,10 +181,10 @@ dkim_sign(const S& msg, const S& domain, const S& selector, const S& keyFile, S&
 S
 dkim_outgoing(const S& msg, bool direct)
 {
-   if(g_mail.dkim == "No" || (g_mail.dkim == "Direct" && !direct) || g_mail.dkimSelector.empty()) return msg;
+   if(g_mail().dkim == "No" || (g_mail().dkim == "Direct" && !direct) || g_mail().dkimSelector.empty()) return msg;
    struct stat sb;
-   if(stat(g_mail.dkimKey.c_str(), &sb) != 0) return msg;  /* no key made yet */
-   S err, o = dkim_sign(msg, g_mail.domain, g_mail.dkimSelector, g_mail.dkimKey, err);
+   if(stat(g_mail().dkimKey.c_str(), &sb) != 0) return msg;  /* no key made yet */
+   S err, o = dkim_sign(msg, g_mail().domain, g_mail().dkimSelector, g_mail().dkimKey, err);
    if(!err.empty()) mail_log("!DKIM: not signed: %s", err.c_str());
    return o;
 }
@@ -195,7 +195,7 @@ publicKey(S& err)
    Rng rng;
    Key key;
    unsigned char der[2000];
-   if(mbedtls_pk_parse_keyfile(&key.k, g_mail.dkimKey.c_str(), NULL, mbedtls_ctr_drbg_random, &rng.d) != 0) { err = "no key in " + g_mail.dkimKey + " (run: pbxmail dkimkey)"; return ""; }
+   if(mbedtls_pk_parse_keyfile(&key.k, g_mail().dkimKey.c_str(), NULL, mbedtls_ctr_drbg_random, &rng.d) != 0) { err = "no key in " + g_mail().dkimKey + " (run: pbxmail dkimkey)"; return ""; }
    int n = mbedtls_pk_write_pubkey_der(&key.k, der, sizeof der);
    if(n <= 0) { err = "can't get the public key"; return ""; }
    return b64(der + sizeof der - n, size_t(n));
@@ -206,7 +206,7 @@ dkim_make_key()
 {
    struct stat sb;
    S err;
-   if(stat(g_mail.dkimKey.c_str(), &sb) != 0)
+   if(stat(g_mail().dkimKey.c_str(), &sb) != 0)
    {
       printf("Making a 2048-bit key...\n");
       fflush(stdout);
@@ -216,10 +216,10 @@ dkim_make_key()
       if(!rng.ok || mbedtls_pk_setup(&key.k, mbedtls_pk_info_from_type(MBEDTLS_PK_RSA)) != 0 ||
          mbedtls_rsa_gen_key(mbedtls_pk_rsa(key.k), mbedtls_ctr_drbg_random, &rng.d, 2048, 65537) != 0 ||
          mbedtls_pk_write_key_pem(&key.k, pem, sizeof pem) != 0) { fprintf(stderr, "Can't make a key\n"); return 1; }
-      FILE *f = fopen(g_mail.dkimKey.c_str(), "wb");
-      if(!f) { fprintf(stderr, "Can't write %s\n", g_mail.dkimKey.c_str()); return 1; }
+      FILE *f = fopen(g_mail().dkimKey.c_str(), "wb");
+      if(!f) { fprintf(stderr, "Can't write %s\n", g_mail().dkimKey.c_str()); return 1; }
 #ifndef _WIN32
-      chmod(g_mail.dkimKey.c_str(), 0600);
+      chmod(g_mail().dkimKey.c_str(), 0600);
 #endif
       fputs((char *)pem, f);
       fclose(f);
@@ -231,11 +231,11 @@ dkim_make_key()
           "Add this TXT record to the DNS of %s:\n\n"
           "Name:  %s._domainkey\n"
           "Value: v=DKIM1; k=rsa; p=%s\n\n"
-          "Then run: pbxmail dkimcheck\n", g_mail.dkimKey.c_str(), g_mail.domain.c_str(), g_mail.dkimSelector.c_str(), p.c_str());
-   S out = g_mail.workDir + "/DKIM.TXT";
+          "Then run: pbxmail dkimcheck\n", g_mail().dkimKey.c_str(), g_mail().domain.c_str(), g_mail().dkimSelector.c_str(), p.c_str());
+   S out = g_mail().workDir + "/DKIM.TXT";
    if(FILE *f = fopen(out.c_str(), "wt"))
    {
-      fprintf(f, "%s._domainkey.%s  TXT  v=DKIM1; k=rsa; p=%s\n", g_mail.dkimSelector.c_str(), g_mail.domain.c_str(), p.c_str());
+      fprintf(f, "%s._domainkey.%s  TXT  v=DKIM1; k=rsa; p=%s\n", g_mail().dkimSelector.c_str(), g_mail().domain.c_str(), p.c_str());
       fclose(f);
       printf("(The record is also in %s.)\n", out.c_str());
    }
@@ -245,9 +245,9 @@ dkim_make_key()
 int
 dkim_check()
 {
-   S err, p = publicKey(err), name = g_mail.dkimSelector + "._domainkey." + g_mail.domain;
+   S err, p = publicKey(err), name = g_mail().dkimSelector + "._domainkey." + g_mail().domain;
    if(p.empty()) { fprintf(stderr, "%s\n", err.c_str()); return 1; }
-   dns_set_servers(g_mail.dnsServers);
+   dns_set_servers(g_mail().dnsServers);
    DnsAnswer a;
    if(!dns_query(name, DNS_TXT, a, err)) { printf("%s: %s\n", name.c_str(), err.c_str()); return 1; }
    for(DnsRR& rr : a.rr)

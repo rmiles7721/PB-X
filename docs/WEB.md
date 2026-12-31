@@ -18,7 +18,7 @@ makes the pages; pbxd starts it, and starts it again if it ends.
 3. The certificate: `docs/SECURE.md`.  With `[Certificate] Domain` filled in,
    pbxd gets it from Let's Encrypt itself; the web server's port 80 answers the
    check, so leave `HttpPort` at 0.
-4. Router and firewall: ports 80 and 443 to this computer.  Restart pbxd.
+4. Router and firewall: ports 80 and 443 to this computer.
 
 To try it first: `Port = 8088`, `TLSPort = 0`, no host name, and open
 `http://localhost:8088` on the same computer.
@@ -118,8 +118,8 @@ With `Wiki = Yes` the site has a wiki at `/wiki/`: pages the callers write
 together.  Everybody can read it, also without logging in.  Callers from
 `WikiLevel` can write new pages and change all others.  Set the level to the one
 callers get when their email address is verified (docs/EMAILVAL.md), so a new
-account can't fill the wiki with advertising.  Settings are read when pbxweb
-starts: restart pbxd.
+account can't fill the wiki with advertising.  Changed settings
+count at once.
 
 Pages are written in Markdown: headings, lists, tables, quotes, code.
 `[[Door games]]` links to the page "Door games", `[[Door games|other words]]`
@@ -179,8 +179,8 @@ No page of the board can be shown inside another site, so nobody can trick a
 caller who is logged in.  `FrameSites` makes one exception: the sites in it may
 show `/terminal` and `/watch`, and only those pages, in an iframe.  Write names with spaces
 between them; `www.example.com` and `example.com` are two names.  A name counts
-for https; for an http site write `http://` in front.  Restart pbxd after a
-change.  In the page of the other site:
+for https; for an http site write `http://` in front.  A change counts
+at once.  In the page of the other site:
 
     <iframe src="https://bbs.example.com/terminal" title="BBS terminal"
       allow="autoplay; fullscreen; clipboard-read; clipboard-write"

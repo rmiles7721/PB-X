@@ -7,6 +7,8 @@
 #include "mailcore.hpp"
 #include "article.hpp"
 #include "netconn.hpp"
+#include <ctime>
+#include <map>
 #include <atomic>
 #include <cstdio>
 #include <cstring>
@@ -74,7 +76,7 @@ void jmap_session(long long sock, std::string peer, bool tls);
 static bool
 tlsReady()
 {
-   return !g_mail.certFile.empty() && !g_mail.keyFile.empty();
+   return !g_mail().certFile.empty() && !g_mail().keyFile.empty();
 }
 
 /* "<a@b>" from "MAIL FROM:<a@b> SIZE=1" */
@@ -135,12 +137,12 @@ smtpSession(long long sock, std::string peer, int mode)
    NetConn c;
    c.attach(sock, 300);
    c.setPeer(peer);
-   if(mode == SM_SMTPS && !c.startServerTls(g_mail.certFile, g_mail.keyFile)) { mail_log("SMTPS %s: %s", peer.c_str(), c.error().c_str()); return; }
+   if(mode == SM_SMTPS && !c.startServerTls(g_mail().certFile, g_mail().keyFile)) { mail_log("SMTPS %s: %s", peer.c_str(), c.error().c_str()); return; }
    bool mustAuth = mode != SM_MX;               /* RFC 6409: submission is for logged-in users */
    std::string l, from, authUser, heloName = "unknown";
    std::vector<std::pair<std::string, std::string>> rcpt;      // address, local user ("" = relay)
    bool helo = false;
-   c.writeLine("220 " + g_mail.domain + " ESMTP PB-X pbxmail");
+   c.writeLine("220 " + g_mail().domain + " ESMTP PB-X pbxmail");
    while(c.readLine(l))
    {
       std::string u = lower(l.substr(0, l.find(' ')));
@@ -149,24 +151,24 @@ smtpSession(long long sock, std::string peer, int mode)
       {
          helo = true; from.clear(); rcpt.clear();
          if(!arg.empty()) heloName = arg.substr(0, 100);
-         if(u == "helo") { c.writeLine("250 " + g_mail.domain); continue; }
-         c.writeLine("250-" + g_mail.domain + " hello " + peer);
-         c.writeLine("250-SIZE " + std::to_string(g_mail.maxSizeKB * 1024));
+         if(u == "helo") { c.writeLine("250 " + g_mail().domain); continue; }
+         c.writeLine("250-" + g_mail().domain + " hello " + peer);
+         c.writeLine("250-SIZE " + std::to_string(g_mail().maxSizeKB * 1024));
          c.writeLine("250-8BITMIME");
          if(tlsReady() && !c.isTls()) c.writeLine("250-STARTTLS");
-         if(c.isTls() || !g_mail.authNeedsTls) c.writeLine("250-AUTH PLAIN LOGIN");
+         if(c.isTls() || !g_mail().authNeedsTls) c.writeLine("250-AUTH PLAIN LOGIN");
          c.writeLine("250 ENHANCEDSTATUSCODES");
       }
       else if(u == "starttls" && tlsReady() && !c.isTls())
       {
          c.writeLine("220 2.0.0 Ready to start TLS");
-         if(!c.startServerTls(g_mail.certFile, g_mail.keyFile)) { mail_log("SMTP %s: %s", peer.c_str(), c.error().c_str()); return; }
+         if(!c.startServerTls(g_mail().certFile, g_mail().keyFile)) { mail_log("SMTP %s: %s", peer.c_str(), c.error().c_str()); return; }
          helo = false; from.clear(); rcpt.clear(); authUser.clear();
       }
       else if(u == "auth")
       {
          if(!authUser.empty()) { c.writeLine("503 5.5.1 Already authenticated"); continue; }
-         if(!c.isTls() && g_mail.authNeedsTls) { c.writeLine("538 5.7.11 Encryption required for requested authentication mechanism"); continue; }
+         if(!c.isTls() && g_mail().authNeedsTls) { c.writeLine("538 5.7.11 Encryption required for requested authentication mechanism"); continue; }
          authUser = authenticate(c, arg, true);
          c.writeLine(authUser.empty() ? "535 5.7.8 Authentication failed" : "235 2.7.0 Authentication successful");
       }
@@ -194,7 +196,7 @@ smtpSession(long long sock, std::string peer, int mode)
             if(!mail_sender(authUser, me, why)) c.writeLine("550 5.7.1 " + why);
             else { rcpt.push_back({ to, "" }); c.writeLine("250 2.1.5 OK, will relay"); }
          }
-         else if(to.find('@') != std::string::npos && lower(to.substr(to.rfind('@') + 1)) == g_mail.domain)
+         else if(to.find('@') != std::string::npos && lower(to.substr(to.rfind('@') + 1)) == g_mail().domain)
             c.writeLine("550 5.1.1 No such user here");
          else c.writeLine("554 5.7.1 Relaying denied (log in first)");
       }
@@ -211,7 +213,7 @@ smtpSession(long long sock, std::string peer, int mode)
             if(l == ".") { ok = true; break; }
             if(!l.empty() && l[0] == '.') l.erase(0, 1);
             bytes += l.size() + 2;
-            if(bytes > size_t(g_mail.maxSizeKB) * 1024) tooBig = true;
+            if(bytes > size_t(g_mail().maxSizeKB) * 1024) tooBig = true;
             else lines.push_back(l);
          }
          c.setDebugQuiet(false);
@@ -220,7 +222,7 @@ smtpSession(long long sock, std::string peer, int mode)
          if(tooBig) { c.writeLine("552 5.3.4 Message too big"); rcpt.clear(); continue; }
          /* RFC 5321 4.4: a Received line */
          time_t now = time(NULL);
-         lines.insert(lines.begin(), "Received: from " + heloName + " (" + peer + ") by " + g_mail.domain + " (PB-X pbxmail); " + format_date(now));
+         lines.insert(lines.begin(), "Received: from " + heloName + " (" + peer + ") by " + g_mail().domain + " (PB-X pbxmail); " + format_date(now));
          /* spam and virus checks (no spam check for our own logged-in users) */
          {
             std::vector<std::string> to;
@@ -281,7 +283,7 @@ pop3Session(long long sock, std::string peer, bool implicitTls)
    NetConn c;
    c.attach(sock, 600);
    c.setPeer(peer);
-   if(implicitTls && !c.startServerTls(g_mail.certFile, g_mail.keyFile)) { mail_log("POP3S %s: %s", peer.c_str(), c.error().c_str()); return; }
+   if(implicitTls && !c.startServerTls(g_mail().certFile, g_mail().keyFile)) { mail_log("POP3S %s: %s", peer.c_str(), c.error().c_str()); return; }
    std::string l, user, authed;
    std::vector<BbsMail> box;
    std::vector<bool> del;
@@ -294,7 +296,7 @@ pop3Session(long long sock, std::string peer, bool implicitTls)
       if(u == "capa")
       {
          c.writeLine("+OK Capability list follows");
-         bool loginOk = c.isTls() || !g_mail.authNeedsTls;
+         bool loginOk = c.isTls() || !g_mail().authNeedsTls;
          if(loginOk) { c.writeLine("USER"); c.writeLine("SASL PLAIN LOGIN"); }
          c.writeLine("UIDL"); c.writeLine("TOP");
          if(tlsReady() && !c.isTls()) c.writeLine("STLS");
@@ -315,10 +317,10 @@ pop3Session(long long sock, std::string peer, bool implicitTls)
          if(u == "stls" && tlsReady() && !c.isTls())
          {
             c.writeLine("+OK Begin TLS");
-            if(!c.startServerTls(g_mail.certFile, g_mail.keyFile)) return;
+            if(!c.startServerTls(g_mail().certFile, g_mail().keyFile)) return;
             continue;
          }
-         if((u == "user" || u == "pass" || u == "auth") && !c.isTls() && g_mail.authNeedsTls)
+         if((u == "user" || u == "pass" || u == "auth") && !c.isTls() && g_mail().authNeedsTls)
          { c.writeLine("-ERR [SYS/PERM] Encryption required - use STLS first"); continue; }
          if(u == "user") { user = arg; c.writeLine("+OK"); continue; }
          if(u == "pass")
@@ -356,7 +358,7 @@ pop3Session(long long sock, std::string peer, bool implicitTls)
       else if(u == "list" || u == "uidl")
       {
          auto item = [&](size_t i) { return std::to_string(i + 1) + " " +
-                     (u == "list" ? std::to_string(sizeOf(i)) : std::to_string(g_mail.mailArea) + "." + std::to_string(box[i].num)); };
+                     (u == "list" ? std::to_string(sizeOf(i)) : std::to_string(g_mail().mailArea) + "." + std::to_string(box[i].num)); };
          if(!arg.empty()) { if(valid) c.writeLine("+OK " + item(n - 1)); else c.writeLine("-ERR No such message"); continue; }
          c.writeLine("+OK");
          for(size_t i = 0; i < box.size(); i++) if(!del[i]) c.writeLine(item(i));
@@ -411,7 +413,7 @@ listenOn(int port)
    hints.ai_flags = AI_PASSIVE;
    char ps[16];
    snprintf(ps, sizeof ps, "%d", port);
-   if(getaddrinfo(g_mail.listen.empty() ? NULL : g_mail.listen.c_str(), ps, &hints, &res) != 0) return socks;
+   if(getaddrinfo(g_mail().listen.empty() ? NULL : g_mail().listen.c_str(), ps, &hints, &res) != 0) return socks;
    for(struct addrinfo *a = res; a; a = a->ai_next)
    {
       long long s = (long long)socket(a->ai_family, a->ai_socktype, a->ai_protocol);
@@ -463,22 +465,65 @@ mail_serve(const std::function<void()>& tick)
    struct L { long long s; int kind; };
    std::vector<L> ls;
    struct P { int port; int kind; const char *what; bool needTls; };
-   P ports[] = { { g_mail.smtpPort, K_SMTP, "SMTP", false }, { g_mail.submissionPort, K_SUB, "SMTP submission", false },
-                 { g_mail.smtpsPort, K_SMTPS, "SMTPS (TLS)", true }, { g_mail.pop3Port, K_POP3, "POP3", false },
-                 { g_mail.pop3sPort, K_POP3S, "POP3S (TLS)", true }, { g_mail.imapPortS, K_IMAP, "IMAP", false },
-                 { g_mail.imapsPort, K_IMAPS, "IMAPS (TLS)", true }, { g_mail.jmapPort, K_JMAP, "JMAP (HTTP)", false },
-                 { g_mail.jmapsPort, K_JMAPS, "JMAP (HTTPS)", true } };
+   struct Open { int port = 0; bool said = false; time_t tried = 0; std::string where; };      /* what each kind listens on; 0 = nothing */
+   std::map<int, Open> open;
    int wanted = 0;
-   for(P& p : ports)
-   {
-      if(p.port <= 0) continue;
-      wanted++;
-      if(p.needTls && !tlsReady()) { mail_log("!%s port %d needs CertFile and KeyFile - not started", p.what, p.port); continue; }
-      std::vector<long long> got = listenOn(p.port);
-      if(got.empty()) { mail_log("!can't listen on port %d (%s)", p.port, p.what); continue; }
-      for(long long s : got) ls.push_back({ s, p.kind });
-      mail_log("%s on port %d%s", p.what, p.port, p.needTls ? "" : tlsReady() ? (p.kind == K_POP3 ? " (STLS)" : p.kind == K_JMAP ? "" : " (STARTTLS)") : "");
-   }
+   const MailCfg *cfgOf = nullptr;
+   auto shut = [&](int kind) {
+      for(size_t i = 0; i < ls.size(); ) if(ls[i].kind == kind) { CLOSESOCK((int)ls[i].s); ls.erase(ls.begin() + long(i)); } else i++;
+   };
+   /* the ports as the settings have them now; a session that is on stays */
+   auto ports = [&] {
+      const MailCfg& m = g_mail();
+      const bool fresh = cfgOf != &m;
+      cfgOf = &m;
+      const P want[] = { { m.smtpPort, K_SMTP, "SMTP", false }, { m.submissionPort, K_SUB, "SMTP submission", false },
+                         { m.smtpsPort, K_SMTPS, "SMTPS (TLS)", true }, { m.pop3Port, K_POP3, "POP3", false },
+                         { m.pop3sPort, K_POP3S, "POP3S (TLS)", true }, { m.imapPortS, K_IMAP, "IMAP", false },
+                         { m.imapsPort, K_IMAPS, "IMAPS (TLS)", true }, { m.jmapPort, K_JMAP, "JMAP (HTTP)", false },
+                         { m.jmapsPort, K_JMAPS, "JMAP (HTTPS)", true } };
+      const time_t now = time(NULL);
+      wanted = 0;
+      if(fresh)                                       /* first let go of what another one may want */
+         for(const P& p : want)
+         {
+            Open& o = open[p.kind];
+            o.said = false;
+            o.tried = 0;
+            if(o.port && (p.port != o.port || o.where != m.listen || (p.needTls && !tlsReady())))
+            {
+               shut(p.kind);
+               mail_log("%s: port %d closed", p.what, o.port);
+               o.port = 0;
+            }
+         }
+      for(const P& p : want)
+      {
+         if(p.port <= 0) continue;
+         wanted++;
+         Open& o = open[p.kind];
+         if(o.port || now - o.tried < 30) continue;
+         o.tried = now;
+         if(p.needTls && !tlsReady())
+         {
+            if(!o.said) mail_log("!%s port %d needs CertFile and KeyFile - not started", p.what, p.port);
+            o.said = true;
+            continue;
+         }
+         std::vector<long long> got = listenOn(p.port);
+         if(got.empty())
+         {
+            if(!o.said) mail_log("!can't listen on port %d (%s), trying again every 30 seconds", p.port, p.what);
+            o.said = true;
+            continue;
+         }
+         o.port = p.port;
+         o.where = m.listen;
+         for(long long s : got) ls.push_back({ s, p.kind });
+         mail_log("%s on port %d%s", p.what, p.port, p.needTls ? "" : tlsReady() ? (p.kind == K_POP3 ? " (STLS)" : p.kind == K_JMAP ? "" : " (STARTTLS)") : "");
+      }
+   };
+   ports();
    if(ls.empty() && wanted) { mail_log("!can't listen on the mail ports"); return false; }
    while(!g_mailStop)
    {
@@ -512,6 +557,7 @@ mail_serve(const std::function<void()>& tick)
             }
          }
       tick();
+      ports();
    }
    for(auto& x : ls) CLOSESOCK((int)x.s);
    return true;

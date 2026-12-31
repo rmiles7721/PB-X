@@ -140,6 +140,25 @@ PbxSettings::remove(const char *section, const char *key)
       else i++;
 }
 
+std::vector<std::string>
+PbxSettings::differs(const PbxSettings& b) const
+{
+   auto text = [](const PbxSettings& s, const std::string& sec) {
+      std::string t;
+      for(const Line& l : s.lines) if(!l.key.empty() && same(l.section, sec.c_str())) t += l.key + "=" + l.value + "\n";
+      return t;
+   };
+   std::vector<std::string> all = sections(), v;
+   for(const std::string& x : b.sections()) all.push_back(x);
+   for(const std::string& x : all)
+   {
+      bool had = false;
+      for(const std::string& y : v) had = had || same(y, x.c_str());
+      if(!had && text(*this, x) != text(b, x)) v.push_back(x);
+   }
+   return v;
+}
+
 bool
 PbxSettings::load(const char *sysPath)
 {

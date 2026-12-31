@@ -259,8 +259,8 @@ public:
    std::string user, lp;
    explicit Store(const std::string& u) : user(u), lp(mail_local_part(u)) {}
 
-   std::string dir() { return g_mail.workDir + "/JMAP/" + lp; }
-   std::string flagFile() { return g_mail.workDir + "/IMAP/" + lp + ".FLG"; }
+   std::string dir() { return g_mail().workDir + "/JMAP/" + lp; }
+   std::string flagFile() { return g_mail().workDir + "/IMAP/" + lp + ".FLG"; }
    std::string draftPath(long n) { return dir() + "/DRAFT_" + std::to_string(n) + ".EML"; }
 
    std::map<long, int> loadExtra()
@@ -271,7 +271,7 @@ public:
    }
    void saveExtra(const std::map<long, int>& x)
    {
-      pbx_mkdir((g_mail.workDir + "/IMAP").c_str());
+      pbx_mkdir((g_mail().workDir + "/IMAP").c_str());
       if(FILE *f = fopen(flagFile().c_str(), "wt")) { for(auto& e : x) if(e.second) fprintf(f, "%ld %d\n", e.first, e.second); fclose(f); }
    }
 
@@ -283,13 +283,13 @@ public:
       {
          std::lock_guard<std::mutex> g(g_pbLock);
          MsgArea ma;
-         if(ma.read(g_mail.mailArea) && ma.msgBase)
+         if(ma.read(g_mail().mailArea) && ma.msgBase)
          {
             long hi = ma.highMsg();
             for(long n = ma.lowMsg(); n > 0 && n <= hi; n++)
             {
                Message msg;
-               if(!msg.read(n, g_mail.mailArea) || (msg.attr & MSGATTR_DELETED)) continue;
+               if(!msg.read(n, g_mail().mailArea) || (msg.attr & MSGATTR_DELETED)) continue;
                bool in = !strcasecmp_pbx(trim(msg.to).c_str(), user.c_str());
                bool out = !in && !strcasecmp_pbx(trim(msg.from).c_str(), user.c_str()) && (msg.attr & MSGATTR_LOCAL);
                if(!in && !out) continue;
@@ -397,7 +397,7 @@ public:
    {
       std::lock_guard<std::mutex> g(g_pbLock);
       Message msg;
-      if(!msg.read(num, g_mail.mailArea)) return;
+      if(!msg.read(num, g_mail().mailArea)) return;
       if(on && !(msg.attr & MSGATTR_RECEIVED)) msg.setFlag(MSGATTR_RECEIVED);
       if(!on && (msg.attr & MSGATTR_RECEIVED)) msg.clearFlag(MSGATTR_RECEIVED);
       msg.msgBase()->close();
@@ -405,7 +405,7 @@ public:
 
    long saveDraft(const std::string& raw)
    {
-      pbx_mkdir((g_mail.workDir + "/JMAP").c_str());
+      pbx_mkdir((g_mail().workDir + "/JMAP").c_str());
       pbx_mkdir(dir().c_str());
       long n = 1;
       if(DIR *d = opendir(dir().c_str()))
@@ -442,7 +442,7 @@ public:
    }
    std::string upload(const std::string& data)
    {
-      pbx_mkdir((g_mail.workDir + "/JMAP").c_str());
+      pbx_mkdir((g_mail().workDir + "/JMAP").c_str());
       pbx_mkdir(dir().c_str());
       std::string id = "U" + hex(crc32_of(data)) + "-" + std::to_string(data.size());
       return writeFile(dir() + "/" + id + ".BLB", data) ? id : "";
@@ -560,7 +560,7 @@ V
 Jmap::session()
 {
    V s = O(), caps = O(), core = O();
-   core.o["maxSizeUpload"] = N(double(g_mail.maxSizeKB) * 1024);
+   core.o["maxSizeUpload"] = N(double(g_mail().maxSizeKB) * 1024);
    core.o["maxConcurrentUpload"] = N(4);
    core.o["maxSizeRequest"] = N(10000000);
    core.o["maxConcurrentRequests"] = N(4);
@@ -581,7 +581,7 @@ Jmap::session()
    mc.o["maxMailboxesPerEmail"] = N(1);
    mc.o["maxMailboxDepth"] = N(1);
    mc.o["maxSizeMailboxName"] = N(64);
-   mc.o["maxSizeAttachmentsPerEmail"] = N(double(g_mail.maxSizeKB) * 1024);
+   mc.o["maxSizeAttachmentsPerEmail"] = N(double(g_mail().maxSizeKB) * 1024);
    V so = A();
    for(const char *x : { "receivedAt", "sentAt", "size", "from", "to", "subject" }) so.a.push_back(S(x));
    mc.o["emailQuerySortOptions"] = so;
@@ -1248,7 +1248,7 @@ Jmap::buildRfc(const V& c, std::string& err)
    h += "Subject: " + encode_words(c["subject"].s) + "\r\n";
    time_t sent = c.has("sentAt") ? parseUtc(c["sentAt"].s) : time(NULL);
    h += "Date: " + format_date(sent > 0 ? sent : time(NULL)) + "\r\n";
-   std::string mid = c["messageId"].a.empty() ? std::to_string(long(time(NULL))) + "." + std::to_string(rand()) + "@" + g_mail.domain : c["messageId"].a[0].s;
+   std::string mid = c["messageId"].a.empty() ? std::to_string(long(time(NULL))) + "." + std::to_string(rand()) + "@" + g_mail().domain : c["messageId"].a[0].s;
    h += "Message-ID: <" + mid + ">\r\n";
    if(!c["inReplyTo"].a.empty()) { h += "In-Reply-To:"; for(const V& x : c["inReplyTo"].a) h += " <" + x.s + ">"; h += "\r\n"; }
    if(!c["references"].a.empty()) { h += "References:"; for(const V& x : c["references"].a) h += " <" + x.s + ">"; h += "\r\n"; }
@@ -1587,7 +1587,7 @@ readReq(NetConn& c, HttpReq& r, int& err)
       size_t col = l.find(':');
       if(col != std::string::npos) r.h[lower(trim(l.substr(0, col)))] = trim(l.substr(col + 1));
    }
-   size_t max = size_t(g_mail.maxSizeKB) * 1024 + 1000000;
+   size_t max = size_t(g_mail().maxSizeKB) * 1024 + 1000000;
    if(lower(r.h["transfer-encoding"]).find("chunked") != std::string::npos)
    {
       for(;;)
@@ -1686,7 +1686,7 @@ jmap_session(long long sock, std::string peer, bool tls)
    NetConn c;
    c.attach(sock, 120);
    c.setPeer(peer);
-   if(tls && !c.startServerTls(g_mail.certFile, g_mail.keyFile)) { mail_log("JMAP %s: %s", peer.c_str(), c.error().c_str()); return; }
+   if(tls && !c.startServerTls(g_mail().certFile, g_mail().keyFile)) { mail_log("JMAP %s: %s", peer.c_str(), c.error().c_str()); return; }
    for(int n = 0; n < 1000 && !g_mailStop; n++)
    {
       HttpReq r;
@@ -1702,7 +1702,7 @@ jmap_session(long long sock, std::string peer, bool tls)
       std::string auth = r.h["authorization"], user;
       if(lower(auth.substr(0, 6)) == "basic ")
       {
-         if(!c.isTls() && g_mail.authNeedsTls) { respond(c, 403, "text/plain", "Log in over HTTPS"); return; }
+         if(!c.isTls() && g_mail().authNeedsTls) { respond(c, 403, "text/plain", "Log in over HTTPS"); return; }
          std::string d = mail_unb64(trim(auth.substr(6)));
          size_t col = d.find(':');
          std::string u = col == std::string::npos ? "" : mail_find_user(d.substr(0, col));
@@ -1715,11 +1715,11 @@ jmap_session(long long sock, std::string peer, bool tls)
       }
       if(user.empty())
       {
-         respond(c, 401, "text/plain", "Log in with your BBS name and password", "WWW-Authenticate: Basic realm=\"" + g_mail.domain + "\", charset=\"UTF-8\"\r\n");
+         respond(c, 401, "text/plain", "Log in with your BBS name and password", "WWW-Authenticate: Basic realm=\"" + g_mail().domain + "\", charset=\"UTF-8\"\r\n");
          continue;
       }
-      std::string base = g_mail.jmapUrl;
-      if(base.empty()) base = std::string(c.isTls() ? "https://" : "http://") + (r.h.count("host") ? r.h["host"] : g_mail.domain);
+      std::string base = g_mail().jmapUrl;
+      if(base.empty()) base = std::string(c.isTls() ? "https://" : "http://") + (r.h.count("host") ? r.h["host"] : g_mail().domain);
       while(!base.empty() && base.back() == '/') base.pop_back();
       Jmap j(user, base);
       std::string acct = accountIdOf(j.st.lp);
@@ -1742,7 +1742,7 @@ jmap_session(long long sock, std::string peer, bool tls)
          if(!a.empty() && a.back() == '/') a.pop_back();
          if(r.method != "POST") { respond(c, 405, "text/plain", "POST"); continue; }
          if(a != acct) { respond(c, 404, "text/plain", "No such account"); continue; }
-         if(r.body.size() > size_t(g_mail.maxSizeKB) * 1024) { respond(c, 413, "text/plain", "Too big"); continue; }
+         if(r.body.size() > size_t(g_mail().maxSizeKB) * 1024) { respond(c, 413, "text/plain", "Too big"); continue; }
          std::string id = j.st.upload(r.body);
          if(id.empty()) { respond(c, 500, "text/plain", "Can't store it"); continue; }
          V o = O();

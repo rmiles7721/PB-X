@@ -28,6 +28,8 @@ struct MqttWeb
 
 /* (re)read the settings; sysDir / dataDir end in a slash */
 void mqtt_configure(const std::string& sysDir, const std::string& dataDir);
+/* the settings are other ones now: disconnect, read them, connect again (mqtt_tick does it) */
+void mqtt_change();
 /* call often from pbxd's main loop */
 void mqtt_tick(const std::vector<MqttNode>& nodes, const MqttWeb& web);
 /* pbxd is ending: "Offline", disconnect */

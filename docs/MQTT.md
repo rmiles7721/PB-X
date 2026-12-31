@@ -6,8 +6,8 @@ finds everything by itself (MQTT discovery). It shows up as one device with the
 same entities the Mystic bridge (bbsmqtt.py) made.
 
 Settings: pbxcfg, Shift-F5 (Internet & FidoNet), M (MQTT). They are kept in
-PBX.INI under `[MQTT]` and `[MQTT Sub 1]` .. `[MQTT Sub 8]`. Restart pbxd after
-you change them.
+PBX.INI under `[MQTT]` and `[MQTT Sub 1]` .. `[MQTT Sub 8]`. After a
+change pbxd connects to the broker again by itself.
 
 ## [MQTT]
 

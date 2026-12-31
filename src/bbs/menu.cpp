@@ -2,6 +2,7 @@
 #include <vector>
 #include <thread>
 #include <chrono>
+#include "pbx_reload.hpp"
 #include "pbx_platform.h"
 #define Use_MsgBase
 #define INCLUDE_REGIS
@@ -960,6 +961,7 @@ menu_processor()
        mstack.clear();
        return;
     }
+    pbx_reload_tick(!pbx_matrix_on);         // PB-X: settings saved in pbxcfg meanwhile
     LOG(3,"Menu: %s",curmenu);
     {                                        // PB-X: TAP+ stopall on a menu change
        static char lastmenu[80] = "";
@@ -1064,6 +1066,7 @@ menu_processor()
 
    again:
 
+    pbx_reload_tick(!pbx_matrix_on);
     if(updatemenu) break;
 
     rip_reset();

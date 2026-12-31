@@ -47,6 +47,9 @@
 #include "../addons/qwkmenu/qwkcaller.hpp"
 #include "ansiscreen.hpp"
 #include "bbsdata.hpp"
+#include "pbx_dbglog.hpp"
+#include "pbx_reload.hpp"
+#include "pbx_watch.hpp"
 #include "bbsfiles.hpp"
 #include "session.hpp"
 #ifdef _WIN32
@@ -64,14 +67,17 @@ extern int num_limits;
 static std::mutex g_bbs;                          /* the message / user code: one at a time */
 static std::atomic<bool> g_stop(false);
 
-static struct
+struct FtpSettings
 {
    int port = 21, pasvFrom = 60000, pasvTo = 60100, most = 20, perAddress = 3, level = 0, uploadArea = 0, idle = 300;
    bool tlsOnly = false, qwk = true, uploads = true;
    int uploadLevel = 0;
    long long uploadMost = 50LL << 20;
    S pasvAddress, cert, key, logFile, name, tmpDos, tmp;
-} g;
+};
+/* the ones in use.  New ones are a new object; the old one stays, calls may still be reading it */
+static std::atomic<const FtpSettings *> g_settings(new FtpSettings);
+static const FtpSettings& g() { return *g_settings; }
 
 static bool yes(const S& v, bool d) { return v.empty() ? d : strchr("YyTt1", v[0]) != nullptr; }
 static S lower(S s) { for(char& c : s) c = char(tolower((unsigned char)c)); return s; }
@@ -88,7 +94,7 @@ static void flog(const char *fmt, ...)
    time_t now = time(nullptr);
    std::lock_guard<std::mutex> l(mx);
    strftime(t, sizeof t, "%Y-%m-%d %H:%M:%S", localtime(&now));
-   if(FILE *f = fopen(g.logFile.c_str(), "ab")) { fprintf(f, "%s  %s\r\n", t, b); fclose(f); }
+   if(FILE *f = fopen(g().logFile.c_str(), "ab")) { fprintf(f, "%s  %s\r\n", t, b); fclose(f); }
 }
 
 /* ------------------------------------------------- boards of a QWK network */
@@ -148,7 +154,7 @@ static bool match(const char *p, const char *s)
 class Session
 {
 public:
-   Session(long long s, const S& peer) : ip(peer), sock(s) { c.attach(s, g.idle); c.setMaxLine(4096); local = ftpos_local(s); }
+   Session(long long s, const S& peer) : ip(peer), sock(s) { c.attach(s, g().idle); c.setMaxLine(4096); local = ftpos_local(s); }
    ~Session() { closePassive(); if(!packet.empty()) remove(packet.c_str()); }
    void run();
 
@@ -181,7 +187,7 @@ private:
    bool openData(NetConn& d);
    void doLogin(const S& pw);
    void makeTree();
-   bool me() { FileArea::close(); return become(record, who, mark, g.level); }     /* g_bbs held.  close: areas as they are now, not from the file's buffer */
+   bool me() { FileArea::close(); return become(record, who, mark, g().level); }     /* g_bbs held.  close: areas as they are now, not from the file's buffer */
    Place find(S path, std::vector<S> *full = nullptr);
    bool list(const Place& p, const S& pattern, std::vector<Item>& out);
    void sendList(const S& cmd, S arg);
@@ -242,7 +248,7 @@ void Session::makeTree()
       v.push_back({ name, a });
    }
    std::sort(tree.begin(), tree.end(), [](const Dir& a, const Dir& b) { return lower(a.name) < lower(b.name); });
-   mayPut = g.uploads && user.level >= g.uploadLevel;
+   mayPut = g().uploads && user.level >= g().uploadLevel;
 }
 
 void Session::doLogin(const S& pw0)
@@ -286,7 +292,7 @@ void Session::doLogin(const S& pw0)
       }
    }
    else { User x; x.setPassword("nobody"); }                 /* the same time when there's no such user */
-   if(ok && mayLogin(u, g.level))
+   if(ok && mayLogin(u, g().level))
    {
       std::lock_guard<std::mutex> l(g_bbs);
       user = u; user_recnr = u.record;
@@ -358,8 +364,8 @@ Session::Place Session::find(S p, std::vector<S> *full)
          }
       }
       else if(same(v[0], "Uploads") && mayPut) { v[0] = "Uploads"; r.kind = v.size() <= 2 ? UPLOADS : NONE; if(v.size() == 2) r.name = v[1]; }
-      else if(v.size() == 1 && g.qwk && same(v[0], id + ".QWK")) { r.kind = PACKET; r.name = id + ".QWK"; }
-      else if(v.size() == 1 && g.qwk && same(v[0], id + ".REP")) { r.kind = REPLIES; r.name = id + ".REP"; }
+      else if(v.size() == 1 && g().qwk && same(v[0], id + ".QWK")) { r.kind = PACKET; r.name = id + ".QWK"; }
+      else if(v.size() == 1 && g().qwk && same(v[0], id + ".REP")) { r.kind = REPLIES; r.name = id + ".REP"; }
    }
    if(full) *full = v;
    return r;
@@ -386,7 +392,7 @@ bool Session::makePacket()
    std::lock_guard<std::mutex> l(g_bbs);
    if(!me()) return false;
    static std::atomic<int> nr(0);
-   S p = g.tmp + "q" + std::to_string(++nr) + ".zip";
+   S p = g().tmp + "q" + std::to_string(++nr) + ".zip";
    int r = 0;
    msgbase.open();
    try { r = qwk_make(board_host(), p, made, nullptr); } catch(...) { r = -1; }
@@ -442,7 +448,7 @@ bool Session::list(const Place& p, const S& pattern, std::vector<Item>& out)
       case ROOT:
          for(const Dir& d : tree) add(d.name, true, 0, now);
          if(mayPut) add("Uploads", true, 0, now);
-         if(g.qwk) { Place q; q.kind = PACKET; q.name = pbx_qwk_id() + ".QWK"; Item it; S h; if(stat(q, it, h)) add(it.name, false, it.size, it.when); }
+         if(g().qwk) { Place q; q.kind = PACKET; q.name = pbx_qwk_id() + ".QWK"; Item it; S h; if(stat(q, it, h)) add(it.name, false, it.size, it.when); }
          return true;
       case GROUP:
          for(auto& a : tree[size_t(p.group)].areas) add(a.first, true, 0, now);
@@ -488,12 +494,12 @@ void Session::passiveCmd(bool extended, const S& arg)
    closePassive();
    if(extended && same(arg, "ALL")) { say(200, "OK"); return; }
    int port = 0;
-   passive = ftpos_listen_range(local, g.pasvFrom, g.pasvTo, port);
-   if(passive < 0) { flog("no free passive port in %d-%d", g.pasvFrom, g.pasvTo); say(425, "No free port, try again"); return; }
+   passive = ftpos_listen_range(local, g().pasvFrom, g().pasvTo, port);
+   if(passive < 0) { flog("no free passive port in %d-%d", g().pasvFrom, g().pasvTo); say(425, "No free port, try again"); return; }
    if(extended) { say(229, "Entering Extended Passive Mode (|||" + std::to_string(port) + "|)"); return; }
    S a = local;
    if(a.find(':') != S::npos) { closePassive(); say(425, "Use EPSV"); return; }
-   if(!g.pasvAddress.empty() && !privateIp(ip)) { S r = ftpos_resolve4(g.pasvAddress); if(!r.empty()) a = r; }
+   if(!g().pasvAddress.empty() && !privateIp(ip)) { S r = ftpos_resolve4(g().pasvAddress); if(!r.empty()) a = r; }
    for(char& ch : a) if(ch == '.') ch = ',';
    say(227, "Entering Passive Mode (" + a + "," + std::to_string(port / 256) + "," + std::to_string(port % 256) + ")");
 }
@@ -538,7 +544,7 @@ bool Session::openData(NetConn& d)
    if(s < 0) { say(425, "No data connection"); return false; }
    d.attach(s, 120);
    d.setDebugQuiet(true);
-   if(secretData && !d.startServerTls(g.cert, g.key)) { say(425, "TLS failed on the data connection"); return false; }
+   if(secretData && !d.startServerTls(g().cert, g().key)) { say(425, "TLS failed on the data connection"); return false; }
    return true;
 }
 
@@ -677,10 +683,10 @@ void Session::putUpload(const S& temp, const S& name, long long size)
    S virus, base = temp.substr(temp.find_last_of("/\\") + 1);
    S dir, list, area;
    bool noScan;
-   { std::lock_guard<std::mutex> l(g_bbs); FileArea::close(); noScan = uploadPlace(g.uploadArea, dir, list, area) && pbx_no_scan(dir); }
-   int scan = noScan ? 0 : scanUpload(temp, g.tmpDos + base, virus);
+   { std::lock_guard<std::mutex> l(g_bbs); FileArea::close(); noScan = uploadPlace(g().uploadArea, dir, list, area) && pbx_no_scan(dir); }
+   int scan = noScan ? 0 : scanUpload(temp, g().tmpDos + base, virus);
    std::lock_guard<std::mutex> l(g_bbs);
-   if(!me() || !uploadPlace(g.uploadArea, dir, list, area)) { say(550, "No uploads"); return; }
+   if(!me() || !uploadPlace(g().uploadArea, dir, list, area)) { say(550, "No uploads"); return; }
    if(uploadDupe(dir, name)) { say(550, "That file is here already"); return; }
    if(scan)
    {
@@ -690,7 +696,7 @@ void Session::putUpload(const S& temp, const S& name, long long size)
       return;
    }
    /* the unpacker goes by the extension */
-   S named = g.tmpDos + "d_" + base + "_" + name;
+   S named = g().tmpDos + "d_" + base + "_" + name;
    std::vector<S> desc;
    if(!rename(temp.c_str(), bbs_host(named).c_str())) { desc = pbx_file_description(named.c_str()); rename(bbs_host(named).c_str(), temp.c_str()); }
    if(desc.empty()) desc.push_back("(uploaded by FTP, no description)");
@@ -715,7 +721,7 @@ void Session::put(const S& arg)
       name = uploadName(p.name);
       std::lock_guard<std::mutex> l(g_bbs);
       S dir, list, area;
-      if(!me() || !uploadPlace(g.uploadArea, dir, list, area)) { closePassive(); say(550, "No uploads"); return; }
+      if(!me() || !uploadPlace(g().uploadArea, dir, list, area)) { closePassive(); say(550, "No uploads"); return; }
       if(uploadDupe(dir, name)) { closePassive(); say(550, "That file is here already"); return; }
       if(dos_getdiskfreespace(toupper(dir[0]) - 'A' + 1) < 1024L * cfg.uploadspace) { closePassive(); say(452, "The disk is full"); return; }
    }
@@ -724,7 +730,7 @@ void Session::put(const S& arg)
    static std::atomic<int> nr(0);
    std::random_device rd;
    char b[40]; snprintf(b, sizeof b, "up%d_%08x.tmp", ++nr, unsigned(rd()));
-   S temp = g.tmp + b;
+   S temp = g().tmp + b;
    struct Temp { S f; ~Temp() { remove(f.c_str()); } } gone = { temp };     /* what wasn't moved goes */
    FILE *f = fopen(temp.c_str(), "wb");
    if(!f) { closePassive(); say(451, "Can't write"); return; }
@@ -739,12 +745,12 @@ void Session::put(const S& arg)
       if(k == 0) break;
       if(k < 0 || fwrite(buf.data(), 1, size_t(k), f) != size_t(k)) { ok = false; break; }
       size += k;
-      if(size > g.uploadMost) { big = true; break; }
+      if(size > g().uploadMost) { big = true; break; }
       if(n % 16 == 15 && aborted()) { ok = false; break; }
    }
    d.close();
    if(fclose(f)) ok = false;
-   if(big) { say(552, "Too big: " + std::to_string(g.uploadMost >> 20) + " MB at most"); return; }
+   if(big) { say(552, "Too big: " + std::to_string(g().uploadMost >> 20) + " MB at most"); return; }
    if(!ok) { say(426, "Broken off"); return; }
    if(!size) { say(550, "An empty file"); return; }
    if(toBoard)
@@ -762,8 +768,8 @@ void Session::put(const S& arg)
 
 void Session::run()
 {
-   bool haveTls = !g.cert.empty() && !g.key.empty();
-   say(220, g.name + " FTP");
+   bool haveTls = !g().cert.empty() && !g().key.empty();
+   say(220, g().name + " FTP");
    S l;
    while(!quit && !g_stop && c.readLine(l))
    {
@@ -788,7 +794,7 @@ void Session::run()
          if(c.isTls()) { say(503, "It is on already"); continue; }
          if(!same(arg, "TLS") && !same(arg, "SSL") && !same(arg, "TLS-C")) { say(504, "Only TLS"); continue; }
          say(234, "Go ahead");
-         if(!c.startServerTls(g.cert, g.key)) { flog("%s: %s", ip.c_str(), c.error().c_str()); break; }
+         if(!c.startServerTls(g().cert, g().key)) { flog("%s: %s", ip.c_str(), c.error().c_str()); break; }
          in = board = false; login.clear();
          continue;
       }
@@ -797,13 +803,13 @@ void Session::run()
       {
          if(!c.isTls()) { say(503, "AUTH TLS first"); continue; }
          if(same(arg, "P")) { secretData = true; say(200, "Data connections use TLS"); }
-         else if(same(arg, "C") && !g.tlsOnly) { secretData = false; say(200, "Data connections don't use TLS"); }
+         else if(same(arg, "C") && !g().tlsOnly) { secretData = false; say(200, "Data connections don't use TLS"); }
          else say(536, "Only P");
          continue;
       }
       if(cmd == "USER")
       {
-         if(g.tlsOnly && !c.isTls()) { say(530, "This server needs TLS: use AUTH TLS (explicit FTP over TLS)"); continue; }
+         if(g().tlsOnly && !c.isTls()) { say(530, "This server needs TLS: use AUTH TLS (explicit FTP over TLS)"); continue; }
          if(in) { say(530, "You are logged in already"); continue; }
          login = arg;
          say(331, "Your password");
@@ -815,7 +821,7 @@ void Session::run()
       if(cmd == "HELP") { say(214, "Log in with your name and password of the BBS"); continue; }
       if(cmd == "ABOR") { closePassive(); say(226, "Nothing to stop"); continue; }
       if(!in) { say(530, "Log in first: USER and PASS"); continue; }
-      if(g.tlsOnly && !secretData && (cmd == "LIST" || cmd == "NLST" || cmd == "MLSD" || cmd == "RETR" || cmd == "STOR")) { closePassive(); say(522, "Data connections need TLS: PROT P"); continue; }
+      if(g().tlsOnly && !secretData && (cmd == "LIST" || cmd == "NLST" || cmd == "MLSD" || cmd == "RETR" || cmd == "STOR")) { closePassive(); say(522, "Data connections need TLS: PROT P"); continue; }
 
       if(cmd == "PWD" || cmd == "XPWD") { S p = path(), q; for(char ch : p) { q += ch; if(ch == '"') q += '"'; } say(257, "\"" + q + "\""); }
       else if(cmd == "CWD" || cmd == "XCWD" || cmd == "CDUP" || cmd == "XCUP")
@@ -889,6 +895,54 @@ static bool allowed(const S& ip)
 
 static void onSignal(int) { g_stop = true; }
 
+/* at the start, and when pbxcfg has saved others */
+static void useSettings(const PbxSettings& st)
+{
+   FtpSettings n;
+   auto get = [&](const char *k, const char *d) { return bbs_trim(st.get("FTP", k, d)); };
+   auto num = [&](const char *k, int d) { S v = get(k, ""); return v.empty() ? d : atoi(v.c_str()); };
+   n.port = num("Port", 21);
+   if(sscanf(get("PassivePorts", "60000-60100").c_str(), "%d-%d", &n.pasvFrom, &n.pasvTo) == 1) n.pasvTo = n.pasvFrom + 100;
+   if(n.pasvFrom < 1024 || n.pasvTo > 65535 || n.pasvTo < n.pasvFrom) { n.pasvFrom = 60000; n.pasvTo = 60100; }
+   n.pasvAddress = get("PassiveAddress", "");
+   n.tlsOnly = yes(get("RequireTLS", ""), false);
+   n.most = std::max(1, num("MaxCalls", 20));
+   n.perAddress = std::max(1, num("PerAddress", 3));
+   n.level = num("Level", 0);
+   n.qwk = yes(get("QWK", ""), true);
+   n.uploads = yes(get("Uploads", ""), true);
+   n.uploadLevel = num("UploadLevel", 0);
+   n.uploadArea = num("UploadArea", 0);
+   n.uploadMost = (long long)std::max(1, num("MaxUploadMB", 50)) << 20;
+   n.idle = std::max(30, num("IdleMinutes", 5) * 60);
+   n.name = cfg.bbsname[0] ? U(cfg.bbsname) : S("PB-X BBS");
+   /* the certificate of [Certificate], as pbxd uses it */
+   {
+      auto there = [](const S& p) { struct stat s; return !p.empty() && !stat(p.c_str(), &s); };
+      S cert = st.get("Certificate", "CertFile"), key = st.get("Certificate", "KeyFile"), dir = st.get("Certificate", "Folder");
+      if(cert.empty()) cert = st.get("Email", "CertFile");
+      if(key.empty()) key = st.get("Email", "KeyFile");
+      if(!cert.empty() && !key.empty()) { n.cert = bbs_host(cert); n.key = bbs_host(key); }
+      else
+      {
+         S d = dir.empty() ? bbs_data + "CERTS" : bbs_host(dir);
+         if(d.back() != '/' && d.back() != '\\') d += '/';
+         n.cert = d + "fullchain.pem"; n.key = d + "domain.key";
+      }
+      if(!there(n.cert) || !there(n.key)) n.cert = n.key = "";
+   }
+   pbx_mkdir((bbs_dos + "LOGS").c_str());
+   n.logFile = bbs_host(bbs_dos + "LOGS\\FTP.LOG");
+   n.tmpDos = bbs_dos + "UPLOADS\\FTP\\";
+   n.tmp = bbs_host(bbs_dos + "UPLOADS\\FTP") + "/";
+   g_settings = new FtpSettings(n);
+}
+
+static void started(const char *how, int port)
+{
+   flog("pbxftp %s on port %d, passive ports %d-%d%s", how, port, g().pasvFrom, g().pasvTo, g().cert.empty() ? ", no TLS (no certificate)" : g().tlsOnly ? ", TLS only" : ", TLS");
+}
+
 int main(int argc, char **argv)
 {
    pbx_log_args(argc, argv);
@@ -902,74 +956,80 @@ int main(int argc, char **argv)
    }
    S why;
    if(!bbs_start(sysDir, dosDir, "PBXFTP", why)) { fprintf(stderr, "pbxftp: %s\n", why.c_str()); return 2; }
-   PbxSettings st;
-   st.load(bbs_dos.c_str());
-   auto get = [&](const char *k, const char *d) { return bbs_trim(st.get("FTP", k, d)); };
-   auto num = [&](const char *k, int d) { S v = get(k, ""); return v.empty() ? d : atoi(v.c_str()); };
-   g.port = num("Port", 21);
-   if(sscanf(get("PassivePorts", "60000-60100").c_str(), "%d-%d", &g.pasvFrom, &g.pasvTo) == 1) g.pasvTo = g.pasvFrom + 100;
-   if(g.pasvFrom < 1024 || g.pasvTo > 65535 || g.pasvTo < g.pasvFrom) { g.pasvFrom = 60000; g.pasvTo = 60100; }
-   g.pasvAddress = get("PassiveAddress", "");
-   g.tlsOnly = yes(get("RequireTLS", ""), false);
-   g.most = std::max(1, num("MaxCalls", 20));
-   g.perAddress = std::max(1, num("PerAddress", 3));
-   g.level = num("Level", 0);
-   g.qwk = yes(get("QWK", ""), true);
-   g.uploads = yes(get("Uploads", ""), true);
-   g.uploadLevel = num("UploadLevel", 0);
-   g.uploadArea = num("UploadArea", 0);
-   g.uploadMost = (long long)std::max(1, num("MaxUploadMB", 50)) << 20;
-   g.idle = std::max(30, num("IdleMinutes", 5) * 60);
-   g.name = cfg.bbsname[0] ? U(cfg.bbsname) : S("PB-X BBS");
-   /* the certificate of [Certificate], as pbxd uses it */
+   PbxWatch watch;                       /* before they are read */
+   watch.add(bbs_host(bbs_dos + "CONFIG.PRO"));
+   watch.add(bbs_host(bbs_dos + "LIMITS.PRO"));
    {
-      auto there = [](const S& p) { struct stat s; return !p.empty() && !stat(p.c_str(), &s); };
-      S cert = st.get("Certificate", "CertFile"), key = st.get("Certificate", "KeyFile"), dir = st.get("Certificate", "Folder");
-      if(cert.empty()) cert = st.get("Email", "CertFile");
-      if(key.empty()) key = st.get("Email", "KeyFile");
-      if(!cert.empty() && !key.empty()) { g.cert = bbs_host(cert); g.key = bbs_host(key); }
-      else
-      {
-         S d = dir.empty() ? bbs_data + "CERTS" : bbs_host(dir);
-         if(d.back() != '/' && d.back() != '\\') d += '/';
-         g.cert = d + "fullchain.pem"; g.key = d + "domain.key";
-      }
-      if(!there(g.cert) || !there(g.key)) g.cert = g.key = "";
+      PbxSettings st;
+      watch.add(st.load(bbs_dos.c_str()) ? st.path : bbs_data + "PBX.INI");
+      st.load(bbs_dos.c_str());
+      useSettings(st);
    }
-   pbx_mkdir((bbs_dos + "LOGS").c_str());
-   g.logFile = bbs_host(bbs_dos + "LOGS\\FTP.LOG");
-   if(g.tlsOnly && g.cert.empty()) { flog("RequireTLS, but there is no certificate: not started"); return 4; }
-   {
-      File f;
-      if(f.open(FileName(syspath, "LIMITS.PRO"))) { num_limits = f.read(limit, 50 * sizeof(limits)) / int(sizeof(limits)); f.close(); }
-      if(num_limits < 1) num_limits = 1;
-   }
+   if(g().tlsOnly && g().cert.empty()) { flog("RequireTLS, but there is no certificate: not started"); return 4; }
+   pbx_read_limits();
+   if(num_limits < 1) num_limits = 1;
    /* its own folder for MSGTMP and what is on its way */
    pbx_mkdir((bbs_dos + "UPLOADS").c_str());
    pbx_mkdir((bbs_dos + "UPLOADS\\FTP").c_str());
-   g.tmpDos = bbs_dos + "UPLOADS\\FTP\\";
-   g.tmp = bbs_host(bbs_dos + "UPLOADS\\FTP") + "/";
-   for(const S& n : ftpos_files(g.tmp)) remove((g.tmp + n).c_str());                   /* left over from a crash */
-   if(chdir(g.tmp.c_str())) { fprintf(stderr, "pbxftp: can't use %s\n", g.tmp.c_str()); return 2; }
+   for(const S& n : ftpos_files(g().tmp)) remove((g().tmp + n).c_str());                   /* left over from a crash */
+   if(chdir(g().tmp.c_str())) { fprintf(stderr, "pbxftp: can't use %s\n", g().tmp.c_str()); return 2; }
    msgbase.close();
 
    netconn_startup();
    signal(SIGINT, onSignal);
    signal(SIGTERM, onSignal);
-   std::vector<long long> ls = ftpos_listen_all(g.port);
-   if(ls.empty()) { flog("can't use port %d", g.port); return 3; }
-   flog("pbxftp started on port %d, passive ports %d-%d%s", g.port, g.pasvFrom, g.pasvTo, g.cert.empty() ? ", no TLS (no certificate)" : g.tlsOnly ? ", TLS only" : ", TLS");
+   std::vector<long long> ls = ftpos_listen_all(g().port);
+   if(ls.empty()) { flog("can't use port %d", g().port); return 3; }
+   int port = g().port;                  /* the one that is open */
+   started("started", port);
+   time_t tried = 0, certLook = time(nullptr);
    static std::mutex mx;
    static std::map<S, int> here;
    static std::atomic<int> busy(0);
    while(!g_stop)
    {
+      const unsigned w = watch.poll();
+      const time_t now = time(nullptr);
+      const bool cert = g().cert.empty() && now - certLook >= 300;       /* there may be one by now */
+      if(w || cert)
+      {
+         std::lock_guard<std::mutex> l(g_bbs);
+         certLook = now;
+         if(w & 1) pbx_reload_config();
+         if(w & 2) pbx_read_limits();
+         PbxSettings st;
+         if(st.load(bbs_dos.c_str()))
+         {
+            useSettings(st);
+            if(w)
+            {
+               pbx_log_reload(bbs_dos.c_str());
+               started("has new settings", g().port);
+               if(g().tlsOnly && g().cert.empty()) flog("RequireTLS, but there is no certificate: nobody can log in");
+               tried = 0;
+            }
+         }
+         for(int i = 0; i < 3; i++) if(w & (1u << i)) watch.still(i);     /* written again meanwhile: once more */
+      }
+      if(g().port != port && now - tried >= 30)         /* another port: the old one closes when the new one is open; calls that are on stay */
+      {
+         tried = now;
+         std::vector<long long> fresh = ftpos_listen_all(g().port);
+         if(fresh.empty()) flog("can't use port %d, it stays on port %d for now", g().port, port);
+         else
+         {
+            for(long long s : ls) ftpos_close(s);
+            ls.swap(fresh);
+            port = g().port;
+            flog("now on port %d", port);
+         }
+      }
       S ip;
       long long s = ftpos_accept_any(ls, 1000, ip);
       if(s < 0) continue;
       if(!allowed(ip)) { ftpos_close(s); continue; }
       bool full;
-      { std::lock_guard<std::mutex> l(mx); full = busy >= g.most || here[pbx_ip_group(ip)] >= g.perAddress; if(!full) { here[pbx_ip_group(ip)]++; busy++; } }
+      { std::lock_guard<std::mutex> l(mx); full = busy >= g().most || here[pbx_ip_group(ip)] >= g().perAddress; if(!full) { here[pbx_ip_group(ip)]++; busy++; } }
       if(full)
       {
          NetConn x; x.attach(s, 5); x.writeLine("421 Too many connections, try again later");

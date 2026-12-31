@@ -21,6 +21,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
   No other code in a message does anything, and replies and the stored text keep the codes as they are
 
 **For the sysop**
+- What is saved in pbxcfg counts at once: ports, nodes, web, FTP, mail, MQTT, MRC, programs, add-ons, limits.
+  Callers stay on, and pbxd needs no restart. What still does: [docs/SETTINGS.md](docs/SETTINGS.md)
 - A page on the web site that shows live who is on and what they do, `/watch`. Off until you switch it on
 - Logons, new messages, files and badges can be posted to Discord, Slack or any web hook ([docs/WEBHOOKS.md](docs/WEBHOOKS.md))
 - With MQTT on, pbxd no longer reads the file lists and sends everything to Home Assistant several times a second.

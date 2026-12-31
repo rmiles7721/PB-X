@@ -19,6 +19,7 @@ enum { PBXL_OFF = 0, PBXL_ERROR, PBXL_WARNING, PBXL_NORMAL, PBXL_VERBOSE, PBXL_D
 
 void pbx_log_args(int& argc, char **argv);                    // takes --log=<level> out of the command line
 void pbx_dbg_init(const char *sysDir, const char *program, const char *oldSuffix = nullptr);
+void pbx_log_reload(const char *sysDir);                      // the settings changed: level, format, folder as they are now
 void pbx_log_from_env(const char *program);                   // a program that knows no system folder (pbxdos): what pbx told it
 void pbx_log_env();                                           // tells the programs started from here
 void pbx_log_field(const char *key, const char *value);       // goes in every line from now on (node, user, address)

@@ -37,8 +37,7 @@ fediverse; a caller is named by the handle, never by the real name.
         [Schedule]
         Every = 5 C:\PB\pbxfedi.exe
 
-4. Restart pbxd.
-5. A bbs-rs board only talks to servers its sysop has allowed. Ask them to run
+4. A bbs-rs board only talks to servers its sysop has allowed. Ask them to run
    `bbsctl ap-allow <your host name>`. Lemmy servers usually let everybody in.
 
 `pbxfedi status` shows whether they accepted ("following") or not yet ("asked").
@@ -58,7 +57,7 @@ that can't be reached is tried ten times in about four days.
 | `Follow` | | `<area> <name@host>`, one line each. `!name@host` is fine too. With the word `post` behind it, callers can write there (below) |
 
 Take a line out to stop following; the messages stay. Another area number: new
-posts go there from then on. Restart pbxd after a change of the other settings.
+posts go there from then on. The other settings count at once too.
 
 ## What comes in
 

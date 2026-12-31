@@ -2,6 +2,7 @@
  * pbx_addons.hpp - loads the add-ons PBX.INI [Addons] names (see pbx_addon.h)
  */
 #pragma once
+#include <set>
 #include <string>
 #include <vector>
 #include "pbx_addon.h"
@@ -24,6 +25,11 @@ public:
       api/size/addon_dir are filled in here.  log: where load messages go. */
    void loadAll(const PbxSettings& st, const PbxHost& host);
    void unloadAll();
+   /* other settings: unload what they no longer name and what is in again,
+      then load and start what is missing; the rest runs on */
+   void change(const PbxSettings& st, const std::set<std::string>& again);
+   /* the add-on whose load() or start() runs in this thread now, or "" */
+   static const std::string& starting();
 
    void startAll();                                  /* pbxd */
    void stopAll();
@@ -41,6 +47,7 @@ private:
    std::string                 addonDir;
    std::vector<PbxLoadedAddon> list;
    bool                        onUse = true;
+   void loadNamed(const PbxSettings& st);
    bool loadOne(const std::string& name, PbxLoadedAddon& la, bool quiet);
    void say(const char *fmt, ...);
 };

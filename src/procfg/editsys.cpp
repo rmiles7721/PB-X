@@ -1008,7 +1008,7 @@ LCL void sysDisplayHelp(IntT i)
       "Commodore callers, 40 columns: a port of their own",
       "The port for 40 columns",
       "Commodore callers, 80 columns: a port of their own",
-      "The port for 80 columns.  Restart pbxd after a change"
+      "The port for 80 columns.  Changes count at once"
    };
 
    tsw_showfooter(txt[i], BAR_COLOR);
