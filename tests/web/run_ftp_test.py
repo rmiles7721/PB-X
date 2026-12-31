@@ -81,10 +81,10 @@ try:
     f.storbinary('STOR /Uploads/New Door.zip', io.BytesIO(b.getvalue()))
     check(open(B + '/UP/New_Door.zip', 'rb').read() == b.getvalue() and b'New_Door.zip From the archive\r\n+line 2' in open(B + '/UP/FILES.BBS', 'rb').read(), 'an upload')
     import shutil, tarfile
-    b = io.BytesIO(); d = b'Read this\r\n'
+    b = io.BytesIO(); d = b'Little Tool\r\n'
     with tarfile.open(fileobj=b, mode='w:xz') as t: i = tarfile.TarInfo('README.TXT'); i.size = len(d); t.addfile(i, io.BytesIO(d))
     shutil.copy(DIZ, B + '/pbxdiz'); f.storbinary('STOR /Uploads/tool.txz', io.BytesIO(b.getvalue()))
-    check(b'tool.txz     Read this\r\n' in open(B + '/UP/FILES.BBS', 'rb').read(), 'README.TXT in a tar.xz')
+    check(b'tool.txz     Little Tool\r\n' in open(B + '/UP/FILES.BBS', 'rb').read(), 'README.TXT in a tar.xz')
     check('already' in refused('the same again', f.storbinary, 'STOR /Uploads/New Door.zip', io.BytesIO(b'x')), 'a dupe')
     def big():                                                         # the server closes before it has all of it: sending can fail first, then its answer is still to come
         try: return f.storbinary('STOR /Uploads/big.zip', io.BytesIO(b'x' * 1200000))
