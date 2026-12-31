@@ -11,7 +11,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - Lists of groups start with the group that has everything, "All Message Bases" or "All File Bases"; the rest stay in order of name
 
 **Mail and messages**
-- Message areas of other boards on the fediverse (bbs-rs) and Lemmy communities can be followed into a local area (docs/FEDIVERSE.md)
+- Message areas of other boards on the fediverse (bbs-rs) and Lemmy communities can be followed into a local area (docs/FEDIVERSE.md).
+  A server that doesn't answer is asked again after 15 minutes, then less and less often
 - Where the sysop allows it, callers can post and answer in those areas; the post comes from the board's account and names the caller's handle
 - What a caller writes while reading an area or its new messages comes up as the newest one before they leave it,
   and so does what came in meanwhile. Next, Quit and Next area all show it first; the older new ones stay new
