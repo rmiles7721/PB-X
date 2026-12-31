@@ -66,4 +66,47 @@ assert r[g] == open('MGROUPS.PB','rb').read()[:].find(b'My Net')//100 + 1 and r[
 PY
 "$TOSS" toss > ../run3.txt 2>&1 || true
 grep -q "tossed again\|new message area" ../run3.txt && fail "the third run did something"
+# more than one group: names, numbers, the network's own
+n=0
+new_area() {          # new_area <[New Areas] MsgGroup and FileGroup> <the link's> <groups wanted, first is the area's own>
+   n=$((n+1))
+   ini "[New Areas]
+CreateAreas = Yes
+CreateFileAreas = Yes
+MsgGroup = $1
+FileGroup = $1" "$(printf '%b' "$2")"
+   $P make FTN/IN/000001$(printf %02d $n).pkt 2:250/2 2:250/1 pw echo:GRP.$n:bbbb00$(printf %02d $n):Hello
+   echo data > FTN/IN/GRP$n.TXT
+   printf 'Area GRPF.%s\nOrigin 2:250/2\nFrom 2:250/2\nFile GRP%s.TXT\nDesc x\nSize 5\nCrc %s\n' $n $n "$(python3 -c 'import zlib; print("%08X" % zlib.crc32(b"data\n"))')" > FTN/IN/grp$n.tic
+   "$TOSS" toss > ../grp$n.txt 2>&1 || true
+   python3 - "$n" "$3" <<'PY' || { cat ../grp$n.txt; fail "groups of '$1' '$2'"; }
+import re, sys
+g = 382; n, want = sys.argv[1], [w for w in sys.argv[2].split('|') if w]
+def groups(f): d = open(f, 'rb').read(); return [''] + [d[i:i+80].split(b'\0')[0].decode() for i in range(0, len(d), 100)]
+d = open('MESSAGES.PB', 'rb').read(); m = [d[i:i+500] for i in range(0, len(d), 500)]
+d = open('FILECFG.PRO', 'rb').read(); size = 266; f = [d[i:i+size] for i in range(0, len(d), size)]
+r = [x for x in m if x[4:85].split(b'\0')[0].decode() == 'GRP.' + n][0]
+q = [x for x in f if x[160:240].split(b'\0')[0].decode().rstrip('\\').endswith('GRPF.' + n)][0]
+for name, got, every in (('MGROUPS.PB', r[g:g+4], r[g+4]), ('FGROUPS.PB', q[253:257], q[257])):
+    names = groups(name); got = [names[g] for g in got if g]
+    assert got == want and not every, (name, got, want, every)
+    assert len({x.lower() for x in names if x}) == len([x for x in names if x]), names
+PY
+}
+python3 - <<'PY'
+import struct
+for f in ('MGROUPS.PB', 'FGROUPS.PB'):
+    open(f, 'wb').write(b''.join(struct.pack('<80sHII10x', x, 0, 0, 0) for x in (b'My Net', b'', b'All Bases', b'Games, old', b'Fido', b'Five', b'2048')))
+PY
+new_area "" "" "fidonet"
+new_area "Fido" "" "Fido"
+new_area "3,5" "" "Fido|All Bases"
+new_area "3 5" "" "Fido|All Bases"
+new_area "all bases , FIDO, 5" "" "Fido|All Bases"
+new_area "(network), All Bases" "" "fidonet|All Bases"
+new_area "Fido" "MsgGroup = Games, old, New One\nFileGroup = Games, old, New One" "Games, old|New One"
+new_area "2048" "" "2048"
+new_area "98,99,1" "" "My Net"
+grep -q "group 98 of a new area" ../grp9.txt && grep -q "group 99 of a new area" ../grp9.txt || fail "a number without a group is told"
+new_area "77" "" "fidonet"
 echo OK

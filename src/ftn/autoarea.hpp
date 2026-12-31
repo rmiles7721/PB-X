@@ -5,7 +5,7 @@
  * FTN.INI [New Areas] has the settings, a [Link ...] section can have the same
  * keys for that link only:
  *   CreateAreas = Yes        echomail; Pass-through: no area, only for the links
- *   MsgGroup    = fsxNet     name of the message group (made when missing)
+ *   MsgGroup    = fsxNet     message group(s), see areagroups.hpp
  *   ReadLevel, WriteLevel, SysopLevel, MaxMsgs (0 = no limit), KillDays,
  *   MsgFolder, Origin, Names (real name or handle; Auto = by the zone)
  *   CreateFileAreas = Yes    files (TIC)

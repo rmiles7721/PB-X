@@ -1,9 +1,11 @@
 /* autoarea.cpp - see autoarea.hpp */
 #include "autoarea.hpp"
+#include "areagroups.hpp"
 #include "ftnarc.hpp"
 #include "proboard.hpp"
 #include "msgbase.hpp"
 #include "pbx_platform.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -105,6 +107,38 @@ group(const char *file, const S& name, int level, const Log& log)
    if(!put_record(p, n - 1, &g, sizeof g)) { log("!can't write " + p); return 0; }
    log("new group " + std::to_string(n) + ": " + name);
    return n;
+}
+
+static std::vector<S>
+group_names(const char *file)
+{
+   std::vector<S> v(1);
+   if(FILE *f = fopen(data_file(file).c_str(), "rb"))
+   {
+      _AreaGroup g;
+      while(v.size() < 256 && fread(&g, sizeof g, 1, f) == 1) v.push_back(trim(S(g.name, strnlen(g.name, sizeof g.name))));
+      fclose(f);
+   }
+   return v;
+}
+
+/* puts a new area in its groups.  The first one is the area's own group (web
+   pages, FTP and games show it there), so "All ..." goes behind the others */
+static void
+set_groups(uint8_t *groups, bool& everyGroup, const char *file, const S& text, const S& network, int level, const Log& log)
+{
+   std::vector<S> wrong;
+   std::vector<FtnGroup> g = ftn_groups(text, group_names(file), wrong);
+   for(const S& w : wrong) log("!group " + w + " of a new area: there is no such group, or it is one too many");
+   std::stable_partition(g.begin(), g.end(), [](const FtnGroup& x) { return up(x.name).compare(0, 4, "ALL ") != 0; });
+   if(g.empty()) g.push_back({ 0, FTN_GROUP_NETWORK });
+   size_t k = 0;
+   for(const FtnGroup& x : g)
+   {
+      int n = x.num ? x.num : group(file, up(x.name) == up(FTN_GROUP_NETWORK) ? network : x.name, level, log);
+      if(n && std::find(groups, groups + k, uint8_t(n)) == groups + k) groups[k++] = uint8_t(n);
+   }
+   if(!k) everyGroup = true;
 }
 
 /* a file or folder name made of a tag */
@@ -212,8 +246,9 @@ ftn_new_echo(FtnConfig& c, const FtnLink& l, const S& tag0, const Log& log, bool
       FtnAddr me = c.akaFor(l.addr);
       for(size_t i = 0; i < c.akas.size(); i++)
          if(c.akas[i].zone == me.zone && c.akas[i].net == me.net && c.akas[i].node == me.node && c.akas[i].point == me.point) { a.aka = uint16_t(i); break; }
-      int g = group("MGROUPS.PB", opt(c, l, "MsgGroup", c.domainFor(l.addr.zone).c_str()), a.readLevel, log);
-      if(g) a.groups[0] = uint8_t(g); else a.allGroups = true;
+      bool every = false;
+      set_groups(a.groups, every, "MGROUPS.PB", opt(c, l, "MsgGroup", ""), c.domainFor(l.addr.zone), a.readLevel, log);
+      a.allGroups = every;
       if(!put_record(file, area - 1, &a, sizeof a)) { log("!can't write " + file); return nullptr; }
       MsgArea::close();                             /* read it again */
       log("new message area " + std::to_string(area) + ": " + tag + " from " + l.addr.str());
@@ -261,8 +296,9 @@ ftn_new_fileecho(FtnConfig& c, const FtnLink& l, const S& tag0, const S& desc, c
       fill(a.filepath, sizeof a.filepath, dir);
       fill(a.listpath, sizeof a.listpath, dir + "FILES.BBS");
       a.level = uint16_t(level(opt(c, l, "FileLevel", "25")));
-      int g = group("FGROUPS.PB", opt(c, l, "FileGroup", c.domainFor(l.addr.zone).c_str()), a.level, log);
-      if(g) a.groups[0] = uint8_t(g); else a.allGroups = true;
+      bool every = false;
+      set_groups(a.groups, every, "FGROUPS.PB", opt(c, l, "FileGroup", ""), c.domainFor(l.addr.zone), a.level, log);
+      a.allGroups = every;
       char h[1024];
       pbx_host_path(dir.c_str(), h, sizeof h);
       S hd = h;
