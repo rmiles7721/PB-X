@@ -218,11 +218,11 @@ is the display file `LOGINHDR` in the text files folder: `.RIP`, `.AVP`,
 (`LOGINHDR.C40.ANS`, `LOGINHDR.C132.ANS`) and every display code.  It is
 shown right after PB-X has found out whether the caller has ANSI/RIP, then
 `INTRO<node>` / `INTRO` / `LOGO` follow as before.  Without a LOGINHDR file
-the caller sees `PB-X v0.2`.
+the caller sees `PB-X v` and the version number.
 
-Messages written on PB-X get the tear line `--- PB-X v0.2` and the PID
-`PB-X 0.2 J` (H Hudson, S Squish, J JAM).  Every PB-X program shows the
-same version (src/pb2/pbx_version.h).  ProBoard's own version number
+Messages written on PB-X get the tear line `--- PB-X v0.3.0` and the PID
+`PB-X 0.3.0 J` (H Hudson, S Squish, J JAM).  Every PB-X program shows the
+same version (src/pb2/pbx_version.h, [RELEASES.md](RELEASES.md)).  ProBoard's own version number
 (2.22b), which PEX files and the `VERSION` codes report, is unchanged.
 
 ## Where the "press Enter" pause goes

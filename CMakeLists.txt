@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
-project(PBX VERSION 0.1.0 LANGUAGES C CXX)
+project(PBX LANGUAGES C CXX)
+include(cmake/version.cmake)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -48,6 +49,23 @@ add_subdirectory(src/pbxdraw)
 add_subdirectory(src/procfg)
 add_subdirectory(src/pbxz)
 add_subdirectory(src/ext/sexyz)
+
+# the number and the commit in the file properties of the Windows programs
+foreach(p "pbx=PB-X node" "pbxd=PB-X server and node monitor" "procfg=PB-X settings (pbxcfg)" "pbxmail=PB-X mail server"
+          "pbxweb=PB-X web server" "pbxftp=PB-X FTP server" "pbxpng=PB-X pictures of screens" "pbxnews=PB-X newsgroups"
+          "pbxtoss=PB-X FidoNet tosser" "pbxbink=PB-X FidoNet mailer" "pbxbinkd=binkd, FidoNet mailer, for PB-X"
+          "pbxfreq=PB-X FidoNet file requests" "pbxqwk=PB-X QWK networking" "pbxrss=PB-X news feeds"
+          "pbxpost=PB-X automatic posts" "pbxmaint=PB-X message base maintenance" "pbximport=PB-X import from Mystic"
+          "pbxtext=PB-X menus and prompts as text" "pbxjs=PB-X JavaScript in the background" "pbxipcheck=PB-X address check"
+          "pbxadduser=PB-X new user" "pbxdraw=PB-X ANSI editor" "pbxz=PB-X Z-machine games" "pbxdos=PB-X DOS programs"
+          "pclink=PCLINK for PB-X" "sexyz=SEXYZ X/Y/ZModem for PB-X")
+  string(REGEX MATCH "^[^=]+" target "${p}")
+  string(REGEX REPLACE "^[^=]+=" "" words "${p}")
+  pbx_file_version(${target} ${PBX_VERSION} "${words}" "PB-X")
+endforeach()
+foreach(a tgrelay weather dialup qwkmenu bbslink doorparty vote timebank)
+  pbx_addon_version(${a})
+endforeach()
 
 option(PBX_BUILD_TESTS "Build the PB-X test programs" ON)
 if(PBX_BUILD_TESTS)

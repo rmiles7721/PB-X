@@ -1,0 +1,45 @@
+  DOORLIST 1.1  -  Lightbar door list for PB-X
+  --------------------------------------------
+  Captain Obvious, Shadowscope BBS  (bbs.shadowscope.com)   Dec 2026
+
+  WHAT IT DOES
+  Shows your doors as a scrolling list with a panel for the type, author and
+  description.  A category opens its own list.  Your door menus stay as they
+  are: the list starts a game by its key in its menu, with that key's access.
+
+  Keys: arrows, PgUp, PgDn, Home, End, a letter = the next name with it,
+  / = search, Enter = play, Esc or Q = back.
+
+  NEEDS
+  PB-X (the ProBoard 2.22 fork): it uses menu function 91.
+
+  INSTALL
+  1. Copy DOORLIST.PEX into the PEX folder.
+  2. Copy DOORLIST.DAT into the DATA folder and put your own doors in it.
+     The lines are explained at the top.  Fields are separated by TABs.
+  3. Copy DOORLIST.INI, DLGAMES.ANS and DLCATS.ANS into TXTFILES, or into
+     LANG\<theme>\TXTFILES for a look of its own per theme.
+  4. Menu item: function 60, data  DOORLIST
+        DOORLIST CATS            starts at the categories
+        DOORLIST CAT <name>      opens one category
+
+  DOORLIST.INI
+    LISTX LISTY LISTW LISTH     place and size of the list
+    INFOX INFOY INFOW INFOH     place and size of the panel
+    COL...                      colours, as background*16 + foreground
+    TXT... LBL... ..TITLE       every word on the screen
+    BGCATS BGGAMES              the two background screens
+    TRANSPARENT=1               the art shows behind the text
+    MINWIDTH=80                 callers with fewer columns go to ...
+    NARROWMENU=DOORS            ... this menu instead (blank = never)
+    DOORMENU=                   use this menu where DOORLIST.DAT says DOORS,
+                                for a theme whose DOORS menu has other keys
+
+  NEW IN 1.1
+  A DOORLIST.DAT in LANG\<theme>\TXTFILES is used instead of the one in DATA,
+  for a theme whose menus have the doors on other keys.  The title keeps the
+  bright background of the art behind it.
+
+  SOURCE
+  SRC\DOORLIST.C, for the ProBoard SDK (Turbo C, or Open Watcom with PB-X's
+  tools\pexsdk).

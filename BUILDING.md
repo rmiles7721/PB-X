@@ -30,6 +30,8 @@ On Windows itself, install MSYS2 (https://www.msys2.org), then in the
 "MSYS2 MINGW64" shell: `pacman -S mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake make`
 and build with `cmake -S . -B build -G "MSYS Makefiles"` and `cmake --build build`.
 
+The version number, and how a release is made: [docs/RELEASES.md](docs/RELEASES.md).
+
 ## What is built so far
 
 | Library      | Source            | What it does                                          |

@@ -1,0 +1,22 @@
+; DOORLIST.DAT - sample.  Fields are separated by TABs, "-" = empty.
+;   T name type author access - aliases initials    the first screen
+;   C name access count flags(H = hidden)           a category
+;   G name type author access - aliases initials    a game in that category
+;   D text                                          description, up to 2 lines
+;   X KEY - MENU KEY    start it: that key of that menu
+;   X FUNC - <n> <data> any menu function    X CATS    X CAT - <category>
+;   P (as X)            runs when the category is opened
+;   access: s<level> f<flags>, for example s25fA
+T	Legend of the Red Dragon	RPG / adventure	Seth Able	-	-	LORD	LOTRD,LORD
+D	Fight in the forest, flirt at the inn, slay the dragon.
+X	KEY	-	DOORS L
+T	Other Games	Menu	-	-	-	-	OG
+D	All the other games, sorted by category.
+X	CATS
+C	Card Games	-	1	-
+G	Poker	Card game	-	-	-	-	-
+D	Sample entry.  X KEY names a menu and a key in it.
+X	KEY	-	CARDS A
+C	Trivia	-	1	-
+G	Trivia Night	Trivia	-	s25	-	-	TN
+X	KEY	-	TRIVIA B

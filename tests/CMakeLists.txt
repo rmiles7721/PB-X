@@ -254,3 +254,6 @@ set_tests_properties(verified PROPERTIES TIMEOUT 120)
 # "You've got mail" at a menu, and the mail list after reading
 add_test(NAME gotmail COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_gotmail_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxmail> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/gotmail)
 set_tests_properties(gotmail PROPERTIES TIMEOUT 150)
+# the add-on packages' numbers, and what a release would say (docs/RELEASES.md)
+add_test(NAME addoncheck COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/addoncheck.py)
+add_test(NAME release_state COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/mkrelease.py state)
