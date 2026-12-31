@@ -2,6 +2,16 @@
 
 The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELEASES.md).
 
+## 0.4.0 - not released yet
+
+**Callers' screens**
+- Callers earn badges for calls, messages, files, hours and years; a new one is shown like a node message,
+  and menu function 102 lists them. Off until you switch it on ([docs/BADGES.md](docs/BADGES.md))
+
+**For the sysop**
+- A page on the web site that shows live who is on and what they do, `/watch`. Off until you switch it on
+- Logons, new messages, files and badges can be posted to Discord, Slack or any web hook ([docs/WEBHOOKS.md](docs/WEBHOOKS.md))
+
 ## 0.3.0 - not released yet
 
 The first version with a release on GitHub. Before it every PB-X called itself 0.2.
@@ -25,8 +35,6 @@ This is what was added since 26 December 2026.
 - The look of the user list is a file in the theme, `USERLIST.INI`
 - Handles instead of real names in node messages, chat, the user list, the web site and Telegram posts
 - The file group is asked before the file area
-- Callers earn badges for calls, messages, files, hours and years; a new one is shown like a node message,
-  and menu function 102 lists them. Off until you switch it on ([docs/BADGES.md](docs/BADGES.md))
 - MRC chat follows protocol 1.3.7, joins again by itself, and has mentions and a chat log
 
 **For the sysop**
@@ -34,8 +42,6 @@ This is what was added since 26 December 2026.
 - pbxcfg starts at once, picks groups from a list, and adds many areas to a group in one go
 - Virus scan Yes/No on every file area; a flagged file is only deleted when you asked for that
 - New areas from a FidoNet link can go into up to four groups, picked from a list
-- A page on the web site that shows live who is on and what they do, `/watch`. Off until you switch it on
-- Logons, new messages, files and badges can be posted to Discord, Slack or any web hook ([docs/WEBHOOKS.md](docs/WEBHOOKS.md))
 - The web terminal can be shown on other web sites that you list
 - Deleting a network address leaves the message areas of the other networks alone
 - Complete lists of all display codes, menu commands, display files, templates and prompts in the documents
