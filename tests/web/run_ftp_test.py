@@ -2,7 +2,7 @@
 """pbxftp, the FTP server: run_ftp_test.py pbxftp smoke_news scratch"""
 import ftplib, io, os, re, shutil, socket, ssl, struct, subprocess, sys, time, zipfile
 HOST = os.environ.get('PBX_TEST_HOST', '127.0.0.1')          # ::1 tries it over IPv6 (EPSV)
-FTP, SN, D = [os.path.abspath(a) for a in sys.argv[1:4]]
+FTP, SN, D, DIZ = [os.path.abspath(a) for a in sys.argv[1:5]]
 shutil.rmtree(D, ignore_errors=True)
 os.makedirs(D)
 B = D + '/pb'
@@ -80,6 +80,11 @@ try:
     b = io.BytesIO(); q = zipfile.ZipFile(b, 'w'); q.writestr('FILE_ID.DIZ', 'From the archive\r\nline 2'); q.close()
     f.storbinary('STOR /Uploads/New Door.zip', io.BytesIO(b.getvalue()))
     check(open(B + '/UP/New_Door.zip', 'rb').read() == b.getvalue() and b'New_Door.zip From the archive\r\n+line 2' in open(B + '/UP/FILES.BBS', 'rb').read(), 'an upload')
+    import shutil, tarfile
+    b = io.BytesIO(); d = b'Read this\r\n'
+    with tarfile.open(fileobj=b, mode='w:xz') as t: i = tarfile.TarInfo('README.TXT'); i.size = len(d); t.addfile(i, io.BytesIO(d))
+    shutil.copy(DIZ, B + '/pbxdiz'); f.storbinary('STOR /Uploads/tool.txz', io.BytesIO(b.getvalue()))
+    check(b'tool.txz     Read this\r\n' in open(B + '/UP/FILES.BBS', 'rb').read(), 'README.TXT in a tar.xz')
     check('already' in refused('the same again', f.storbinary, 'STOR /Uploads/New Door.zip', io.BytesIO(b'x')), 'a dupe')
     def big():                                                         # the server closes before it has all of it: sending can fail first, then its answer is still to come
         try: return f.storbinary('STOR /Uploads/big.zip', io.BytesIO(b'x' * 1200000))

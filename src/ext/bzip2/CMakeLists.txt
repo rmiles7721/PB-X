@@ -1,0 +1,5 @@
+add_library(bz2_pbx STATIC blocksort.c bzlib.c compress.c crctable.c decompress.c huffman.c randtable.c)
+target_include_directories(bz2_pbx PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+if(NOT MSVC)
+  target_compile_options(bz2_pbx PRIVATE -w)
+endif()

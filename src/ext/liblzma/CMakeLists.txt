@@ -1,0 +1,7 @@
+file(GLOB src check/*.c common/*.c delta/*.c lz/*.c lzma/*.c simple/*.c)
+add_library(lzma_pbx STATIC ${src})
+target_include_directories(lzma_pbx PUBLIC api PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} pbx-common check common delta lz lzma rangecoder simple)
+target_compile_definitions(lzma_pbx PRIVATE HAVE_CONFIG_H PUBLIC LZMA_API_STATIC)
+if(NOT MSVC)
+  target_compile_options(lzma_pbx PRIVATE -w)
+endif()

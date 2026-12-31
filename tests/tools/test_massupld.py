@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """massupld.py: an area with Virus Scan = No, and -k, with a clamd that finds something in every file with EICAR in it"""
-import os, socket, struct, subprocess, sys, tempfile, threading, time
+import io, os, shutil, socket, struct, subprocess, sys, tarfile, tempfile, threading, time, zipfile
+PBXDIZ = os.path.abspath(sys.argv[1])
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'scripts', 'massupld.py')
 srv = socket.create_server(('127.0.0.1', 0))
 scanned = []
@@ -38,12 +39,25 @@ with tempfile.TemporaryDirectory() as t:
         try: return open(t + '/' + f + '.bbs').read()
         except OSError: return ''
     ini('')
+    o = run(); check("pbxdiz isn't in" in o and not listed('games') and not os.path.exists(D + '/MASSUPLD.DAT'), 'without pbxdiz nothing is done')
+    shutil.copy(PBXDIZ, t + '/pbxdiz')
     o = run()
     check('KEY.COM is INFECTED' in o and 'OLD.COM is INFECTED' in o and 'GOOD.COM' in listed('games') and 'OLD' not in listed('games') and not listed('crack'), 'infected files stay out of the lists')
     cracks(1); scanned.clear()
     o = run()
     check('KEY.COM' in listed('crack') and not any(b'KEY' in d for d in scanned) and 'OLD.COM is INFECTED' in o, 'Virus Scan = No: listed, never sent to ClamAV; others still scanned')
     o = run('-k'); check('OLD.COM' in listed('games') and listed('games').count('GOOD') == 1, '-k lists what was found before')
+    # descriptions: from a tar.xz, a zip, else from the folder's DESCRIPT.ION
+    g = t + '/games/'
+    def tar(n, f, d):
+        with tarfile.open(g + n, 'w:xz') as z: i = tarfile.TarInfo(f); i.size = len(d); z.addfile(i, io.BytesIO(d))
+    tar('TOOL.TXZ', 'tool-1.0/README.md', b'# Tool\n\nIt does things.\n')
+    with zipfile.ZipFile(g + 'DOOR.ZIP', 'w') as z: z.writestr('FILE_ID.DIZ', '\x1b[1;31mDoor 1.0\r\nFun')
+    open(g + 'PIC.GIF', 'wb').write(b'GIF89a' + bytes(700)); open(g + 'NONE.GIF', 'wb').write(b'GIF89a' + bytes(700))
+    open(g + 'Descript.ion', 'w').write('pic.gif A picture\ndoor.zip Not this\n')
+    for f in os.listdir(g): os.utime(g + f, (1e9, 1e9))
+    o = run(); l = {x.split()[0]: x.split('[0] ')[1] for x in listed('games').replace('\n' + ' ' * 31 + '| ', '/').splitlines()}
+    check(l.get('TOOL.TXZ') == 'Tool//It does things.' and l.get('DOOR.ZIP') == '|12Door 1.0/|12Fun' and l.get('PIC.GIF') == 'A picture' and l.get('NONE.GIF') == 'No description', 'descriptions ' + repr(l))
     left = [f for r, _, fs in os.walk(t) for f in fs if f.endswith('.COM')]
     check(len(left) == 3, 'no file was touched')
 sys.exit(1 if fails else 0)

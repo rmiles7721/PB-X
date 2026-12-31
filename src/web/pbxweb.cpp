@@ -87,8 +87,8 @@ static struct
 
 static bool yes(const S& v, bool d) { return v.empty() ? d : strchr("YyTt1", v[0]) != nullptr; }
 static S lower(S s) { for(char& c : s) c = char(tolower((unsigned char)c)); return s; }
-static S U(const char *s) { return cp437_to_utf8(s); }
-static S U(const S& s) { return cp437_to_utf8(s); }
+static S U(const char *s) { return cp437_to_utf8_web(s); }
+static S U(const S& s) { return cp437_to_utf8_web(s); }
 static bool same(const char *a, const S& b) { return !strcasecmp(a, b.c_str()); }
 
 static void wlog(const char *fmt, ...)

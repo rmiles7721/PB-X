@@ -77,7 +77,7 @@ static bool yes(const S& v, bool d) { return v.empty() ? d : strchr("YyTt1", v[0
 static S lower(S s) { for(char& c : s) c = char(tolower((unsigned char)c)); return s; }
 static S upper(S s) { for(char& c : s) c = char(toupper((unsigned char)c)); return s; }
 static bool same(const S& a, const S& b) { return lower(a) == lower(b); }
-static S U(const S& s) { return cp437_to_utf8(s); }
+static S U(const S& s) { return cp437_to_utf8_web(s); }
 
 static void flog(const char *fmt, ...)
 {

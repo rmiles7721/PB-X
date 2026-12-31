@@ -16,7 +16,7 @@ add_library(pbbs STATIC
   protocol.cpp ${CMAKE_SOURCE_DIR}/src/addons/tgrelay/http.cpp
   session.cpp fossil.cpp pbx_glue.cpp pbx_addon_node.cpp pbx_addon_msg.cpp shell.cpp extprog.cpp dropfile.cpp pbxmain.cpp telout.cpp pbx_net.cpp pbx_lang.cpp pbx_debug.cpp)
 target_include_directories(pbbs PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(pbbs PUBLIC pb2 tswin tslib pbxaddon quickjs mbedtls_pbx PRIVATE miniz_pbx smapi hunspell_pbx qrcodegen_pbx)
+target_link_libraries(pbbs PUBLIC pb2 tswin tslib pbxaddon quickjs mbedtls_pbx PRIVATE miniz_pbx dizcore smapi hunspell_pbx qrcodegen_pbx)
 if(WIN32)
   target_link_libraries(pbbs PUBLIC ws2_32 winhttp)
 endif()

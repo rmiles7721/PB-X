@@ -91,7 +91,7 @@ they were written under, which each message area's own setting decides.
 
 "Upload a file" on the page Files.  The same rules as on the BBS (docs/UPLOADS.md):
 safe names, no file twice, ClamAV and then the scanner command of pbxcfg, a bad
-file goes where pbxcfg says, the description from the FILE_ID.DIZ when the caller
+file goes where pbxcfg says, the description from inside the archive when the caller
 types none, tags, the uploader's name.  It counts as an upload of the caller.  A
 file is written to `WEB\TMP` while it comes in and moved when it is accepted.
 

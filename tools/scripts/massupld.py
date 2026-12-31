@@ -14,14 +14,16 @@ file areas go into the file lists.
     -p                wait for a key at the end (for a menu)
 
 For each new file: a virus scan (PBX.INI [Uploads] VirusScan, ClamAV), the
-description from the archive (FILE_ID.DIZ, else DESC.SDI, an .NFO or README),
+description from the archive (FILE_ID.DIZ, else DESC.SDI, an .NFO, a README or
+DESCRIPT.ION; the program pbxdiz reads it), else the file's line in a
+DESCRIPT.ION of the same folder,
 a line in the area's list and one in the index (FILESIDX.PB / FILESIDX.PBX).
 Lists are only added to.  The files themselves are never changed, moved or
 deleted; an infected file is reported and stays out of the lists.
 Areas with "Virus Scan" = No in pbxcfg are never scanned.
 See docs/UPLOADS.md.  Part of PB-X, GPL 3.
 """
-import datetime, fnmatch, json, os, re, socket, struct, subprocess, sys, time, zipfile
+import datetime, fnmatch, json, os, re, shutil, socket, struct, subprocess, sys, tempfile, textwrap, time, zipfile
 
 AREA = 266
 WAIT = 60                       # seconds a file must be unchanged: it may still be being copied
@@ -61,149 +63,55 @@ class Ini:
 
 
 # ------------------------------------------------------------ description
-RGB = [0, 4, 2, 6, 1, 5, 3, 7]
-
-
-def pipe_at(t, i):
-    m = re.match(r'\|([0-2]\d)', t[i:i + 3])
-    return int(m[1]) if m and int(m[1]) < 24 else -1
-
-
 def plain(t):
     return re.sub(r'\|(?:[01]\d|2[0-3])', '', t)
 
 
-def desc_lines(raw, most, width=60):
-    """a FILE_ID.DIZ as drawn -> lines with | colour codes (as pbx_desc_lines in pbx_desc.hpp)"""
-    W, H = 160, 400
-    wrap = W
-    sa = raw.rfind(b'SAUCE00')
-    if sa >= 0 and sa + 98 <= len(raw):
-        n = raw[sa + 96] + 256 * raw[sa + 97]
-        if raw[sa + 94] == 1 and 20 <= n < W:
-            wrap = n
-        raw = raw[:sa]
-    t = raw.decode('cp437')
-    scr = {}
-    fg, bg, x, y, sx, sy, i = 7, 0, 0, 0, 0, 0, 0
-    while i < len(t):
-        c = t[i]
-        o = raw[i]
-        if o in (26, 0):
-            break
-        if o == 27:
-            m = re.compile(r'\x1b\[([ -?]*)(.?)', re.S).match(t, i)
-            if not m:
-                i += 1
-                continue
-            i = m.end()
-            num = [int(re.sub(r'\D.*', '', v) or 0) for v in m[1].split(';')]
-            a = min(num[0], 999)
-            b = min(num[1], 999) if len(num) > 1 else 0
-            n = a or 1
-            f = m[2]
-            if f == 'm':
-                for v in num:
-                    if v == 0: fg, bg = 7, 0
-                    elif v == 1: fg |= 8
-                    elif v == 22: fg &= 7
-                    elif v == 7: fg, bg = bg, fg & 7
-                    elif 30 <= v <= 37: fg = (fg & 8) | RGB[v - 30]
-                    elif 40 <= v <= 47: bg = RGB[v - 40]
-                    elif 90 <= v <= 97: fg = 8 | RGB[v - 90]
-            elif f == 'C': x += n
-            elif f == 'D': x = max(0, x - n)
-            elif f == 'A': y = max(0, y - n)
-            elif f == 'B': y += n
-            elif f in 'Hf' and f: y, x = n - 1, (b - 1 if b else 0)
-            elif f == 'J' and a == 2: scr, x, y = {}, 0, 0
-            elif f == 's': sx, sy = x, y
-            elif f == 'u': x, y = sx, sy
-            continue
-        p = pipe_at(t, i)
-        if p >= 0:
-            if p < 16: fg = p
-            else: bg = p - 16
-            i += 3
-            continue
-        m = re.match(r'@[Xx]([0-9A-Fa-f])([0-9A-Fa-f])', t[i:i + 4])
+def find_pbxdiz(root):
+    """the program that reads descriptions out of archives, the same one the board uses"""
+    exe = 'pbxdiz.exe' if os.name == 'nt' else 'pbxdiz'
+    p = os.path.join(root, exe)
+    return p if os.path.isfile(p) else shutil.which(exe)
+
+
+def run(cmd):
+    try:
+        r = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=60,
+                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        return r.returncode, r.stdout[:200000]
+    except (OSError, subprocess.SubprocessError):
+        return 2, b''
+
+
+def ion_file(folder):
+    """a DESCRIPT.ION in the folder: {NAME: lines}"""
+    v = {}
+    try: raw = open(next(e.path for e in os.scandir(folder) if e.name.lower() == 'descript.ion'), 'rb').read(5000000)
+    except (OSError, StopIteration): return v
+    for l in raw.split(b'\x1a')[0].decode('cp437').splitlines():
+        m = re.match(r'\s*(?:"([^"]+)"|(\S+))\s+([^\x04]+)', l)
         if m:
-            bg, fg = int(m[1], 16) & 7, int(m[2], 16)
-            i += 4
-            continue
-        i += 1
-        if o == 10: y += 1; x = 0
-        elif o == 13: x = 0
-        elif o == 9 or (o >= 32 and o != 127):
-            if x >= wrap: x = 0; y += 1
-            if x < W and y < H:
-                scr.setdefault(y, {})[x] = (' ' if o == 9 else c, fg, bg)
-            x += 1
-    empty = (' ', 7, 0)
-    rows = []
-    for r in range(max(scr) + 1 if scr else 0):
-        row = scr.get(r, {})
-        row = [row.get(k, empty) for k in range(max(row) + 1 if row else 0)]
-        while row and row[-1][0] == ' ' and not row[-1][2]:
-            row.pop()
-        rows.append(row)
-    if max(map(len, rows), default=0) > width:
-        left = min(next(k for k, e in enumerate(r) if e[0] != ' ' or e[2]) for r in rows if r)
-        rows = [r[left:] for r in rows]
-    v = []
-    for row in rows:
-        row = row[:width]
-        while row and row[-1][0] == ' ' and not row[-1][2]:
-            row.pop()
-        if not row:
-            if v and v[-1] and len(v) < most: v.append('')
-            continue
-        if len(v) >= most:
-            break
-        s = '|07' if row[0][0] == ' ' else ''
-        cf, cb = 7, 0
-        for c, f, b in row:
-            if b != cb: s += '|%02d' % (16 + b); cb = b
-            if c != ' ' and f != cf: s += '|%02d' % f; cf = f
-            s += c
-        v.append(plain(s) if len(s) > 440 else s)
-    while v and not v[-1]:
-        v.pop()
+            t = [w for p in m[3].split('\\n') for w in textwrap.wrap(plain(re.sub(r'[\x00-\x1f]', ' ', p)), 60)]
+            if t: v[(m[1] or m[2]).upper()] = t
     return v
 
 
-def description(path, ini):
-    if ini.get('Uploads', 'Description', 'Yes').lower() == 'no':
-        return []
+def description(path, ini, pbxdiz, ion):
+    """the lines, and why there are none (when that is worth a line in the log)"""
     try: most = max(1, int(ini.get('Uploads', 'DescriptionLines', '12')))
     except ValueError: most = 12
-    raw = b''
-    ext = os.path.splitext(path)[1].lower()
-    if zipfile.is_zipfile(path):
+    rc, raw = run([pbxdiz, '-l%d' % most, path])
+    cmd = ini.get('Uploads', 'Unpack')
+    if rc == 3 and '%s' in cmd and path.lower().endswith(('.rar', '.arj')):
+        raw = b''
         try:
-            with zipfile.ZipFile(path) as z:
-                best = None
-                for e in z.infolist()[:20000]:
-                    if e.is_dir() or e.file_size > 200000:
-                        continue
-                    n = e.filename.lower().replace('\\', '/')
-                    sub = '/' in n
-                    n = n.rsplit('/', 1)[-1]
-                    r = 0 if n == 'file_id.diz' else 1 if n == 'desc.sdi' else 2 if n.endswith('.nfo') and len(n) > 4 \
-                        else 3 if n.startswith(('readme', 'read.me')) else 99
-                    if r < 99 and (best is None or r + 10 * sub < best[0]):
-                        best = (r + 10 * sub, e)
-                if best:
-                    raw = z.read(best[1])
-        except Exception:                       # damaged, encrypted or an unknown packing method
-            raw = b''
-    elif ext in ('.7z', '.rar', '.arj', '.lha', '.lzh', '.tar', '.tgz', '.gz') and '%s' in ini.get('Uploads', 'Unpack'):
-        try:
-            raw = subprocess.run(ini.get('Uploads', 'Unpack').replace('%s', '"' + path + '"', 1), stdin=subprocess.DEVNULL,
-                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=60).stdout[:200000]
-        except (OSError, subprocess.SubprocessError):
-            raw = b''
-    return desc_lines(raw, most)
+            with tempfile.TemporaryDirectory() as t:                # its FILE_ID.DIZ, made into lines by pbxdiz too
+                z = os.path.join(t, 'D.ZIP')
+                with zipfile.ZipFile(z, 'w') as f: f.writestr('FILE_ID.DIZ', run(cmd.replace('%s', '"' + path + '"', 1))[1])
+                raw = run([pbxdiz, '-l%d' % most, z])[1]
+        except OSError: pass
+    v = raw.decode('cp437').split('\n')[:-1] or ion.get(os.path.basename(path).upper(), [])[:most]
+    return v, {2: "can't be read (damaged, or with a password)", 4: 'takes too long to look all through it'}.get(rc, '')
 
 
 # -------------------------------------------------------------- virus scan
@@ -315,6 +223,10 @@ def main():
         say('a mass upload is running already')
         return end(1)
     ini = Ini(os.path.join(data, 'PBX.INI'))
+    pbxdiz = None if ini.get('Uploads', 'Description', 'Yes').lower() == 'no' else find_pbxdiz(root)
+    if not pbxdiz and ini.get('Uploads', 'Description', 'Yes').lower() != 'no':      # not thousands of files without a description
+        say("the program pbxdiz isn't in %s: nothing done.  (Description = No in PBX.INI [Uploads] does without it.)" % root)
+        return end(1)
     ignore = IGNORE + [m.lower() for m in ini.get('Uploads', 'MassIgnore').split()]
     seenfile = os.path.join(data, 'MASSUPLD.DAT')
     try: seen = json.load(open(seenfile))
@@ -371,6 +283,7 @@ def main():
             new.append((n, st.st_size))
         text, idx, lidx = b'', b'', b''
         done = 0
+        ion = ion_file(folder) if new and pbxdiz else {}
         for n, size in sorted(new, key=lambda f: f[0].lower()):
             p = os.path.join(folder, n)
             try:
@@ -392,7 +305,8 @@ def main():
                 if clam.must and not dry:
                     failed += 1; again = True
                     say("area %d %s: %s couldn't be scanned: not listed" % (a, name, n)); continue
-            d = description(p, ini)
+            d, why = description(p, ini, pbxdiz, ion) if pbxdiz else ([], '')
+            if why: say('area %d %s: %s %s' % (a, name, n, why))
             first = d[0].strip() if d and plain(d[0]).strip() else 'No description'
             shown = n if is83(n) and n[0] not in '-+|!;*' else '"' + n + '"'
             text += shown.encode(NAMES) + ('  %s  %d [0] %s\r\n' % (today, size, first)).encode('cp437', 'replace')
