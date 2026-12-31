@@ -185,6 +185,7 @@ The editor checks spelling with Hunspell (src/ext/hunspell) and Mystic's diction
 
 ## Editing text files (for the news)
 
+- Messages written with ProBoard's own functions (27, a message to the sysop after a page or at login, new netmail, replies in the old reader) use this editor too, with drafts, signature and taglines. A sysop with an external editor keeps it (pbxcfg: internal full-screen editor No, and an editor command); callers without ANSI get the line editor. No drafts of netmail, and none for someone whose password was wrong.
 - **82 `edittext [n]`**: the full-screen editor on an empty page, lines of at most n characters. The text is left in `MSGTMP` in the node's folder for the program that asked (NEWS.PEX makes a news item of it); no `MSGTMP` = nothing written.
 - **82 `editfile <file>`**: the full-screen editor on a text file (a name without a path is in the system folder). The old file is kept as `<file>.bak`. Give the menu item a sysop level.
 - **NEWS.PEX** (sysop, level 255, while reading the news): `A` adds an item, `E` asks A)dd news item / E)dit whole file / Q)uit, as Mystic's xq-aboard. Source: `tools/pexsdk/shadowscope/NEWS.C`.
