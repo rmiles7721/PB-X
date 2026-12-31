@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""pbxdiz: which file of an archive describes it, how a README is made shorter, and archives made to hurt an unpacker
+
+   run_diz_test.py <pbxdiz> <work dir>     ($WINE pbxdiz.exe works too)"""
+import base64, bz2, gzip, io, lzma, os, shlex, struct, subprocess, sys, tarfile, time, zipfile, zlib
+EXE = shlex.split(os.environ.get('WINE', '')) + [os.path.abspath(sys.argv[1])]
+os.makedirs(sys.argv[2], exist_ok=True); os.chdir(sys.argv[2])
+fails = 0
+def check(ok, what, got=''):
+    global fails
+    print(('ok   ' if ok else 'FAIL ') + what + ('' if ok else '  got: %r' % (got,))); fails += not ok
+def diz(name, data, *opt):
+    open(name, 'wb').write(data)
+    r = subprocess.run([*EXE, *opt, name], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+    return r.returncode, r.stdout.decode('cp437').split('\n')[:-1]
+def tar(files, fmt=tarfile.USTAR_FORMAT):
+    b = io.BytesIO()
+    with tarfile.open(fileobj=b, mode='w', format=fmt) as t:
+        for n, d in files:
+            i = tarfile.TarInfo(n); i.size = len(d); t.addfile(i, io.BytesIO(d))
+    return b.getvalue()
+def zp(files):
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, 'w', zipfile.ZIP_DEFLATED) as z:
+        for n, d in files: z.writestr(n, d)
+    return b.getvalue()
+def lha(files):                                          # level 0 headers, not packed
+    o = b''
+    for n, d in files:
+        crc = 0
+        for c in d:
+            crc ^= c
+            for _ in range(8): crc = crc >> 1 ^ (0xA001 if crc & 1 else 0)
+        h = b'-lh0-' + struct.pack('<IIIBBB', len(d), len(d), 0x5A8A6000, 32, 0, len(n)) + n.encode() + struct.pack('<H', crc)
+        o += bytes([len(h), sum(h) & 255]) + h + d
+    return o + b'\0'
+
+DOOR = [('Space Door 2.1'), ('For 1-10 players')]
+D = b'Space Door 2.1\r\nFor 1-10 players\r\n'
+files = [('door/README.md', b'# Not this one\n\nText.\n'), ('door/DOOR.EXE', os.urandom(100000)), ('door/File_Id.Diz', D)]
+t = tar(files)
+for n, d in (('a.tar', t), ('a.tgz', gzip.compress(t)), ('a.tar.bz2', bz2.compress(t)), ('a.tar.xz', lzma.compress(t)), ('a.zip', zp(files)), ('a.lzh', lha(files)),
+             ('pax.tar', tar(files, tarfile.PAX_FORMAT)), ('gnu.tar', tar(files, tarfile.GNU_FORMAT))):
+    r = diz(n, d); check(r == (0, DOOR), n, r)
+r = diz('wrongname.zip', lzma.compress(t)); check(r == (0, DOOR), 'the kind comes from the contents, not the name', r)
+SEVEN = {
+    'lzma2': '''
+N3q8ryccAATejqDgewEAAAAAAAAjAAAAAAAAADnfqe3gAQwA210APBTKBkRxkONdq6B8pW7EXlWEP3Sg+XrInTEeScY4XbyP0FQRGmKlq8snOmQvY1K1TWgjdtAImWsx3+sNvdiUctiUmY/DbAZ8m+
+64wQjdaMUjMzEGqlD6uaM8Bkvm0+iv0rB2lzES3Ohc4DMdrX4qYCkwNYV6z0wTIlaLoa6C3Gy/SM3hAAOMhTNHizJ1RaVdyzHZCB3FB/4yNYSmsH2mI/PIyJAY6iN+SU4/G0UXDFfBSHLUpYISOiLy
+Hf4nfQ98YCv/MLj2PJr9IltpGZl1YExMI1qkOgmvuE4AAAAAgTMHrg/VMdkOByVHVwXTHKNYIiQRVauZW8lIHgQ/MdqJQwWCQhcdTwHxI6f13fIGtVdWCU+6F0OOAbIaIiocIAUyJmxDPBqS/2AQ2t
+XQWDgV0JaceVDnBjQCsfknakosyGFv1QbwlYupOCL9ZC0wTR6LwI3cTvpbFcboOd/b6I4dyX8CJlF65RrKz0kbMPyqQbRrAAAAFwaA4wEJgJgABwsBAAEjAwEBBV0AEAAADIDmCgF2eXnJAAA=''',
+    'ppmd': '''
+N3q8ryccAARUCZpQXAEAAAAAAAAjAAAAAAAAAIaCR4MAd9n9OotMzzKSHADDsbPPvUwwTn0hvjkkDfcb2rnCcsQ2WiD37b2rNMDEsUodXR+CJlSnXjO4UwNdXSDdMHOi8yG7zZVFJOJbbmI70AfNz0
+wT+saViXqQ8ApRGl1/t7n2RTNM3R4hqKzfDrXdjI+7+aPr2IldhF9advi87Y6GAG78ZutamBj2bHa2BABW/KnaOwlY9pXrMFFwiqvuHN+fOlN6Lh2GLBigYy3u2QB8F4wITPc9DvyD4Nl1QCYtQE29
+MCQAAIEzB64P1TEjhdck0/6zfi+YMngntVnQpMyqMih7XsaOZhcMa4vLAwVCD5jPqrcRop1bcEUMLfcc2zLRja1ftc4n/D7l29u73sOetaJier8rbihk0SJpQFAvPi+kX04LKq5wCIN4OCei6R8lpZ
+4tBJMEDECJosDqb6uDXZiLDAuZZ/KQDME9A/IXHdeN2HnZzC/GyAkAAAAXBoDDAQmAmQAHCwEAASMDAQEFXQAQAAAMgOYKAVHxzE4AAA==''',
+    'pw': '''
+N3q8ryccAATKCGTkoAEAAAAAAAA/AAAAAAAAADdNbQJm04JTpfCeS8IvjuXzyA30mVB7QyX7js8qIAVV8PjN0rkEjhm0tD4486c2I4KPxAbOVJFCsHGPRzvFIfTtovYDAKKWvEGhz7/pRz5/31EisP
+KvLqMxqRaoe7HyyZCzyeE1YojW56ZbKThUXt1jna/RGGxg4OX2v8rfnRvAZ0AVFWGQgUNCIm4yz4xqmN4V/ulskOK8EbOH9qKx+rEW+w/J9yACh5QREbMRgJ36Me3NwCZZS/ZhXtKjVQAbaM2Z1WSj
+yDrZiWPbw+hByPeJZLtCGwP3an8XJbSc78xMI8cYDOh8fnTJtwSZxKE/pNH8cgThhzg66s3K4X6ouZL6NnWc4T3GgPeEUc3YhEAPwYo9lviKGds0oqAuC5U5eisPNuZF2Gl4x0MLEMO6LmB+P8sdF8
+/iAiW6MW7h6ISWvlVy3wAgSueYHBbOmJ124H7pUbqrr5viU7GD1SS8tIpRWI119bQllRKMxZ89wWSt7gqpeAcJwgDxgzTzOLKQdTqrAgLpXj854TtOag3ogtE5CcyxCo0jlULhQNJuy6ENcK53ahcG
+gPABCYCwAAcLAQACJAbxBwESUw+KHIsIKJbsmqXt8sNNenrTIwMBAQVdABAAAAEADICvgPYKAYRlvIcAAA==''',
+}
+SEVEN = {k: base64.b64decode(v) for k, v in SEVEN.items()}
+for k in ('lzma2', 'ppmd'): r = diz(k + '.7z', SEVEN[k]); check(r == (0, DOOR), '7z ' + k, r)
+r = diz('pw.7z', SEVEN['pw']); check(r == (2, []), '7z with a password', r)
+
+# ---- which file
+def pick(*f): return diz('p.zip', zp(f)), diz('p.tar.gz', gzip.compress(tar(f)))
+def same(what, want, *f):
+    a, b = pick(*f); check(a == b and a[1] == want, what, (a, b))
+N, MD, TX, OT, IO = ('X.NFO', b'nfo'), ('README.md', b'markdown'), ('ReadMe.TXT', b'text'), ('README.1ST', b'first'), ('DESCRIPT.ION', b'p.zip About zip\r\np.tar.gz About zip\r\n')
+same('.NFO before README', ['nfo'], IO, OT, TX, MD, N)
+same('README.md before README.txt', ['markdown'], IO, OT, TX, MD)
+same('README.txt before other READMEs', ['text'], IO, OT, TX)
+same('README before DESCRIPT.ION', ['first'], IO, OT)
+same('DESCRIPT.ION: the line about the archive', ['About zip'], ('A.EXE', b'x'), IO)
+same('DESCRIPT.ION: all files', ['A.EXE: The game', 'long name.txt: How to play it'], ('descript.ion', b'A.EXE The game\x04\xc2more\r\n"long name.txt" How to play it\r\n'))
+same('DESCRIPT.ION: only one file', ['The game', 'and more'], ('descript.ion', b'A.EXE The game\\nand more\r\n'))
+same('README at the top before a FILE_ID.DIZ further down', ['text'], ('sub/FILE_ID.DIZ', b'part'), TX)
+same('README of the project before the ones of its parts', ['top'], ('p/lib/x/README.md', b'part'), ('p/README.md', b'top'), ('p/z/README.md', b'part'))
+same('README.COM, a Word README.DOC and an empty FILE_ID.DIZ are passed over', ['text'], ('README.COM', b'MZ text'), ('FILE_ID.DIZ', b' \r\n'), ('README.MD', b'\xd0\xcf\0\0'), TX)
+r = diz('n.zip', zp([('A.EXE', b'x')])); check(r == (1, []), 'nothing in it', r)
+r = diz('n.gif', b'GIF89a' + bytes(600)); check(r == (3, []), 'not an archive', r)
+r = diz('n.gz', gzip.compress(b'one file, no tar')); check(r[0] in (1, 2) and not r[1], 'a .gz that is no tar', r)
+
+# ---- README
+md = """---
+layout: x
+---
+<!-- hidden
+text -->
+<p align="center"><img src="logo.png"></p>
+
+# \U0001f680 Star\u00e9 *Trader*
+[![Build](https://x/y.svg)](https://x) ![pic](a.png)
+
+A **trading** game \u2014 for [BBSes](https://example.com/a_b), written in `C`. It has a very long first paragraph that goes on
+and on, over more than one line of the file &amp; more.
+
+* One thing
+* Another
+
+| a | b |
+|---|---|
+
+## Installation
+Unpack it.
+"""
+r = diz('m.zip', zp([('README.md', md.encode())]))
+check(r[1] == ['Star\u00e9 Trader', '', 'A trading game - for BBSes, written in C. It has a very long', 'first paragraph that goes on and on, over more than one line', 'of the file & more.', '', '- One thing', '- Another'], 'Markdown: title and introduction', r)
+long = '# Big\n\n' + 'This is a sentence of some words that repeats. ' * 80
+r = diz('m.zip', zp([('README.md', long.encode())]))[1]
+check(6 <= len(r) <= 12 and r[-1].endswith('.') and max(map(len, r)) <= 60, 'a long README ends with a sentence', r)
+r = diz('m.zip', zp([('README.md', long.encode())]), '-l3')[1]; check(len(r) <= 3, '-l3', r)
+r = diz('m.zip', zp([('README.TXT', b'=======\r\n  STAR TRADER 1.0\r\n=======\r\n\r\nBy Joe\r\n\x1aSAUCE')]))[1]
+check(r == ['  STAR TRADER 1.0', '', 'By Joe'], 'a plain README stays as it is, without its lines of signs', r)
+r = diz('m.zip', zp([('README.TXT', b'word ' * 30000)]))[1]; check(r and len(r) == 12 and r[-1].endswith('...') and len(r[-1]) <= 60, 'one endless line', r)
+r = diz('m.zip', zp([('README.TXT', b'x' * 200000)]))[1]; check(len(r) == 12 and max(map(len, r)) <= 60, 'one endless word', r)
+r = diz('m.zip', zp([('README.md', b'\x1b[2J\x1b]0;x\x07|PX|04Hello \x1b[5mthere')]))[1]; check(len(r) == 1 and '\x1b' not in r[0] and '|04' not in r[0] and 'Hello there' in r[0], 'no codes get through', r)
+
+# ---- archives made to hurt
+def timed(*a, **k): t0 = time.time(); r = diz(*a, **k); return r, time.time() - t0
+size = 3 << 30
+h = tarfile.TarInfo('ZEROS'); h.size = size
+zeros = bz2.compress(bytes(16 << 20))
+bomb = bz2.compress(tar([('README', b'Seen before the bomb')])[:1024] + h.tobuf(tarfile.USTAR_FORMAT)) + zeros * (size >> 24) + bz2.compress(tar([('FILE_ID.DIZ', b'too late')]))
+r, s = timed('bomb.tar.bz2', bomb, '-t1'); check(r == (4, ['Seen before the bomb']) and s < 5, 'a %d-byte file that unpacks to 3 GB: stopped by the clock, keeps what it had' % len(bomb), (r, s))
+r, s = timed('bomb.zip', zp([('FILE_ID.DIZ', b'A' * (50 << 20))])); check(r[0] == 0 and s < 5, 'ZIP with a 50 MB FILE_ID.DIZ', (r[0], s))
+x = bytearray(lzma.compress(t)); n = (x[12] + 1) * 4; x[16] = 40; x[12 + n - 4:12 + n] = struct.pack('<I', zlib.crc32(x[12:12 + n - 4]))
+r, s = timed('mem.tar.xz', bytes(x)); check(r[0] in (2, 4) and not r[1] or 'WINE' in os.environ, 'xz that asks for 4 GB of memory', r)     # Wine's job objects don't limit memory
+for n, d in (('a.tgz', gzip.compress(t)), ('a.tar.xz', lzma.compress(t)), ('a.tar.bz2', bz2.compress(t)), ('a.7z', SEVEN['lzma2']), ('b.7z', SEVEN['ppmd']), ('a.lzh', lha(files)), ('a.tar', t), ('a.zip', zp(files))):
+    rc = set()
+    for k in range(8):
+        c = bytearray(d[:len(d) * (k + 1) // 9] if k % 2 else d)
+        if not k % 2:
+            for j in range(4): c[(k * 7919 + j * 104729 + 6) % len(c)] ^= 0x55
+        rc.add(diz('bad_' + n, bytes(c), '-t5')[0])
+    check(rc <= {0, 1, 2, 3, 4}, 'damaged ' + n, rc)
+r = diz('evil.tar', tar([('../../../../tmp/FILE_ID.DIZ', b'Up'), ('/etc/README', b'No')])); check(r[0] == 0 and r[1] in (['Up'], ['No']), 'names with .. only name', r)
+left = set(os.listdir('.')); check(not left & {'FILE_ID.DIZ', 'README', 'ZEROS', 'door'}, 'nothing is unpacked to the disk')
+sys.exit(1 if fails else 0)

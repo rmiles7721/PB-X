@@ -43,6 +43,6 @@ private:
    uint32_t color(bool back) const;
 };
 
-std::string cp437_to_utf8(const std::string& s);
+std::string cp437_to_utf8_web(const std::string& s);
 std::string utf8_to_cp437_web(const std::string& s);    /* characters it doesn't have: ? or the nearest */
 std::string html_escape(const std::string& s);

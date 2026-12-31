@@ -78,9 +78,17 @@ first, each line as `from > to`.  Sysop only (level 255 or the config Sysop
 name); anyone else gets "Sysop only."  Read any message with Enter; writing,
 forwarding and the attachment key are off here.  Put it on the SYSOP menu.
 
-## Monitoring notice
+## A notice before the mailbox
 
-On entering the Mailbox (once per call) PB-X shows the theme screen `MAILMON`
-if there is one, otherwise prompt 821 (MAILMON_NOTICE), then a pause.  Use it
-to tell callers their mail is monitored.  A theme's own `MAILMON.ANS` /
-`.ASC` / `.C40` overrides the prompt.
+PB-X shows no notice of its own. To tell callers something when they enter the
+mailbox, for example that you may read their mail, use one of these:
+
+* a screen `MAILMON` (`.ANS`, `.ASC`, also `.C40`). In the system's TXTFILES
+  it counts for every theme, in a theme's TXTFILES for that theme;
+* or prompt 821 (MAILMON_NOTICE) of a theme, in pbxcfg's language editor or its
+  `NAME.TXT`.
+
+It is shown once per call, followed by a pause. The screen goes before the prompt.
+
+Until 0.3.0 PB-X had a built-in text here. A board that wants to keep it must put
+its text in one of these two places.

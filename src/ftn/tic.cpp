@@ -14,6 +14,7 @@
 #include "ftnout.hpp"
 #include "proboard.hpp"
 #include "pbx_platform.h"
+#include "pbx_upload.hpp"
 #include "miniz.h"
 #include <cstdio>
 #include <cstring>
@@ -151,6 +152,11 @@ toArea(int area, const std::string& src, const std::string& name, const std::vec
       return false;
    }
    if(existed) return true;                         // already listed
+   std::vector<std::string> inside;                 // the TIC didn't say anything: what the archive says
+   bool said = false;
+   for(const std::string& l : desc) said |= !trim(l).empty() && !ieq(trim(l), "No description");
+   if(!said) inside = pbx_file_description(placed.c_str());
+   const std::vector<std::string>& text = said ? desc : inside;
    /* the list: NAME  MM-DD-YYYY  size [0] description, more lines "| ..." */
    std::string list;
    if(fa.listpath[0])
@@ -168,10 +174,10 @@ toArea(int area, const std::string& src, const std::string& name, const std::vec
       char d[16];
       strftime(d, sizeof d, "%m-%d-%Y", localtime(&t));
       std::string nm = is83(name) ? name : "\"" + name + "\"";
-      std::string first = desc.empty() || trim(desc[0]).empty() ? "No description" : trim(desc[0]);
+      std::string first = text.empty() || trim(text[0]).empty() ? "No description" : trim(text[0]);
       fprintf(f, "%s  %s  %ld [0] %s\r\n", nm.c_str(), d, ftn_file_size(placed), first.c_str());
-      for(size_t i = 1; i < desc.size() && i < 30; i++)
-         fprintf(f, "%31s| %s\r\n", "", trim(desc[i]).c_str());
+      for(size_t i = 1; i < text.size() && i < 30; i++)
+         fprintf(f, "%31s| %s\r\n", "", trim(text[i]).c_str());
       fclose(f);
    }
    /* the download index */

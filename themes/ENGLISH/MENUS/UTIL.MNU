@@ -42,3 +42,4 @@ U     13   6 "" "[^U^]ser List" terminals=255
 F     60   6 "TOPFILES 10" "[^F^]ile D/L Top 10        ;" terminals=255
 T     14   6 "" "[^T^]ime Info            ;" terminals=255
 Y     11   6 "Hold on @<FIRSTNAME>@, Paging @<SYSOPNAME>@..." "[^Y^]ell Sysop" terminals=255
+I     93   6 "" "[^I^]nter-BBS Messages" level=10-0 terminals=255

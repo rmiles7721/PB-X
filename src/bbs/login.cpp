@@ -64,6 +64,28 @@ bool pbx_matrix_name_ok( char *name )
 // 0 -> ok   -1 -> User violation
 //-------------------------------  
 
+static bool intro_shown = false;             // PB-X: INTRO is on the screen, and nothing came after it
+
+
+// PB-X: the name prompt (000).  One that begins with INTRO (|DFINTRO|, as in the
+//       stock theme: for the next try, and after the built-in theme picker)
+//       doesn't show it again right under the INTRO of show_intro()
+static void ask_name()
+{
+     std::string p = S_ENTER_YOUR_NAME;
+     size_t      at = p[ 0 ] == '\x1A'  &&  p.size() > 1  ?  2  :  0;      // the prompt's colour comes first
+
+     if ( intro_shown  &&  ! strncasecmp( p.c_str() + at, "|DFINTRO|", 9 ) )
+     {
+          p.erase( at, 9 );
+     }
+
+     intro_shown = false;
+
+     io << '\r' << (char *) p.c_str();
+}
+
+
 int login()   
 {
      char username[ 36 ];
@@ -197,7 +219,10 @@ int login()
           }
 
 
-          pbx_matrix_login();                      // PB-X: PBX.INI [Matrix] - a menu first
+          if ( pbx_matrix_login() )                // PB-X: PBX.INI [Matrix] - a menu first
+          {
+               intro_shown = false;
+          }
 
 
           // PB-X: _LOGIN.PEX gets the *address* of username (a 16-bit far
@@ -227,8 +252,7 @@ int login()
 
           if ( ! login_pex_found )
           {
-               io << '\r' 
-                  << S_ENTER_YOUR_NAME;
+               ask_name();
 
 
                int saved_x;
@@ -1451,6 +1475,10 @@ void show_intro()
                     if ( showansasc( "INTRO", NULL )  ==  ANS_NOFILE )
                     {
                          showansasc( "LOGO" );
+                    }
+                    else
+                    {
+                         intro_shown = true;
                     }
                }
           }

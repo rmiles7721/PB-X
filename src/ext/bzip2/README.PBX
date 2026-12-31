@@ -1,0 +1,3 @@
+bzip2 1.0.8 (sourceware.org/bzip2, BSD style licence - see LICENSE) with the
+fixes of Ubuntu's 1.0.8-6ubuntu0.1.  The library, copied as it is.
+Used by pbxdiz only.

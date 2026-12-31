@@ -210,7 +210,7 @@ the search field.  `Coord1` left and top (2,4), `Coord2` right and bottom (78,12
 
 ## Mailbox
 
-Screens `MAILBOX`, `MAILBOXH` (help), `MAILMON` (notice): [MAILBOX.md](MAILBOX.md).  In
+Screens `MAILBOX`, `MAILBOXH` (help), `MAILMON` (your own notice): [MAILBOX.md](MAILBOX.md).  In
 `MAILBOX`: `|!1` first line of the list, `|!2` last line, `|!3` cursor at the end;
 `|&1` folder, `|&2` messages, `|&3` new, `|&4` the caller's email address, `|&5`
 forwarding address.  The lines are prompts 443 and 444.
