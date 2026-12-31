@@ -5,4 +5,4 @@
  * docs/RELEASES.md.  Not the MRC protocol's version: src/node/pbxmrc.cpp.
  */
 #pragma once
-#define PBX_VERSION "0.3.0"
+#define PBX_VERSION "0.4.0"
