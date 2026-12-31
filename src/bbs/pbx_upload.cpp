@@ -28,6 +28,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include <sys/stat.h>
 
 typedef std::string S;
 static S hostOf(const char *dos) { char h[1024]; pbx_host_path(dos, h, sizeof h);
@@ -73,6 +74,26 @@ pbx_safe_upload(const char *dosDir, const char *name)
    }
    LOG(1, "Upload \"%s\" renamed to %s", name, n.c_str());
    return n;
+}
+
+static S
+folder_key(S s)
+{
+   for(char& c : s) c = c == '/' ? '\\' : char(toupper((unsigned char)c));
+   while(!s.empty() && (s.back() == '\\' || s.back() == ' ')) s.pop_back();
+   return s;
+}
+/* does this folder (DOS path) belong to a file area with "Virus Scan" = No? */
+bool
+pbx_no_scan(const S& dosDir)
+{
+   S d = folder_key(dosDir);
+   struct stat st;
+   if(d.empty() || stat(hostOf((S(syspath) + "FILECFG.PRO").c_str()).c_str(), &st)) return false;       /* opening it would end the program */
+   FileArea fa;
+   for(int i = 1; i <= FileArea::highAreaNum(); i++)
+      if(fa.read(i) && fa.noScan && folder_key(fa.filepath) == d) return true;
+   return false;
 }
 
 /* 0 clean (or not scanned), 1 infected (name in virus), -1 rejected because the scanner can't be reached */

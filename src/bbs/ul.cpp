@@ -17,7 +17,6 @@
 #include "pbx_hold.hpp"
 #include <map>
 
-static void MoveFailedFile(FileName full_fn);
 
        bool file_in_index(FileName fn);
        bool check_dszlog(protocol& p , LinkedList<String>& downloads , LinkedList<String>& uploads);
@@ -245,7 +244,7 @@ process_uploads(protocol& p , char *dir , LinkedList<String>& uploads , bool pvt
    hold.on = hold.on && !pvt && !(no_log && !ask_desc);
    bool holdThis = hold.on && user.level < hold.level;
    std::map<std::string, PbxHeld> held;
-   auto keep = [&](const char *name, const std::string& why)
+   auto keep = [&](const char *name, const std::string& why)     /* why: it failed a scan */
    {
       PbxHeld h;
       h.name = name;
@@ -259,8 +258,9 @@ process_uploads(protocol& p , char *dir , LinkedList<String>& uploads , bool pvt
 #ifndef _WIN32
       pbx_resolve_case(hp, sizeof hp);
 #endif
+      if(!why.empty()) return pbx_scan_failed(h, hp, hold.on);
       if(!pbx_hold_add(h, hp)) return false;
-      if(why.empty()) held[name] = h;
+      held[name] = h;
       return true;
    };
 
@@ -354,7 +354,9 @@ process_uploads(protocol& p , char *dir , LinkedList<String>& uploads , bool pvt
       }
    }
 
-   for(uploads.rewind() ; !uploads.eol(); )                   // PB-X: ClamAV (PBX.INI [Uploads])
+   bool scanned = !pbx_no_scan((char *)uploadpath);           // PB-X: "Virus Scan" of the file area
+
+   for(uploads.rewind() ; scanned && !uploads.eol(); )        // PB-X: ClamAV (PBX.INI [Uploads])
    {
       FileName curfile(uploadpath,uploads.get());
       std::string virus;
@@ -371,16 +373,12 @@ process_uploads(protocol& p , char *dir , LinkedList<String>& uploads , bool pvt
       else
          pbx_say((char *)S_UL_NOSCAN, { (char *)uploads.get() });
 
-      if(hold.on && cfg.virScanFailedAction != VIRSCAN_ACTION_DELETE && keep((char *)uploads.get(), v > 0 ? virus : std::string("not scanned"))) ;
-      else if(cfg.virScanFailedAction == VIRSCAN_ACTION_MOVE && cfg.virScanFailedArea > 0)
-         MoveFailedFile(curfile);
-      else
-         unlink(curfile);
+      keep((char *)uploads.get(), v > 0 ? virus : std::string("not scanned"));
 
       uploads.remove();
    }
 
-   if(cfg.virScanCommand[0])
+   if(scanned && cfg.virScanCommand[0])
    {
       LinkedList<FileName> failed_files;
 
@@ -404,16 +402,7 @@ process_uploads(protocol& p , char *dir , LinkedList<String>& uploads , bool pvt
          {
             LOG(1,"File '%s' rejected by upload scanner",(char *)curfile);
 
-            if(hold.on && cfg.virScanFailedAction != VIRSCAN_ACTION_DELETE && keep((char *)uploads.get(), "upload scanner")) ;
-            else if(cfg.virScanFailedAction == VIRSCAN_ACTION_DELETE)
-            {
-               unlink(curfile);
-            }
-
-            else if(cfg.virScanFailedAction == VIRSCAN_ACTION_MOVE)
-            {
-               MoveFailedFile(curfile);
-            }
+            keep((char *)uploads.get(), "upload scanner");
 
             uploads.remove();
 
@@ -775,23 +764,5 @@ is_freefile(char *fname)
       strip_trailing(s);
 
       if(matchfile(s,fname)) return TRUE;
-   }
-}
-
-static void
-MoveFailedFile(FileName full_fn)
-{
-   FileArea fa;
-   FileName fn = full_fn;
-
-   fn.stripPath();
-
-   if(fa.read(cfg.virScanFailedArea))
-   {
-      ts_CopyFile(full_fn,fa.filepath,4096);
-      unlink(full_fn);
-
-      File f(fa.listpath,fmode_rw|fmode_append|fmode_copen);
-      f.printf("%-12s <FAILED> Uploaded by %s\n",(char *)fn,user.name);
    }
 }

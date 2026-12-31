@@ -2,13 +2,15 @@
 """massupld - mass upload: files that were copied into the folders of PB-X's
 file areas go into the file lists.
 
-    massupld.py [-D<dir>] [-M<dir>=<folder>] [-n] [-f] [-a<area>] [-p]
+    massupld.py [-D<dir>] [-M<dir>=<folder>] [-n] [-f] [-a<area>] [-k] [-p]
 
     -D<dir>           PB-X's folder (default: the folder above this script's)
     -M<dir>=<folder>  as pbxd's -M; pbxd's own ones are used when it starts this
     -n                only say what would be added
     -f                look in every folder, also those that didn't change
     -a<number>        one area
+    -k                also list the files an earlier run found infected (they were
+                      false alarms); with -a, only those of that area
     -p                wait for a key at the end (for a menu)
 
 For each new file: a virus scan (PBX.INI [Uploads] VirusScan, ClamAV), the
@@ -16,6 +18,7 @@ description from the archive (FILE_ID.DIZ, else DESC.SDI, an .NFO or README),
 a line in the area's list and one in the index (FILESIDX.PB / FILESIDX.PBX).
 Lists are only added to.  The files themselves are never changed, moved or
 deleted; an infected file is reported and stays out of the lists.
+Areas with "Virus Scan" = No in pbxcfg are never scanned.
 See docs/UPLOADS.md.  Part of PB-X, GPL 3.
 """
 import datetime, fnmatch, json, os, re, socket, struct, subprocess, sys, time, zipfile
@@ -256,7 +259,7 @@ def listed(path):
 
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(sys.argv[0])))
-    maps, dry, full, only, pause = [], False, False, 0, False
+    maps, dry, full, only, pause, known = [], False, False, 0, False, False
     for m in filter(None, os.environ.get('PBX_MAP', '').split('|')):
         maps.append(m)
     for a in sys.argv[1:]:
@@ -265,6 +268,7 @@ def main():
         elif a == '-n': dry = True
         elif a == '-f': full = True
         elif a == '-p': pause = True
+        elif a == '-k': known = True
         elif a[:2] == '-a' and a[2:].isdigit(): only = int(a[2:])
         else: print(__doc__); return 2
     maps = sorted((tuple(m.split('=', 1)) for m in maps if '=' in m), key=lambda m: -len(m[0]))
@@ -374,8 +378,9 @@ def main():
             except OSError:
                 waiting += 1; again = True
                 say("area %d %s: %s is in use, next time" % (a, name, n)); continue
-            bad = clam.scan(p) if not dry else None
             key = '%d/%s' % (a, n.upper())
+            skip = r[264] or known and infected.get(key, [0])[0] == size
+            bad = '' if skip else clam.scan(p) if not dry else None
             if bad is None and not dry and infected.get(key, [0])[0] == size: bad = infected[key][1]     # found before; no scanner now
             elif bad == '': infected.pop(key, None)
             if bad:

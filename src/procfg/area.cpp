@@ -113,7 +113,7 @@ MsgArea::remove(int rec)
 dword
 MsgArea::crc()
 {
-   return crc32(this,sizeof(_MsgArea));
+   return crc32(static_cast<_MsgArea *>(this),sizeof(_MsgArea));     // PB-X: "this" starts with the vtable, the last bytes were left out
 }
 
 FileArea::FileArea()
@@ -190,7 +190,7 @@ FileArea::remove(int rec)
 dword
 FileArea::crc()
 {
-   return crc32(this,sizeof(_FileArea));
+   return crc32(static_cast<_FileArea *>(this),sizeof(_FileArea));
 }
 
 int

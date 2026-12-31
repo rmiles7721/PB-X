@@ -1502,7 +1502,13 @@ static void handle(const Req& q, Resp& r)
 
    int scan = 0;
    S virus;
-   if(p == "/files/upload" && in && !q.upTemp.empty() && !q.upTooBig && q.upSize) scan = scanUpload(q.upTemp, bbs_dos + "WEB\\TMP\\" + q.upTemp.substr(q.upTemp.find_last_of("/\\") + 1), virus);
+   if(p == "/files/upload" && in && !q.upTemp.empty() && !q.upTooBig && q.upSize)
+   {
+      S dir, list, area;
+      bool noScan;
+      { std::lock_guard<std::mutex> l(g_bbs); noScan = uploadPlace(g.uploadArea, dir, list, area) && pbx_no_scan(dir); FileArea::close(); }
+      if(!noScan) scan = scanUpload(q.upTemp, bbs_dos + "WEB\\TMP\\" + q.upTemp.substr(q.upTemp.find_last_of("/\\") + 1), virus);
+   }
 
    std::lock_guard<std::mutex> l(g_bbs);
    if(!become(in ? se : nullptr) && in)

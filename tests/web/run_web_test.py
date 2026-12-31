@@ -26,6 +26,17 @@ online = lambda n: z(n, 36) + z('Here', 16) + struct.pack('<Hh8s', 0, 2 if n els
 def binlog(name, alias): return bytes([30, 12, 126, 10, 0, 0, 10, 5, 0]) + z(name, 36) + z('Here', 26) + z('', 26) + struct.pack('<iHiiHHI', 0, 1, 0, 0, 0, 50, 0) + z(alias, 36) + bytes(45)
 for d in (B, B + '/DATA'):
     if os.path.isdir(d): open(d + '/ONLINE.PRO', 'wb').write(online('Joe Caller') + online('Low Level')); open(d + '/BINLOG.PB', 'wb').write(binlog('Joe Caller', '') + binlog('Low Level', '') + binlog('Gone Person', '') + binlog('Old Friend', 'Oldie'))
+def clamd():                                                      # a ClamAV that finds something in everything
+    import threading
+    l = socket.create_server(('127.0.0.1', 0))
+    def serve():
+        while True:
+            s = l.accept()[0]; r = s.makefile('rb'); r.read(10)
+            while n := struct.unpack('>I', r.read(4))[0]: r.read(n)
+            s.sendall(b'stream: Old.DOS FOUND\0'); r.close(); s.close()
+    threading.Thread(target=serve, daemon=True).start()
+    return l.getsockname()[1]
+def noscan(area, on): f = open(B + '/FILECFG.PRO', 'r+b'); f.seek((area - 1) * 266 + 264); f.write(bytes([on])); f.close()
 REAL = ('Joe Caller', 'Low Level', 'Gone Person', 'Old Friend', 'Joe Sysop')
 s = socket.socket(); s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]; s.close()
 p = subprocess.Popen([WEB, '-D' + B, '-P%d' % port], env=dict(os.environ, PBXWEB_KEY='k3y'))
@@ -156,6 +167,9 @@ try:
     check(st == 303 and 'held=wait.zip' in h['Location'] and 'looked at first' in req('GET', h['Location'])[1], 'told that it waits')
     check(not os.path.exists(B + '/F1/wait.zip') and b'wait.zip' not in open(B + '/F1/FILES.BBS', 'rb').read(), 'not in the area')
     check(open(B + '/UPLOADS/HOLD/000001/wait.zip', 'rb').read() == b'xyz' and 'Desc=Please look' in open(B + '/UPLOADS/HOLD/000001/HOLD.INF').read(), 'waiting')
+    open(B + '/PBX.INI', 'w').write(ini.replace('VirusScan = None', 'VirusScan = ClamAV\nClamAV = 127.0.0.1:%d' % clamd()))
+    check(up('alarm.zip', b'old', 'd')[0] == 400 and open(B + '/UPLOADS/HOLD/000002/alarm.zip', 'rb').read() == b'old', 'a file that failed the scan is kept, also without Approval')
+    noscan(1, 1); check(up('crack.zip', b'old', 'd')[0] == 303 and os.path.exists(B + '/F1/crack.zip'), 'an area with Virus Scan = No'); noscan(1, 0)
     open(B + '/PBX.INI', 'w').write(ini)
     cookies.clear()
     check(not os.path.exists(B + '/F1/n.zip') and not [x for x in os.listdir(B + '/WEB/TMP') if x.startswith('up')], 'nothing left over')

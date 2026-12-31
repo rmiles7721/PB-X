@@ -242,20 +242,13 @@ void bookDownload(FileArea& fa, int area, const S& name, long long size)
    f.close();
 }
 
-/* a refused upload: where the sysop wants those */
+/* a refused upload: where the sysop wants those (pbx_scan_failed) */
 void uploadRefused(const S& temp, const S& dir, const S& list, const S& name, const S& why)
 {
    PbxHoldCfg hold = pbx_hold_cfg();
    PbxHeld h;
    h.name = name; h.dir = dir; h.list = list; h.user = user.name; h.failed = why.empty() ? "upload scanner" : why;
-   if(hold.on && cfg.virScanFailedAction != VIRSCAN_ACTION_DELETE && pbx_hold_add(h, temp)) return;
-   FileArea bad;
-   if(cfg.virScanFailedAction == VIRSCAN_ACTION_MOVE && cfg.virScanFailedArea > 0 && bad.read(cfg.virScanFailedArea) && bad.filepath[0])
-   {
-      S bd = bad.filepath; if(bd.back() != '\\') bd += '\\';
-      if(moveFile(temp, bbs_host(bd + name)))
-         if(FILE *f = fopen(bbs_host(bad.listpath).c_str(), "ab")) { fprintf(f, "%-12s <FAILED> Uploaded by %s\r\n", name.c_str(), user.name); fclose(f); }
-   }
+   pbx_scan_failed(h, temp, hold.on);
 }
 
 /* the file and its description go in the area, or wait for approval.
