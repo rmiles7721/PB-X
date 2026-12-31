@@ -56,6 +56,22 @@ void near adjust_parms( char   *s,
 
 
 
+extern int num_menufunctions;
+
+
+
+// PB-X: is the | at s[ i ] one of the colour codes |00 to |31?
+static
+bool is_colour( const char *s,
+                int         i )
+{
+     return s[ i + 1 ]  >=  '0'  &&  s[ i + 1 ]  <=  '3'  &&
+            s[ i + 2 ]  >=  '0'  &&  s[ i + 2 ]  <=  '9'  &&
+            ( s[ i + 1 ] - '0' ) * 10 + s[ i + 2 ] - '0'  <  32;
+}
+
+
+
 #define NUMCOMMANDS 18
 
 
@@ -85,7 +101,23 @@ void questionnaire( char *data )
                           };
      String   answers[ 30 ];
      String   param  [ 4  ];
+     String   no_answer;
      File     qf;
+
+     // PB-X: a number outside 1-30 has no answer (it wrote over other data)
+     auto answer = [ & ]( String& number ) -> String&
+     {
+          int n = atoi( number );
+
+          if ( n >= 1  &&  n <= 30 )
+          {
+               return answers[ n - 1 ];
+          }
+
+          LOG( 1, "Questionnaire %s: there is no answer %d (1-30)", data, n );
+          no_answer.clear();
+          return no_answer;
+     };
 
      FileName qafile( pb_curlang.questPath[ 0 ] 
                          ? pb_curlang.questPath 
@@ -142,13 +174,14 @@ void questionnaire( char *data )
                          char s[ 80 ];
 
 
+                         // PB-X: no more than fits in s
                          io.read( s,
-                                  atoi( param[ 1 ] ),
+                                  max( 0, min( atoi( param[ 1 ] ), int( sizeof s ) - 1 ) ),
                                   capitalise
                                     ? READMODE_UPFIRST
                                     : 0 );
 
-                         answers[ atoi( param[ 2 ] )  -  1 ]  =  s;
+                         answer( param[ 2 ] )  =  s;
 
                          io << '\n';
 
@@ -175,12 +208,12 @@ void questionnaire( char *data )
                          {
                               f  <<  form( "%s%s\n",
                                            (char *) param[ 1 ],
-                                           (char *) answers[ atoi( param[ 2 ] )  -  1 ] );
+                                           (char *) answer( param[ 2 ] ) );
                          }
                          else 
                          {
                               f  <<  form( "%s\n",
-                                           (char *) answers[ atoi( param[ 1 ] )  -  1 ] );
+                                           (char *) answer( param[ 1 ] ) );
                          }
 
                     
@@ -304,7 +337,9 @@ void questionnaire( char *data )
                     
                          for ( int i = 0;  i  <  param[ 1 ].len();  i++ ) 
                          {
-                              if ( param[ 1 ][ i ]  ==  '|' ) 
+                              // PB-X: |00-|31 are colours
+                              if ( param[ 1 ][ i ]  ==  '|'  &&
+                                   ! is_colour( param[ 1 ], i ) )
                               {
                                    param[ 1 ][ i ]  =  '\n';
                               }
@@ -319,7 +354,7 @@ void questionnaire( char *data )
 
                     case 9: 
                     
-                         if ( answers[ atoi( param[ 1 ] )  -  1 ]  ==  param[ 3 ] ) 
+                         if ( answer( param[ 1 ] )  ==  param[ 3 ] ) 
                          {
                               break;
                          }
@@ -346,7 +381,7 @@ void questionnaire( char *data )
                          char c  =  io.wait( param[ 1 ] );
 
 
-                         answers[ atoi( param[ 2 ] )  -  1 ]  =  String( c );
+                         answer( param[ 2 ] )  =  String( c );
 
                          io << c 
                             << '\n';
@@ -386,13 +421,20 @@ void questionnaire( char *data )
 
                     case 14: 
                     
-                         io  <<  (char *) answers[ atoi( param[ 1 ] )  -  1 ] 
+                         io  <<  (char *) answer( param[ 1 ] ) 
                              << '\n';
 
                          break;
 
 
                     case 15: 
+
+                         if ( atoi( param[ 1 ] ) < 0  ||
+                              atoi( param[ 1 ] ) >= num_menufunctions )        // PB-X
+                         {
+                              LOG( 1, "Questionnaire %s: there is no menu function %d", data, atoi( param[ 1 ] ) );
+                              break;
+                         }
 
                          ( *( menufunctions[ atoi( param[ 1 ] ) ] ) )  ( param[ 2 ] );
                          

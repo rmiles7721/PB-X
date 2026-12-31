@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "proboard.hpp"
+#include "pbx_areaorder.hpp"
 
 static
  char *varnames[] = { /*  0 */ "NAME",
@@ -74,6 +75,7 @@ static
 
 
 bool pbx_vars_for_shell = false;      // PB-X, see proboard.hpp
+bool pbx_vars_shown = false;
 
 String
 pbx_shell_word(const char *s)
@@ -203,10 +205,10 @@ varvalue_raw(char *s,int len)
        case 23: snprintf(ts,sizeof ts,"%*s",len,cfg.pexpath);
                 tmp = ts;
                 break;
-       case 24: snprintf(ts,sizeof ts,"%*u",len,user.fileArea);
+       case 24: snprintf(ts,sizeof ts,"%*u",len,pbx_vars_shown ? pbx_area_shown(true, user.fileArea) : user.fileArea);
                 tmp = ts;
                 break;
-       case 25: snprintf(ts,sizeof ts,"%*u",len,user.msgArea);
+       case 25: snprintf(ts,sizeof ts,"%*u",len,pbx_vars_shown ? pbx_area_shown(false, user.msgArea) : user.msgArea);
                 tmp = ts;
                 break;
        case 26: {
@@ -280,10 +282,10 @@ varvalue_raw(char *s,int len)
                  tmp = ts;
                 }
                 break;
-       case 47: snprintf(ts,sizeof ts,"%*d",len,0);
+       case 47: snprintf(ts,sizeof ts,"%*ld",len,pbx_first_msg(user.msgArea));
                 tmp = ts;
                 break;
-       case 48: snprintf(ts,sizeof ts,"%*d",len,0);
+       case 48: snprintf(ts,sizeof ts,"%*ld",len,pbx_last_msg(user.msgArea));
                 tmp = ts;
                 break;
        case 49: snprintf(ts,sizeof ts,"%*ld",len,msgbase.totalMsgs());

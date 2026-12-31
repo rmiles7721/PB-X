@@ -387,8 +387,8 @@ server: [WEB.md](WEB.md).
 
 **In every page:** `{{bbs}}` `{{sysop}}` `{{host}}` `{{year}}` `{{page}}`.  Not empty
 when true: `{{user}}` (the visitor's name, when logged in), `{{lists}}` (the visitor
-may see who called), `{{has_messages}}` `{{has_files}}` `{{can_sign_up}}`, and
-`{{at_home}}` `{{at_files}}` `{{at_messages}}` `{{at_mail}}` `{{at_links}}`
+may see who called), `{{has_messages}}` `{{has_files}}` `{{has_wiki}}` `{{can_sign_up}}`, and
+`{{at_home}}` `{{at_files}}` `{{at_messages}}` `{{at_mail}}` `{{at_links}}` `{{at_wiki}}`
 `{{at_account}}` for the page the visitor is on.  `{{csrf}}` must stay in every form.
 
 **Values in each page**
@@ -413,10 +413,19 @@ may see who called), `{{has_messages}}` `{{has_files}}` `{{can_sign_up}}`, and
 | `signup.html` | become a caller | `key` `name` `alias` `email` `city` `state` `country` `phone` `birthdate` `password_min` `two_words` `need_birthdate` `sex_2` `sum_a` `sum_b` `error`; what the board asks: `ask_alias` `ask_email` `ask_state` `ask_country` `ask_phone` `ask_birthdate` `ask_sex`; `has_themes`, list `themes` (`theme` `theme_name` `chosen`) |
 | `account.html` | the caller's account | `name` `alias` `city` `email` `verified` `unverified` `level` `expires` `calls` `first_call` `last_call` `time_online` `posts` `uploads` `upload_size` `downloads` `download_size` `download_limit` `password_min` `signature` `signature_lines` `two_factor` `done` `error`, and `set_reader` `set_quote` `set_msgindex` `set_mailindex` `set_filelist` `set_nodechat` `set_available` `set_autosig` `set_qwke` |
 | `links.html` | links | list `sections` (`section`), in it `links` (`name` `url` `text` `outside`); list `feeds` (`feed`), in it `items` (`title` `url` `date`) |
+| `wikibar.html` | the wiki's links and search box, in every page of the wiki | `q` `can_edit` `wiki_sysop` |
+| `wiki.html` | a page of the wiki | `slug` `title` `{{{body}}}` `rev` `when` `by` `locked` `deleted`; `old` = the number, when it is an older version; `missing` = nobody has written it, with `is_home` and `new_title` |
+| `wikiedit.html` | write or change a wiki page | `new` = only ask for the title; `slug` `title` `body` `note` `base` `is_new` `error` `title_most` `body_most` `note_most`, `preview` and `{{{preview_html}}}`, list `lines` (`text` `kind`) when somebody else changed the page meanwhile |
+| `wikihistory.html` | the versions of a wiki page | `slug` `title` `several`, list `revs` (`rev` `when` `by` `size` `note` `current` `pick_a` `open` `hidden` `first` `before`) |
+| `wikidiff.html` | what changed between two versions | `slug` `title` `a` `a_when` `a_by` `a_title` `b` `b_when` `b_by` `b_title` `b_note`, list `lines` (`text`, `kind` = `add`, `del`, `where` or `same`) |
+| `wikilist.html` | lists of wiki pages | which list it is: `list_recent` `list_all` `list_wanted` `list_orphans` `list_deleted` `list_search`; `count`, `newer`, `older`, `searched`, `cut`; list `changes` (`slug` `title` `rev` `when` `by` `size` `note` `first` `hidden` `before`), list `pages` (the same and `locked`; in a search `slug` `title` `left` `hit` `right`), list `wanted` (`slug` `more`, in it the list `from` with `slug` and `title`) |
 | `term.html` | "call the board" | `telnet` |
 | `terminal.html` | the web terminal | `cols` = the columns asked for |
 | `news.html` | your own text; it is on the front page | |
 | `message.html` | one line for the visitor | `text` |
+
+In the wiki's pages `{{can_edit}}` (the visitor may write), `{{log_in}}` (not logged in)
+and `{{wiki_sysop}}` are there too.  `slug` is the page's address after `/wiki/`.
 
 What the pages say when something goes wrong is in `texts.ini`: `Name = text`.
 `home.ini` has the games and banners on the front page (`[Games]` and `[Banners]`,

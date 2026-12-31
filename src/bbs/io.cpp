@@ -994,8 +994,8 @@ for(;;)
          case 'A': str = form("%ld",totalcalls); break;
          case 'B': str = lastcaller.name; break;
          case 'C': str = form("%ld",msgbase.totalMsgs()); break;
-         case 'D': str = form("%d",0/*minfo.low*/);   break;
-         case 'E': str = form("%d",0/*minfo.high*/);  break;
+         case 'D': str = form("%ld",pbx_first_msg(pbx_msg_area()));   break;
+         case 'E': str = form("%ld",pbx_last_msg(pbx_msg_area()));  break;
          case 'F': str = form("%d",num_yells);   break;
          case 'G': str = days_full[dd.weekDay()]; break;
          case 'H': str = form("%d",num_users);   break;
