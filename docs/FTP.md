@@ -18,7 +18,7 @@ name can't have become `-`.  Names are UTF-8.
 
 Downloads count for the caller's day limit and in DOWNLOAD.LOG, uploads get the
 same checks as on the BBS (doubles, virus scan, approval, docs/UPLOADS.md).  The
-description comes from FILE_ID.DIZ.  Nobody can delete, rename or change files.
+description comes from inside the archive (FILE_ID.DIZ, README...).  Nobody can delete, rename or change files.
 
 **Two-factor login:** the caller types the password, a space and the 6-digit code.
 

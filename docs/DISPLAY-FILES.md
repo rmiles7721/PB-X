@@ -121,7 +121,7 @@ screen (`|!1`, `|&1`) say where.  What they mean in each one is in
 | `TAGLINES` | taglines | `TAGLINES.INI` |
 | `MAILBOX` | mailbox | |
 | `MAILBOXH` | the mailbox's help | |
-| `MAILMON` | the notice that mail is monitored | |
+| `MAILMON` | your own notice before the mailbox | |
 | `FILELIST` | light bar list of files | |
 | `USERLIST`, or the names in the file | user list | `USERLIST.INI` |
 | `RSSFEEDS` | list of news feeds | |

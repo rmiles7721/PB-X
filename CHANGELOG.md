@@ -19,6 +19,8 @@ This is what was added since 26 December 2026.
 - Echo lists, pass-through for new echoes, and AreaFix and FileFix for your links
 
 **Callers' screens**
+- The welcome screen shows once before the name question, no longer twice with the stock theme
+- No built-in notice before the mailbox any more: each sysop writes one, or none ([docs/MAILBOX.md](docs/MAILBOX.md))
 - PB-X's own screens fit terminals with 40 columns, in every theme
 - Message and file areas are numbered 1, 2, 3 in the lists; a number typed at a More prompt works
 - The look of the user list is a file in the theme, `USERLIST.INI`
@@ -35,6 +37,9 @@ This is what was added since 26 December 2026.
 - Deleting a network address leaves the message areas of the other networks alone
 - Complete lists of all display codes, menu commands, display files, templates and prompts in the documents
 - Mass upload: files copied into the file areas go into the lists (`MASSUPLD.PY`)
+- File descriptions also come from a README or DESCRIPT.ION when there is no FILE_ID.DIZ, and from TAR (GZ, BZ2, XZ),
+  7Z and LHA archives. The new program `pbxdiz` must be beside `pbx`
+- `MASSUPLD.PY -u` looks for descriptions of the files that say "No description" and shows them; `-u -w` puts them in
 - Area numbers are permanent; moving and sorting only changes the order
 - Every program has its version number and the commit it was built from in its file properties
 
@@ -44,6 +49,7 @@ This is what was added since 26 December 2026.
 - Sound for web callers
 
 **Fixed**
+- Messages that JavaScript doors save keep their line breaks; InterBBS last callers sent one long line that other boards couldn't read
 - A missing file ends a program cleanly instead of crashing it, and no `.bsy` file stays behind
 - pbxd needs far less of the processor when nothing happens
 

@@ -1,0 +1,7 @@
+libarchive 3.8.5 (libarchive.org, BSD licence - see COPYING) with the security
+fixes of Ubuntu's 3.8.5-1ubuntu2.4 (CVE-2026-4111, 4424, 4426, 5121, 5745, 14164,
+15028, 16517, 17591).  Only the files that read tar and 7z, and gzip, bzip2 and
+xz; the part that starts other programs is left out.  Copied as they are.
+Written for PB-X: CMakeLists.txt, config.h (config_linux.h and config_windows.h
+come from libarchive's own CMake) and zlib.h, which gives it miniz.
+Used by pbxdiz only.

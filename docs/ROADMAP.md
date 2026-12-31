@@ -120,7 +120,7 @@ testing) is in [FTN.md](FTN.md).
 |-|------|-------|
 | [42] [44] | Indexed file bases, full-text search, #tags, X/Y/Z modem | |
 | [58] | Per-area upload permission: users / sysop / none | ProBoard has most of this |
-| [60] | Descriptions from FILE_ID.DIZ, README, DESCRIPT.ION, NFO inside zip/tar/7z/rar/lha | |
+| [60] | Descriptions from FILE_ID.DIZ, README, DESCRIPT.ION, NFO inside zip/tar/7z/lha (done, UPLOADS.md); rar with a command | |
 | [61] | Optional ClamAV scan on upload | |
 
 ## Add-on formats [22]

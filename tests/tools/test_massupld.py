@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """massupld.py: an area with Virus Scan = No, and -k, with a clamd that finds something in every file with EICAR in it"""
-import os, socket, struct, subprocess, sys, tempfile, threading, time
+import io, os, shutil, socket, struct, subprocess, sys, tarfile, tempfile, threading, time, zipfile
+PBXDIZ = os.path.abspath(sys.argv[1])
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'scripts', 'massupld.py')
 srv = socket.create_server(('127.0.0.1', 0))
 scanned = []
@@ -38,12 +39,43 @@ with tempfile.TemporaryDirectory() as t:
         try: return open(t + '/' + f + '.bbs').read()
         except OSError: return ''
     ini('')
+    o = run(); check("pbxdiz isn't in" in o and not listed('games') and not os.path.exists(D + '/MASSUPLD.DAT'), 'without pbxdiz nothing is done')
+    shutil.copy(PBXDIZ, t + '/pbxdiz')
     o = run()
     check('KEY.COM is INFECTED' in o and 'OLD.COM is INFECTED' in o and 'GOOD.COM' in listed('games') and 'OLD' not in listed('games') and not listed('crack'), 'infected files stay out of the lists')
     cracks(1); scanned.clear()
     o = run()
     check('KEY.COM' in listed('crack') and not any(b'KEY' in d for d in scanned) and 'OLD.COM is INFECTED' in o, 'Virus Scan = No: listed, never sent to ClamAV; others still scanned')
     o = run('-k'); check('OLD.COM' in listed('games') and listed('games').count('GOOD') == 1, '-k lists what was found before')
+    # descriptions: from a tar.xz, a zip, else from the folder's DESCRIPT.ION
+    g = t + '/games/'
+    def tar(n, f, d):
+        with tarfile.open(g + n, 'w:xz') as z: i = tarfile.TarInfo(f); i.size = len(d); z.addfile(i, io.BytesIO(d))
+    tar('TOOL.TXZ', 'tool-1.0/README.md', b'# Tool\n\nIt does things.\n')
+    with zipfile.ZipFile(g + 'DOOR.ZIP', 'w') as z: z.writestr('FILE_ID.DIZ', '\x1b[1;31mDoor 1.0\r\nFun')
+    open(g + 'PIC.GIF', 'wb').write(b'GIF89a' + bytes(700)); open(g + 'NONE.GIF', 'wb').write(b'GIF89a' + bytes(700))
+    open(g + 'Descript.ion', 'w').write('pic.gif A picture\ndoor.zip Not this\n')
+    for f in os.listdir(g): os.utime(g + f, (1e9, 1e9))
+    o = run(); l = {x.split()[0]: x.split('[0] ')[1] for x in listed('games').replace('\n' + ' ' * 31 + '| ', '/').splitlines()}
+    check(l.get('TOOL.TXZ') == 'Tool//It does things.' and l.get('DOOR.ZIP') == '|12Door 1.0/|12Fun' and l.get('PIC.GIF') == 'A picture' and l.get('NONE.GIF') == 'No description', 'descriptions ' + repr(l))
+    # -u: only entries that say "No description", first shown, then put in
+    tar('OLD.TXZ', 'old/README', b'[beta] Old tool\nDoes more.\n'); tar('HAND.TXZ', 'README', b'Not this\n'); tar('MORE.TXZ', 'README', b'Not this\n')
+    tar('My long file.tar.xz', 'FILE_ID.DIZ', b'Long one\n'); tar('FTP.TXZ', 'README', b'By FTP\n'); tar('PLAIN.TXZ', 'README', b'[beta] Plain\n')
+    before = (b'; Games\r\nOLD.TXZ  01-02-1995  1234 [17] No description\r\nHAND.TXZ  01-02-1995  9 [2] It has No description\r\n'
+              b'MORE.TXZ  01-02-1995  9 [2] No description\r\n' + b' ' * 31 + b'| typed by hand\r\n"My long file.tar.xz"  01-02-1995  9 [0] no description\r\n'
+              b'GONE.ZIP  01-02-1995  9 [0] No description\r\nFTP.TXZ (uploaded by FTP, no description)\r\nPLAIN.TXZ   No description\nNONE.GIF  No description')
+    open(t + '/games.bbs', 'wb').write(before); raw = lambda: open(t + '/games.bbs', 'rb').read()
+    o = run('-u', '-w'); check('run it with -u alone first' in o and raw() == before, '-u -w before -u: nothing done')
+    o = run('-u'); rep = open(t + '/NEWDESC.TXT').read()
+    check('4 descriptions found, 2 files have none inside, 1 are not on the disk' in o and raw() == before and 'OLD.TXZ\n    [beta] Old tool\n    Does more.' in rep, '-u shows, changes nothing ' + o[-300:])
+    new = before + b'\r\nLATER.ZIP  Came in later\r\n'; open(t + '/games.bbs', 'wb').write(new)
+    o = run('-u', '-w')
+    want = new.replace(b'[17] No description\r\n', b'[17] [beta] Old tool\r\n' + b' ' * 31 + b'| Does more.\r\n').replace(b'[0] no description', b'[0] Long one')\
+              .replace(b'(uploaded by FTP, no description)', b'By FTP').replace(b'PLAIN.TXZ   No description\n', b'PLAIN.TXZ   [0] [beta] Plain\n')
+    check(raw() == want and '4 descriptions put in' in o, '-u -w puts them in, all else stays as it was ' + repr(raw()))
+    k = [f for f in os.listdir(t) if f.startswith('before-descriptions-')]
+    check(len(k) == 1 and open(t + '/' + k[0] + '/AREA2.BBS', 'rb').read() == new and 'AREA2.BBS' in open(t + '/' + k[0] + '/RESTORE.BAT').read(), 'the old list is kept')
+    o = run('-u', '-w'); check('0 descriptions put in' in o and raw() == want, 'a second -w changes nothing')
     left = [f for r, _, fs in os.walk(t) for f in fs if f.endswith('.COM')]
     check(len(left) == 3, 'no file was touched')
 sys.exit(1 if fails else 0)

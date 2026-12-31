@@ -26,6 +26,10 @@ add_subdirectory(src/addon)
 add_subdirectory(src/addons)
 add_subdirectory(src/ext/mbedtls)
 add_subdirectory(src/ext/miniz)
+add_subdirectory(src/ext/bzip2)
+add_subdirectory(src/ext/liblzma)
+add_subdirectory(src/ext/libarchive)
+add_subdirectory(src/ext/lhasa)
 add_subdirectory(src/ext/hunspell)
 add_subdirectory(src/ext/qrcodegen)
 add_subdirectory(src/ext/md4c)
@@ -34,6 +38,7 @@ add_subdirectory(src/ext/mqttc)
 include(src/ext/libssh-pbx.cmake)
 add_subdirectory(src/ext/binkd)
 add_subdirectory(src/news)
+add_subdirectory(src/diz)
 add_subdirectory(src/ftn)
 add_subdirectory(src/qwk)
 add_subdirectory(src/mail)
@@ -61,6 +66,7 @@ foreach(p "pbx=PB-X node" "pbxd=PB-X server and node monitor" "procfg=PB-X setti
           "pbxpost=PB-X automatic posts" "pbxmaint=PB-X message base maintenance" "pbximport=PB-X import from Mystic"
           "pbxtext=PB-X menus and prompts as text" "pbxjs=PB-X JavaScript in the background" "pbxipcheck=PB-X address check"
           "pbxadduser=PB-X new user" "pbxdraw=PB-X ANSI editor" "pbxz=PB-X Z-machine games" "pbxdos=PB-X DOS programs"
+          "pbxdiz=PB-X file descriptions"
           "pclink=PCLINK for PB-X" "sexyz=SEXYZ X/Y/ZModem for PB-X")
   string(REGEX MATCH "^[^=]+" target "${p}")
   string(REGEX REPLACE "^[^=]+=" "" words "${p}")

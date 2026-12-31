@@ -60,6 +60,12 @@ int main(int argc, char **argv)
    mz_zip_add_mem_to_archive_file_in_place("l.zip", "file_id.diz", rd, strlen(rd), 0, 0, 6);
    CHECK(pbx_file_description("C:\\PB\\L.ZIP").size() == 1);
    CHECK(pbx_file_description("C:\\PB\\A_B.TXT").empty());
+   /* the other kinds go through the program pbxdiz, here from the board's folder */
+   remove("pbxdiz"); remove("G.TGZ");
+   system("printf 'Tool 1.0\\r\\nline 2\\r\\n' > file_id.diz; tar czf G.TGZ file_id.diz; rm file_id.diz");
+   CHECK(pbx_file_description("C:\\PB\\G.TGZ").empty());                      /* it isn't there: logged */
+   if(argc > 2 && symlink(argv[2], "pbxdiz") == 0) { v = pbx_file_description("C:\\PB\\G.TGZ"); CHECK(v.size() == 2 && v[0] == "Tool 1.0" && v[1] == "line 2"); }
+   else CHECK(argc < 3);
    int port, l = listenOn(port); std::thread t(clamd, l, 2);
    ini(("[Uploads]\nClamAV = 127.0.0.1:" + std::to_string(port) + "\n").c_str());
    std::string vn;

@@ -339,12 +339,15 @@ void pbx_mailbox(const std::string& data)
    }
    else
    {
-      static bool noticeShown = false;                 /* once per call: the monitoring notice */
+      static bool noticeShown = false;                 /* once per call: the sysop's own notice, if there is one */
       if(!noticeShown)
       {
          noticeShown = true;
-         if(!pbx_mc_screen("MAILMON")) io << S_MAILMON_NOTICE;
-         io << "\r\n" << S_PRESS_ENTER_TO_CONTINUE;
+         bool screen = pbx_mc_screen("MAILMON");
+         std::string text = S_MAILMON_NOTICE;
+         if(text.size() > 1 && text[0] == '\x1A') text.erase(0, 2);     /* its colour comes first */
+         if(!screen && !text.empty()) io << S_MAILMON_NOTICE;
+         if(screen || !text.empty()) io << "\r\n" << S_PRESS_ENTER_TO_CONTINUE;
       }
    }
    if(arg == "send") { send(); return; }

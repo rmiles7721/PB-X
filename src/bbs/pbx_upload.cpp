@@ -5,8 +5,8 @@
  *  - names that could mean something to a command line are changed
  *  - a virus scan by ClamAV (clamd, INSTREAM), before the scanner command of
  *    pbxcfg, File Transfer
- *  - the description from inside the archive: FILE_ID.DIZ, else DESC.SDI,
- *    else the first lines of an .NFO or README
+ *  - the description from inside the archive (src/diz): ZIP here, the other
+ *    kinds by the program pbxdiz
  *  - #tags
  * Settings: PBX.INI [Uploads], docs/UPLOADS.md
  *
@@ -22,7 +22,7 @@
 #include "pbx_netaddr.hpp"
 #include "pbx_settings.hpp"
 #include "pbx_upload.hpp"
-#include "miniz.h"
+#include "dizcore.hpp"
 #include <algorithm>
 #include <chrono>
 #include <map>
@@ -163,57 +163,47 @@ pbx_file_description(const char *dosFile)
    if(low(st.get("Uploads", "Description", "Yes")) == "no") return none;
    size_t max = size_t(std::max(1, atoi(st.get("Uploads", "DescriptionLines", "12").c_str())));
    S path = hostOf(dosFile), text;
-   mz_zip_archive za;
-   memset(&za, 0, sizeof za);
-   if(mz_zip_reader_init_file(&za, path.c_str(), 0))
+   PbxArcKind kind = pbx_arc_kind(path);
+   if(kind == ARC_ZIP) return pbx_diz_zip(path, path, max);
+   if(kind != ARC_NONE)
    {
-      int best = -1, rank = 99;
-      for(unsigned i = 0; i < mz_zip_reader_get_num_files(&za) && i < 20000; i++)
+      int rc = pbx_run_diz(path, max, hostOf(syspath), text);
+      if(rc < 0) LOG(1, "No description from %s: the program pbxdiz isn't there", dosFile);
+      else if(rc == 2) LOG(1, "No description from %s: it can't be read (damaged, or with a password)", dosFile);
+      else if(rc == 4) LOG(1, "%s takes too long or too much memory to look all through it for a description", dosFile);
+      std::vector<S> v;
+      for(size_t i = 0; i < text.size() && v.size() < max; )
       {
-         mz_zip_archive_file_stat fs;
-         if(!mz_zip_reader_file_stat(&za, i, &fs) || fs.m_is_directory || fs.m_uncomp_size > 200000) continue;
-         S n = low(fs.m_filename);
-         size_t sl = n.find_last_of("/\\");
-         bool sub = sl != S::npos;
-         if(sub) n.erase(0, sl + 1);
-         int r = n == "file_id.diz" ? 0 : n == "desc.sdi" ? 1 : n.size() > 4 && n.substr(n.size() - 4) == ".nfo" ? 2
-               : n.compare(0, 6, "readme") == 0 || n.compare(0, 7, "read.me") == 0 ? 3 : 99;
-         if(r < 99 && sub) r += 10;
-         if(r < rank) { rank = r; best = int(i); }
+         size_t e = text.find('\n', i);
+         if(e == S::npos) break;
+         v.push_back(text.substr(i, e - i));
+         i = e + 1;
       }
-      if(best >= 0)
-      {
-         size_t n = 0;
-         if(void *p = mz_zip_reader_extract_to_heap(&za, unsigned(best), &n, 0)) { text.assign((char *)p, n); mz_free(p); }
-      }
-      mz_zip_reader_end(&za);
+      return v;
    }
-   else
+   /* RAR, ARJ: a program that writes FILE_ID.DIZ to standard output, e.g. unrar p -inul "%s" file_id.diz */
+   S cmd = st.get("Uploads", "Unpack");
+   size_t at = cmd.find("%s");
+   S n = low(dosFile);
+   size_t d = n.rfind('.');
+   S ext = d == S::npos ? "" : n.substr(d + 1);
+   if(at != S::npos && (ext == "rar" || ext == "arj"))
    {
-      /* other archives: a program that writes FILE_ID.DIZ to standard output, e.g. 7z e -so "%s" file_id.diz */
-      S cmd = st.get("Uploads", "Unpack");
-      size_t at = cmd.find("%s");
-      S n = low(dosFile);
-      size_t d = n.rfind('.');
-      S ext = d == S::npos ? "" : n.substr(d + 1);
-      if(at != S::npos && strstr(" 7z rar arj lha lzh tar tgz gz ", (" " + ext + " ").c_str()) && !ext.empty())
+      cmd.replace(at, 2, "\"" + path + "\"");
+#ifdef _WIN32
+      FILE *p = _popen(("\"" + cmd + " 2>nul\"").c_str(), "rb");
+#else
+      FILE *p = popen((cmd + " 2>/dev/null").c_str(), "r");
+#endif
+      if(p)
       {
-         cmd.replace(at, 2, "\"" + path + "\"");
+         char b[4096]; size_t k;
+         while(text.size() < 200000 && (k = fread(b, 1, sizeof b, p)) > 0) text.append(b, k);
 #ifdef _WIN32
-         FILE *p = _popen(("\"" + cmd + " 2>nul\"").c_str(), "rb");
+         _pclose(p);
 #else
-         FILE *p = popen((cmd + " 2>/dev/null").c_str(), "r");
+         pclose(p);
 #endif
-         if(p)
-         {
-            char b[4096]; size_t k;
-            while(text.size() < 200000 && (k = fread(b, 1, sizeof b, p)) > 0) text.append(b, k);
-#ifdef _WIN32
-            _pclose(p);
-#else
-            pclose(p);
-#endif
-         }
       }
    }
    return pbx_desc_lines(text, max, 60);

@@ -7,6 +7,7 @@ Your ProBoard 2.x data, menus and PEX files still work, and callers can come in
 by telnet, SSH or a web browser.
 
 **[Releases](https://github.com/rmiles7721/PB-X/releases)** |
+**[What is new](CHANGELOG.md)** |
 **[Build it](BUILDING.md)** |
 **[Documentation](docs)** |
 **[Add-ons](addons/README.md)** |
