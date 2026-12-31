@@ -3,6 +3,7 @@
 #include <string.h>
 #include "proboard.hpp"
 #include "pbx_prompt.hpp"
+#include "pbx_areaorder.hpp"
 
 void
 Message::forward()
@@ -38,6 +39,9 @@ Message::forward()
           {
                return;
           }
+
+
+          areanum = pbx_listed_msgarea( areanum );    // PB-X: the number in the list -> the area's own
      }
      else 
      {

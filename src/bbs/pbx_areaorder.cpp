@@ -79,3 +79,58 @@ pbx_groups_by_name(bool files)
       for(int i = 1; f.read(&g, sizeof g) == sizeof g; i++) if(g.name[0]) v.push_back({ g.name, i });
    return by_name(v);
 }
+
+template<class Area> static bool
+in_group(const Area& a, int group)
+{
+   if(!group || a.allGroups) return true;
+   for(int g : a.groups) if(g == group) return true;
+   return false;
+}
+
+std::vector<int>
+pbx_msgareas_shown(int group)
+{
+   Rows v;
+   MsgArea ma;
+   for(int i = 1; i <= MsgArea::highAreaNum(); i++)
+      if(ma.read(i) && ma.name[0] && (check_access(ma.readLevel, ma.readFlags, ma.readFlagsNot) || ma.sysopAccess()) && in_group(ma, group)) v.push_back({ ma.name, i });
+   return by_name(v);
+}
+
+std::vector<int>
+pbx_fileareas_shown(int group)
+{
+   Rows v;
+   FileArea fa;
+   for(int i = 1; i <= FileArea::highAreaNum(); i++)
+      if(fa.read(i) && fa.name[0] && check_access(fa.level, fa.flags, fa.flagsNot) && in_group(fa, group)) v.push_back({ fa.name, i });
+   return by_name(v);
+}
+
+std::vector<int>
+pbx_groups_shown(bool files)
+{
+   Rows v;
+   File f;
+   AreaGroup g;
+   if(f.open(FileName(syspath, files ? "FGROUPS.PB" : "MGROUPS.PB")))
+      for(int i = 1; i <= 255 && f.read(&g, sizeof g) == sizeof g; i++) if(g.name[0] && check_access(g.level, g.flags, g.flagsNot)) v.push_back({ g.name, i });
+   return by_name(v);
+}
+
+int
+pbx_shown_pick(const std::vector<int>& shown, int n)
+{
+   return n >= 1 && n <= int(shown.size()) ? shown[size_t(n - 1)] : 0;
+}
+
+int
+pbx_shown_number(const std::vector<int>& shown, int real)
+{
+   auto at = std::find(shown.begin(), shown.end(), real);
+   return at == shown.end() ? 0 : int(at - shown.begin()) + 1;
+}
+
+int pbx_area_shown(bool files, int real)  { return pbx_shown_number(files ? pbx_fileareas_shown() : pbx_msgareas_shown(), real); }
+int pbx_group_shown(bool files, int real) { return pbx_shown_number(pbx_groups_shown(files), real); }

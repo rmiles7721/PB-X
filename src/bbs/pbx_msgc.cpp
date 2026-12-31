@@ -745,6 +745,8 @@ struct Center
 
    int pickArea(const char *prompt)
    {
+      std::vector<int> to;                          /* the caller's numbers: 1, 2, 3 ... down the list */
+      for(int i : pbx_msgareas_by_name()) { MsgArea x; if(i != area && x.read(i) && x.name[0] && pbx_mc_can_write(x)) to.push_back(i); }
       for(;;)
       {
          std::string a = trim(pbx_mc_ask(prompt, 30, ""));
@@ -753,13 +755,12 @@ struct Center
          {
             io << "\r\n";
             MsgArea x;
-            for(int i = 1; i <= MsgArea::highAreaNum(); i++)
-               if(x.read(i) && pbx_mc_can_write(x)) pbx_say((char *)S_MC_AREA_ROW, { std::to_string(i), (char *)x.name });
+            for(size_t i = 0; i < to.size(); i++) if(x.read(to[i])) pbx_say((char *)S_MC_AREA_ROW, { std::to_string(i + 1), (char *)x.name });
             continue;
          }
-         int n = atoi(a.c_str());
+         int n = pbx_shown_pick(to, atoi(a.c_str()));
          MsgArea x;
-         if(!n)
+         if(!n)                                     /* or its echo tag */
             for(int i = 1; i <= MsgArea::highAreaNum(); i++)
                if(x.read(i) && !strcmpl(x.tag, a.c_str())) { n = i; break; }
          if(n > 0 && n != area && x.read(n) && pbx_mc_can_write(x)) return n;
@@ -1065,17 +1066,17 @@ static void doGroups()
    if(!f.open(FileName(syspath, "MGROUPS.PB"))) return;
    pbx_mc_cls();
    _AreaGroup g;
-   std::vector<int> ok;
-   for(int i = 1; f.read(&g, sizeof g) == sizeof g; i++)
+   const std::vector<int> groups = pbx_groups_shown(false);
+   for(size_t i = 0; i < groups.size(); i++)
    {
-      if(!g.name[0] || !check_access(g.level, g.flags, g.flagsNot)) continue;
-      ok.push_back(i);
-      pbx_mc_info({ std::to_string(i), g.name });
+      f.seek(long(groups[i] - 1) * long(sizeof g));
+      if(f.read(&g, sizeof g) != sizeof g) break;
+      pbx_mc_info({ std::to_string(i + 1), g.name });
       io << S_MC_GROUP_LINE << "\r\n";
    }
    f.close();
-   int n = atoi(pbx_mc_ask(S_MC_GROUP_ASK, 4, "").c_str());
-   if(n && std::find(ok.begin(), ok.end(), n) != ok.end()) { user.msgGroup = uint16_t(n); pbx_msggroup_screen(); }
+   int n = pbx_shown_pick(groups, atoi(pbx_mc_ask(S_MC_GROUP_ASK, 4, "").c_str()));
+   if(n) { user.msgGroup = uint16_t(n); pbx_msggroup_screen(); }
 }
 
 /* the area's messages, from the first new one (none new: the last one).

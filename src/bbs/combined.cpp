@@ -14,6 +14,9 @@ combined_select(char *data)
 
    if(String(data) == "/M") mailcheck = TRUE;
 
+   std::vector<int> shown;                               // PB-X: the caller's numbers: 1, 2, 3 ... down the list
+   for(int i : pbx_msgareas_shown()) if(i <= 1000) shown.push_back(i);
+
    for(;;)
    {
       io << "\f\n\7";
@@ -34,14 +37,11 @@ combined_select(char *data)
       int count = 0;   // PB-X: was declared in for()
 
 
-      for(int i : pbx_msgareas_by_name())
+      for(int i : shown)
       {
          String checked = ' ';
 
-         if(i > 1000 || !ma.read(i))
-            continue;
-
-         if(!check_access(ma.readLevel,ma.readFlags,ma.readFlagsNot) && !ma.sysopAccess())
+         if(!ma.read(i))
             continue;
 
          if(mailcheck)
@@ -55,7 +55,7 @@ combined_select(char *data)
                checked = S_COMBINED_MARK;
          }
 
-         pbx_say((char *)S_COMBINED_ITEM, { std::to_string(i), (char *)checked, ma.name });
+         pbx_say((char *)S_COMBINED_ITEM, { std::to_string(pbx_shown_number(shown, i)), (char *)checked, ma.name });
 
          if(stopped) break;
 
@@ -80,8 +80,8 @@ combined_select(char *data)
 
       while(ptr)
       {
-         int area = atoi(ptr);
-         if(area>=1 && area<=1000)
+         int area = pbx_shown_pick(shown, atoi(ptr));
+         if(area)
          {
             if(mailcheck)
             {

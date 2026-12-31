@@ -10,6 +10,9 @@ void pbx_msggroup_screen();
 void select_filegroup(char *);
 void select_msggroup(char *);
 
+static std::vector<int> listed;      // PB-X: the message areas set_msgarea showed, in the caller's order: number 1 is the first
+int pbx_listed_msgarea(int n) { return pbx_shown_pick(listed, n); }
+
 void
 set_msgarea(char *data)
 {
@@ -80,6 +83,9 @@ set_msgarea(char *data)
       io << '\n';
    }
 
+   listed.clear();
+   for(int a : pbx_msgareas_shown(group)) if(arealist[a]) listed.push_back(a);
+
    for(bool shown=FALSE;;shown=TRUE)
    {
       if(!listareas)
@@ -103,11 +109,8 @@ set_msgarea(char *data)
       if(pbx_debug_on())
          pbx_debug("msg area list: data \"%s\" areas %d columns %d", data ? data : "", MsgArea::highAreaNum(), columns);
 
-      for(int i : pbx_msgareas_by_name())
-      {
-         String newmail = " ";
-
-         if(pbx_debug_on())
+      if(pbx_debug_on())
+         for(int i : pbx_msgareas_by_name())
          {
             bool rd = ma.read(i);
             pbx_debug("msg area list %d: inlist %d read %d name \"%s\" readLevel %u readAccess %d sysopAccess %d "
@@ -117,26 +120,18 @@ set_msgarea(char *data)
                       user.name, unsigned(user.level), cfg.sysopname, group, rd ? int(ma.allGroups) : -1,
                       rd ? ma.groups[0] : 0, rd ? ma.groups[1] : 0, rd ? ma.groups[2] : 0, rd ? ma.groups[3] : 0);
          }
-         if(!arealist[i] || !ma.read(i) || (!check_access(ma.readLevel,ma.readFlags,ma.readFlagsNot) && !ma.sysopAccess())) continue;   // PB-X: list what can be picked (the sysop's areas too)
 
-         if(group && !ma.allGroups)
-         {
-            int g;   // PB-X: was declared in for()
-            for(g=0;g<4;g++)
-            {
-               if(ma.groups[g] == group)
-                  break;
-            }
+      for(size_t at = 0; at < listed.size(); at++)
+      {
+         String newmail = " ";
 
-            if(g==4)
-               continue;
-         }
+         if(!ma.read(listed[at])) continue;
 
          if(!listareas && show_lastread)
             if(ma.lastRead(user_recnr) < ma.highMsg())
                newmail = S_NEWMAIL_MARK;
 
-         pbx_say((char *)S_MSGAREA_ITEM, { std::to_string(i), (char *)newmail, (char *)form("%-*.*s",80/columns-10,80/columns-10,ma.name) });
+         pbx_say((char *)S_MSGAREA_ITEM, { std::to_string(at + 1), (char *)newmail, (char *)form("%-*.*s",80/columns-10,80/columns-10,ma.name) });
 
          if(stopped) break;
 
@@ -157,9 +152,11 @@ set_msgarea(char *data)
       io << '\n';
 
       if(pbx_debug_on())
-         pbx_debug("msg area picked %d (was %d)", areanum, int(user.msgArea));
+         pbx_debug("msg area picked %d: area %d (was %d)", areanum, pbx_listed_msgarea(areanum), int(user.msgArea));
 
-      if(!arealist[areanum] || !ma.read(areanum) || (!check_access(ma.readLevel,ma.readFlags,ma.readFlagsNot) && !ma.sysopAccess()))
+      areanum = pbx_listed_msgarea(areanum);         // PB-X: the number in the list -> the area's own
+
+      if(!areanum || !ma.read(areanum))
       {
          io << '\n' << S_UNKNOWN_MESSAGE_AREA << ' ' << S_PRESS_ENTER_TO_CONTINUE;
          return;
@@ -177,8 +174,8 @@ set_filearea(char *data)
    FileArea fa;
    word group = 0;
    int areanum = 0;
-   bool arealist_created = FALSE;
    bool group_specified = FALSE;
+   bool list_specified = FALSE;
    int  columns = 2;
    String param[50];
    BitArray arealist(MAX_FILE_AREAS , 1);
@@ -204,6 +201,8 @@ set_filearea(char *data)
       {
          columns = atoi(&param[i][3]);
       }
+
+      if(param[i][0] != '/') list_specified = TRUE;
    }
 
 
@@ -219,6 +218,13 @@ if(group_specified && group == 0)
    io << '\n';
 }
 
+// PB-X: the caller's numbers: 1, 2, 3 ... down the list.  Built before the
+//       question, so a number typed without looking is the one in the list
+create_arealist(param,npara,arealist);
+
+std::vector<int> areas;
+for(int a : pbx_fileareas_shown(group)) if(!list_specified || arealist[a]) areas.push_back(a);
+
 for(bool shown=FALSE;;shown=TRUE)
   {
    io << '\n' << S_ENTER_FILE_AREA_NUMBER;
@@ -230,38 +236,16 @@ for(bool shown=FALSE;;shown=TRUE)
 
    io << "\f\n" << S_SELECT_FILE_AREA_TITLE << "\n\n";
 
-   io << "\x17.";
-
-   create_arealist(param,npara,arealist);
-   arealist_created = TRUE;
-
-   io << '\r';
-
    linecounter(3);
    io.enablestop();
 
    int count = 0;   // PB-X: was declared in for()
 
-   for(int i : pbx_fileareas_by_name())
+   for(size_t at = 0; at < areas.size(); at++)
      {
-      if(!arealist[i] || !fa.read(i)) continue;
+      if(!fa.read(areas[at])) continue;
 
-      if(!check_access(fa.level,fa.flags,fa.flagsNot)) continue;
-
-      if(group && !fa.allGroups)
-      {
-         int g;   // PB-X: was declared in for()
-         for(g=0;g<4;g++)
-         {
-            if(fa.groups[g] == group)
-               break;
-         }
-
-         if(g==4)
-            continue;
-      }
-
-      pbx_say((char *)S_FILEAREA_ITEM, { std::to_string(i), (char *)form("%-*.*s",80/columns-8,80/columns-8,fa.name) });
+      pbx_say((char *)S_FILEAREA_ITEM, { std::to_string(at + 1), (char *)form("%-*.*s",80/columns-8,80/columns-8,fa.name) });
 
       if(stopped) break;
       if(!((++count)%columns))
@@ -276,7 +260,9 @@ for(bool shown=FALSE;;shown=TRUE)
 
 io << '\n';
 
-if((arealist_created && !arealist[areanum]) || !fa.read(areanum) || !check_access(fa.level,fa.flags,fa.flagsNot))
+areanum = pbx_shown_pick(areas, areanum);
+
+if(!areanum || !fa.read(areanum))
   {
    io << '\n' << S_UNKNOWN_FILE_AREA << ' ' << S_PRESS_ENTER_TO_CONTINUE;
    return;
@@ -302,19 +288,15 @@ select_filegroup(char *)
 
    int count = 0;   // PB-X: was declared in for()
 
-   for(int i : pbx_groups_by_name(true))
+   const std::vector<int> groups = pbx_groups_shown(true);   // PB-X: the caller's numbers: 1, 2, 3 ... down the list
+
+   for(size_t at = 0; at < groups.size(); at++)
    {
-      f.seek(long(i-1) * sizeof(group));
+      f.seek(long(groups[at]-1) * sizeof(group));
       if(f.read(&group,sizeof(group)) != sizeof(group))
          break;
 
-      if(!check_access(group.level,group.flags,group.flagsNot))
-         continue;
-
-      if(!group.name[0])
-         continue;
-
-      pbx_say((char *)S_GROUP_ITEM, { std::to_string(i), group.name });
+      pbx_say((char *)S_GROUP_ITEM, { std::to_string(at + 1), group.name });
 
       if(stopped) break;
 
@@ -335,7 +317,9 @@ select_filegroup(char *)
 
    io << '\n';
 
-   if(groupnum < 1 || groupnum > 255)
+   groupnum = pbx_shown_pick(groups, groupnum);
+
+   if(!groupnum)
    {
       io << '\n' << S_UNKNOWN_GROUP << ' ' << S_PRESS_ENTER_TO_CONTINUE;
       return;                       // PB-X: went on and took the wrong group
@@ -369,19 +353,15 @@ select_msggroup(char *)
 
    int count = 0;   // PB-X: was declared in for()
 
-   for(int i : pbx_groups_by_name(false))
+   const std::vector<int> groups = pbx_groups_shown(false);   // PB-X: the caller's numbers: 1, 2, 3 ... down the list
+
+   for(size_t at = 0; at < groups.size(); at++)
    {
-      f.seek(long(i-1) * sizeof(group));
+      f.seek(long(groups[at]-1) * sizeof(group));
       if(f.read(&group,sizeof(group)) != sizeof(group))
          break;
 
-      if(!check_access(group.level,group.flags,group.flagsNot))
-         continue;
-
-      if(!group.name[0])
-         continue;
-
-      pbx_say((char *)S_GROUP_ITEM, { std::to_string(i), group.name });
+      pbx_say((char *)S_GROUP_ITEM, { std::to_string(at + 1), group.name });
 
       if(stopped) break;
 
@@ -402,7 +382,9 @@ select_msggroup(char *)
 
    io << '\n';
 
-   if(groupnum < 1 || groupnum > 255)
+   groupnum = pbx_shown_pick(groups, groupnum);
+
+   if(!groupnum)
    {
       io << '\n' << S_UNKNOWN_GROUP << ' ' << S_PRESS_ENTER_TO_CONTINUE;
       return;

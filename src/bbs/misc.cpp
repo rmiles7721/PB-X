@@ -189,7 +189,10 @@ int linecounter( int reset )
                io << S_MORE;
 
 
-               int  prompt_len  =  strlen( S_MORE );
+               // PB-X: what is on the screen, not the text's length: with
+               // colour codes that is too much, and with |DFp132| (the
+               // prompt in a file of its own) too little - the rest stayed
+               int  prompt_len  =  SCREEN.getX() - 1;
 
 
                rep  =  wait_language_hotkeys( K_MORE );

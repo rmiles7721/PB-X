@@ -445,6 +445,7 @@ keyword_search(char *data)
    clear_tags();
 
    bool interrupted = FALSE;
+   int nshown = 0;                              // PB-X: the areas are counted: 1, 2, 3 ...
    int prev_arealen = 1;
 
    for(int z : pbx_areas_in_order(true))
@@ -467,7 +468,7 @@ keyword_search(char *data)
             continue;
       }
 
-      prev_arealen = display_areaname(z,fa.name,prev_arealen);
+      prev_arealen = display_areaname(++nshown,fa.name,prev_arealen);
 
       if(stopped) break;
 
@@ -610,6 +611,7 @@ void new_files( char *data )
 
      char *line          =  new char[ 500 ];
      bool  interrupted   =  FALSE;
+     int nshown = 0;                              // PB-X: the areas are counted: 1, 2, 3 ...
      int   prev_arealen  =  1;
 
 
@@ -649,7 +651,7 @@ void new_files( char *data )
           }
 
 
-          prev_arealen  =  display_areaname( z,
+          prev_arealen  =  display_areaname( ++nshown,
                                              fa.name,
                                              prev_arealen );
 
@@ -855,6 +857,7 @@ filename_search(char *data)
    char *line = new char[500];
 
    bool interrupted = FALSE;
+   int nshown = 0;                              // PB-X: the areas are counted: 1, 2, 3 ...
    int prev_arealen = 1;
 
    eol = FALSE;
@@ -881,7 +884,7 @@ filename_search(char *data)
             continue;
       }
 
-      prev_arealen = display_areaname(z,fa.name,prev_arealen);
+      prev_arealen = display_areaname(++nshown,fa.name,prev_arealen);
 
       File tf;
 
