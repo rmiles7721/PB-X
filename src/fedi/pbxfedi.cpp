@@ -400,12 +400,18 @@ static bool takeIn(const std::set<int>& bad, bool answers)
       mj::Value a;
       if(!s || !fedi_parse(t.substr(nl + 1), a)) { remove(path.c_str()); continue; }        /* not followed any more */
       S type = a["type"].str();
+      if(answers && type == "Announce" && s->state == "asked")          /* they only send us posts when they took us */
+      {
+         FediPost p;
+         if(fedi_announced(a, s->actor, p) != FEDI_NOTHING) { s->state = "following"; say("%s: their posts come in, we follow it now", s->handle.c_str()); }
+         continue;
+      }
       if((type == "Accept" || type == "Reject") != answers) continue;
       if(answers)
       {
          const mj::Value& o = a["object"];
          S id = o.type == mj::Value::String ? o.s : o["id"].str();
-         if(id == s->followId)
+         if(id == s->followId || id.compare(0, s->followId.size() + 1, s->followId + "-") == 0)
          {
             S now = type == "Accept" ? "following" : "refused";
             if(s->state != now) say("%s%s: %s", type == "Accept" ? "" : "!", s->handle.c_str(), type == "Accept" ? "they accepted, we follow it now" : "they refused us");
@@ -655,9 +661,12 @@ static void posting(bool fresh)
 
 /* ------------------------------------------------------------------ */
 
+/* a new id each time: Lemmy throws away what has one it saw before.  Who follows whom
+   is what counts there, so asking again never makes a second follow */
 static S follow(const FediState& s, bool undo)
 {
-   S f = "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"id\":" + mj::quote(s.followId) + ",\"type\":\"Follow\",\"actor\":" + mj::quote(g.actor()) +
+   const S id = s.followId + (undo || !s.again ? S() : "-" + std::to_string(s.again));
+   S f = "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"id\":" + mj::quote(id) + ",\"type\":\"Follow\",\"actor\":" + mj::quote(g.actor()) +
          ",\"to\":[" + mj::quote(s.actor) + "],\"object\":" + mj::quote(s.actor) + "}";
    if(!undo) return f;
    return "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"id\":" + mj::quote(s.followId + "-undo") + ",\"type\":\"Undo\",\"actor\":" + mj::quote(g.actor()) +
@@ -677,7 +686,6 @@ static int follows()
       if(want)
       {
          if(want->area != s.area) { say("%s: from now on in area %d", s.handle.c_str(), want->area); s.area = want->area; }
-         if(s.state == "asked" && now - s.asked > 3 * 86400) { s.asked = now; queue(s.inbox, "asking " + s.handle + " again", follow(s, false)); }
          i++;
          continue;
       }
@@ -701,6 +709,29 @@ static int follows()
       say("%s (%s) into area %d", s.handle.c_str(), utf8_to_cp437(title.substr(0, 60)).c_str(), s.area);
    }
    return bad;
+}
+
+/* no answer: again after 15 minutes, 45, about 2 hours, 7, 20, then every 3 days.  A Lemmy
+   server loses its first answer to a board that it didn't know yet */
+static void askAgain()
+{
+   const long long now = time(nullptr);
+   for(FediState& s : g_state)
+   {
+      if(s.state != "asked") continue;
+      long long wait = 900;
+      for(int i = 0; i < s.again && wait < 3 * 86400; i++) wait *= 3;
+      if(now - s.asked < std::min(wait, 3 * 86400LL)) continue;
+      bool waiting = false;                         /* the last one didn't even get there: sendAll goes on with it */
+      for(const S& f : ftn_list_dir(g_dir + "OUT"))
+      {
+         S t;
+         if(fedi_read(g_dir + "OUT" + SEP + f, t) && t.find("\"" + s.followId) != S::npos) waiting = true;
+      }
+      if(waiting) continue;
+      s.asked = now; s.again++;
+      queue(s.inbox, "asking " + s.handle + " again", follow(s, false));
+   }
 }
 
 static void newKey()
@@ -821,6 +852,7 @@ static int run(int argc, char **argv)
    newKey();
    wrong += follows();
    takeIn(bad, true);
+   askAgain();
    for(FediState& s : g_state) if(s.state == "following" && !s.first && !bad.count(s.area)) s.first = firstPosts(s);
    if(!takeIn(bad, false)) wrong++;
    posting(fresh);

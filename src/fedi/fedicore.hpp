@@ -44,7 +44,8 @@ struct FediState
    std::string followId;
    int         area = 0;
    std::string state;               /* "asked", "following", "refused" */
-   long long   asked = 0;
+   long long   asked = 0;           /* when, the last time */
+   int         again = 0;           /* how often after the first time */
    bool        first = false;       /* the first posts were fetched */
    long long   since = 0;           /* what callers write goes out from then on; 0 = nothing does */
 };
