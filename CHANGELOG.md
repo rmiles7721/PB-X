@@ -27,6 +27,7 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
   It happened with a broker that keeps Home Assistant's "online" message, and kept the disk busy all the time
 - Descriptions from a README are ten lines at most, start with a real title, and have no addresses or phone numbers.
   A text with the archive's name (`TOP40.DOC` in `TOP40.ZIP`) is used when there is nothing else
+- Descriptions are read from ZIP files of before 1993 too (PKZIP 1: Shrink, Reduce and Implode)
 - A `[MQTT Sub]` action no longer runs again and again for a message that the broker keeps
 
 ## 0.3.0 - 2026-12-31

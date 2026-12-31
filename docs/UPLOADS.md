@@ -29,10 +29,12 @@ them, not by their names. The first of these that has a text in it:
 8. `DESCRIPT.ION`: its line about the archive itself, else its lines about the
    files inside
 9. a `.DOC`, `.TXT`, `.ASC` or `.MAN` with the archive's name (`TOP40.DOC` in
-   `TOP40.ZIP`), when it has a line that looks like a title. Word files aren't read
+   `TOP40.ZIP`) or the name of a program in it, or the only such text, when it
+   has a line that looks like a title. Word files aren't read
 
-A file at the top of the archive goes before one in a folder; the last two only
-count when there is none of the others. A file echo's own description (TIC) and one typed by a person go
+A text in a folder of the archive only counts when everything is in that folder,
+or when it is one like `DOCS`: the `FILE_ID.DIZ` of a library that was packed
+along doesn't describe the program. A file echo's own description (TIC) and one typed by a person go
 before all of them. Descriptions that are in a list already are never changed.
 
 A README, an `.NFO` and a `.DOC` are made shorter, to ten lines at most: of a
@@ -45,7 +47,7 @@ is longer than "Lines used of it" (`DescriptionLines`), and one that was cut end
 with a sentence or with "...". Letters are changed from
 UTF-8 to the BBS character set.
 
-PB-X reads ZIP itself; the program **pbxdiz** reads the other kinds and must be in
+PB-X reads ZIP itself, also those of PKZIP 0.9 and 1.x (Shrink, Reduce, Implode); the program **pbxdiz** reads the other kinds and must be in
 the folder of pbx. Nothing is unpacked to the disk. pbxdiz has at most 10 seconds
 and 384 MB, runs at a low priority, and starts no other program: a damaged file,
 or one made to hurt, only means there is no description (PB-X's log says so).

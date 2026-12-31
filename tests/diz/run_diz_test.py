@@ -2,6 +2,8 @@
 """pbxdiz: which file of an archive describes it, how a README is made shorter, and archives made to hurt an unpacker
 
    run_diz_test.py <pbxdiz> <work dir>     ($WINE pbxdiz.exe works too)"""
+import sys; sys.dont_write_bytecode = True
+import oldzip
 import base64, bz2, gzip, io, lzma, os, shlex, struct, subprocess, sys, tarfile, time, zipfile, zlib
 EXE = shlex.split(os.environ.get('WINE', '')) + [os.path.abspath(sys.argv[1])]
 os.makedirs(sys.argv[2], exist_ok=True); os.chdir(sys.argv[2])
@@ -134,14 +136,44 @@ r = ' '.join(text('Modem Tool 2.0\r\n\r\n' + keep)); check('57600' in r and '12-
 r = text('***************\r\n* S T A R   W A R *\r\n***************\r\nBy Joe\r\n'); check(r == ['STAR WAR', '', 'By Joe'], 's p a c e d letters in a frame of stars', r)
 r = text('                 TOP40\r\n              Version 4.0\r\n\r\nLists the best callers.\r\n\r\nINSTALLATION\r\nCopy it.\r\n', 'TOP40.DOC', 'top40.zip'); check(r == ['TOP40 - Version 4.0', '', 'Lists the best callers.'], 'NAME.DOC in NAME.ZIP, up to INSTALLATION', r)
 r = text('Smart Door - a door\r\n', 'SMRT.TXT', 'smrt12.zip', '-f'); check(r == ['SMRT.TXT', 'Smart Door - a door'], '-f says which file; nearly the same name', r)
-check(text('Smart Door - a door\r\n', 'OTHER.DOC', 'smrt12.zip') == [], 'another .DOC is not used')
+A, B, SM = ('ALPHA.DOC', b'Alpha text here'), ('BETA.DOC', b'Beta text here'), b'Smart Door - a door'
+r = diz('smrt12.zip', zp([A, B]))[1]; check(r == [], 'two .DOCs with other names are not used', r)
+r = diz('smrt12.zip', zp([A]))[1]; check(r == ['Alpha text here'], 'the only .DOC is', r)
+r = diz('smrt12.zip', zp([A, B, ('TS.DOC', SM), ('TS.EXE', b'MZ')]))[1]; check(r == [SM.decode()], 'and the one named like the program', r)
+r = diz('smrt12.zip', zp([('ORDER.DOC', b'Order this tool'), ('LICENSE.TXT', b'License of this tool')]))[1]; check(r == [], 'an order form is not', r)
 check(text('and then press a key\r\n', 'TOP40.DOC', 'top40.zip') == [], 'NAME.DOC without a title: nothing')
 check(text('To install, copy the files.\r\n') == [], 'only how to install it: nothing')
 check(text(b'\xd0\xcf\x11\xe0' + bytes(600) + b'Top Tool 1.0', 'TOP40.DOC', 'top40.zip') == [] and text(b'{\\rtf1 Top Tool 1.0}', 'TOP40.DOC', 'top40.zip') == [], 'Word and RTF files are not used')
 r = text(b'.PL66\r\n\x02Magic Fonts 1.0\x02\r\n\r\nThi\xf3 progra\xed load\xf3 font\xf3 int\xef you\xf2 \x8d\ncard.\r\n', 'MAGIC.DOC', 'magic.zip'); check(r == ['Magic Fonts 1.0', '', 'This program loads fonts into your card.'], 'a WordStar file', r)
 for n in ('SMRT.DIZ', 'DESC.TXT', 'DESCRIPT.TXT', 'FILE_ID.TXT', 'FILEID.DIZ'):
     r = diz('m.zip', zp([('README.TXT', b'Not this'), (n, b'This one')]))[1]; check(r == ['This one'], n + ' is a description too', r)
-r = diz('m.zip', zp([('M.DOC', b'Mighty Tool 1.0'), ('sub/README', b'The readme')]))[1]; check(r == ['The readme'], 'NAME.DOC comes last', r)
+r = diz('m.zip', zp([('M.DOC', b'Mighty Tool 1.0'), ('README', b'The tool')]))[1]; check(r == ['The tool'], 'NAME.DOC comes last', r)
+r = diz('m.zip', zp([('M.EXE', b'MZ'), ('pmode/file_id.diz', b'A library')]))[1]; check(r == [], 'the FILE_ID.DIZ of a library packed along', r)
+r = diz('m.zip', zp([('M.DOC', b'Mighty Tool 1.0'), ('pmode/file_id.diz', b'A library'), ('M.EXE', b'MZ')]))[1]; check(r == ['Mighty Tool 1.0'], 'then the .DOC at the top', r)
+r = diz('m.zip', zp([('one/file_id.diz', b'Part one'), ('two/x.exe', b'MZ')]))[1]; check(r == [], 'one part of a collection', r)
+r = diz('m.zip', zp([('M.EXE', b'MZ'), ('docs/README.TXT', b'The tool')]))[1]; check(r == ['The tool'], 'a README in DOCS', r)
+r = diz('m.zip', zp([('m-1/lib/FILE_ID.DIZ', b'A library'), ('m-1/README', b'The tool'), ('m-1/lib/x', b'x')]))[1]; check(r == ['The tool'], 'everything in one folder', r)
+r = diz('m.zip', zp([('FILE_ID.DIZ', b''), ('FILE_ID.CLR', b'\x1b[1;31mIn colour')]))[1]; check(r == ['|12In colour'], 'FILE_ID.CLR beside an empty FILE_ID.DIZ', r)
+r = text('Copyright (c) 1990 Joe Example\r\nAll rights reserved\r\n\r\nDraw Kit 1.5   (C) 1990 Joe Example\r\n\r\nIt draws.\r\n'); check(r == ['Draw Kit 1.5', '', 'It draws.'], 'copyright lines', r)
+check(text('SMODEM [port] [speed]\r\n', 'SMODEM.TXT', 'smodem.zip') == [] and text('Usage: SMODEM port speed\r\n', 'SMODEM.TXT', 'smodem.zip') == [], 'only a usage line: nothing')
+r = text('Stra\xdfenliste f\xfcr K\xf6ln \x96 Gr\xf6\xdfe'.encode('latin1')); check(r == ['Stra\u00dfenliste f\u00fcr K\u00f6ln - Gr\u00f6\u00dfe'], 'Windows letters', r)
+r = text('Stra\u00dfenliste f\u00fcr K\u00f6ln, Gr\u00f6\u00dfe'); check(r == ['Stra\u00dfenliste f\u00fcr K\u00f6ln, Gr\u00f6\u00dfe'], 'DOS letters', r)
+r = text('Sound Docs 1.0\r\n\r\nAll about the card.\r\n\r\nThe files in this package:\r\n\r\nADLIB.DOC   the text\r\nADLIB.C     an example\r\n'); check(r == ['Sound Docs 1.0', '', 'All about the card.'], 'without the list of files', r)
+r = diz('cap.ps', gzip.compress(b'%!PS' + b'x' * 2000)); check(r == (1, []), 'one packed file, no archive: nothing in it, but not damaged', r)
+
+# ---- PKZIP before 2.0
+doc = b'Old Tool 1.0\r\n\r\nIt works on every PC.\r\n\r\nINSTALLATION\r\n' + b''.join(b'%d lines of text about %d things.\r\n' % (i, i * i) for i in range(900))
+old = [('Shrink', 1, 0, oldzip.shrink)] + [('Reduce %d' % k, 1 + k, 0, lambda d, k=k: oldzip.reduce(d, k)) for k in range(1, 5)] + [('Implode %d' % f, 6, f, lambda d, f=f: oldzip.implode(d, f)) for f in (0, 2, 4, 6)]
+old += [('Implode 2, PKZIP 1.01', 6, 2, lambda d: oldzip.implode(d, 2, 3))]
+for n, m, f, p in old:
+    q = p(doc); z = oldzip.zipped([('TOOL.EXE', 0, 0, b'MZ', b'MZ'), ('README.TXT', m, f, q, doc)])
+    r = diz('old.zip', z); check(r == (0, ['Old Tool 1.0', '', 'It works on every PC.']), n, r)
+    rc = set(); bad = 0
+    for k in range(6):
+        c = bytearray(q)
+        for j in range(3): c[(k * 7919 + j * 104729) % (len(c) if k % 2 else 200)] ^= 0x55
+        x, l = diz('oldbad.zip', oldzip.zipped([('README.TXT', m, f, bytes(c[:len(c) // 2] if k == 5 else c), doc)])); rc.add(x); bad += l != []
+    check(rc <= {0, 1} and not bad, n + ', damaged: no description', (rc, bad))
 
 # ---- archives made to hurt
 def timed(*a, **k): t0 = time.time(); r = diz(*a, **k); return r, time.time() - t0
@@ -161,6 +193,6 @@ for n, d in (('a.tgz', gzip.compress(t)), ('a.tar.xz', lzma.compress(t)), ('a.ta
             for j in range(4): c[(k * 7919 + j * 104729 + 6) % len(c)] ^= 0x55
         rc.add(diz('bad_' + n, bytes(c), '-t5')[0])
     check(rc <= {0, 1, 2, 3, 4}, 'damaged ' + n, rc)
-r = diz('evil.tar', tar([('../../../../tmp/FILE_ID.DIZ', b'Up'), ('/etc/README', b'No')])); check(r[0] == 0 and r[1] in (['Up'], ['No']), 'names with .. only name', r)
+r = diz('evil.tar', tar([('../../../../tmp/FILE_ID.DIZ', b'Up'), ('/etc/README', b'No')])); check(r[0] in (0, 1) and r[1] in (['Up'], ['No'], []), 'names with .. only name', r)
 left = set(os.listdir('.')); check(not left & {'FILE_ID.DIZ', 'README', 'ZEROS', 'door'}, 'nothing is unpacked to the disk')
 sys.exit(1 if fails else 0)

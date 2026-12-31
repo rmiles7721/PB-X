@@ -11,11 +11,13 @@
 #include "article.hpp"                                     /* utf8_to_cp437 */
 #include "dizcore.hpp"
 #include "miniz.h"
+#include "oldzip.hpp"
 #include "pbx_desc.hpp"
 
 typedef std::string S;
 typedef std::vector<S> V;
 enum { R_DIZ, R_SDI, R_DESC, R_NFO, R_README_MD, R_README_TXT, R_README, R_ION, R_DOC, R_NO = 99 };
+static const size_t OLD_MOST = 1 << 20;                    /* of a file packed by PKZIP 1: its checksum is of all of it */
 static const size_t README_LINES = 10;                     /* of a text that wasn't written as a description */
 
 static S low(S s) { for(char& c : s) c = char(tolower((unsigned char)c)); return s; }
@@ -71,8 +73,14 @@ alike(const S& stem, const S& arc)
    return x.size() >= 3 && starts(y, x.c_str()) ? 1 : -1;
 }
 
+static bool
+word(const char *list, const S& w)                         /* one of the words of a list " a b c " */
+{
+   return !w.empty() && w.find(' ') == S::npos && strstr(list, (" " + w + " ").c_str());
+}
+
 static int
-rankOf(S n, const S& arc)
+rankOf(S n)
 {
    while(n.size() > 1 && !isalnum((unsigned char)n[0])) n.erase(0, 1);                          /* !README.1ST */
    size_t d = n.rfind('.');
@@ -80,21 +88,25 @@ rankOf(S n, const S& arc)
    if(n == "file_id.diz") return R_DIZ;
    if(n == "desc.sdi") return R_SDI;
    if(n == "descript.ion") return R_ION;
-   bool text = ext.empty() || ext == "txt" || ext == "doc" || ext == "asc" || ext == "sdi" || ext == "me";
-   if(ext == "diz" || ext == "sdi" || (text && (starts(n, "file_id") || starts(n, "file-id") || starts(n, "fileid")))) return R_DESC;
+   /* README.COM shows a text on a DOS screen, it isn't one */
+   if(word(" exe com bat cmd sh py js c h cpp pas pdf htm html rtf docx wri hlp chm lnk url gif jpg jpeg png bmp ico zip arc lzh gz ps ", ext)) return R_NO;
+   bool text = word(" txt doc asc sdi me ", ext) || ext.empty();
+   if(ext == "diz" || ext == "sdi" || starts(n, "file_id.") || (text && (starts(n, "file_id") || starts(n, "file-id") || starts(n, "fileid")))) return R_DESC;
    if(text && (stem == "desc" || stem == "descr" || stem == "describe" || (starts(stem, "descrip") && starts("description", stem.c_str())))) return R_DESC;
    if(ext == "nfo") return R_NFO;
-   static const char *me[] = { "readme", "read.me", "read_me", "read-me", "readthis", "readfirs", "read1st", "read.1st", "read.first", "read.this" };
-   if(std::none_of(std::begin(me), std::end(me), [&](const char *m) { return starts(n, m); }))
-   {
-      int k = ext == "doc" || ext == "txt" || ext == "asc" || ext == "man" ? alike(stem, arc) : -1;
-      return k < 0 ? R_NO : R_DOC + k * 2 + (ext != "doc");
-   }
-   if(n == "readme.md" || n == "readme.markdown") return R_README_MD;
-   if(n == "readme.txt") return R_README_TXT;
-   /* README.COM shows a text on a DOS screen, it isn't one */
-   static const char *no = " exe com bat cmd sh py js c h cpp pas pdf htm html rtf docx wri hlp chm lnk url gif jpg jpeg png bmp ico zip gz ";
-   return !ext.empty() && strstr(no, (" " + ext + " ").c_str()) ? R_NO : R_README;
+   for(const char *m : { "readme", "read.me", "read_me", "read-me", "readthis", "readfirs", "read1st", "read.1st", "read.first", "read.this" })
+      if(starts(n, m)) return n == "readme.md" || n == "readme.markdown" ? R_README_MD : n == "readme.txt" ? R_README_TXT : R_README;
+   return word(" doc txt asc man ", ext) ? R_DOC : R_NO;
+}
+
+/* a text that comes with a program and says nothing about it */
+static bool
+other(const S& n)
+{
+   for(const char *m : { "order", "regist", "regform", "licen", "copying", "copyrigh", "whatsnew", "whats", "history", "change", "update", "upgrade", "bugs", "todo", "install", "setup", "vendor", "form", "errata", "faq", "invoice",
+                         "sysop.", "warranty", "disclaim", "problem", "contents", "index", "files.", "packing", "support", "address", "bbslist", "revision", "version", "news", "note", "thanks", "credit", "example", "sample", "test." })
+      if(starts(n, m)) return true;
+   return false;
 }
 
 PbxDizPick::PbxDizPick(const S& a, size_t m, size_t w) : arc(low(a.substr(a.find_last_of("/\\") + 1))), max(m), width(w) {}
@@ -105,12 +117,19 @@ PbxDizPick::wants(const S& path)
    S p = low(path);
    for(char& c : p) if(c == '\\') c = '/';
    while(starts(p, "./")) p.erase(0, 2);
-   int depth = int(std::count(p.begin(), p.end(), '/'));
-   curRank = rankOf(p.substr(p.rfind('/') + 1), arc);
-   curName = path;
-   if(curRank == R_NO) return false;
-   cur = (curRank >= R_DOC ? 200000 : curRank == R_ION ? 100000 : 0) + std::min(depth, 999) * 100 + curRank;
-   return cur < best;
+   S name = p.substr(p.rfind('/') + 1), dir = p.substr(0, p.size() - name.size());
+   if(name.empty() || starts(p, "__macosx/") || starts(name, "._")) return false;
+   if(!any) root = dir;
+   while(!starts(dir, root.c_str())) root.resize(root.size() < 2 || root.rfind('/', root.size() - 2) == S::npos ? 0 : root.rfind('/', root.size() - 2) + 1);
+   any = true;
+   size_t d = name.rfind('.');
+   if(d != S::npos && word(" .exe .com ", name.substr(d)) && programs.size() < 200) programs.push_back(dir + name.substr(0, d));
+   cur = path;
+   curRank = rankOf(name);
+   if(curRank == R_NO || found.size() >= 60) return false;
+   if(curRank == R_DOC && other(name) && alike(name.substr(0, d), arc) < 0) return false;
+   if(curRank == R_DOC) { if(docs.size() < 200) docs.push_back(p); if(docs.size() > 30) return false; }
+   return true;
 }
 
 void
@@ -129,13 +148,46 @@ PbxDizPick::take(const S& t)
       case R_ION: v = pbx_diz_ion(t, arc, max, width); break;
       default: v = pbx_diz_readme(t, false, max, width, true);
    }
-   if(v.empty()) return;                                   /* empty or not a text: the next best */
-   lines = v;
-   from = curName;
-   best = cur;
+   if(!v.empty()) found.push_back({ cur, curRank, v });    /* else empty or not a text: the next best */
 }
 
-bool PbxDizPick::done() const { return best == R_DIZ; }     /* a FILE_ID.DIZ at the top */
+bool PbxDizPick::done() const { return !found.empty() && found.back().rank == R_DIZ && found.back().path.find_first_of("/\\") == S::npos; }
+
+V
+PbxDizPick::best(S *from) const
+{
+   const Found *b = nullptr;
+   int least = 1 << 30;
+   for(const Found& f : found)
+   {
+      S p = low(f.path);
+      for(char& c : p) if(c == '\\') c = '/';
+      while(starts(p, "./")) p.erase(0, 2);
+      S name = p.substr(p.rfind('/') + 1), dir = p.substr(0, p.size() - name.size());
+      S sub = dir.substr(std::min(dir.size(), root.size()));
+      int key = f.rank * 10;
+      if(!sub.empty())
+      {
+         S top = sub.substr(0, sub.find('/'));
+         if(sub.size() != top.size() + 1) continue;
+         if(!word(" doc docs document documents documentation text txt info man manual manuals disk1 disk.1 disc1 ", top) && alike(top, arc) != 0) continue;
+         key += 200;
+      }
+      if(f.rank == R_DOC)
+      {
+         size_t d = name.rfind('.');
+         S stem = name.substr(0, d);
+         int k = alike(stem, arc);
+         if(k < 0) for(const S& e : programs) if(e == dir + stem || (starts(e, dir.c_str()) && alike(stem, e.substr(dir.size())) >= 0)) k = 2;
+         if(k < 0 && docs.size() == 1) k = 3;
+         if(k < 0) continue;
+         key += 400 + k * 2 + (name.substr(d) != ".doc");
+      }
+      if(key < least) { least = key; b = &f; }
+   }
+   if(from) *from = b ? b->path : S();
+   return b ? b->lines : V();
+}
 
 /* ---------------------------------------------------------------- README */
 static bool
@@ -293,15 +345,13 @@ static bool upper(char c) { return c >= 'A' && c <= 'Z'; }
 static bool digit(char c) { return c >= '0' && c <= '9'; }
 static bool digits(const S& s) { return !s.empty() && std::all_of(s.begin(), s.end(), digit); }
 static S core(S s) { while(!s.empty() && strchr(".,;:()\"'", s.back())) s.pop_back(); while(!s.empty() && strchr("(\"'", s[0])) s.erase(0, 1); return s; }
-/* one of the words of a list " a b c " */
-static bool in(const char *list, const S& w) { return !w.empty() && w.find(' ') == S::npos && strstr(list, (" " + w + " ").c_str()); }
 
 /* a phone number */
 static bool
 phone(const S& s)
 {
    bool said = false;
-   for(const S& w : tokens(low(s))) said |= in(" phone tel telephone telefon tlf fax voice data modem bbs call hotline support ph ", core(w)) || starts(w, "tel") || starts(w, "phone") || starts(w, "fax");
+   for(const S& w : tokens(low(s))) said |= word(" phone tel telephone telefon tlf fax voice data modem bbs call hotline support ph ", core(w)) || starts(w, "tel") || starts(w, "phone") || starts(w, "fax");
    for(size_t i = 0; i < s.size(); )
    {
       if(!digit(s[i]) && s[i] != '(' && s[i] != '+') { i++; continue; }
@@ -345,8 +395,8 @@ address(const S& s)
    {
       S w = core(v[i]), next = i + 1 < v.size() ? core(v[i + 1]) : "", f = shape(w), g = shape(next);
       if(digit(w[0]) && w.size() < 7 && (upper(next[0]) || (digit(next[0]) && isalpha((unsigned char)next.back()))))    /* 12 Main St., 1200 N. Oak Tree Road */
-         for(size_t k = i + 2; k < v.size() && k < i + 6 && (upper(v[k][0]) || digit(v[k][0])); k++) if(in(street, low(core(v[k])))) return true;
-      if((g == "99999" || g == "99999-9999") && (in(state, w) || (w.size() == 4 && w[1] == '.' && in(state, S() + w[0] + w[2])))) return true;
+         for(size_t k = i + 2; k < v.size() && k < i + 6 && (upper(v[k][0]) || digit(v[k][0])); k++) if(word(street, low(core(v[k])))) return true;
+      if((g == "99999" || g == "99999-9999") && (word(state, w) || (w.size() == 4 && w[1] == '.' && word(state, S() + w[0] + w[2])))) return true;
       if((g == "99999" || g == "99999-9999") && i + 2 == v.size() && i && upper(w[0]) && v[i - 1].back() == ',') return true;     /* Reno, Nevada 89501 */
       if((f == "A9A" && g == "9A9") || f == "A9A9A9" || f == "A9A-9A9") return true;                                            /* Canada */
       if(g == "9AA" && (f == "A9" || f == "A99" || f == "AA9" || f == "AA99" || f == "A9A" || f == "AA9A") && i) return true;    /* Britain */
@@ -385,7 +435,7 @@ discreet(const S& p)
          if(p[e] != ' ' || !strchr(".!?", p[e - 1])) continue;
          size_t b = p.rfind(' ', e - 1);
          S w = p.substr(b == S::npos ? 0 : b + 1, e - 1 - (b == S::npos ? 0 : b + 1));
-         if(p[e - 1] == '.' && (w.size() < 2 || w.find('.') != S::npos || in(" st ave rd dr ln blvd ct mr mrs ms no nr tel ph apt ste inc co ltd box bldg str u.s ", core(low(w))))) continue;       /* P.O., St., J. */
+         if(p[e - 1] == '.' && (w.size() < 2 || w.find('.') != S::npos || word(" st ave rd dr ln blvd ct mr mrs ms no nr tel ph apt ste inc co ltd box bldg str u.s ", core(low(w))))) continue;       /* P.O., St., J. */
          break;
       }
       S s = p.substr(i, e - i);
@@ -433,7 +483,7 @@ heading(const S& line)
    if(strstr(end, w.c_str())) return H_END;
    V v = tokens(k);
    size_t d = v[0].rfind('.');
-   if(v.size() == 1 && d != S::npos && d && in(" txt doc me exe com zip arc lzh bat 1st asc nfo man pas bas ", v[0].substr(d + 1))) return H_SKIP;   /* a file name */
+   if(v.size() == 1 && d != S::npos && d && word(" txt doc me exe com zip arc lzh bat 1st asc nfo man pas bas ", v[0].substr(d + 1))) return H_SKIP;   /* a file name */
    return H_NO;
 }
 
@@ -460,7 +510,8 @@ title(const S& t, bool sure)
    if(v.size() < 5 && v[0].size() > 2 && l.find_first_of("0123456789") != S::npos)              /* March 3, 1992 */
       for(const char *m : { "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december" })
          if(starts(m, core(v[0]).c_str())) return false;
-   if(l.find(":\\") != S::npos) return false;
+   if(l.find(":\\") != S::npos || l.find("usage:") != S::npos || l.find("syntax:") != S::npos || starts(l, "usage") || starts(l, "syntax")) return false;
+   if(t.find_first_of("[<") != S::npos && (starts(l, core(v[0]).c_str()) && v.size() > 1 && strchr("[</-", v[1][0]) && v[1].size() > 1)) return false;    /* SMODEM [port] [speed] */
    if(!sure) return true;
    bool big = false;
    for(const S& w : v) big |= letters(w).size() > 3;
@@ -496,6 +547,63 @@ unframe(const S& line)
 }
 
 /* a text somebody wrote to be read, not to be listed: its title and what it says first */
+/* the part before "Copyright" or "(c) 1991", and no lines that are only that */
+static S
+owned(const S& l)
+{
+   S s = low(l);
+   size_t p = std::min({ s.find("copyright"), s.find("(c)"), s.find("all rights reserved"), s.find("(tm)") });
+   if(p == S::npos) return l;
+   S o = l.substr(0, p);
+   while(!o.empty() && strchr(" -,;:(.*|\xfa\xf9", o.back())) o.pop_back();
+   return o;
+}
+
+/* TOOL.EXE  the program: a line of a list of files */
+static bool
+fileLine(const S& l)
+{
+   V v = tokens(l);
+   if(v.size() && word(" * - ", v[0])) v.erase(v.begin());
+   if(v.size() < 2) return false;
+   S w = core(v[0]);
+   size_t d = w.find('.');
+   return d != S::npos && d && d < 9 && w.size() - d > 1 && w.size() - d < 5 && w.find('.', d + 1) == S::npos && std::all_of(w.begin(), w.end(), [](char c) { return isalnum((unsigned char)c) || strchr("._-*?$#!~", c); })
+          && std::any_of(w.begin(), w.begin() + long(d), [](char c) { return isalpha((unsigned char)c) || c == '*'; });
+}
+
+/* letters of Windows or of DOS?  Accents stand beside plain letters */
+static bool
+windows(const S& t)
+{
+   size_t w = 0, d = 0;
+   for(size_t i = 1; i + 1 < t.size(); i++)
+   {
+      unsigned char c = (unsigned char)t[i];
+      if(c < 0x80 || (!isalpha((unsigned char)t[i - 1]) && !isalpha((unsigned char)t[i + 1]))) continue;
+      if((c >= 0xC0 && c != 0xE1 && c != 0xD7 && c != 0xF7) || (c == 0x92 && isalpha((unsigned char)t[i - 1]) && isalpha((unsigned char)t[i + 1]))) w++;
+      else if(c <= 0xA5 || c == 0xE1) d++;
+   }
+   return w > 1 && w > d * 2;
+}
+
+static S
+fromWindows(const S& t)
+{
+   static const char *quotes[] = { "'", "'", "\"", "\"", "\xf9", "-", "-" };                      /* 0x91 to 0x97 */
+   S o;
+   for(char x : t)
+   {
+      unsigned char c = (unsigned char)x;
+      if(c < 0x80) o += x;
+      else if(c >= 0x91 && c <= 0x97) o += quotes[c - 0x91];
+      else if(c == 0x85) o += "...";
+      else if(c >= 0xA0) o += utf8_to_cp437(S() + char(0xC0 | c >> 6) + char(0x80 | (c & 63)));
+      else o += ' ';
+   }
+   return o;
+}
+
 static V
 plainText(const V& in, size_t max, size_t width, bool sure)
 {
@@ -512,6 +620,8 @@ plainText(const V& in, size_t max, size_t width, bool sure)
          if(bare(l).empty()) { if(b.empty()) continue; i++; break; }
          size_t z = l.find_last_not_of("0123456789 ");     /* a line of the contents: Setup ....... 4 */
          if(z != S::npos && z > 3 && z + 1 < l.size() && (l.compare(z - 2, 3, "...") == 0 || l.compare(z - 2, 3, ". .") == 0)) continue;
+         if(!have) { S o = owned(l); if(o.size() < l.size()) l = title(bare(o), sure) ? o : S(); }
+         else if(owned(l).size() < 4) continue;
          if(words(l) && l.find("BEGIN PGP") == S::npos && bare(l)[0] != '@') { b.push_back(l); at.push_back(i); }
       }
       if(b.empty()) continue;
@@ -521,6 +631,11 @@ plainText(const V& in, size_t max, size_t width, bool sure)
          b.resize(1);
       }
       gap();
+      if(std::count_if(b.begin(), b.end(), fileLine) > 1)   /* what is in the package */
+      {
+         if(body) break;
+         continue;
+      }
       bool list = false, wide = false, runs = b.size() > 1 || bare(b[0]).size() > width;
       for(size_t k = 0; k < b.size(); k++)
       {
@@ -579,6 +694,7 @@ plainText(const V& in, size_t max, size_t width, bool sure)
          else { l = b[k].substr(in0); out.push_back(b.size() < 3 || l.size() > width || l.find_first_not_of(' ') > 8 ? bare(l) : l); }
       }
    }
+   while(!out.empty() && (out.back().empty() || (out.size() > 1 && out.back().back() == ':'))) out.pop_back();
    return have ? cut(out, max) : V();
 }
 
@@ -617,6 +733,7 @@ pbx_diz_readme(const S& raw, bool md, size_t max, size_t width, bool sure)
    t.resize(std::min(t.size(), t.find('\x1a')));
    t.resize(strlen(t.c_str()));
    if(isUtf8(t)) t = toCp437(t);
+   else if(windows(t)) t = fromWindows(t);
    if(md)
    {
       for(size_t a; (a = t.find("<!--")) != S::npos; )
@@ -747,14 +864,22 @@ pbx_diz_zip(const S& file, const S& archive, size_t max, S *from)
    {
       mz_zip_archive_file_stat fs;
       if(!mz_zip_reader_file_stat(&za, i, &fs) || fs.m_is_directory || !pick.wants(fs.m_filename)) continue;
-      mz_zip_reader_extract_iter_state *it = mz_zip_reader_extract_iter_new(&za, i, 0);
+      const bool old = fs.m_method > 0 && fs.m_method < 7;     /* PKZIP 1 */
+      mz_zip_reader_extract_iter_state *it = mz_zip_reader_extract_iter_new(&za, i, old ? MZ_ZIP_FLAG_COMPRESSED_DATA : 0);
       if(!it) continue;                                    /* with a password, or packed in a way miniz doesn't know */
-      S t(PbxDizPick::MOST, '\0');
+      S t(old ? size_t(std::min<mz_uint64>(fs.m_comp_size, OLD_MOST)) : PbxDizPick::MOST, '\0');
+      if(t.empty()) { mz_zip_reader_extract_iter_free(it); continue; }
       t.resize(mz_zip_reader_extract_iter_read(it, &t[0], t.size()));
       mz_zip_reader_extract_iter_free(it);
+      if(old)
+      {
+         S packed;
+         packed.swap(t);
+         if(!pbx_unzip_old(fs.m_method, fs.m_bit_flag, packed, size_t(std::min<mz_uint64>(fs.m_uncomp_size, 1u << 30)), fs.m_crc32, OLD_MOST, t)) continue;
+         t.resize(std::min(t.size(), PbxDizPick::MOST));
+      }
       pick.take(t);
    }
    mz_zip_reader_end(&za);
-   if(from) *from = pick.from;
-   return pick.lines;
+   return pick.best(from);
 }

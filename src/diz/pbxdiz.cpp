@@ -95,8 +95,7 @@ keep(PbxDizPick& p, const S& text)
 {
    p.take(text);
    std::lock_guard<std::mutex> g(lock);
-   found = p.lines;
-   from = p.from;
+   found = p.best(&from);
 }
 
 static bool
@@ -124,6 +123,7 @@ fromOther(const S& file, PbxDizPick& p)
 {
    struct archive *a = archive_read_new();
    if(!a) return false;
+   bool plain = false;
    archive_read_support_filter_gzip(a);
    archive_read_support_filter_bzip2(a);
    archive_read_support_filter_xz(a);
@@ -147,8 +147,9 @@ fromOther(const S& file, PbxDizPick& p)
       t.resize(n);
       keep(p, t);
    }
+   if(r < ARCHIVE_WARN && !any && archive_error_string(a) && strstr(archive_error_string(a), "Unrecognized archive format")) plain = true;    /* one packed file without a name, no tar */
    if(r < ARCHIVE_WARN) fprintf(stderr, "pbxdiz: %s\n", archive_error_string(a) ? archive_error_string(a) : "damaged");
-   return any;                                             /* a damaged one can still have shown its description */
+   return any || plain;                                    /* a damaged one can still have shown its description */
 }
 
 int
