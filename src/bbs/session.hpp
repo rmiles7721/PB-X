@@ -55,6 +55,12 @@ public:
 struct PbxExit  { int level; explicit PbxExit(int l) : level(l) {} };
 struct PbxFatal : std::runtime_error { explicit PbxFatal(const char *s) : std::runtime_error(s) {} };
 
+/* main() of a program without a caller: a file ProBoard can't do without that
+   can't be opened (fatalerror) ends it with a line and code 2.  What is open and
+   locked is closed and unlocked on the way out.  tell: the program's own log,
+   none = stderr. */
+int pbx_tool_main(const char *program, int (*run)(int, char **), int argc, char **argv, void (*tell)(const std::string&) = nullptr);
+
 extern PbxConsole *pbx_session_console;
 
 /* PB-X add-ons on this node (pbx_addon_node.cpp, src/addon/pbx_addon.h) */

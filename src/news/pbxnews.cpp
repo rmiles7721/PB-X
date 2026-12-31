@@ -748,8 +748,8 @@ pbx_host_path_str(const std::string& dos)
    return hostPathOf(dos);
 }
 
-int
-main(int argc, char **argv)
+static int
+run(int argc, char **argv)
 {
    pbx_log_args(argc, argv);                          /* PB-X: --log=<level> */
    std::string sysDir, sysDos, command;
@@ -943,3 +943,5 @@ main(int argc, char **argv)
    if(g_log) fclose(g_log);
    return 0;
 }
+
+int main(int argc, char **argv) { return pbx_tool_main("pbxnews", run, argc, argv, [](const std::string& s) { say("%s", s.c_str()); }); }

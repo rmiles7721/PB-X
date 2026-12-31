@@ -492,8 +492,8 @@ files(const PbxSettings&, bool dry)
    return errors ? 1 : 0;
 }
 
-int
-main(int argc, char **argv)
+static int
+run(int argc, char **argv)
 {
    pbx_log_args(argc, argv);
    S sysDir, dosDir;
@@ -541,3 +541,5 @@ main(int argc, char **argv)
    catch(PbxExit&) { say("ended with an error"); }
    return 1;
 }
+
+int main(int argc, char **argv) { return pbx_tool_main("pbxmaint", run, argc, argv, [](const std::string& s) { say("%s", s.c_str()); }); }

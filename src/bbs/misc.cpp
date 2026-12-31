@@ -121,7 +121,7 @@ void fatalerror( char *s )
      }
 
 
-     if ( io.baud > 0 )
+     if ( io.baud > 0 && pb_lang )     // PB-X: no language read yet: no text for the caller (was a crash)
      {
           io << "\n\n" 
              << S_FATAL_ERROR;
@@ -139,6 +139,28 @@ void fatalerror( char *s )
      
      // PB-X: exit() would end the whole host; throw instead
      throw PbxFatal( s );
+}
+
+
+
+int pbx_tool_main( const char *program,
+                   int (*run)( int, char ** ),
+                   int argc,
+                   char **argv,
+                   void (*tell)( const std::string& ) )
+{
+     std::string why;
+
+     pbx_fatal_throws = true;
+
+     try                             { return run( argc, argv ); }
+     catch ( const PbxExit& e )      { return e.level; }
+     catch ( const std::exception& e ) { why = e.what(); }
+
+     if ( tell ) tell( "!" + why + " - stopped" );
+     else        fprintf( stderr, "%s: %s - stopped\n", program, why.c_str() );
+
+     return 2;
 }
 
 

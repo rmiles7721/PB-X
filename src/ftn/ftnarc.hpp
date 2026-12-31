@@ -36,6 +36,17 @@ bool ftn_bso_attach(const std::string& base, int fl, const std::string& file, ch
 bool ftn_bso_lock(const std::string& base);
 void ftn_bso_unlock(const std::string& base);
 
+/* locked for as long as it exists, however the function ends */
+struct FtnLock
+{
+   const std::string base;
+   const bool ok;
+   explicit FtnLock(const std::string& b) : base(b), ok(ftn_bso_lock(b)) {}
+   ~FtnLock() { if(ok) ftn_bso_unlock(base); }
+   FtnLock(const FtnLock&) = delete;
+   FtnLock& operator=(const FtnLock&) = delete;
+};
+
 /* make a directory and its parents (host path) */
 bool ftn_mkdirs(const std::string& dir);
 std::vector<std::string> ftn_list_dir(const std::string& dir);    // plain file names

@@ -70,7 +70,10 @@ try:
     f.storbinary('STOR /Uploads/New Door.zip', io.BytesIO(b.getvalue()))
     check(open(B + '/UP/New_Door.zip', 'rb').read() == b.getvalue() and b'New_Door.zip From the archive\r\n+line 2' in open(B + '/UP/FILES.BBS', 'rb').read(), 'an upload')
     check('already' in refused('the same again', f.storbinary, 'STOR /Uploads/New Door.zip', io.BytesIO(b'x')), 'a dupe')
-    check('Too big' in refused('too big', f.storbinary, 'STOR /Uploads/big.zip', io.BytesIO(b'x' * 1200000)), 'too big')
+    def big():                                                         # the server closes before it has all of it: sending can fail first, then its answer is still to come
+        try: return f.storbinary('STOR /Uploads/big.zip', io.BytesIO(b'x' * 1200000))
+        except OSError: return f.voidresp()
+    check('Too big' in refused('too big', big), 'too big')
     refused('an upload into an area', f.storbinary, 'STOR /DOS stuff/Games - Fun/x.zip', io.BytesIO(b'x')); refused('DELE', f.delete, '/DOS stuff/Games - Fun/GAME.ZIP')
     ini = open(B + '/PBX.INI').read(); open(B + '/PBX.INI', 'w').write(ini.replace('[Uploads]\n', '[Uploads]\nApproval = Yes\n'))
     r = f.storbinary('STOR /Uploads/wait.txt', io.BytesIO(b'xyz')); check('looked at first' in r and not os.path.exists(B + '/UP/wait.txt') and open(B + '/UPLOADS/HOLD/000001/wait.txt').read() == 'xyz', 'an upload that waits ' + r)

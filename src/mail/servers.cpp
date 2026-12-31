@@ -443,6 +443,17 @@ peerOf(struct sockaddr_storage& sa)
    return h;
 }
 
+/* a client in a thread of its own: an error ends his session, not the mail server */
+template<class F, class A> static void
+session(F f, long long c, const std::string& peer, A how)
+{
+   std::thread([=] {
+      try { f(c, peer, how); }
+      catch(const std::exception& e) { mail_log("!%s: session ended: %s", peer.c_str(), e.what()); }
+      catch(...) { mail_log("!%s: session ended with an error", peer.c_str()); }
+   }).detach();
+}
+
 /* run the servers until g_mailStop; tick() is called about every second */
 bool
 mail_serve(const std::function<void()>& tick)
@@ -489,15 +500,15 @@ mail_serve(const std::function<void()>& tick)
             std::string peer = peerOf(sa);
             switch(x.kind)
             {
-               case K_SMTP:  std::thread(smtpSession, c, peer, (int)SM_MX).detach(); break;
-               case K_SUB:   std::thread(smtpSession, c, peer, (int)SM_SUBMISSION).detach(); break;
-               case K_SMTPS: std::thread(smtpSession, c, peer, (int)SM_SMTPS).detach(); break;
-               case K_POP3:  std::thread(pop3Session, c, peer, false).detach(); break;
-               case K_POP3S: std::thread(pop3Session, c, peer, true).detach(); break;
-               case K_IMAP:  std::thread(imap_session, c, peer, false).detach(); break;
-               case K_IMAPS: std::thread(imap_session, c, peer, true).detach(); break;
-               case K_JMAP:  std::thread(jmap_session, c, peer, false).detach(); break;
-               case K_JMAPS: std::thread(jmap_session, c, peer, true).detach(); break;
+               case K_SMTP:  session(smtpSession, c, peer, (int)SM_MX); break;
+               case K_SUB:   session(smtpSession, c, peer, (int)SM_SUBMISSION); break;
+               case K_SMTPS: session(smtpSession, c, peer, (int)SM_SMTPS); break;
+               case K_POP3:  session(pop3Session, c, peer, false); break;
+               case K_POP3S: session(pop3Session, c, peer, true); break;
+               case K_IMAP:  session(imap_session, c, peer, false); break;
+               case K_IMAPS: session(imap_session, c, peer, true); break;
+               case K_JMAP:  session(jmap_session, c, peer, false); break;
+               case K_JMAPS: session(jmap_session, c, peer, true); break;
             }
          }
       tick();

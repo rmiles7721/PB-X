@@ -413,7 +413,7 @@ static bool exchange(const Link& l, bool all, bool nothing)
    return ok;
 }
 
-int main(int argc, char **argv)
+static int run(int argc, char **argv)
 {
    pbx_log_args(argc, argv);
    S sysDir, sysDos, only;
@@ -477,13 +477,15 @@ int main(int argc, char **argv)
    pbx_session_start(sysDos.c_str());
    netconn_startup();
    S lock = g_dir + "PBXQWK.RUN";
-   if(!ftn_bso_lock(lock)) { say("!another pbxqwk is running (or left %s.bsy)", lock.c_str()); return 3; }
+   FtnLock locked(lock);
+   if(!locked.ok) { say("!another pbxqwk is running (or left %s.bsy)", lock.c_str()); return 3; }
    loadPtrs();
    int bad = 0, did = 0;
    for(const Link& l : links) if(only.empty() || only == l.id) { did++; if(!exchange(l, all, nothing)) bad++; }
-   ftn_bso_unlock(lock);
    if(!did) { say("!no hub or node %s", only.c_str()); bad = 1; }
    pbx_session_end();
    if(g_log) fclose(g_log);
    return bad ? 1 : 0;
 }
+
+int main(int argc, char **argv) { return pbx_tool_main("pbxqwk", run, argc, argv, [](const std::string& s) { say("%s", s.c_str()); }); }

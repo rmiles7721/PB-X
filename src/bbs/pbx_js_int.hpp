@@ -92,6 +92,7 @@ bool pbx_js_compare_ars(const std::string& ars);
 void pbx_js_extend_bbs(JSContext *ctx, JSValue bbs);            /* pbx_js_bbs.cpp */
 std::string pbx_js_expand_atcodes(const std::string& s);   /* pbx_js_atcode.cpp */
 bool pbx_js_atcode(const std::string& code, std::string& v);
+int pbx_js_term_flags(bool ansi, bool rip, bool noIbm);         /* pbx_js.cpp: USER_ flags of a terminal */
 void pbx_js_extend_console(JSContext *ctx, JSValue con);        /* pbx_js_con.cpp */
 extern std::string g_ungot;
 void pbx_js_extend_system(JSContext *ctx, JSValue sys);         /* pbx_js_sys.cpp */

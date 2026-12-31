@@ -189,7 +189,7 @@ static bool doFeed(const PbxRssFeed& f, bool test)
    return true;
 }
 
-int main(int argc, char **argv)
+static int run(int argc, char **argv)
 {
    pbx_log_args(argc, argv);
    S sysDir, sysDos;
@@ -235,7 +235,8 @@ int main(int argc, char **argv)
    for(const PbxRssFeed& f : feeds) if(f.area > 0) posting = true;
    static QuietConsole console;
    S lock = dir + "PBXRSS.RUN";
-   if(!ftn_bso_lock(lock)) { say("!another pbxrss is running (or left %s.bsy)", lock.c_str()); return 3; }
+   FtnLock locked(lock);
+   if(!locked.ok) { say("!another pbxrss is running (or left %s.bsy)", lock.c_str()); return 3; }
    if(posting && !test)
    {
       pbx_session_console = &console;
@@ -245,9 +246,10 @@ int main(int argc, char **argv)
    }
    int bad = 0, did = 0;
    for(const PbxRssFeed& f : feeds) if(!only || f.num == only) { did++; if(!doFeed(f, test)) bad++; }
-   ftn_bso_unlock(lock);
    if(!did) { say("!no feed %d", only); bad = 1; }
    if(posting && !test) pbx_session_end();
    if(g_log) fclose(g_log);
    return bad ? 1 : 0;
 }
+
+int main(int argc, char **argv) { return pbx_tool_main("pbxrss", run, argc, argv, [](const std::string& s) { say("%s", s.c_str()); }); }
