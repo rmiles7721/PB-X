@@ -2,7 +2,7 @@
 """Names others see - user list (function 13), who's online (50), node messages (83), Telegram posts - in the real pbx, two callers:
 run_userlist_test.py pbx pbxtext pbximport smoke_import smoke_news tgrelay.so mock_telegram.py theme-folder scratch
 Everybody in here is made up."""
-import hashlib, os, shutil, socket, struct, subprocess, sys, time
+import hashlib, os, re, shutil, socket, struct, subprocess, sys, time
 PBX, TXT, PI, SI, SN, TG, MOCK, TH, D = [os.path.abspath(a) for a in sys.argv[1:10]]
 shutil.rmtree(D, ignore_errors=True); B = D + '/PB'; M = D + '/mystic'; L = B + '/LANG/ENGLISH'
 os.makedirs(M + '/data'); os.makedirs(D + '/mock')
@@ -67,6 +67,22 @@ try:
     t = mia.key(b'2'); check(ASK not in t and b'Mixer' in t and b'Long One' in t and b'Lou Longpass' not in t and not SYSOP(t), '/H: handles, no question, no hidden sysop')
     mia.key(b'3', ASK); t = mia.key(b'longpass'); check(b'Lou Longpass' in t and b'Mia Mixed' not in t, '/S asks and finds')
     mia.key(b'4', ASK); t = mia.key(b'mixer'); check(b'Mixer' in t and b'Long One' not in t and b'Mia Mixed' not in t, '/h /s finds a handle')
+    # the look: USERLIST.INI of the theme, read again each time
+    ini = lambda t: open(L + '/TXTFILES/USERLIST.INI', 'wb').write(t.replace('\n', '\r\n').encode('cp437'))
+    plain = lambda t: re.sub(rb'\x1b\[[\d;?]*[A-Za-z]', b'', t).decode('cp437').replace('\r', '')
+    t = plain(mia.key(b'2')); check('Last call' in t and re.search(r'(?m)^Mixer {26}Sampleton {11}.*, \d\d:\d\d +\d+ TEST$', t), "the ENGLISH theme's own file")
+    ini('[List]\nHead1=|12CALLERS OF |BN\nHead3="  third"\nRow=|10<{name,8}|{City,5}|{calls,4}|{level}|{id}|{nosuch}>\nRow2="   {count,3}. {posts}/{uploads}/{downloads} {dd}.{mm}.{yy} {mon} {first} {time}"\nFoot1=|14{count} in all\nFoot2=\nPause="|09Go on? "\n')
+    t = mia.key(b'2', b'Go on? '); r = plain(t)
+    check('CALLERS OF ' in r and '\n\n  third\n' in r and 'End of list' not in r and 'User Name' not in r, 'head: its own lines, one left out is empty')
+    check(re.search(r'\n<Mixer   \|Sampl\| +\d+\|25\|TEST\|\{nosuch\}>\n +1\. \d+/0/0 ', r) and '\n<Long One|Sampl|' in r and re.search(r'\n +2\. ', r), 'rows: two lines, widths, an unknown field stays in sight')
+    check('\n2 in all\n' in r, 'foot: how many'); check(b'\x1b[' in t and b'|1' not in t, 'colours'); mia.a.sendall(b'\r'); check(mia.until(MENU) != b'', 'the pause waits for Enter')
+    ini('[List]\nHeader=ULHEAD\nFooter=NOTHERE\nRow=' + ''.join('{%s}/' % f for f in 'name city calls level id posts uploads downloads dd mm yy mon time date first count'.split()) + '\nFoot1=after\n')
+    open(L + '/TXTFILES/ULHEAD.ANS', 'wb').write(b'THE SCREEN\r\n'); r = plain(mia.key(b'2'))
+    check('THE SCREEN\n' in r and 'after' in r, 'a screen over the list; Foot1 when the Footer screen is missing'); check('{first}/{count}/' in r and 'Mixer/Sampleton/' in r, 'more than 14 fields in a line')
+    ini('[List]\nHead1=no row\n'); r = plain(mia.key(b'2')); check('User Name' in r and 'Mixer' in r and 'no row' not in r, 'no Row: the language prompts')
+    os.remove(L + '/TXTFILES/USERLIST.INI'); r = plain(mia.key(b'2')); check('User Name' in r and 'Mixer' in r and 'End of list' in r, 'no file: the language prompts')
+    log = ''.join(open(os.path.join(d, f), errors='replace').read() for d, _, n in os.walk(B) for f in n if d.endswith('LOGS'))
+    check(all(log.count(x) == 1 for x in ('no such field: {nosuch}', 'no screen NOTHERE', 'has no Row')), 'the log says what is wrong, once')
     lou = Caller(2, b'Lou Longpass', b'Another1')
     t = mia.key(b'6'); check(b'Long One' in t and b'Lou Longpass' not in t, "who's online /H")
     t = mia.key(b'7'); check(b'Lou Longpass' in t, "who's online")

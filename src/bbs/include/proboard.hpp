@@ -56,7 +56,7 @@ const int BUFSIZE_SLOW = 512;
 
 struct User : _User
    {
-      void list(char *,bool aliases=FALSE);          // Generate user list
+      void list(char *,bool aliases=FALSE,struct PbxUserList *look=NULL);          // Generate user list
    };
 
 struct Config           : _Config         {};
