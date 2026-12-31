@@ -1,4 +1,4 @@
-  WEATHER 1.1  -  Weather bar and weather screen for PB-X (add-on DLL)
+  WEATHER 1.2  -  Weather bar and weather screen for PB-X (add-on DLL)
   --------------------------------------------------------------------
   by Captain Obvious, Shadowscope BBS  (bbs.shadowscope.com)   Dec 2026
 
@@ -35,6 +35,11 @@
   WEATHER.INI [Palette ...]   the colours, as |00-|23.
 
   Changes work at the next fetch.  Errors are in pbxd's log.
+
+  NEW IN 1.2
+  No More prompt in the middle of the weather screens.  Your own .TPL files
+  stay as they are when you install this: put the code ^E (05 hex) at the
+  start of the first line in them for the same.
 
   LICENCE
   GPL 3.  Source in SRC and at github.com/rmiles7721/PB-X.  After

@@ -1,9 +1,10 @@
-NEWS 1.2 - News board for PB-X
+NEWS 1.4 - News board for PB-X
 (ProBoard fork), PEX
 
 The sysop's news in a scrolling window
 on your own background screen. Shows at
 login only when there is something new.
-Add and edit news online.
+Add and edit news online. 40 columns
+and Commodore (PETSCII) too.
 Port of XQ-ABOARD by xqtr. With source.
 By Captain Obvious, Shadowscope BBS

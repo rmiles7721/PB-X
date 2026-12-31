@@ -1,8 +1,8 @@
 SSBTPB11.ZIP  ANTIBOT - bot check before login (PEX)
 SSTBBG10.ZIP  BBSGUIDE - Telnet BBS Guide browser
-SSBLNK10.ZIP  BBSLINK - BBSLink door network (menu function 86)
+SSBLNK11.ZIP  BBSLINK - BBSLink door network (menu function 86)
 SSDIAL10.ZIP  DIALUP - callers with a modem or a serial cable
-SSDLST10.ZIP  DOORLIST - lightbar door list (PEX)
+SSDLST11.ZIP  DOORLIST - lightbar door list (PEX)
 SSDPTY10.ZIP  DOORPARTY - DoorParty door network (menu function 87)
 SSDCNT10.ZIP  DOORSTAT - door play counter
 SSELKB10.ZIP  ELSIEKB - AI chat door (Python)
@@ -33,4 +33,4 @@ SSTZON10.ZIP  TIMEZONE - world times
 SSTOPC12.ZIP  TOPCALL - top users screen
 SSTOPF10.ZIP  TOPFILES - top downloads
 SSVOTE10.ZIP  VOTE - Voting booth
-SSWEPB11.ZIP  WEATHER - weather bar and forecast
+SSWEPB12.ZIP  WEATHER - weather bar and forecast

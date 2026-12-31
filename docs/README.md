@@ -111,6 +111,8 @@ The complete lists, for when you are setting up menus and screens.
 
 | | |
 |---|---|
+| [What is new](../CHANGELOG.md) | by version |
+| [Version numbers and releases](RELEASES.md) | how the numbers go up, how a release is made |
 | [Credits and licences](CREDITS.md) | |
 | [Roadmap](ROADMAP.md) | |
 | [ProBoard 2.20 manual](original/pb220.doc) | the original one; what isn't in the pages here works as it says |

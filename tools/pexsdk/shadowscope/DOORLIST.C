@@ -548,6 +548,10 @@ static int BackOf( int x, int y, int fg )
      return abs( lum[ f ] - lum[ fg ] ) > abs( lum[ b ] - lum[ fg ] ) ? f : b;
 }
 
+/* 7: letters go on the dark one of the colour behind them; 15: also on a
+   bright one (iCE colours), as the title does */
+static int BackMask = 7;
+
 /* Put, or see-through text when TRANSPARENT=1 */
 static void WX( int x, int y, int a, const char *s )
 {
@@ -557,7 +561,7 @@ static void WX( int x, int y, int a, const char *s )
      {
           if ( *s == ' ' ) { Restore( x, y, 1 ); continue; }
           GotoXY( x, y );
-          SetFullColor( (byte) ( a | ( ( BackOf( x, y, a ) & 7 ) << 4 ) ) );
+          SetFullColor( (byte) ( a | ( ( BackOf( x, y, a ) & BackMask ) << 4 ) ) );
           putchar( *s );
      }
 }
@@ -682,7 +686,9 @@ static void Screen( char *title )
      MenuFunction( 5, isCats ? BgCats : BgGames );
      if ( Transp ) Grab( isCats ? BgCats : BgGames );
      Copy( tmp, title, TitleW );
+     BackMask = 15;
      if ( tmp[ 0 ] ) WX( TitleX, TitleY, ColTitle, tmp );
+     BackMask = 7;
      DrawList();
      if ( nent ) { ShowInfo( Top + Bar - 1 );  Count( Top + Bar - 1 ); }
 }

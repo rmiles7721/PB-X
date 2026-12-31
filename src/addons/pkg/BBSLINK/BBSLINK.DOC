@@ -1,4 +1,4 @@
-  BBSLINK 1.0  -  the BBSLink door network for PB-X (add-on DLL)
+  BBSLINK 1.1  -  the BBSLink door network for PB-X (add-on DLL)
   --------------------------------------------------------------
   by Captain Obvious, Shadowscope BBS  (bbs.shadowscope.com)   Dec 2026
 
@@ -21,6 +21,10 @@
 
   IF IT DOESN'T CONNECT
   The node's log (LOGS\PROBOARD.LOG) says why.  "sign-in refused" = a wrong code.
+
+  NEW IN 1.1
+  When a name has IPv6 and IPv4 addresses and one of them doesn't answer, the
+  other is tried after 4 seconds instead of 20 or more.
 
   LICENCE
   GPL 3.  Source in SRC and at github.com/rmiles7721/PB-X.

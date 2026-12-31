@@ -23,7 +23,7 @@ class H(http.server.BaseHTTPRequestHandler):
         elif p[1] == 'raw': b = FOLD[p[2]]
         elif p[1] == 'repos' and p[4] == 'releases' and p[3] in Z:
             z = Z[p[3]]; dig = hashlib.sha256(z).hexdigest() if p[3] != 'sum' else '0' * 64
-            b = json.dumps([{'tag_name': 'v1', 'draft': False, 'assets': [{'name': 'x.txt', 'size': 1, 'browser_download_url': 'u'}, {'name': 'demo.zip', 'size': len(z), 'digest': 'sha256:' + dig, 'browser_download_url': 'http://127.0.0.1:%d/dl/%s' % (srv.server_port, p[3])}]}]).encode()
+            b = json.dumps([{'tag_name': 'v1', 'draft': False, 'assets': [{'name': 'x.txt', 'size': 1, 'browser_download_url': 'u'}, {'name': 'PBX-0.3.0-win32.zip', 'size': 9, 'browser_download_url': 'http://127.0.0.1:%d/dl/none' % srv.server_port}, {'name': 'demo.zip', 'size': len(z), 'digest': 'sha256:' + dig, 'browser_download_url': 'http://127.0.0.1:%d/dl/%s' % (srv.server_port, p[3])}]}]).encode()
         elif p[1] == 'dl': b = Z[p[2]]
         else: s.send_response(404); s.end_headers(); return
         s.send_response(200); s.send_header('Content-Length', str(len(b))); s.end_headers(); s.wfile.write(b)
