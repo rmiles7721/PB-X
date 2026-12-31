@@ -41,7 +41,9 @@ A README, an `.NFO` and a `.DOC` are made shorter, to ten lines at most: of a
 `README.md` the title and the introduction up to the next heading, without
 Markdown, pictures and HTML; of the others the title and what comes after it, up
 to a part such as INSTALLATION. Frames, headings such as INTRODUCTION,
-disclaimers, postal addresses, phone numbers and email addresses are left out.
+disclaimers, tables, postal addresses, phone numbers and email addresses are left
+out. So is a longer text under the name of a description: more than 20 lines in
+`FILE_ID.DIZ` or 10 in the others, when it isn't in colour or drawn.
 A text that only says how to install it gives no description. No description
 is longer than "Lines used of it" (`DescriptionLines`), and one that was cut ends
 with a sentence or with "...". Letters are changed from

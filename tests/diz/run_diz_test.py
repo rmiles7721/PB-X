@@ -73,8 +73,8 @@ r = diz('pw.7z', SEVEN['pw']); check(r == (2, []), '7z with a password', r)
 def pick(*f): return diz('p.zip', zp(f)), diz('p.tar.gz', gzip.compress(tar(f)))
 def same(what, want, *f):
     a, b = pick(*f); check(a == b and a[1] == want, what, (a, b))
-N, MD, TX, OT, IO = ('X.NFO', b'nfo'), ('README.md', b'markdown'), ('ReadMe.TXT', b'text'), ('README.1ST', b'first'), ('DESCRIPT.ION', b'p.zip About zip\r\np.tar.gz About zip\r\n')
-same('.NFO before README', ['nfo'], IO, OT, TX, MD, N)
+N, MD, TX, OT, IO = ('X.NFO', b'Some info'), ('README.md', b'markdown'), ('ReadMe.TXT', b'text'), ('README.1ST', b'first'), ('DESCRIPT.ION', b'p.zip About zip\r\np.tar.gz About zip\r\n')
+same('.NFO before README', ['Some info'], IO, OT, TX, MD, N)
 same('README.md before README.txt', ['markdown'], IO, OT, TX, MD)
 same('README.txt before other READMEs', ['text'], IO, OT, TX)
 same('README before DESCRIPT.ION', ['first'], IO, OT)
@@ -126,7 +126,10 @@ r = diz('m.zip', zp([('README.md', b'\x1b[2J\x1b]0;x\x07|PX|04Hello \x1b[5mthere
 # ---- a text that wasn't written as a description
 def text(d, name='README.TXT', arc='m.zip', *opt): return diz(arc, zp([(name, d if isinstance(d, bytes) else d.encode('cp437'))]), '-l200', *opt)[1]
 r = text('Big Tool 1.0\r\n\r\n' + 'It does this and that, and a lot more of it. \r\n' * 150); check(4 < len(r) <= 10 and r[0] == 'Big Tool 1.0', 'ten lines at most, also with -l200', r)
-r = diz('m.zip', zp([('FILE_ID.DIZ', '\r\n'.join('Line %d' % i for i in range(40)))]), '-l200')[1]; check(len(r) == 40, 'a FILE_ID.DIZ as long as -l says', r)
+r = diz('m.zip', zp([('FILE_ID.DIZ', '\r\n'.join('Line %d' % i for i in range(18)))]), '-l200')[1]; check(len(r) == 18, 'a FILE_ID.DIZ of 18 lines stays', r)
+r = diz('m.zip', zp([('FILE_ID.DIZ', '\r\n'.join('\x1b[1;3%dmLine %d' % (i % 7 + 1, i) for i in range(40)))]), '-l200')[1]; check(len(r) == 40, 'one in colour is as long as -l says', r)
+for n in ('FILE_ID.DIZ', 'DESCRIBE.DOC', 'DESC.SDI'):
+    r = diz('m.zip', zp([(n, 'Big Tool 1.0\r\n\r\n' + 'It does this and that, and a lot more of it. \r\n' * 90)]), '-l99')[1]; check(4 < len(r) <= 10 and r[0] == 'Big Tool 1.0', 'a manual named ' + n, r)
 r = text('\u250c' + '\u2500' * 16 + '\u2510\r\n\u2502  INTRODUCTION  \u2502\r\n\u2514' + '\u2500' * 16 + '\u2518\r\n\r\n  This text describes how to program a sound card by its\r\nregisters. Ask John Doe, 12 Elm Street, Springfield, IL 62704,\r\nor call (217) 555-0100. It has the timers too.\r\n')
 check(r == ['This text describes how to program a sound card by its', 'registers. It has the timers too.'], 'a frame, a heading, an address and a phone number in the text', r)
 who = 'Contact:\r\n    Joe Example\r\n    %s\r\n    %s\r\n    %s\r\n\r\n%s\r\n\r\nIt draws pictures.\r\n'
@@ -160,6 +163,14 @@ r = text('Copyright (c) 1990 Joe Example\r\nAll rights reserved\r\n\r\nDraw Kit 
 check(text('SMODEM [port] [speed]\r\n', 'SMODEM.TXT', 'smodem.zip') == [] and text('Usage: SMODEM port speed\r\n', 'SMODEM.TXT', 'smodem.zip') == [], 'only a usage line: nothing')
 r = text('Stra\xdfenliste f\xfcr K\xf6ln \x96 Gr\xf6\xdfe'.encode('latin1')); check(r == ['Stra\u00dfenliste f\u00fcr K\u00f6ln - Gr\u00f6\u00dfe'], 'Windows letters', r)
 r = text('Stra\u00dfenliste f\u00fcr K\u00f6ln, Gr\u00f6\u00dfe'); check(r == ['Stra\u00dfenliste f\u00fcr K\u00f6ln, Gr\u00f6\u00dfe'], 'DOS letters', r)
+r = text('Thank you for using this library. Parts of it are\r\nCopyright (c) 1990 by Joe Example, who made it. WINDOW10.LIB\r\nconsists of 5 window functions for C. They are essent-\r\nially fast.\r\n')
+check(r == ['WINDOW10.LIB consists of 5 window functions for C. They are', 'essentially fast.'], 'whole sentences, after the thanks and the copyright', r)
+r = text('Star Map 1.0\r\n\r\nKlingon     .    *      Rigel\r\n   Vulcan        Earth     x\r\nRomulus   .     Orion\r\n\r\nPRICE LIST\r\nDisk ........ $5\r\nBook ........ $9\r\n\r\nA map for the game.\r\n'); check(r[0] == 'Star Map 1.0' and r[-1] == 'A map for the game.' and not any('Rigel' in x or '$' in x for x in r), 'no tables', r)
+r = text('Scan 1.0\r\n\r\nTable of Contents\r\n\r\nWhat it is\r\nHow to start it\r\n\r\nIt scans your disk.\r\n'); check(r == ['Scan 1.0', '', 'It scans your disk.'], 'no contents', r)
+for d in ('John Q. Public', 'Example Software Inc.', 'REGISTRATION FORM\r\nTop Tool 2.0\r\nName: ____', 'Call the Big Fun BBS\r\n(612) 555-0100, 2400 baud', 'ALWAYS BACKUP YOUR DISKS', 'From: joe\r\nPath: a!b\r\nNewsgroups: c.d\r\nSubject: x\r\n\r\nTop Tool is here now',
+          '\r\n'.join('Board Number %d   (612) 555-01%02d' % (i, i) for i in range(20))):
+    r = text(d + '\r\n', 'TOP.DOC', 'top.zip'); check(r == [], 'no description: ' + d[:16].split('\r')[0], r)
+r = diz('m.zip', zp([('VALIDATE.DOC', b'Mighty Validate Program')]))[1]; check(r == [], 'VALIDATE.DOC', r)
 r = text('Sound Docs 1.0\r\n\r\nAll about the card.\r\n\r\nThe files in this package:\r\n\r\nADLIB.DOC   the text\r\nADLIB.C     an example\r\n'); check(r == ['Sound Docs 1.0', '', 'All about the card.'], 'without the list of files', r)
 r = diz('cap.ps', gzip.compress(b'%!PS' + b'x' * 2000)); check(r == (1, []), 'one packed file, no archive: nothing in it, but not damaged', r)
 
