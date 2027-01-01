@@ -7,6 +7,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 **Callers' screens**
 - Menus with a picture can have a light bar: Up, Down, Left, Right and Enter, and the hotkeys as before. A theme switches it on
   for a menu with a small file beside the picture ([docs/MENUKEYS.md](docs/MENUKEYS.md#a-light-bar)); without it nothing changes
+- A theme can have short screens for narrow, low windows such as 40 x 25, `NAME.C40S.ANS`, beside the tall `NAME.C40.ANS`
+  ([docs/THEMES.md](docs/THEMES.md#short-screens-for-40-x-25)); without them nothing changes
 - The library of text files has lines for 132 columns too, `GFHI.C132` and `GFLO.C132`, beside `GFMAIN.C132`
 - Callers earn badges for calls, messages, files, hours and years; a new one is shown like a node message,
   and menu function 102 lists them. Off until you switch it on ([docs/BADGES.md](docs/BADGES.md))
@@ -19,8 +21,12 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - At a More prompt the right arrow shows the next screen, as Down and Page Down do. Before, it was taken for C, Continuous,
   and the rest of a new file scan ran past without a stop. Other arrow and function keys do nothing at prompts that want a letter
 - `|PO` in a screen file turns the More prompt off for that screen, as in Mystic. It was read and ignored
+- A moving "Press Enter" (`|AN`) is no longer drawn twice under a screen with lines that fill the whole width.
+  Such screens have the same rows on every terminal now; some showed an empty row after each of those lines
 - The "OO" at the end of a Zmodem upload no longer gets into the file's description
 - Lists of groups start with the group that has everything, "All Message Bases" or "All File Bases"; the rest stay in order of name
+- A prompt can have a smaller box for its answer, `|IW##`, so that the login's name and password don't wipe out a picture beside them.
+  The answer can be as long as before ([docs/DISPLAY-CODES.md](docs/DISPLAY-CODES.md#a-smaller-box-for-an-answer))
 
 **Mail and messages**
 - Message areas of other boards on the fediverse (bbs-rs) and Lemmy communities can be followed into a local area (docs/FEDIVERSE.md).

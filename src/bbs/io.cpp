@@ -338,6 +338,15 @@ fossilio::operator<<(char c)
 
    if(c=='\n' && !SCREEN.inEscape()) (*this) << '\r';
 
+   /* PB-X: after a line that fills the whole width, some terminals are on the next row already and others wait for
+      the next character.  The return goes to the row PB-X counts, so both are in the same place: one that had gone on
+      was a row further down, and a moving prompt (|AN) was drawn twice.  Not on the last row: there it is the same one */
+   if(c=='\r' && ansi_mode && !pbx_petscii && show_local && !SCREEN.inEscape() && SCREEN.getX() > tsw_hsize && SCREEN.getY() < tsw_vsize - 1)
+   {
+      for(char e : std::string(form("\x1b[%d;1H", SCREEN.getY()))) (*this) << e;
+      return *this;
+   }
+
    if(no_ibm) c=conversion[(byte)c];
 
    if(byte(c) == byte(255))
@@ -610,7 +619,8 @@ byte avt_compr_char = '\0';
 
 // PB-X: per-size screens - NAME.C40.ANS for a caller narrower than 80
 //       columns, NAME.C132.ANS for 132 or more (Mystic's name.c40.ans);
-//       otherwise (or if there is none) NAME.ANS as before
+//       otherwise (or if there is none) NAME.ANS as before.  Narrow and
+//       low (40 x 25): NAME.C40S.ANS goes before the same theme's .C40
 File f;
 std::string dbg_used;                       // PB-X: the file actually shown (debug, the light bar of a menu)
 pbx_file_shown.clear();
@@ -621,11 +631,13 @@ pbx_file_shown.clear();
    const char *sep = strrchr(fn, '\\');
    if(size && dot && (!sep || dot > sep))
    {
-      std::string sized = std::string(fn, dot - fn) + "." + size + dot;
-      if(!f.open(sized.c_str(), fmode_read, 1024))
+      std::string sized = std::string(fn, dot - fn) + "." + size + dot, low;
+      if(pbx_short_screen()) low = std::string(fn, dot - fn) + ".C40S" + dot;
+      if(!low.empty() && f.open(low.c_str(), fmode_read, 1024)) dbg_used = low;
+      else if(!f.open(sized.c_str(), fmode_read, 1024))
       {
          std::string alt = sized;
-         if(pbx_lang_fallback(alt, pbx_text_dirs) && f.open(alt.c_str(), fmode_read, 1024)) dbg_used = alt;
+         if(pbx_lang_fallback(alt, pbx_text_dirs, low) && f.open(alt.c_str(), fmode_read, 1024)) dbg_used = alt;
       }
       else dbg_used = sized;
    }
@@ -1327,12 +1339,17 @@ fossilio::read(char *s,int max,byte mode)
 
  if(pbx_read_max > 0) { if(pbx_read_max < max) max = pbx_read_max; pbx_read_max = 0; }   // PB-X: |IS##
 
+ // PB-X: |IW##: a box of ## places; a longer answer slides in it, as on a narrow screen
+ const int want = pbx_read_width ? std::max(pbx_read_width, 4) : 0;
+ const bool small_box = want && want < max;
+ pbx_read_width = 0;
+
  if(!(mode&READMODE_NOFIELD))
-   drawfield(max);
+   drawfield(small_box ? want : max);
 
 
  i=0;
- const int box = (mode&READMODE_NOFIELD) || !pbx_narrow() || !ansi_mode || field_width < 8 ? 0 : field_width;
+ const int box = (mode&READMODE_NOFIELD) || !(small_box || pbx_narrow()) || !ansi_mode || field_width < (small_box ? 4 : 8) ? 0 : field_width;
  int first = 0;                                   // PB-X: the first character shown, when the answer is longer than the box
  auto slide = [&](int to)
  {

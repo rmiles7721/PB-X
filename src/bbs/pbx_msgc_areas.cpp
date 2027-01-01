@@ -37,6 +37,7 @@
 #include "pbx_lang.hpp"
 #include "pbx_codes.hpp"
 #include "pbx_msgc.hpp"
+#include "pbx_lightbar.hpp"
 #include "pbx_msgc_ini.hpp"
 #include "pbx_browse.hpp"
 #include "pbx_prompt.hpp"
@@ -60,8 +61,10 @@ bool PbxIni::load(const char *name)
    std::vector<std::string> dirs = pbx_text_dirs;
    if(dirs.empty()) dirs.push_back(cfg.txtpath);
    /* the size version first, as for screens: NAME.C40.INI for callers
-      narrower than 80 columns, NAME.C132.INI for 132 or wider */
+      narrower than 80 columns, NAME.C132.INI for 132 or wider.  The short
+      one, NAME.C40S.INI, goes before the .C40 of the same theme only */
    std::vector<std::string> names;
+   std::string narrow, low;
    {
       int cols = pbx_mc_cols();
       std::string n = name, base = n, ext;
@@ -70,7 +73,8 @@ bool PbxIni::load(const char *name)
       if(pbx_petscii && cols < 80) names.push_back(base + ".PET" + ext);   /* 40 x 25: the .C40 layouts are for 45 rows or more */
       else
       {
-         if(cols < 80)   names.push_back(base + ".C40" + ext);
+         if(cols < 80)   names.push_back(narrow = base + ".C40" + ext);
+         if(pbx_short_screen()) low = base + ".C40S" + ext;
          if(cols >= 132) names.push_back(base + ".C132" + ext);
          names.push_back(n);
       }
@@ -80,9 +84,10 @@ bool PbxIni::load(const char *name)
    {
       std::string p = d;
       if(!p.empty() && p.back() != '\\' && p.back() != '/') p += '\\';
-      p += nm;
       File f;
-      if(!f.open(p.c_str(), fmode_read)) continue;
+      if(!low.empty() && nm == narrow && f.open((p + low).c_str(), fmode_read)) p += low;
+      else if(f.open((p + nm).c_str(), fmode_read)) p += nm;
+      else continue;
       file = p;
       std::string all;
       char b[4096];

@@ -34,6 +34,7 @@ names, numbers and text.  This page has all of them.
 * Theme files go in the theme's `TXTFILES` folder.  A theme without the file gets
   the one of the theme it falls back to.
 * `NAME.C40.INI` is used below 80 columns and `NAME.C132.INI` from 132 columns.
+  Below 35 rows `NAME.C40S.INI` goes before `NAME.C40.INI`: [short screens](THEMES.md#short-screens-for-40-x-25).
 * A `NAME.C40.ANS` PB-X draws in (editor, quote window, message list, reader, mailbox) is used only when the caller's
   terminal has as many rows as the screen writes on. One made for 40 x 50 is left out on 40 x 25, and PB-X draws its own.
 * A line that starts with `;` is a remark.  `"..."` around a text keeps the blanks
