@@ -170,6 +170,7 @@ NODESC = re.compile(rb'("[^"]+"|[^\s"]\S*)(?:\s+\d\d?[-/.]\d\d?[-/.]\d{2,4})?(?:
 
 
 ONELINE = re.compile(NODESC.pattern[:NODESC.pattern.rindex(rb'((?:')] + rb'(\S.*)')
+DATED = re.compile(r'^\d\d?[-/]\d\d?[-/]\d\d(?:\d\d)?\s+(?=\S)')    # a date that an old FILES.BBS has before the text
 
 
 def nodesc(lines, pattern=NODESC):
@@ -206,12 +207,12 @@ def own_list(folder, lst):
     except OSError: return v
     for l in raw:
         m = ONELINE.fullmatch(l) if l and l[0] > 32 and l[:1] not in b'-+|!;*' else None
-        if m: cur = v[m[1].strip(b'"').decode(NAMES, 'replace').upper()] = [m[3].decode('cp437').strip()]
+        if m: cur = v[m[1].strip(b'"').decode(NAMES, 'replace').upper()] = [DATED.sub('', m[3].decode('cp437').strip())]
         elif l.strip()[:1] in (b'+', b'|') and cur is not None: cur.append(re.sub(r'^\s*[+|] ?', '', re.sub(r'[\x00-\x1f]', ' ', l.decode('cp437'))).rstrip())
         elif l.strip(): cur = None
     for d in v.values():
         while len(d) > 1 and not d[-1]: d.pop()
-    return v
+    return {n: d for n, d in v.items() if not re.match(r'no description', words(d[0]), re.I)}
 
 
 def zip_diz(path):

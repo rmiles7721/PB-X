@@ -85,18 +85,20 @@ with tempfile.TemporaryDirectory() as t:
     before = (b'CUT.ZIP' + e + b'p by step setup\r\nFIRST.ZIP' + e + b'Easy step by step setup\r\nHAND.ZIP' + e + b'My step setup\r\nWHOLE.ZIP' + e + b'A tool\r\n'
               b'TWO.ZIP' + e + b'p by step setup\r\n' + m + b'by hand\r\nCOLOUR.ZIP' + e + b'One\r\nCHANGED.ZIP' + e + b'by step setup\r\n'
               b'CUT.TXZ' + e + b'box tool\r\nREAD.TXZ' + e + b'reader\r\nGONE.ZIP' + e + b'x y z\r\n')
-    before += b'PIC.GIF' + e + b'icture of it\r\nNONE.GIF' + e + b'My own words\r\n'
-    open(g + 'FILES.BBS', 'wb').write(b'PIC.GIF   [00] A picture of it\r\n +\r\n + by me\r\nNONE.GIF  [00] Something else\r\n')
+    before += b'PIC.GIF' + e + b'icture of it\r\nNONE.GIF' + e + b'My own words\r\nDATED.GIF' + e + b'A dated one\r\nDATECUT.GIF' + e + b'dated one\r\nNODES.GIF' + e + b'available\r\n'
+    open(g + 'FILES.BBS', 'wb').write(b'PIC.GIF   [00] A picture of it\r\n +\r\n + by me\r\nNONE.GIF  [00] Something else\r\n'
+                                       b'DATED.GIF   1234  08-03-93  A dated one\r\nDATECUT.GIF  1234  08-03-93  A dated one\r\nNODES.GIF  No description available\r\n')
+    for n in ('DATED', 'DATECUT', 'NODES'): open(g + n + '.GIF', 'wb').write(b'GIF')
     open(t + '/games.bbs', 'wb').write(before)
     o = run('-c', '-w'); check('run it with -c alone first' in o and raw() == before, '-c -w before -c: nothing done')
     o = run('-c'); rep = open(t + '/CUTDESC.TXT').read()
-    check('5 cut off descriptions found' in o and raw() == before and 'CUT.ZIP  (from FILE_ID.DIZ)\n  now\n    p by step setup\n  then\n    Easy step by step setup\n    for Allfix.' in rep, '-c shows, changes nothing ' + o[-400:])
+    check('6 cut off descriptions found' in o and raw() == before and 'CUT.ZIP  (from FILE_ID.DIZ)\n  now\n    p by step setup\n  then\n    Easy step by step setup\n    for Allfix.' in rep, '-c shows, changes nothing ' + o[-400:])
     new = before.replace(b'by step setup\r\nCUT.TXZ', b'Typed since\r\nCUT.TXZ'); open(t + '/games.bbs', 'wb').write(new)
     o = run('-c', '-w'); full = b'Easy step by step setup\r\n' + m + b'for Allfix.\r\n'
     want = new.replace(b'CUT.ZIP' + e + b'p by step setup\r\n', b'CUT.ZIP' + e + full).replace(b'FIRST.ZIP' + e + b'Easy step by step setup\r\n', b'FIRST.ZIP' + e + full)\
               .replace(b'box tool\r\n', b'[1995] A box tool\r\n' + m + b'Good.\r\n')
-    want = want.replace(b'icture of it\r\n', b'A picture of it\r\n' + m + b'\r\n' + m + b'by me\r\n')
-    check(raw() == want and '4 descriptions put in' in o, '-c -w repairs them, all else stays as it was ' + repr(raw()))
+    want = want.replace(b'icture of it\r\n', b'A picture of it\r\n' + m + b'\r\n' + m + b'by me\r\n').replace(b'GIF' + e + b'dated one', b'GIF' + e + b'A dated one')
+    check(raw() == want and '5 descriptions put in' in o, '-c -w repairs them, all else stays as it was ' + repr(raw()))
     left = [f for r, _, fs in os.walk(t) for f in fs if f.endswith('.COM')]
     check(len(left) == 3, 'no file was touched')
 sys.exit(1 if fails else 0)
