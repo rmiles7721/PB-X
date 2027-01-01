@@ -40,6 +40,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
   A text with the archive's name (`TOP40.DOC` in `TOP40.ZIP`) is used when there is nothing else
 - Descriptions are read from ZIP files of before 1993 too (PKZIP 1: Shrink, Reduce and Implode)
 - A `[MQTT Sub]` action no longer runs again and again for a message that the broker keeps
+- `MASSUPLD.PY -c` finds descriptions that lost their beginning or their other lines in an import, and shows the whole text
+  from the archive's `FILE_ID.DIZ`; `-c -w` puts it in ([docs/UPLOADS.md](docs/UPLOADS.md))
 
 ## 0.3.0 - 2026-12-31
 

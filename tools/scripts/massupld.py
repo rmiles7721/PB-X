@@ -5,6 +5,7 @@ file areas go into the file lists.
     massupld.py [-D<dir>] [-M<dir>=<folder>] [-n] [-f] [-a<area>] [-k] [-p]
     massupld.py -u [-a<area>]     look for descriptions of files that have none
     massupld.py -u -w             put the ones it found into the lists
+    massupld.py -c [-a<area>]     look for descriptions that were cut off; -c -w repairs them
 
     -D<dir>           PB-X's folder (default: the folder above this script's)
     -M<dir>=<folder>  as pbxd's -M; pbxd's own ones are used when it starts this
@@ -18,6 +19,10 @@ file areas go into the file lists.
                       description", and show what would be put there
                       (LOGS\\NEWDESC.TXT); no list is changed
     -u -w             do what the last -u showed; the old lists are kept
+    -c, -c -w         the same for files with one line in the lists that is only the
+                      end of the first line of their FILE_ID.DIZ, or that line without
+                      the ones after it (LOGS\\CUTDESC.TXT); with no FILE_ID.DIZ, the
+                      FILES.BBS that lies in the area's own folder
 
 For each new file: a virus scan (PBX.INI [Uploads] VirusScan, ClamAV), the
 description from the archive (FILE_ID.DIZ, else DESC.SDI, an .NFO, a README,
@@ -102,10 +107,11 @@ def ion_file(folder):
     return v
 
 
-def description(path, ini, pbxdiz, ion, source=None):
+def description(path, ini, pbxdiz, ion, source=None, least=1):
     """the lines, and why there are none (when that is worth a line in the log); source: a list that gets the file they are from"""
     try: most = max(1, int(ini.get('Uploads', 'DescriptionLines', '12')))
     except ValueError: most = 12
+    most = max(most, least)
     rc, raw = run([pbxdiz, '-l%d' % most] + ([] if source is None else ['-f']) + [path])
     cmd = ini.get('Uploads', 'Unpack')
     if rc == 3 and '%s' in cmd and path.lower().endswith(('.rar', '.arj')):
@@ -163,11 +169,15 @@ NODESC = re.compile(rb'("[^"]+"|[^\s"]\S*)(?:\s+\d\d?[-/.]\d\d?[-/.]\d{2,4})?(?:
                     rb'((?:\|\d\d)*(?:No description|\(uploaded by FTP, no description\))\s*)', re.I)
 
 
-def nodesc(lines):
-    """the entries of a list (its lines) without a description: [(line number, name, match)]"""
+ONELINE = re.compile(NODESC.pattern[:NODESC.pattern.rindex(rb'((?:')] + rb'(\S.*)')
+DATED = re.compile(r'^\d\d?[-/]\d\d?[-/]\d\d(?:\d\d)?\s+(?=\S)')    # a date that an old FILES.BBS has before the text
+
+
+def nodesc(lines, pattern=NODESC):
+    """the entries of a list (its lines) without a description, or (ONELINE) with one line: [(line number, name, match)]"""
     v = []
     for i, l in enumerate(lines):
-        m = NODESC.fullmatch(l) if l and l[0] > 32 and l[:1] not in b'-+|!;*' else None
+        m = pattern.fullmatch(l) if l and l[0] > 32 and l[:1] not in b'-+|!;*' else None
         if not m: continue
         j = i + 1                               # more lines with text below it: somebody wrote those
         while j < len(lines) and lines[j].strip()[:1] in (b'+', b'|') and not lines[j].strip()[1:].strip(): j += 1
@@ -176,8 +186,50 @@ def nodesc(lines):
     return v
 
 
-def look(areas, plan, report, ini, pbxdiz, say):
-    """-u: what could be put there, into the plan (for -w) and the report (to read)"""
+def words(t):
+    return ' '.join(re.sub(r'[\x00-\x1f]', ' ', plain(t)).split())
+
+
+def is_cut(have, lines):
+    """is `have` only the end of the first of these lines, or that line without the others?"""
+    v = [w for w in map(words, lines) if w]
+    have = words(have)
+    return bool(v) and len(have) > 2 and v[0].endswith(have) and (v[0] != have or len(v) > 1)
+
+
+def own_list(folder, lst):
+    """the FILES.BBS that came with the files, when the board uses another list: {NAME: lines}"""
+    p = os.path.join(folder, 'FILES.BBS')
+    v, cur = {}, None
+    try:
+        if os.path.normcase(os.path.realpath(p)) == os.path.normcase(os.path.realpath(lst)): return v
+        raw = open(p, 'rb').read().split(b'\x1a')[0].splitlines()
+    except OSError: return v
+    for l in raw:
+        m = ONELINE.fullmatch(l) if l and l[0] > 32 and l[:1] not in b'-+|!;*' else None
+        if m: cur = v[m[1].strip(b'"').decode(NAMES, 'replace').upper()] = [DATED.sub('', m[3].decode('cp437').strip())]
+        elif l.strip()[:1] in (b'+', b'|') and cur is not None: cur.append(re.sub(r'^\s*[+|] ?', '', re.sub(r'[\x00-\x1f]', ' ', l.decode('cp437'))).rstrip())
+        elif l.strip(): cur = None
+    for d in v.values():
+        while len(d) > 1 and not d[-1]: d.pop()
+    return {n: d for n, d in v.items() if not re.match(r'no description', words(d[0]), re.I)}
+
+
+def zip_diz(path):
+    """the lines of a ZIP file's FILE_ID.DIZ, [] when it has none; None: not a ZIP file this can read.
+    Only to pass over most files quickly: pbxdiz reads the description itself"""
+    try:
+        with zipfile.ZipFile(path) as z:
+            n = [i for i in z.infolist() if i.filename.replace('\\', '/').split('/')[-1].upper() == 'FILE_ID.DIZ']
+            if not n: return []
+            if min(i.file_size for i in n) > 100000: return None
+            with z.open(min(n, key=lambda i: i.filename.count('/'))) as f: raw = f.read(100000)
+            return None if b'\x1b' in raw else raw.split(b'\x1a')[0].decode('cp437').splitlines()
+    except Exception: return None                                  # damaged, PKZIP 1, a password, no ZIP
+
+
+def look(areas, plan, report, ini, pbxdiz, say, cut=False):
+    """-u, -c: what could be put there, into the plan (for -w) and the report (to read)"""
     found = none = gone = failed = 0
     done = set()
     with open(plan + '.$$$', 'w') as out, open(report, 'w', encoding='cp437', errors='replace') as rep:
@@ -185,18 +237,36 @@ def look(areas, plan, report, ini, pbxdiz, say):
             if os.path.normcase(lst) in done: continue
             done.add(os.path.normcase(lst))
             try:
-                todo = nodesc(open(lst, 'rb').read().splitlines())
+                todo = nodesc(open(lst, 'rb').read().splitlines(), ONELINE if cut else NODESC)
                 if not todo: continue
                 here = {e.name.upper(): e.path for e in os.scandir(folder) if e.is_file()}
             except FileNotFoundError: continue
             except OSError as e:
                 say("area %d %s: can't be read (%s)" % (a, name, e.strerror)); failed += 1; continue
-            say('area %d %s: %d without a description' % (a, name, len(todo)))
-            ion, new = ion_file(folder), {}
-            for _, n, _ in todo:
+            if not cut: say('area %d %s: %d without a description' % (a, name, len(todo)))
+            own = own_list(folder, lst) if cut else {}
+            ion, new, old = {} if cut else ion_file(folder), {}, {}
+            for _, n, m in todo:
                 p = here.get(n.upper())
                 if not p: gone += 1; continue
                 src = []
+                if cut:
+                    have = m[3].decode('cp437').strip()
+                    quick = zip_diz(p)
+                    d = []
+                    if quick is None or is_cut(have, quick):
+                        d, why = description(p, ini, pbxdiz, ion, src, 25)         # a drawn box with its bottom
+                        if not src or os.path.basename(src[0]).upper() != 'FILE_ID.DIZ' or not is_cut(have, d if quick is None else quick) \
+                           or words(d[0]) == words(have) and len(d) < 2: d = []
+                    if not d:
+                        d, src = own.get(n.upper(), [])[:25], ["the folder's FILES.BBS"]
+                        if not is_cut(have, d): continue
+                    old[n.upper()] = have
+                    new[n.upper()] = [l.rstrip() for l in d]
+                    found += 1
+                    say('area %d %s: %s  %s' % (a, name, n, d[0].strip()))
+                    rep.write('Area %d %s: %s  (from %s)\n  now\n    %s\n  then\n%s\n\n' % (a, name, n, src[0], plain(have), '\n'.join('    ' + plain(l) for l in d)))
+                    continue
                 d, why = description(p, ini, pbxdiz, ion, src)
                 if why: say('area %d %s: %s %s' % (a, name, n, why))
                 while d and not plain(d[0]).strip(): d.pop(0)
@@ -205,23 +275,25 @@ def look(areas, plan, report, ini, pbxdiz, say):
                 found += 1
                 say('area %d %s: %s  %s' % (a, name, n, d[0].strip()))
                 rep.write('Area %d %s: %s%s\n%s\n\n' % (a, name, n, '  (from %s)' % src[0] if src else '', '\n'.join('    ' + plain(l) for l in d)))
-            if new: out.write(json.dumps([a, name, lst, new]) + '\n')
+            if new: out.write(json.dumps([a, name, lst, new] + ([old] if cut else [])) + '\n')
     os.replace(plan + '.$$$', plan)
-    say('%d description%s found, %d files have none inside, %d are not on the disk%s. No list was changed.' % (
+    if cut: say('%d cut off description%s found%s. No list was changed.' % (found, '' if found == 1 else 's', ', %d areas with a problem' % failed if failed else ''))
+    else: say('%d description%s found, %d files have none inside, %d are not on the disk%s. No list was changed.' % (
         found, '' if found == 1 else 's', none, gone, ', %d areas with a problem' % failed if failed else ''))
     if found: say('To read them: %s.  To put them in the lists: the same command with -w added.' % report)
     return 1 if failed else 0
 
 
 def fill_in(plan, root, only, say):
-    """-u -w: what the plan says, only where the list still says "No description" """
+    """-u -w, -c -w: what the plan says, only where the list still has the text it had"""
     try: todo = [json.loads(l) for l in open(plan)]
-    except (OSError, ValueError): say('nothing to put in: run it with -u alone first, and look at what it shows'); return 1
+    except (OSError, ValueError): say('nothing to put in: run it with %s alone first, and look at what it shows' % ('-c' if plan.endswith('.PLC') else '-u')); return 1
     keep = os.path.join(root, 'before-descriptions-' + datetime.datetime.now().strftime('%Y%m%d-%H%M%S'))
     count = failed = 0
     left = []
     for job in todo:
-        a, name, lst, new = job
+        a, name, lst, new = job[:4]
+        was_text = job[4] if len(job) > 4 else None
         if only and a != only: left.append(job); continue
         try:
             lst = os.path.realpath(lst)
@@ -229,9 +301,9 @@ def fill_in(plan, root, only, say):
             old = open(lst, 'rb').read()
             lines = old.splitlines(True)
             n = 0
-            for i, f, m in nodesc([l.rstrip(b'\r\n') for l in lines]):
+            for i, f, m in nodesc([l.rstrip(b'\r\n') for l in lines], NODESC if was_text is None else ONELINE):
                 d = new.get(f.upper())
-                if not d: continue
+                if not d or was_text is not None and m[3].decode('cp437').strip() != was_text.get(f.upper()): continue
                 eol = lines[i][len(lines[i].rstrip(b'\r\n')):] or b'\r\n'
                 first = d[0].strip()
                 if not m[2] and first[:1] == '[': first = '[0] ' + first       # else it is taken for the download counter
@@ -253,7 +325,7 @@ def fill_in(plan, root, only, say):
             count += n
             say('area %d %s: %d description%s put in' % (a, name, n, '' if n == 1 else 's'))
         except OSError as e:
-            say("area %d %s: the list can't be changed now (%s); run -u -w again later" % (a, name, e.strerror)); failed += 1
+            say("area %d %s: the list can't be changed now (%s); run it with -w again later" % (a, name, e.strerror)); failed += 1
             left.append(job)
     with open(plan + '.$$$', 'w') as f: f.writelines(json.dumps(j) + '\n' for j in left)
     os.replace(plan + '.$$$', plan)
@@ -280,7 +352,7 @@ def listed(path):
 
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(sys.argv[0])))
-    maps, dry, full, only, pause, known, undesc, write = [], False, False, 0, False, False, False, False
+    maps, dry, full, only, pause, known, undesc, write, cut = [], False, False, 0, False, False, False, False, False
     for m in filter(None, os.environ.get('PBX_MAP', '').split('|')):
         maps.append(m)
     for a in sys.argv[1:]:
@@ -291,6 +363,7 @@ def main():
         elif a == '-p': pause = True
         elif a == '-k': known = True
         elif a == '-u': undesc = True
+        elif a == '-c': undesc = cut = True
         elif a == '-w': write = True
         elif a[:2] == '-a' and a[2:].isdigit(): only = int(a[2:])
         else: print(__doc__); return 2
@@ -340,7 +413,7 @@ def main():
         return end(1)
     ini = Ini(os.path.join(data, 'PBX.INI'))
     if undesc:
-        plan, areas = os.path.join(data, 'MASSUPLD.PLN'), []
+        plan, areas = os.path.join(data, 'MASSUPLD.PLC' if cut else 'MASSUPLD.PLN'), []
         if write: return end(fill_in(plan, root, only, say))
         pbxdiz = find_pbxdiz(root)
         if not pbxdiz: say("the program pbxdiz isn't in %s: nothing done" % root); return end(1)
@@ -350,7 +423,7 @@ def main():
             if name and path and (not only or a == only):
                 areas.append((a, name, host(lst or path.rstrip('\\') + '\\FILES.BBS'), host(path.rstrip('\\') if len(path) > 3 else path)))
         say('looking for descriptions; nothing is changed')
-        return end(look(areas, plan, os.path.join(logdir, 'NEWDESC.TXT'), ini, pbxdiz, say))
+        return end(look(areas, plan, os.path.join(logdir, 'CUTDESC.TXT' if cut else 'NEWDESC.TXT'), ini, pbxdiz, say, cut))
     pbxdiz = None if ini.get('Uploads', 'Description', 'Yes').lower() == 'no' else find_pbxdiz(root)
     if not pbxdiz and ini.get('Uploads', 'Description', 'Yes').lower() != 'no':      # not thousands of files without a description
         say("the program pbxdiz isn't in %s: nothing done.  (Description = No in PBX.INI [Uploads] does without it.)" % root)

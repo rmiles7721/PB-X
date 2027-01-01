@@ -110,6 +110,7 @@ Menu item, function 7: `python C:\PB\SYSTOOLS\MASSUPLD.PY -p`.
 | `-a12` | only area 12 |
 | `-k` | also list the files an earlier run found infected: you looked, they were false alarms. With `-a12` only those of area 12 |
 | `-u` | no upload: look for descriptions of files that have none, below |
+| `-c` | no upload: look for descriptions that were cut off, below |
 | `-p` | wait for a key at the end, for a menu |
 | `-D<dir>`, `-M<dir>=<folder>` | as for pbxd; pbxd's own `-M` also counts |
 
@@ -140,6 +141,21 @@ can get their description afterwards, in two steps:
 `before-descriptions-<date>` in PB-X's folder; `RESTORE.BAT` there puts them
 back (files listed since then would be missing from them again). A list
 the board is using at that moment is left alone and reported: run `-u -w` again.
+
+### Descriptions that were cut off
+
+Lists that came from another BBS can hold only a part of a description, such as
+"p by step setup" for "Easy step by step setup", with the lines after it gone.
+`python C:\PB\SYSTOOLS\MASSUPLD.PY -c` finds files with one line in the list that
+is the end of the first line of the `FILE_ID.DIZ` in their archive, or that line
+alone when the `FILE_ID.DIZ` has more. It changes nothing; `LOGS\CUTDESC.TXT` has
+the text there is now and the one it found. `-c -w` puts those in, with the same
+care as `-u -w`: an entry that was changed in between stays as it is, and the old
+lists are kept with a `RESTORE.BAT`. Other texts, also shorter ones of your own, aren't
+touched. When an archive has no `FILE_ID.DIZ`, the `FILES.BBS` in the area's own
+folder is used the same way, if the board keeps its list elsewhere.
+`-a12` does only area 12. Here a description may have 25 lines, whatever
+"Lines used of it" says, so that drawn boxes stay whole.
 
 ## File search (menu function 35)
 
