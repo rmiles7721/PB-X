@@ -13,7 +13,7 @@ t = open(L + '/ENGLISH.TXT', encoding='latin-1', newline='').read()             
 t, n = re.subn(r'(?m)^(003 MORE .*?"YNC" ")[^"]*"', r'\1|DFp132|"', t); assert n == 1
 open(L + '/ENGLISH.TXT', 'w', encoding='latin-1', newline='').write(t)
 subprocess.check_call([TXT, 'txt2lang', L + '/ENGLISH.TXT', L + '/ENGLISH.PBL'], stdout=subprocess.DEVNULL)
-ITEMS = ((1, 82, 'mailbox'), (2, 31, '1'), (3, 5, 'CODES'))
+ITEMS = ((1, 82, 'mailbox'), (2, 31, '1'), (3, 5, 'CODES'), (4, 31, '2'))
 open(L + '/MENUS/TOP.MNU', 'w', newline='').write('[Menu]\r\nPrompt = "PICK-ONE:"\r\nColor = 7\r\nHighlight = 3\r\nAttr = 0\r\nRIP = ""\r\n\r\n[Items]\r\n' + ''.join('%s %d 7 "%s" "" terminals=255\r\n' % i for i in ITEMS))
 open(B + '/LIMITS.PRO', 'wb').write(struct.pack('<Hhhh6sHBHHhh3x', 100, 60, 1000, 0, b'TEST', 0, 0, 1000, 0, 0, 60))
 subprocess.check_call([SN, 'adduser', B, 'Mia Mixed', 'secret99', '100', 'Night Owl', 'ansi'], stdout=subprocess.DEVNULL)
@@ -29,7 +29,14 @@ subprocess.check_call([SN, 'bbsmail', B, '1', 'Pat Poster', 'Mia Mixed', LONG, '
 os.makedirs(B + '/FILES/A1'); words = ' '.join('word%02d' % i for i in range(40))
 for n in ('LONG.ZIP', 'NEXT.ZIP'): open(B + '/FILES/A1/' + n, 'w').write('x' * 2000)
 open(B + '/FILES/A1.BBS', 'w', newline='').write('LONG.ZIP %s\r\nNEXT.ZIP The next one\r\n' % words)
-open(B + '/FILECFG.PRO', 'wb').write(struct.pack('<80s80s80sHIBhhBB4sBBIB2x', b'Dir', b'C:\\PB\\FILES\\A1.BBS', b'C:\\PB\\FILES\\A1\\', 0, 0, 0, 0, 0, 0, 0, bytes(4), 0, 0, 0, 0))
+# what stands before a description in a file list, and descriptions that start with numbers; (line, size or None, description)
+os.makedirs(B + '/FILES/A2'); open(B + '/FILES/A2/LAST.ZIP', 'w').write('x')
+FL = [('1999 was a good year', '1k', '1999 was a good year'), ('10 games', '1k', '10 games'), ('Pack [1994] of games', '1k', 'Pack [1994] of games'), ('3.11 for Workgroups', '1k', '3.11 for Workgroups'),
+      ('1.2.3 fixes', '1k', '1.2.3 fixes'), ('[2b] tagged', '1k', '[2b] tagged'), ('1942', '1k', '1942'), ('01-02-1999 50000 [7] Both counted', '49k', 'Both counted'), ('50000 01-02-1999 Size and date', '49k', 'Size and date'),
+      ('01-02-1999 50000 10 more games', '49k', '10 more games'), ('1000 Its size', '1k', 'Its size'), ('50000 [3] Size counted', '49k', 'Size counted'), ('01-02-1999 Date alone', '1k', 'Date alone'), ('[5] Counted [x]', '1k', 'Counted [x]')]
+for i, x in enumerate(FL): open(B + '/FILES/A2/T%02d.ZIP' % i, 'w').write('x' * 1000)
+open(B + '/FILES/A2.BBS', 'w', newline='').write(''.join('T%02d.ZIP %s\r\n' % (i, x[0]) for i, x in enumerate(FL)) + 'AWAY.ZIP 50000 Not here\r\nLAST.ZIP The last one\r\n')
+open(B + '/FILECFG.PRO', 'wb').write(b''.join(struct.pack('<80s80s80sHIBhhBB4sBBIB2x', b'Dir', b'C:\\PB\\FILES\\A%d.BBS' % n, b'C:\\PB\\FILES\\A%d\\' % n, 0, 0, 0, 0, 0, 0, 0, bytes(4), 0, 0, 0, 0) for n in (1, 2)))
 MENU = b'PICK-ONE:'
 a, b = socket.socketpair(); a.settimeout(.2); got = b''
 p = subprocess.Popen([PBX, '-D' + B, '-N1', '-H%d' % b.fileno(), '-B38400', '-RAWraw'], pass_fds=[b.fileno()], cwd=B, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); b.close()
@@ -84,6 +91,11 @@ try:
     check(re.findall(r'word\d\d', ' '.join(r)) == ['word%02d' % i for i in range(40)], 'the whole description is there')
     check(all(len(l) < 80 for l in r), 'no line is over 79 characters')
     check(sum('word' in l for l in r) > 3 and not any('word' in l and 'NEXT' in l for l in r), 'each part of the description has its own line')
+    a.sendall(b'Q'); got = b''; until(re.escape(MENU), True)
+    r = show(b'4', b'last one', True); print('\n'.join('     ' + l for l in r if '.ZIP' in l))
+    for i, (x, size, text) in enumerate(FL):
+        l = ([l for l in r if 'T%02d.ZIP' % i in l] or [''])[0]; check(l.endswith(' ' + text) and re.search(r'ZIP +\d\d\S+ +%s +\[%02d\] %s$' % (size, {7: 7, 11: 3, 13: 5}.get(i, 0), re.escape(text)), l) and ('01/02/1999' in l) == ('01-02-1999' in x), '%r: %r' % (x, l))
+    check(any(re.search(r'AWAY.ZIP +<MISSING> +\[00\] 50000 Not here$', l) for l in r), 'a file that is not there: all its text')
     a.sendall(b'Q'); got = b''; until(re.escape(MENU), True)
     r = [l for l in show(b'1', b'A subject that', True) if 'A subject that' in l]; print('\n'.join('     ' + l for l in r))
     check(bool(r) and all(re.search(r'Pat Poster +A subject that .* \d+ \w{3} \d+$', l) and len(l) < 80 for l in r), 'a long subject is cut to its column')
