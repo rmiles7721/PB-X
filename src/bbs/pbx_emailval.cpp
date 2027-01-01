@@ -16,6 +16,7 @@
 #include "pbx_platform.h"
 #include "pbx_msgc.hpp"
 #include "pbx_settings.hpp"
+#include "pbx_socialflag.hpp"
 #include "msgbase.hpp"
 #include <string>
 #include <cstdio>
@@ -56,11 +57,9 @@ pbx_email_validated()
 static void
 set_verified(User& u, bool on)
 {
-   u.setPbxFlag(PBXU_VERIFIED, on);
    PbxSettings st;
    st.load(syspath);
-   int f = toupper((unsigned char)(st.get("Login", "VerifiedFlag", "V") + " ")[0]) - 'A' + 1;
-   if(f >= 1 && f <= 26) { if(on) u.aFlags.setflag(f); else u.aFlags.clearflag(f); }
+   pbx_mark_verified(st, u, on);
 }
 
 /* the address and its mark are written now, not when the call ends: pbxmail goes by them */
@@ -71,9 +70,11 @@ save_address()
    if(user_recnr < 0 || !u.read(user_recnr) || stricmp(u.name, user.name)) return;
    u.setEmail(user.email);
    u.setPbxFlag(PBXU_VERIFIED, (user.pbxFlags & PBXU_VERIFIED) != 0);
+   u.setPbxFlag(PBXU_SOCIALASKED, (user.pbxFlags & PBXU_SOCIALASKED) != 0);
    u.aFlags = user.aFlags;
    u.level = user.level;
    u.write(FALSE);
+   updatemenu = TRUE;                                 /* the menu he is in has other items now */
 }
 
 /* before 12-24 the address was in DATA\USERX\<n>.INI: into the user's record */
@@ -171,6 +172,63 @@ validated(int level)
    }
 }
 
+/* ------------------------------------------- social media (pbx_socialflag.hpp) */
+static bool
+social_question(const PbxSettings& st)
+{
+   io << S_SOCIAL_WHY << S_SOCIAL_ASK;
+   const bool on = io.ask(0);                         /* a hang-up ends the call here: asked again next time */
+   pbx_set_social(st, user, on);
+   save_address();
+   LOG(1, "Social media: %s", on ? "yes" : "no");
+   io << (on ? S_SOCIAL_YES : S_SOCIAL_NO);
+   return on;
+}
+
+/* once, as soon as the address is verified; at the login for who was already */
+void
+pbx_social_first()
+{
+   PbxSettings st;
+   st.load(syspath);
+   if(user_recnr < 0 || (user.uFlags & UFLAG_GUEST) || !pbx_email_validated()) return;
+   if(!user.aFlags.getflag(pbx_verified_flag(st))) { user.aFlags.setflag(pbx_verified_flag(st)); save_address(); }     /* another letter since */
+   if(!pbx_social_asks(st) || (user.pbxFlags & PBXU_SOCIALASKED) || pbx_has_social(st, user.aFlags)) return;
+   if(!pbx_social_flag(st)) { LOG(1, "PBX.INI [Login] SocialFlag is the same letter as VerifiedFlag: nobody is asked"); return; }
+   social_question(st);
+}
+
+/* menu function 94 "social [on | off]" */
+void
+pbx_social_setting(const std::string& arg)
+{
+   PbxSettings st;
+   st.load(syspath);
+   if(user.uFlags & UFLAG_GUEST) return;
+   const bool has = pbx_has_social(st, user.aFlags), on = arg.empty() ? !has : !stricmp(arg.c_str(), "on") || !stricmp(arg.c_str(), "yes") || arg == "1";
+   if(on && !has)
+   {
+      if(!pbx_social_flag(st)) { LOG(1, "PBX.INI [Login] SocialFlag is the same letter as VerifiedFlag: it can't be switched on"); return; }
+      if(!pbx_email_validated())
+      {
+         io << S_SOCIAL_VERIFY << S_MB_VERIFY_ASK;
+         if(!io.ask(1)) return;
+         const bool asks = pbx_social_asks(st);
+         pbx_validate_email(nullptr);                 /* asks about social media itself when it may */
+         if(asks || !pbx_email_validated()) return;
+      }
+      social_question(st);
+      return;
+   }
+   pbx_set_social(st, user, on);
+   save_address();
+   std::string onoff = S_SETTING_ONOFF;
+   const size_t c = onoff.find(',');
+   if(c != std::string::npos) onoff = on ? onoff.substr(0, c) : onoff.substr(c + 1);
+   pbx_say((char *)S_SETTING_CHANGED, { (char *)S_SOCIAL_NAME, onoff });
+   LOG(2, "Social media: %s", on ? "On" : "Off");
+}
+
 void
 pbx_validate_email(char *data)
 {
@@ -212,6 +270,7 @@ pbx_validate_email(char *data)
          validated(level);
          save_address();
          io << S_EV_OK;
+         pbx_social_first();
          return;
       }
    }

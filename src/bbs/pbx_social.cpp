@@ -16,6 +16,7 @@
 #include "pbx_prompt.hpp"
 #include "pbx_public.hpp"
 #include "pbx_settings.hpp"
+#include "pbx_socialflag.hpp"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -198,7 +199,7 @@ pbx_social_call(bool on)
    st.load(syspath);
    auto yes = [&](const char *k) { S v = st.get("Bluesky", k, "No"); return !v.empty() && strchr("YyTt1", v[0]); };
    if(!yes("Enabled") || !yes(on ? "Logon" : "Logoff") || user.level < pbx_social_number(st, "CallLevel", st.get("Bluesky", "CallLevel", "").empty() ? 0 : 255, 0, 65535)) return;
-   if(!pbx_caller_set(PBX_SET_BLUESKY)) return;             /* only who wants it */
+   if(!pbx_caller_set(PBX_SET_BLUESKY) || !pbx_social_allowed(st, user.aFlags)) return;      /* only who wants it */
    PbxSocial p;
    p.who = pbx_public_name(user.name);
    if(p.who == PBX_NO_HANDLE) return;
@@ -277,6 +278,7 @@ pbx_social(char *data)
    const bool check = d.find("check") != S::npos, sysop = user.level >= pbx_social_number(st, "ApproveLevel", 255, 1, 65535);
    if(user_recnr < 0 || (user.uFlags & UFLAG_GUEST)) return;
    if(on.empty() || !strchr("YyTt1", on[0])) { if(!check) { io << S_SKY_OFF; io << S_PRESS_ENTER_TO_CONTINUE; } return; }
+   if(!sysop && !pbx_social_allowed(st, user.aFlags)) { if(!check) { io << S_SOCIAL_NEEDED; io << S_PRESS_ENTER_TO_CONTINUE; } return; }
    std::vector<PbxSocial> v;
    if(sysop) v = waiting();
    if(check) { if(!v.empty()) pbx_say((char *)S_SKY_COUNT, { std::to_string(v.size()) }); return; }

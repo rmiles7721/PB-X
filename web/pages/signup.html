@@ -7,7 +7,7 @@
   {{#ask_alias}}<label>Alias <span class="dim">may be empty</span> <input name="alias" value="{{alias}}" maxlength="30" autocomplete="nickname"></label>{{/ask_alias}}
   <label>Password <span class="dim">{{password_min}} to 15 characters</span> <input name="password" type="password" maxlength="15" autocomplete="new-password" required></label>
   <label>Password again <input name="again" type="password" maxlength="15" autocomplete="new-password" required></label>
-  {{#ask_email}}<label>Email <span class="dim">may be empty</span> <input name="email" type="email" value="{{email}}" maxlength="60" autocomplete="email"></label>{{/ask_email}}
+  {{#ask_email}}<label>Email <span class="dim">may be empty</span> <input name="email" type="email" value="{{email}}" maxlength="60" autocomplete="email"></label>{{#email_why}}<p class="dim">Verify it at your first call to the BBS: it gives you access to more InterBBS and Internet features, and an email address of your own here.</p>{{/email_why}}{{/ask_email}}
   <label>City{{^ask_state}} and state{{/ask_state}} <input name="city" value="{{city}}" maxlength="25" required></label>
   {{#ask_state}}<label>State <input name="state" value="{{state}}" maxlength="25" required></label>{{/ask_state}}
   {{#ask_country}}<label>Country <input name="country" value="{{country}}" maxlength="25" autocomplete="country-name" required></label>{{/ask_country}}

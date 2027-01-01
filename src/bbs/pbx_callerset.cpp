@@ -15,6 +15,7 @@
  *   available  others may chat and send node messages
  *   autosig    the signature goes under new messages
  *   qwke       QWKE packets (function 98)
+ *   social     may use social media: the access flag of pbx_socialflag.hpp, not kept in USERX
  *   bluesky    logon and logoff may be posted by the board's Bluesky account
  *
  * Kept in DATA\USERX\<n>.INI; callers who never changed one get [Callers] in
@@ -205,6 +206,7 @@ pbx_caller_setting(char *data)
       while(!arg.empty() && arg.back() == ' ') arg.pop_back();
    }
    if(user_recnr < 0) return;
+   if(!stricmp(name.c_str(), "social")) { pbx_social_setting(arg); return; }
    int i = 0;
    while(i < NSETS && stricmp(name.c_str(), sets[i].arg)) i++;
    if(i == NSETS) { LOG("Function 94: \"%.40s\" is not a setting (docs/CALLERSET.md)", d.c_str()); return; }

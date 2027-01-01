@@ -437,6 +437,7 @@ struct _User
 };
 const uint8_t PBXU_LOCKED   = 0x01;     // locked after too many wrong passwords, or by the sysop
 const uint8_t PBXU_VERIFIED = 0x02;     // the e-mail address was confirmed with a code
+const uint8_t PBXU_SOCIALASKED = 0x04;  // answered the question about social media (pbx_socialflag.hpp)
 long pbx_encrypt_all_passwords(const char *usersDir);   // readable passwords in the user files -> encrypted; how many
 extern bool pbx_encrypt_passwords;      // [Login] EncryptPasswords: write() never leaves a readable password
 struct _Config

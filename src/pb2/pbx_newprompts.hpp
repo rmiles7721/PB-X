@@ -491,9 +491,17 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 860, "SKY_KEYS", 7, 15, 15, 1, "ADENPQ", "|CR|15A|07pprove |15D|07elete |15E|07dit |15N|07ext |15P|07revious |15Q|07uit: " },
    { 861, "SKY_ASK_DELETE", 7, 15, 15, 1, "YN", "|CR|07Delete it? " },
    { 862, "SKY_GONE", 7, 15, 0, 0, "", "|CR|07Somebody else has done this one.|CR" },
+   { 863, "NEWUSER_EMAIL_WHY", 7, 15, 0, 0, "", "|CR|CR|11Your email address|CR|07Verifying your email address gives you access to more InterBBS and|CR|07Internet features, and an email address of your own on this BBS.|CR|07You can skip it and do it later." },   /* before 694 */
+   { 864, "SOCIAL_WHY", 7, 15, 0, 0, "", "|CR|CR|11Social media|CR|07This BBS is on social media, such as Bluesky. Say yes, and you see it in|CR|07the menus and can use it. What is posted there is public, for everybody|CR|07on the Internet, under your handle. You can change this later.|CR" },
+   { 865, "SOCIAL_ASK", 7, 15, 15, 1, "YN", "|CR|09Do you want access to social media? " },
+   { 866, "SOCIAL_YES", 7, 15, 0, 0, "", "|CR|10Social media is on for you.|CR|CR|PA" },
+   { 867, "SOCIAL_NO", 7, 15, 0, 0, "", "|CR|07Social media stays off for you.|CR|CR|PA" },
+   { 868, "SOCIAL_NAME", 7, 15, 0, 0, "", "Social media" },
+   { 869, "SOCIAL_NEEDED", 7, 15, 0, 0, "", "|CR|12Social media is off for you.|CR|07You can switch it on in your settings.|CR" },
+   { 870, "SOCIAL_VERIFY", 7, 15, 0, 0, "", "|CR|12Social media is only for callers with a verified email address.|CR" },   /* 831 follows */
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 863;                  /* 0 .. 862: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 871;                  /* 0 .. 870: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

@@ -39,6 +39,7 @@
 #include "session.hpp"
 #include "pbx_platform.h"
 #include "pbx_settings.hpp"
+#include "pbx_socialflag.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_upload.hpp"
 #include "pbx_hold.hpp"
@@ -590,6 +591,7 @@ static void signUpPage(const Req& q, Resp& r, Session *se)
    for(const char *n : { "name", "alias", "email", "city", "state", "country", "phone", "birthdate" }) v[n] = q.arg(n).substr(0, 80);
    if(cfg.allowalias) v["ask_alias"] = "1";
    if(askMail) v["ask_email"] = "1";
+   if(askMail && atoi(st.get("Email", "MailArea", "0").c_str()) > 0 && !st.get("Email", "Domain").empty()) v["email_why"] = "1";
    if(cfg.askstate) v["ask_state"] = "1";
    if(cfg.askcountry) v["ask_country"] = "1";
    if(cfg.askvoicephone) v["ask_phone"] = "1";
@@ -1410,8 +1412,17 @@ static void accountPage(const Req& q, Resp& r, Session *se, const S& id)
       {
          for(int i = 0; pbx_caller_set_name(i); i++)
             if(i == PBX_SET_BLUESKY && q.arg("has_bluesky").empty()) continue;       /* not on the page: stays */
+            else if(i == PBX_SET_BLUESKY && !q.arg("has_social").empty() && q.arg("set_social").empty()) continue;      /* nothing of theirs is posted then */
             else if(pbx_caller_set(i) != !q.arg(S("set_") + pbx_caller_set_name(i)).empty()) pbx_caller_set_to(i, !pbx_caller_set(i));
          done = text("Saved");
+         PbxSettings st;
+         st.load(syspath);
+         const bool social = !q.arg("set_social").empty();
+         if(!q.arg("has_social").empty() && pbx_social_asks(st) && pbx_social_flag(st) && u.email[0] && (u.pbxFlags & PBXU_VERIFIED) && social != pbx_has_social(st, u.aFlags))
+         {
+            if(online) { done.clear(); err = text("OnlineNow"); }        /* the node would write its own copy back */
+            else { pbx_set_social(st, u, social); u.write(FALSE); user = u; wlog("%s: %s switched social media %s", q.peer.c_str(), user.name, social ? "on" : "off"); }
+         }
       }
       else if(what == "signature")
       {
@@ -1453,7 +1464,9 @@ static void accountPage(const Req& q, Resp& r, Session *se, const S& id)
       PbxSettings st;
       st.load(syspath);
       auto on = [&](const char *k) { S x = st.get("Bluesky", k, "No"); return !x.empty() && strchr("YyTt1", x[0]); };
-      if(on("Enabled") && (on("Logon") || on("Logoff"))) v["bluesky_calls"] = "1";
+      if(on("Enabled") && (on("Logon") || on("Logoff")) && pbx_social_allowed(st, user.aFlags)) v["bluesky_calls"] = "1";
+      if(pbx_social_asks(st) && pbx_social_flag(st) && user.email[0] && (user.pbxFlags & PBXU_VERIFIED)) v["social"] = "1";
+      if(pbx_has_social(st, user.aFlags)) v["set_social"] = "1";
    }
    size_t most = 0;
    S sig;

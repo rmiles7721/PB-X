@@ -1319,5 +1319,14 @@
 #define S_SKY_ASK_DELETE pb_lang[ 861 ].s
 #define K_SKY_ASK_DELETE pb_lang[ 861 ].hotkeys
 #define S_SKY_GONE pb_lang[ 862 ].s
+#define S_NEWUSER_EMAIL_WHY pb_lang[ 863 ].s
+#define S_SOCIAL_WHY pb_lang[ 864 ].s
+#define S_SOCIAL_ASK pb_lang[ 865 ].s
+#define K_SOCIAL_ASK pb_lang[ 865 ].hotkeys
+#define S_SOCIAL_YES pb_lang[ 866 ].s
+#define S_SOCIAL_NO pb_lang[ 867 ].s
+#define S_SOCIAL_NAME pb_lang[ 868 ].s
+#define S_SOCIAL_NEEDED pb_lang[ 869 ].s
+#define S_SOCIAL_VERIFY pb_lang[ 870 ].s
 #define S_QUOTE_LINE                                         pb_lang[ 630 ].s
 #define K_QUOTE_LINE                                         pb_lang[ 630 ].hotkeys

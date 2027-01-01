@@ -145,4 +145,8 @@ c = Cfg('PB'); c.until('Networks'); c.key('B'); c.until('Bluesky'); c.key('K'); 
 check(c.until('A level from 1 up, please; the default is 255'), 'a blank level that is there already is refused'); c.key(' ')
 for bad in ('abc', '0'): c.key(bad, ENT, ESC); check(c.until('A level from 1 up'), 'refused: ' + bad); c.key(' ')
 c.key('200', ENT, ESC); c.until('Save Changes'); c.key(ENT); c.pump(.5); c.key(ESC); c.pump(.5); c.close(); check(level() == ['200'], 'a number is kept: %s' % level())
+# the access flags of a verified address and of social media: one letter each, never the same
+open(next(p for p in (B + '/DATA/PBX.INI', B + '/PBX.INI') if os.path.exists(p)), 'w').write('[Login]\nLockAfter = 5\n')
+c = Cfg('PB'); c.until('Login, matrix'); c.key('F'); c.until('Two-factor'); c.key('V'); check(c.until('Ask about social media'), 'the flags'); c.key('S', ENT, ESC); check(c.until('need different letters'), 'two equal letters'); c.key(' ')
+c.key('W', ENT, ESC); c.until('Save Changes'); c.key(ENT); c.pump(.5); c.key(ESC); c.pump(.5); c.close(); t = open(next(p for p in (B + '/DATA/PBX.INI', B + '/PBX.INI') if os.path.exists(p))).read(); check(re.search(r'VerifiedFlag *= *W', t) and 'SocialFlag' not in t, 'another letter is kept: ' + t)
 print('%d failed' % fails); sys.exit(1 if fails else 0)

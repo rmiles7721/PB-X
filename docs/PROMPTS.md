@@ -419,3 +419,11 @@ screen, month names, and what add-ons print (they have their own settings).
 | 860 | SKY_KEYS | keys, in this order: approve, delete, other words, next, previous, quit |
 | 861 | SKY_ASK_DELETE | delete a waiting post? |
 | 862 | SKY_GONE | another sysop was first |
+| 863 | NEWUSER_EMAIL_WHY | before 694: what verifying the address is good for |
+| 864 | SOCIAL_WHY | before 865: what social media means here |
+| 865 | SOCIAL_ASK | access to social media? `[Login] AskSocial` ([EMAILVAL.md](EMAILVAL.md)) |
+| 866 | SOCIAL_YES | after a yes |
+| 867 | SOCIAL_NO | after a no |
+| 868 | SOCIAL_NAME | the setting's name in 739 (function 94 `social`) |
+| 869 | SOCIAL_NEEDED | function 103 without the flag |
+| 870 | SOCIAL_VERIFY | function 94 `social` without a verified address; 831 follows |
