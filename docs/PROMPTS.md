@@ -404,3 +404,18 @@ screen, month names, and what add-ons print (they have their own settings).
 | 845 | TL_ROW | a tagline: &1 text, &2 number |
 | 846 | TL_ROW_BAR | the one under the bar |
 | 847 | TL_FOOT | the keys, on the last line |
+| 848 | SKY_OFF | menu function 103 while `[Bluesky]` is off |
+| 849 | SKY_HEAD | function 103, a new post: &1 how long it may be |
+| 850 | SKY_LINE | before each line: &1 characters left |
+| 851 | SKY_FULL | a caller has too many waiting |
+| 852 | SKY_ASK | under the text, for callers |
+| 853 | SKY_ASK_NOW | under the text, for the sysop |
+| 854 | SKY_THANKS | after a caller's yes |
+| 855 | SKY_OKAY | after the sysop's yes |
+| 856 | SKY_CANT | a file can't be written |
+| 857 | SKY_COUNT | function 103 `check` |
+| 858 | SKY_NONE | nothing waits any more |
+| 859 | SKY_SHOW | over a waiting post: &1 of &2, &3 from, &4 when, &5 characters |
+| 860 | SKY_KEYS | keys, in this order: approve, delete, other words, next, previous, quit |
+| 861 | SKY_ASK_DELETE | delete a waiting post? |
+| 862 | SKY_GONE | another sysop was first |

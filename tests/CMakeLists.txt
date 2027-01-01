@@ -248,6 +248,8 @@ add_test(NAME mailreply COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_mail
 set_tests_properties(mailreply PROPERTIES TIMEOUT 120)
 add_test(NAME welcome COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_welcome_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/welcome)
 set_tests_properties(welcome PROPERTIES TIMEOUT 120)
+add_test(NAME bluesky COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_bluesky_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxsky> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> $<TARGET_FILE:pbxweb> ${CMAKE_SOURCE_DIR} ${PBX_TEST_DIR}/bluesky)
+set_tests_properties(bluesky PROPERTIES TIMEOUT 180)
 add_test(NAME badges COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_badges_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxd> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/badges)
 set_tests_properties(badges PROPERTIES TIMEOUT 180)
 add_test(NAME arealist COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_arealist_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/arealist)

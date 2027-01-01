@@ -119,8 +119,9 @@ You set these in pbxcfg (Menus), or in the menu's text file (`MENUS\NAME.MNU`,
 | 100 | AI chat ([AI.md](AI.md)) | empty = the first one the caller may use; `<name> [text]` |
 | 101 | the sysop looks at held uploads ([UPLOADS.md](UPLOADS.md)) | `check` = only says when there are any |
 | 102 | the caller's badges ([BADGES.md](BADGES.md)) | |
+| 103 | posts for the board's Bluesky account ([BLUESKY.md](BLUESKY.md)) | empty = the sysop looks at what waits, others write; `write`; `check` = only says how many wait |
 
-A number above 102 does nothing.
+A number above 103 does nothing.
 
 ## By what you want
 
@@ -131,11 +132,11 @@ A number above 102 does nothing.
 | messages | 22 23 24 25 27 28 43 44 49 75 82 98 |
 | files | 30 31 32 33 34 35 36 37 54 68 74 76 101 |
 | run doors and programs | 7 60 77 78 81 86 87 |
-| talk to others | 11 50 53 83 92 93 100 |
+| talk to others | 11 50 53 83 92 93 100 103 |
 | let callers change their details | 6 16 17 57 58 59 71 72 73 84 85 |
 | let callers change settings | 18 19 20 21 41 42 56 62 63 66 67 69 70 94 |
 | lists and statistics | 8 10 13 14 26 29 48 50 51 64 89 99 102 |
-| for the sysop | 46 47 52 80 101 |
+| for the sysop | 46 47 52 80 101 103 |
 | ask something | 12 79 |
 | before the login (matrix menu) | 95 96 97 |
 | log off | 9 |

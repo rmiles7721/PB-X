@@ -474,7 +474,8 @@ void (*menufunctions[])(char *) =
      (void (*)(char *)) pbx_rss,          // function 99 -> PB-X: news reader (RSS)
      (void (*)(char *)) pbx_ai,           // function 100 -> PB-X: AI chat
      (void (*)(char *)) pbx_approve,      // function 101 -> PB-X: approve uploads
-     (void (*)(char *)) pbx_badges        // function 102 -> PB-X: the caller's badges
+     (void (*)(char *)) pbx_badges,       // function 102 -> PB-X: the caller's badges
+     (void (*)(char *)) pbx_social        // function 103 -> PB-X: posts for Bluesky
     };
 
 // PB-X: the table size, for callers outside menus (PEX MenuFunction)

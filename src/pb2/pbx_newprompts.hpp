@@ -476,9 +476,24 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 845, "TL_ROW", 7, 15, 0, 0, "", " |07|&1" },
    { 846, "TL_ROW_BAR", 7, 15, 0, 0, "", "|15|17 |&1|16" },
    { 847, "TL_FOOT", 7, 15, 0, 0, "", "|08[|15Enter|08] |07use  |08[|15Up/Down|08] |07move  |08[|15Esc|08] |07none" },
+   { 848, "SKY_OFF", 7, 15, 0, 0, "", "|CR|07This board has no Bluesky account.|CR" },
+   { 849, "SKY_HEAD", 7, 15, 0, 0, "", "|15A post for the board's Bluesky account|CR|CR|07Up to |15|&1|07 characters.  Everybody on the internet can read it.|CR|07An empty line = done.|CR|CR" },
+   { 850, "SKY_LINE", 7, 15, 0, 0, "", "|08|$L03|&1 |07" },
+   { 851, "SKY_FULL", 7, 15, 0, 0, "", "|CR|07You have |15|&1|07 posts waiting already.  The sysop has to look at them first.|CR" },
+   { 852, "SKY_ASK", 7, 15, 15, 1, "YN", "|CR|07Give this to the sysop? " },
+   { 853, "SKY_ASK_NOW", 7, 15, 15, 1, "YN", "|CR|07Post this on Bluesky? " },
+   { 854, "SKY_THANKS", 7, 15, 0, 0, "", "|CR|10Thank you!  |07It goes out when the sysop says yes.|CR" },
+   { 855, "SKY_OKAY", 7, 15, 0, 0, "", "|CR|10It goes out in a few minutes.|CR" },
+   { 856, "SKY_CANT", 7, 15, 0, 0, "", "|CR|12That can't be kept now.  The sysop's log says why.|CR" },
+   { 857, "SKY_COUNT", 7, 15, 0, 0, "", "|CR|14Posts for Bluesky waiting for your OK: |15|&1|CR|PA" },
+   { 858, "SKY_NONE", 7, 15, 0, 0, "", "|CR|07No posts are waiting.|CR" },
+   { 859, "SKY_SHOW", 7, 15, 0, 0, "", "|15Post |&1 of |&2|CR|07From: |15|&3|07, |&4|07, |&5 characters|CR|CR|15" },
+   { 860, "SKY_KEYS", 7, 15, 15, 1, "ADENPQ", "|CR|15A|07pprove |15D|07elete |15E|07dit |15N|07ext |15P|07revious |15Q|07uit: " },
+   { 861, "SKY_ASK_DELETE", 7, 15, 15, 1, "YN", "|CR|07Delete it? " },
+   { 862, "SKY_GONE", 7, 15, 0, 0, "", "|CR|07Somebody else has done this one.|CR" },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 848;                  /* 0 .. 847: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 863;                  /* 0 .. 862: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

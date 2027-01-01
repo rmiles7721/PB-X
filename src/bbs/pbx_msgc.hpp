@@ -108,6 +108,7 @@ void pbx_ai(char *data);                             /* pbx_ai.cpp: function 100
 void pbx_ai_unpin();                                 /* the whole screen scrolls again (exit_proboard) */
 void pbx_approve(char *data);                        /* pbx_hold.cpp: function 101 */
 void pbx_badges(char *data);                         /* pbx_badges.cpp: function 102 */
+void pbx_social(char *data);                         /* pbx_social.cpp: function 103 */
 void pbx_badge_check();                              /* at the menu: a new badge */
 void pbx_msp(char *data);                            /* pbx_msp.cpp: function 93 */
 void pbx_mrc(char *data);                            /* pbx_mrc.cpp: function 92 */
