@@ -56,7 +56,7 @@ You set these in pbxcfg (Menus), or in the menu's text file (`MENUS\NAME.MNU`,
 | 37 | lists new files | `<areas>` `[/FG]` `[/FG=n]` |
 | 38 | shows a text file whose name the caller types | `<path>` it is in |
 | 39 | shows one text file | `<path and name>` |
-| 40 | shows a display file as the menu's picture; menu keys work while it is shown | `<name>` |
+| 40 | shows a display file as the menu's picture; menu keys work while it is shown.  With `<name>.INI`: a [light bar](MENUKEYS.md#a-light-bar) | `<name>` |
 | 41 | full-screen editor on/off | [on/off words](#turning-something-on-or-off) |
 | 42 | hotkeys on/off | [on/off words](#turning-something-on-or-off) |
 | 43 | clears the marked messages | |

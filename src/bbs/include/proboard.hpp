@@ -244,7 +244,7 @@ struct fossilio
   void flush();
   byte readkey();
   byte wait();
-  byte wait(char *);
+  byte wait(char *, bool next=false);   // PB-X: next = Right, Down and PgDn are Enter
   void wait(char);
   fossilio& operator<<(char);
   fossilio& operator<<(char*);
@@ -670,7 +670,8 @@ struct DownloadFile
 
 bool ReadLanguage( char *langname );
 
-char wait_language_hotkeys(char *hk, bool enter = TRUE);
+byte pbx_poll_key(const char *hotkeys = NULL);   // PB-X: a key typed while something is shown
+char wait_language_hotkeys(char *hk, bool enter = TRUE, bool next = FALSE);
 int  language_string_length( char *str );
 
 

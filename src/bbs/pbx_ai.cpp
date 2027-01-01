@@ -32,6 +32,7 @@
 #include "pbx_prompt.hpp"
 #include "pbx_settings.hpp"
 #include "pbx_msgc.hpp"
+#include "fossil.hpp"
 #include "../addons/tgrelay/http.hpp"
 #include "../addons/tgrelay/minijson.hpp"
 
@@ -181,9 +182,35 @@ static std::vector<S> wrapped(const S& t, int w)
    return v;
 }
 
+/* The heading stays: with ANSI the lines under it scroll by themselves (ESC[top;bottomr).
+   A terminal that doesn't know this scrolls the heading away, no harm done */
+static int g_pinned = 0;                                 /* lines of the heading that stay */
+
+void pbx_ai_unpin()                                      /* also from exit_proboard: time up in a chat */
+{
+   if(!g_pinned) return;
+   g_pinned = 0;
+   if(io.port && !fos_carrier(io.port)) return;          /* hung up: nobody to tell */
+   io << "\x1b[r";                                       /* puts the cursor at the top */
+   pbx_mc_goto(1, pbx_mc_rows());
+}
+
+/* an empty screen with the theme's AI_<NAME> (AI_CLAUDE), which says the keys too; without one, the prompts */
+static void heading(const AiChat& a)
+{
+   S f = "AI_";
+   for(char c : a.name) if(isalnum((unsigned char)c)) f += char(toupper((unsigned char)c));
+   if(!pbx_mc_screen(f.c_str())) { pbx_say((char *)S_AI_HEAD, { a.name }); pbx_say((char *)S_AI_HELP, {}); }
+   const int top = SCREEN.getY() - 1, rows = pbx_mc_rows();
+   if(!ansi_mode || pbx_petscii || top < 1 || rows - top < 10) return;
+   io << (char *)form("\x1b[%d;%dr", top + 1, rows);
+   pbx_mc_goto(1, top + 1);
+   g_pinned = top;
+}
+
 static void show(const S& utf8)
 {
-   linecounter(2);
+   linecounter(2 + g_pinned);
    for(const S& l : wrapped(pbx_utf8_to_cp437(utf8), pbx_mc_cols() - 2)) { pbx_mc_raw(l); io << "\r\n"; if(linecounter()) break; }
    io << "\r\n";
 }
@@ -363,7 +390,7 @@ void pbx_ai(char *data)
       shell(buf.data());
       return;
    }
-   pbx_say((char *)S_AI_HEAD, { a->name });
-   pbx_say((char *)S_AI_HELP, {});
+   heading(*a);
    if(a->kind == "claude") claude(*a); else model(*a);
+   pbx_ai_unpin();
 }

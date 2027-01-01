@@ -10,11 +10,13 @@ class MsgArea;
 enum { MK_UP = 0x101, MK_DOWN, MK_LEFT, MK_RIGHT, MK_HOME, MK_END, MK_PGUP, MK_PGDN, MK_INS, MK_DEL, MK_ESC };
 
 int  pbx_mc_key();                                   /* a key, arrows as MK_* */
+int  pbx_mc_after_esc(int& behind);                  /* an Escape was read: which key it began */
 void pbx_mc_raw(const std::string& s);               /* caller text: no codes read */
 void pbx_mc_goto(int x, int y);
 void pbx_mc_cls();
 void pbx_mc_info(std::initializer_list<std::string> v);   /* |&1 |&2 ... (10th = |&0) */
-bool pbx_mc_screen(const char *name);                /* a template; false = none */
+bool pbx_mc_screen(const char *name);                /* a template; false = none that fits */
+bool pbx_mc_screen_fits(const char *name);           /* false: the theme's is too tall for this caller */
 int  pbx_mc_cols();
 int  pbx_mc_rows();
 std::string pbx_mc_ask(const char *prompt, int max, const char *def);
@@ -103,6 +105,7 @@ void pbx_2fa_login();                                /* after the password */
 void pbx_bbslink(char *data);                        /* pbx_doorlinks.cpp: function 86 */
 void pbx_rss(char *data);                            /* pbx_rss.cpp: function 99 */
 void pbx_ai(char *data);                             /* pbx_ai.cpp: function 100 */
+void pbx_ai_unpin();                                 /* the whole screen scrolls again (exit_proboard) */
 void pbx_approve(char *data);                        /* pbx_hold.cpp: function 101 */
 void pbx_badges(char *data);                         /* pbx_badges.cpp: function 102 */
 void pbx_badge_check();                              /* at the menu: a new badge */

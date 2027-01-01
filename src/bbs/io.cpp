@@ -57,6 +57,7 @@ static uint32_t baud_start = 0;
 #include "pbx_settings.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_areaorder.hpp"
+#include "pbx_lightbar.hpp"
 #include "pbx_fit.hpp"
 
 static String align_string(char *s , int width , int alignment);
@@ -182,6 +183,8 @@ void fossilio::cooldown()
 byte
 fossilio::readkey()
 {
+   if(byte late = pbx_arrows_late()) { external = 1; return late; }   // PB-X: a menu with a light bar
+
    if(KB.hit())
    {
       KEY key=KB.get();
@@ -266,7 +269,7 @@ fossilio::readkey()
       external = 1;
       pbx_anim_key();
       timer.clearinactivity();             // PB-X
-      return fos_getch(port);
+      return pbx_arrows_on ? pbx_arrows_feed(fos_getch(port)) : fos_getch(port);
    }
    pbx_anim_tick();                  // PB-X: |AN..| prompts
 
@@ -427,7 +430,7 @@ fossilio::send(char *str,char *hotkeys_in)
       // PB-X: with a key waiting in inputbuffer (the first digit of a number
       //       typed at More) the keys behind it are the rest of the answer
       if(hotkeys || (stopenabled && !inputbuffer.pollnext()))
-         c = toupper(readkey());
+         c = toupper(pbx_poll_key(hotkeys));
 
       if(hotkeys && c)
          if(strchr(hotkeys,c))
@@ -609,9 +612,10 @@ byte avt_compr_char = '\0';
 //       columns, NAME.C132.ANS for 132 or more (Mystic's name.c40.ans);
 //       otherwise (or if there is none) NAME.ANS as before
 File f;
-std::string dbg_used;                       // PB-X debug: the file actually shown
+std::string dbg_used;                       // PB-X: the file actually shown (debug, the light bar of a menu)
+pbx_file_shown.clear();
 {
-   int cols = pbx_session_console ? pbx_session_console->termCols() : 80;
+   int cols = pbx_view_cols(pbx_session_console ? pbx_session_console->termCols() : 80);
    const char *size = cols < 80 ? "C40" : cols >= 132 ? "C132" : NULL;
    const char *dot = strrchr(fn, '.');
    const char *sep = strrchr(fn, '\\');
@@ -639,6 +643,7 @@ if(!f.opened())
    dbg_used = alt;
 }
 if(pbx_debug_on()) pbx_debug("display %s: showing %s", fn, dbg_used.c_str());
+pbx_file_shown = dbg_used;
 
 // PB-X: ANSI/ASCII screens end at Ctrl-Z; what follows is the SAUCE record
 //       (title, author ...), which DOS terminals never showed
@@ -664,7 +669,7 @@ bool str_esc  = false;
 bool stop_asked = false;
 for(;;)
    {
-   byte c = hotkeys || !inputbuffer.pollnext() ? toupper(readkey()) : 0;   // PB-X: as in send()
+   byte c = hotkeys || !inputbuffer.pollnext() ? toupper(pbx_poll_key(hotkeys)) : 0;   // PB-X: as in send()
    if(hotkeys && c) if(strchr(hotkeys,c))
    {
       return c;
@@ -739,6 +744,7 @@ for(;;)
          }
          else done = false;
       }
+      else if(a=='P' && b=='O') moreok = FALSE;       // Mystic: no More prompt in this screen, as ^E
       else if(a=='[' && b && strchr("ABCDXYK01", b))
       {
          int n = -1;
@@ -1233,8 +1239,20 @@ fossilio::wait(char c)
    }
 }
 
+/* PB-X: a key typed while something is shown.  An arrow or function key is
+   taken whole: the letter it ends with (Right = ESC [ C) was read as a key */
 byte
-fossilio::wait(char *s_in)
+pbx_poll_key(const char *hotkeys)
+{
+   byte c = io.readkey();
+   if(c != 27 || (hotkeys && strchr(hotkeys, 27))) return c;
+   int behind;
+   pbx_mc_after_esc(behind);
+   return behind > 0 ? byte(behind) : 0;
+}
+
+byte
+fossilio::wait(char *s_in, bool next)
 {
    char s[256];                       // PB-X: upper-case a copy; callers
    strncpy(s, s_in, sizeof s - 1);    //       pass string literals
@@ -1244,6 +1262,16 @@ fossilio::wait(char *s_in)
    for(;;)
    {
       char k = toupper(wait());
+
+      // PB-X: an arrow or function key is one key, not ESC, [ and a letter:
+      //       Right (ESC [ C) was "Continuous" at a More prompt
+      if(k == 27 && !strchr(s, 27))
+      {
+         int behind, key = pbx_mc_after_esc(behind);
+         if(next && (key == MK_RIGHT || key == MK_DOWN || key == MK_PGDN)) return '\r';
+         if(behind <= 0) continue;
+         k = toupper(behind);
+      }
 
       if(strchr(s,k)) return k;
    }

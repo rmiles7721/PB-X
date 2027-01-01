@@ -56,6 +56,7 @@ static std::string trimS(std::string s)
 bool PbxIni::load(const char *name)
 {
    data.clear();
+   file.clear();
    std::vector<std::string> dirs = pbx_text_dirs;
    if(dirs.empty()) dirs.push_back(cfg.txtpath);
    /* the size version first, as for screens: NAME.C40.INI for callers
@@ -82,6 +83,7 @@ bool PbxIni::load(const char *name)
       p += nm;
       File f;
       if(!f.open(p.c_str(), fmode_read)) continue;
+      file = p;
       std::string all;
       char b[4096];
       int n;

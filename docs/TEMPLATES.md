@@ -7,6 +7,7 @@ names, numbers and text.  This page has all of them.
 
 | Look of | Files | |
 |---|---|---|
+| A menu's light bar | `NAME.INI` of its picture | [MENUKEYS.md](MENUKEYS.md#a-light-bar) |
 | Last callers | `LASTCALL.INI` | [below](#last-callers-lastcallini) |
 | User list | `USERLIST.INI` | [below](#user-list-userlistini) |
 | Messages: list and reader | `ANSIMLST` `ANSIMRD` | [below](#message-list-and-reader) |
@@ -33,6 +34,8 @@ names, numbers and text.  This page has all of them.
 * Theme files go in the theme's `TXTFILES` folder.  A theme without the file gets
   the one of the theme it falls back to.
 * `NAME.C40.INI` is used below 80 columns and `NAME.C132.INI` from 132 columns.
+* A `NAME.C40.ANS` PB-X draws in (editor, quote window, message list, reader, mailbox) is used only when the caller's
+  terminal has as many rows as the screen writes on. One made for 40 x 50 is left out on 40 x 25, and PB-X draws its own.
 * A line that starts with `;` is a remark.  `"..."` around a text keeps the blanks
   at its ends.
 * Changes show the next time the screen is used.  No restart is needed.
@@ -272,7 +275,9 @@ columns, `|&7` lines, `|&8` size, `|&9` size in words, `|&A` date.
 ## Text files library
 
 For function 90.  Below 80 columns the names end in `40`: `GFMAIN40` `GFHI40`
-`GFLO40` `GFHELP40` `TEXTVIEW40`.
+`GFLO40` `GFHELP40` `TEXTVIEW40`.  From 132 columns `GFMAIN.C132` is used when there is
+one, with `GFHI.C132` and `GFLO.C132`.  `GFMAIN.C132.INI` with `[Screen]` `Rows = 37` says how many
+rows it needs: a lower window gets the ones for 80 columns.
 
 | File | |
 |---|---|

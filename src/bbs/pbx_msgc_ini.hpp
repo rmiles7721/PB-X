@@ -7,6 +7,7 @@
 struct PbxIni
 {
    std::map<std::string, std::string> data;      /* "section.key" (lower case) */
+   std::string file;                               /* the one that was read */
    bool load(const char *name);                    /* false: no theme has it */
    std::string get(const char *sec, const char *key, const char *def = "") const;
    bool flag(const char *sec, const char *key, bool def) const;

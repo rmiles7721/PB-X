@@ -5,12 +5,20 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 ## 0.4.0 - not released yet
 
 **Callers' screens**
+- Menus with a picture can have a light bar: Up, Down, Left, Right and Enter, and the hotkeys as before. A theme switches it on
+  for a menu with a small file beside the picture ([docs/MENUKEYS.md](docs/MENUKEYS.md#a-light-bar)); without it nothing changes
+- The library of text files has lines for 132 columns too, `GFHI.C132` and `GFLO.C132`, beside `GFMAIN.C132`
 - Callers earn badges for calls, messages, files, hours and years; a new one is shown like a node message,
   and menu function 102 lists them. Off until you switch it on ([docs/BADGES.md](docs/BADGES.md))
 - The list of message groups can have a heading of the theme, `MG_HEAD`, and a group's own screen comes on an empty screen
+- The AI chats (menu function 100) start on an empty screen, with a heading that stays in view while the chat scrolls.
+  A theme can have its own, `AI_CLAUDE` ([docs/AI.md](docs/AI.md))
 - SSH and rlogin callers get the screens for the size of their window, as telnet callers do, also when they change it while they are on
 - The list of themes in the settings (menu function 69) has the order of PBX.INI `[Themes]`, as the one before the login,
   and its question says that Enter keeps the theme (new prompt 843)
+- At a More prompt the right arrow shows the next screen, as Down and Page Down do. Before, it was taken for C, Continuous,
+  and the rest of a new file scan ran past without a stop. Other arrow and function keys do nothing at prompts that want a letter
+- `|PO` in a screen file turns the More prompt off for that screen, as in Mystic. It was read and ignored
 - The "OO" at the end of a Zmodem upload no longer gets into the file's description
 - Lists of groups start with the group that has everything, "All Message Bases" or "All File Bases"; the rest stay in order of name
 
@@ -27,6 +35,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
   The words are prompt 427 of each theme's language
 - Taglines are picked from a list with a random one under the bar: Up and Down move, Enter takes it, Esc is none. Before,
   a theme without `TAGLINES.INI` had only one line with keys. It fits 40 columns too ([docs/MSGCENTER.md](docs/MSGCENTER.md))
+- On 40 columns with 24 or 25 rows, the editor, its quote window, the message list, the reader and the mailbox stay on the screen:
+  a theme's `.C40` screen made for more rows than the caller has is not used, PB-X draws its own
 
 **For the sysop**
 - What is saved in pbxcfg counts at once: ports, nodes, web, FTP, mail, MQTT, MRC, programs, add-ons, limits.

@@ -33,6 +33,7 @@
 #include "pbx_lang.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_msgc_ini.hpp"
+#include "pbx_lightbar.hpp"
 #include "pbx_browse.hpp"
 #include "pbx_areaorder.hpp"
 
@@ -653,8 +654,15 @@ public:
       {
          const char *n = cols < 80 ? "40" : "";
          screen = std::string("GFMAIN") + n;
-         hi = theme_text(std::string("GFHI") + n);
-         lo = theme_text(std::string("GFLO") + n);
+         if(cols >= 132 && !theme_text("GFMAIN.C132").empty())      /* the wide list, unless the window is too low for it */
+         {
+            PbxIni size;
+            size.load("GFMAIN.INI");
+            as80 = size.file.find(".C132.") != std::string::npos && size.num("Screen", "Rows", 0) > pbx_term_rows();
+            if(!as80) { hi = theme_text("GFHI.C132"); lo = theme_text("GFLO.C132"); }
+         }
+         if(hi.empty()) hi = theme_text(std::string("GFHI") + n);
+         if(lo.empty()) lo = theme_text(std::string("GFLO") + n);
          titles = load_titles();
       }
    }
@@ -662,7 +670,7 @@ public:
 
 private:
    std::string root, dir, heading, screen, hi, lo, search;
-   bool gallery, sysop, tmpl = false;
+   bool gallery, sysop, tmpl = false, as80 = false;
    int cols, rowsScr, sel = 0, top = 0;
    int x1 = 2, y1 = 4, a1 = 7, x2 = 78, y2 = 20, a2 = 7, sx = 15, sy = 23, sa = 15;
    PbxIni ini;
@@ -771,7 +779,9 @@ Browser::full()
 {
    x1 = 1; y1 = 4; x2 = cols - 1; y2 = rowsScr - 2; a1 = 7;
    /* GALLERY.INI says where things go on GALLERY.ANS: without it, a plain screen */
+   pbx_as_80 = as80;
    tmpl = (!gallery || !ini.data.empty()) && pbx_mc_screen(screen.c_str());
+   pbx_as_80 = false;
    if(!tmpl) pbx_mc_cls();
    if(gallery)
    {
@@ -920,7 +930,7 @@ Browser::run()
          bool shownHelp = false;
          if(!h.empty() && !theme_text(h).empty())
          {
-            if(gallery) pbx_mc_screen(h.c_str()); else showansasc((char *)h.c_str());   /* gfhelp is a box over the list */
+            if(!gallery || !pbx_mc_screen(h.c_str())) { pbx_as_80 = as80; showansasc((char *)h.c_str()); pbx_as_80 = false; }   /* gfhelp is a box over the list */
             shownHelp = true;
          }
          if(!shownHelp) { pbx_mc_cls(); io << (gallery ? S_FB_GALLERY_HELP : S_FB_TEXT_HELP); }

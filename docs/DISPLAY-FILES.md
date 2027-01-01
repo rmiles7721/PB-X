@@ -36,7 +36,8 @@ callers:
 | `NAME.C132.ANS` | 132 columns or wider |
 | `NAME.ANS` | all others, and when the one above isn't there |
 
-The same goes for `.ASC` `.AVT` `.AVP` `.RIP`.  Always make an `.ASC` beside your
+A menu with a [light bar](MENUKEYS.md#a-light-bar) for 132 columns shows its screens for 80
+when the window has too few rows.  The same goes for `.ASC` `.AVT` `.AVP` `.RIP`.  Always make an `.ASC` beside your
 `.ANS`, or callers without ANSI see nothing.
 
 All [display codes](DISPLAY-CODES.md) work in these files.  SAUCE information at
@@ -116,6 +117,7 @@ screen (`|!1`, `|&1`) say where.  What they mean in each one is in
 | `SA_HEAD` | list of message areas with numbers: the top | |
 | `SA_ASK` | the same: above the question | |
 | `MG_HEAD` | list of message groups (function 82 `groups`): the top. Without it only the list is shown | |
+| `AI_CLAUDE` | AI chat (function 100) named Claude: the heading, which stays in view. `AI_<NAME>` for another chat. Without it prompts 779 and 780 | |
 | `MSG_EDITOR` | message editor | `MSG_EDITOR.INI` |
 | `MSG_EDITOR_QUOTE` | the editor's quote window | |
 | `MSG_EDITOR_HELP` | the editor's help | |

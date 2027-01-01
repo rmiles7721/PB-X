@@ -31,8 +31,10 @@
 void pbx_msggroup_screen();        /* setarea.cpp */
 #include "session.hpp"
 #include "pbx_codes.hpp"
+#include "pbx_lang.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_msgart.hpp"
+#include "pbx_lightbar.hpp"
 #include "pbx_browse.hpp"
 #include "pbx_callerset.hpp"
 
@@ -73,9 +75,19 @@ int pbx_mc_key()
    if(c == 13) { int d = rawk(15); if(d >= 0 && d != 10 && d != 0) g_pend = d; return 13; }
    if(c == 0) return pbx_mc_key();
    if(c != 27) return c;
+   int behind, k = pbx_mc_after_esc(behind);
+   if(behind >= 0) g_pend = behind;
+   return k ? k : pbx_mc_key();
+}
+
+/* PB-X: an Escape was read: the rest of an arrow or function key, as MK_*; 0 = a key without a
+   name here, MK_ESC = the Escape key itself (behind = the key read after it, -1 = none) */
+int pbx_mc_after_esc(int& behind)
+{
+   behind = -1;
    int d = rawk(120);
    if(d < 0) return MK_ESC;
-   if(d != '[' && d != 'O') { g_pend = d; return MK_ESC; }
+   if(d != '[' && d != 'O') { behind = d; return MK_ESC; }
    std::string p;
    int e;
    for(;;)
@@ -107,7 +119,7 @@ int pbx_mc_key()
             case 6: return MK_PGDN;
          }
    }
-   return pbx_mc_key();
+   return 0;
 }
 
 /* ------------------------------------------------------------ output */
@@ -135,12 +147,91 @@ void pbx_mc_info(std::initializer_list<std::string> v)
    for(const std::string& s : v) { if(i < 15) pbx_prompt_info[i == 10 ? 0 : i] = s; i++; }
 }
 
-/* a template screen; false if the theme has none (then PB-X draws its own) */
+/* the last row NAME.C40.ANS writes on or marks (|!1); 0 = there is none */
+static int narrow_height(const char *name)
+{
+   std::vector<std::string> dirs = pbx_text_dirs;
+   dirs.insert(dirs.begin(), cfg.txtpath);
+   std::string all;
+   for(std::string p : dirs)
+   {
+      if(!p.empty() && p.back() != '\\' && p.back() != '/') p += '\\';
+      p += std::string(name) + ".C40.ANS";
+      File f;
+      if(!f.open(p.c_str(), fmode_read)) continue;
+      char b[4096];
+      for(int n; (n = f.read(b, sizeof b)) > 0;) all.append(b, size_t(n));
+      break;
+   }
+   const int cols = pbx_mc_cols();
+   int x = 1, y = 1, last = 0;
+   auto two = [&](size_t i) { return i + 1 < all.size() && isdigit((unsigned char)all[i]) && isdigit((unsigned char)all[i + 1]) ? (all[i] - '0') * 10 + all[i + 1] - '0' : -1; };
+   for(size_t i = 0; i < all.size(); i++)
+   {
+      const char c = all[i];
+      if(c == 26) break;                                          /* SAUCE follows */
+      if(c == '\r') { x = 1; continue; }
+      if(c == '\n') { y++; continue; }
+      if(c == 12) { x = y = 1; continue; }
+      if(c == 27 && i + 1 < all.size() && all[i + 1] == '[')
+      {
+         int n[2] = { 0, 0 }, k = 0;
+         for(i += 2; i < all.size() && (isdigit((unsigned char)all[i]) || all[i] == ';' || all[i] == '?'); i++)
+         {
+            if(all[i] == ';') k++;
+            else if(all[i] != '?' && k < 2) n[k] = std::min(999, n[k] * 10 + all[i] - '0');
+         }
+         const int by = std::max(1, n[0]);
+         switch(i < all.size() ? all[i] : 0)
+         {
+            case 'H': case 'f': y = by; x = std::max(1, n[1]); break;
+            case 'A': y = std::max(1, y - by); break;
+            case 'B': y += by; break;
+            case 'C': x = std::min(cols, x + by); break;
+            case 'D': x = std::max(1, x - by); break;
+            case 'd': y = by; break;
+            case 'J': if(n[0] == 2) x = y = 1; break;
+         }
+         continue;
+      }
+      if(c == '|' && i + 2 < all.size())
+      {
+         const char a = all[i + 1], b = all[i + 2];
+         const int v = two(i + 3);
+         if(a == '[' && b == 'Y' && v >= 0) { y = std::max(1, v); i += 4; continue; }
+         if(a == '[' && b == 'X' && v >= 0) { x = std::max(1, v); i += 4; continue; }
+         if(a == '$' && v >= 0) { last = std::max(last, y); i += 4; continue; }
+         if(a == 'C' && b == 'L') x = y = 1;
+         else if(a == 'C' && b == 'R') { x = 1; y++; }
+         else if(a == '!' || a == '&') last = std::max(last, y);
+         i += 2;
+         continue;
+      }
+      if((unsigned char)c < 32) continue;
+      if(x > cols) { x = 1; y++; }
+      last = std::max(last, y);
+      x++;
+   }
+   return last;
+}
+
+/* false: the theme's screen for narrow callers has more rows than this caller.  The themes' are made for
+   40 x 50, and what stood below the edge was written over the last row or scrolled the rest away */
+bool pbx_mc_screen_fits(const char *name)
+{
+   if(pbx_mc_cols() >= 80) return true;
+   if(pbx_petscii) return false;                             /* 25 rows: the 40 column templates are taller */
+   /* the terminal's own height, not the caller's setting: that one is often still 24 on a screen with 50 rows */
+   int r = pbx_session_console ? pbx_session_console->termRows() : 0;
+   return !ansi_mode || narrow_height(name) <= (r > 10 ? r : pbx_mc_rows());
+}
+
+/* a template screen; false if the theme has none that fits (then PB-X draws its own) */
 bool pbx_mc_screen(const char *name)
 {
    pbx_clear_screen_info();
    pbx_mc_cls();
-   if(pbx_petscii && pbx_mc_cols() < 80) return false;      /* 25 rows: the 40 column templates are taller */
+   if(!pbx_mc_screen_fits(name)) return false;
    pbx_petscii_template = pbx_petscii;
    word saved = user.uFlags;
    user.uFlags &= ~UFLAG_PAUSE;            /* a template is never paused */
@@ -154,7 +245,7 @@ bool pbx_mc_screen(const char *name)
 int pbx_mc_cols()
 {
    int c = pbx_session_console ? pbx_session_console->termCols() : 80;
-   return c < 20 ? 80 : c;
+   return c < 20 ? 80 : pbx_view_cols(c);
 }
 int pbx_mc_rows()
 {
@@ -1191,7 +1282,7 @@ static void doRead(int area)
 void pbx_mc_help(const char *name)
 {
    pbx_paused = false;
-   if(pbx_petscii && pbx_mc_cols() < 80) { pbx_mc_cls(); showansasc((char *)name, NULL); }     /* a help screen isn't a template: it may be longer */
+   if(!pbx_mc_screen_fits(name)) { pbx_mc_cls(); showansasc((char *)name, NULL); }     /* a help screen isn't a template: it may be longer */
    else pbx_mc_screen(name);
    if(!pbx_paused) pbx_mc_key();
 }
