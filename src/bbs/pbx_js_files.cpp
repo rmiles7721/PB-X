@@ -29,6 +29,7 @@
 #include <sys/stat.h>
 #include "proboard.hpp"
 #include "pbx_js_int.hpp"
+#include "pbx_desc.hpp"
 
 #ifdef _WIN32
 #  define strcasecmp _stricmp
@@ -132,6 +133,7 @@ static std::string filePath(FileArea& fa) { return slash(hostPath(fa.filepath));
 struct Entry
 {
    std::string name, desc, ext;
+   std::string front;                   /* date, size and counter before the description, as they are */
    int counter = -1;
    size_t first = 0, last = 0;          /* its lines in the list */
 };
@@ -191,17 +193,8 @@ static void parseList(const std::vector<std::string>& lines, std::vector<Entry>&
       else { p = l.find_first_of(" \t"); e.name = l.substr(0, p); if(p == std::string::npos) p = l.size(); }
       std::string d = l.substr(p);
       while(!d.empty() && (d[0] == ' ' || d[0] == '\t')) d.erase(0, 1);
-      if(!d.empty() && d[0] == '[')
-      {
-         size_t q = d.find(']');
-         if(q != std::string::npos && q < 8)
-         {
-            e.counter = atoi(d.c_str() + 1);
-            d.erase(0, q + 1);
-            while(!d.empty() && d[0] == ' ') d.erase(0, 1);
-         }
-      }
-      e.desc = d;
+      e.front = d.substr(0, pbx_desc_front(d, &e.counter));
+      e.desc = d.substr(e.front.size());
       e.first = e.last = i;
       out.push_back(e);
    }
@@ -573,14 +566,15 @@ static std::string propS(JSContext *ctx, JSValueConst o, const char *n)
    return s;
 }
 
-static std::vector<std::string> entryLines(const std::string& name, const std::string& desc, const std::string& ext, int counter)
+static std::vector<std::string> entryLines(const std::string& name, const std::string& desc, const std::string& ext, const std::string& front)
 {
    std::vector<std::string> out;
    char b[64];
    bool quote = name.find(' ') != std::string::npos;
    snprintf(b, sizeof b, quote ? "\"%s\" " : "%-12s ", name.c_str());
    std::string first = b;
-   if(counter >= 0) { char c[16]; snprintf(c, sizeof c, "[%d] ", counter); first += c; }
+   first += front;
+   if(!front.empty() && front.back() == ']') first += ' ';
    first += desc;
    out.push_back(first);
    std::string e = ext, line;
@@ -599,7 +593,7 @@ FBFN(fb_add)
    std::string name = propS(ctx, argv[0], "name");
    if(name.empty()) { fb->error = "no file name"; return JS_FALSE; }
    if(fb->find(name)) { fb->error = "already listed: " + name; return JS_FALSE; }
-   std::vector<std::string> add = entryLines(name, propS(ctx, argv[0], "desc"), propS(ctx, argv[0], "extdesc"), -1);
+   std::vector<std::string> add = entryLines(name, propS(ctx, argv[0], "desc"), propS(ctx, argv[0], "extdesc"), "");
    fb->lines.insert(fb->lines.end(), add.begin(), add.end());
    bool ok = fb->save();
    fb->load();
@@ -643,7 +637,7 @@ FBFN(fb_update)
    JSValue xv = JS_GetPropertyStr(ctx, argv[1], "extdesc");
    std::string ext = JS_IsUndefined(xv) ? e->ext : jsStr(ctx, xv);
    JS_FreeValue(ctx, xv);
-   std::vector<std::string> repl = entryLines(nn, desc, ext, e->counter);
+   std::vector<std::string> repl = entryLines(nn, desc, ext, e->front);
    if(strcasecmp(nn.c_str(), e->name.c_str()))
    {
       FileArea fa;

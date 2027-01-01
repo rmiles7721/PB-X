@@ -89,6 +89,15 @@ int main(int argc, char **argv)
    CHECK(k.match("a big game #ansi")); CHECK(!k.match("big game #ansi demo")); CHECK(!k.match("big game #ansis")); CHECK(!k.match("big x game #ansi"));
    { FILE *f = fopen("gone.txt", "w"); fclose(f); }
    CHECK(unlink("C:\\PB\\GONE.TXT") == 0); CHECK(access("gone.txt", 0) != 0);
+   /* what a file list may have before the description */
+   {
+      int n = 0;
+      auto text = [&](const char *t) { std::string d = t; return d.substr(pbx_desc_front(d, &n)); };
+      CHECK(text("01-01-2027  29767196 [7] Gems v1.1.1") == "Gems v1.1.1" && n == 7);
+      CHECK(text("12-31-2020  [0] Old") == "Old" && n == 0); CHECK(text("2048 [12] Size") == "Size" && n == 12); CHECK(text("[3] One") == "One" && n == 3);
+      CHECK(text("01-01-2027 5 [3]") == "" && n == 3); CHECK(text("") == "" && n == -1);
+      for(const char *t : { "10 games", "12-24-1994 Christmas disk", "[2b] tagged", "[] x", "[12", "01-", "01-01-", "01-01-2027", "5", "1-1-2027 5 [0] x" }) CHECK(text(t) == t && n == -1);
+   }
    /* pictures without line ends: the width of the SAUCE record; @X codes; empty columns on the left */
    {
       std::string sa = "SAUCE00" + std::string(121, '\0'); sa[94] = 1; sa[96] = 40;
