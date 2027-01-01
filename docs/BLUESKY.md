@@ -2,8 +2,8 @@
 
 PB-X can post on [Bluesky](https://bsky.app) under an account of the board:
 
-* **Announcements** it makes by itself: new files, callers' badges, new games, and
-  texts of yours at set times. Each has its own switch, and all are off at first.
+* **Announcements** it makes by itself: new files, callers' badges, new games,
+  callers' logons and logoffs, and texts of yours at set times. Each has its own switch, and all are off at first.
 * **Posts people write on the board.** A caller's post waits until the sysop approves it.
 
 It only posts. It doesn't read answers, follow anybody or like anything. Bluesky
@@ -52,13 +52,17 @@ PBX.INI, or pbxcfg as above:
 | `Handle` | | the account's name |
 | `AppPassword` | | see above |
 | `AskFirst` | No | Yes: the announcements wait for the sysop's approval too |
-| `ApproveLevel` | 255 | who may approve, and whose own posts don't wait |
+| `ApproveLevel` | 255 | who may approve, and whose own posts don't wait. Blank, 0 or a slip counts as 255 |
 | `NewFiles` | No | new files, one post a day with as many as fit |
 | `AreaLevel` | a new user's level | only files of areas that this level can see. Areas that need flags are never shown |
 | `SkipAreas` | `*crack*;*adult*;*xxx*` | areas that are never shown, by name, with `*` and `?`; `;` between them |
 | `Badges` | No | badges callers earned ([BADGES.md](BADGES.md)), one post a day |
 | `NewDoors` | No | games that are new in the door list ([DOORLIST.md](DOORLIST.md)). Hidden ones and those a new user's level can't play are left out |
 | `Time` | 18:00 | when those three go out |
+| `Logon` `Logoff` | No | callers who log on or off, only those who want it (below) |
+| `CallLevel` | 0 | ... from this level up |
+| `CallGap` | 60 | ... one logon and one logoff of the same caller in so many minutes. 0 = all |
+| `CallsPerDay` | 20 | ... at most so many of these posts a day |
 | `Say` | | `<days> <hh:mm> <text>`, a line for each. Days: `Daily`, or `Mon,Wed,Fri` |
 | `Link` | | a web address, shown as a card under each post |
 | `LinkText` | | the second line of that card |
@@ -71,6 +75,25 @@ PBX.INI, or pbxcfg as above:
 * A file is known by its name. One that moves to another area isn't new.
 * When the board was off at the time of a `Say` line, its text still goes out up to
   three hours later, then not any more.
+
+## Logons and logoffs
+
+    Night Owl logged on to Example BBS
+
+With `Logon` or `Logoff` on, the board posts this **only of callers who switched it on
+for themselves**, because it tells everybody when they are online. Callers do that with
+menu function 94, data `bluesky` ([CALLERSET.md](CALLERSET.md)), or on their account
+page on the web. `[Callers] Bluesky = On` makes On the start for everybody who never
+chose (pbxcfg: Login, matrix, callers' settings).
+
+* Invisible callers, guests, callers without a handle, and who never got past the
+  password are never posted about.
+* Everybody who came or went since the last run is in one post. Somebody whose line
+  dropped and who calls again within the hour isn't posted twice.
+* A logon older than half an hour isn't news and is left out. So is such a post that
+  couldn't be sent, or wasn't approved, within an hour.
+* Bluesky's rules forbid posting the same thing again and again. Keep the numbers low;
+  on a busy board leave `Logoff` off.
 
 ## Menu function 103
 
@@ -120,6 +143,7 @@ All in `DATA\SOCIAL`. Keep the folder in your backup.
 | `Q\*.POST` | posts that wait |
 | `SENT.TXT` | what went out: date, kind, who, address |
 | `PBXSKY.LOG` | what happened |
+| `Q\*.CALL` `CALLS.TXT` | logons and logoffs for the next run, and who was in a post lately |
 | `FILES.TXT` `DOORS.TXT` `BADGES.POS` | what is known. Without one of them, what is there then counts as known |
 | `SAID.TXT` `DAILY.TXT` | what was done today. Without them, a text of today can go out again |
 | `DID.TXT` `BOT.TXT` `REFUSED.TXT` | the account's number, "the label is set", and a login that was refused |

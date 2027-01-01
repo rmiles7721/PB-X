@@ -35,7 +35,7 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - A bridge between a Lemmy community and a new echo of your own: linked boards read its posts and write in it
   ([docs/FEDIVERSE.md](docs/FEDIVERSE.md#a-bridge-to-echomail)). An echo that other boards have already is refused
 - The board can have its own Bluesky account: new program `pbxsky`. It announces new files, badges, new games and texts at set times,
-  each with its own switch, and posts what callers write with menu function 103 once the sysop approves it. Off until you switch it on
+  logons and logoffs of callers who want that, each with its own switch, and posts what callers write with menu function 103 once the sysop approves it. Off until you switch it on
   ([docs/BLUESKY.md](docs/BLUESKY.md))
 - Posts for a followed area that can't be used for a while wait now. Before, they were thrown away
 - What a caller writes while reading an area or its new messages comes up as the newest one before they leave it,

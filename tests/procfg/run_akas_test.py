@@ -137,4 +137,12 @@ run(TOSS, 'scan', '-all'); t = out(); check(t.count('subj=') == 1 and re.search(
 # the area gets an address: what waited goes once, with a right origin line
 d = bytearray(data('MESSAGES.PB')); struct.pack_into('<H', d, 2 * 500 + AKA, 1); open(B + '/MESSAGES.PB', 'wb').write(d)
 run(TOSS, 'scan', '-all'); t = out(); check(t.count('subj=[New sstest]') == 1 and t.count('subj=') == 1 and '(555:1/7)' in t and '0:0/0' not in t and t.count('Origin:') == 1, 'what waited goes once, from the address picked: ' + t)
+
+# a setting that must be a number: [Bluesky] ApproveLevel, where 0 would let everybody approve
+def level(): return [l.split('=')[1].strip() for l in open(next(p for p in (B + '/DATA/PBX.INI', B + '/PBX.INI') if os.path.exists(p))) if l.startswith('ApproveLevel')]
+os.makedirs(B + '/DATA', exist_ok=True); open(B + '/PBX.INI', 'w').write('[Bluesky]\nApproveLevel = \n')
+c = Cfg('PB'); c.until('Networks'); c.key('B'); c.until('Bluesky'); c.key('K'); check(c.until('Level that approves'), 'the Bluesky settings'); c.key(ESC)
+check(c.until('A level from 1 up, please; the default is 255'), 'a blank level that is there already is refused'); c.key(' ')
+for bad in ('abc', '0'): c.key(bad, ENT, ESC); check(c.until('A level from 1 up'), 'refused: ' + bad); c.key(' ')
+c.key('200', ENT, ESC); c.until('Save Changes'); c.key(ENT); c.pump(.5); c.key(ESC); c.pump(.5); c.close(); check(level() == ['200'], 'a number is kept: %s' % level())
 print('%d failed' % fails); sys.exit(1 if fails else 0)
