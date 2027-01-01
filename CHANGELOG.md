@@ -28,6 +28,11 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - A prompt can have a smaller box for its answer, `|IW##`, so that the login's name and password don't wipe out a picture beside them.
   The answer can be as long as before ([docs/DISPLAY-CODES.md](docs/DISPLAY-CODES.md#a-smaller-box-for-an-answer))
 
+- A library of sounds, menu function 104: categories, a description beside each name, Enter plays a sound in terminals that can
+  (SyncTERM, Carrier, IcyTerm, the web terminal). One is downloaded as it is, tagged ones come in one ZIP ([docs/SOUNDS.md](docs/SOUNDS.md))
+- A caller who logs off with tagged files or sounds is asked: download now, clear the list, or keep it for the next call
+- Downloads of files with spaces in the name or folder are counted; they were taken as not sent, and stayed tagged
+
 **Mail and messages**
 - Message areas of other boards on the fediverse (bbs-rs) and Lemmy communities can be followed into a local area (docs/FEDIVERSE.md).
   A server that doesn't answer is asked again after 15 minutes, then less and less often

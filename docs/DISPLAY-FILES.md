@@ -137,6 +137,8 @@ screen (`|!1`, `|&1`) say where.  What they mean in each one is in
 | `GFMAIN` `GFMAIN40` | library of text files: the list | `GFHI` `GFLO` `GFHI40` `GFLO40` |
 | `GFHELP` `GFHELPS` `GFHELP40` | its help | |
 | `TEXTVIEW` `TEXTVIEW40` | viewer of the library | |
+| `SOUNDLIB` | library of sounds ([SOUNDS.md](SOUNDS.md#a-screen-of-the-theme)) | |
+| `SOUNDHLP` | its help | |
 | `mrc-*.ans` | chat room | `mrctheme-*.ini` |
 
 These work on ANSI screens of 80 columns and more; phones and Commodore callers

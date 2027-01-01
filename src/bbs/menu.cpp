@@ -17,6 +17,7 @@
 #include "pbx_msgc.hpp"
 #include "pbx_rlogin.hpp"
 #include "pbx_browse.hpp"
+#include "pbx_sounds.hpp"
 void pbx_run_key(char *data);
 static int pbx_run_menu_key(const char *menu, const std::string& key);
 #include "pbx_codes.hpp"
@@ -210,6 +211,8 @@ static
 void
 logoff(char *data)
 {
+ pbx_tags_at_logoff();                      // PB-X: downloads the caller forgot
+
  if(data==NULL || data[0]!='/') io.cls();
 
  run_sdkfile("/I GOODBYE");
@@ -475,7 +478,8 @@ void (*menufunctions[])(char *) =
      (void (*)(char *)) pbx_ai,           // function 100 -> PB-X: AI chat
      (void (*)(char *)) pbx_approve,      // function 101 -> PB-X: approve uploads
      (void (*)(char *)) pbx_badges,       // function 102 -> PB-X: the caller's badges
-     (void (*)(char *)) pbx_social        // function 103 -> PB-X: posts for Bluesky
+     (void (*)(char *)) pbx_social,       // function 103 -> PB-X: posts for Bluesky
+     (void (*)(char *)) pbx_sounds        // function 104 -> PB-X: sound library
     };
 
 // PB-X: the table size, for callers outside menus (PEX MenuFunction)

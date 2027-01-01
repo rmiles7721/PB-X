@@ -120,8 +120,9 @@ You set these in pbxcfg (Menus), or in the menu's text file (`MENUS\NAME.MNU`,
 | 101 | the sysop looks at held uploads ([UPLOADS.md](UPLOADS.md)) | `check` = only says when there are any |
 | 102 | the caller's badges ([BADGES.md](BADGES.md)) | |
 | 103 | posts for the board's Bluesky account ([BLUESKY.md](BLUESKY.md)) | empty = the sysop looks at what waits, others write; `write`; `read` = the newest posts on the account; `check` = only says how many wait |
+| 104 | library of sounds ([SOUNDS.md](SOUNDS.md)) | `<folder>[;title[;seconds played]]` |
 
-A number above 103 does nothing.
+A number above 104 does nothing.
 
 ## By what you want
 
@@ -130,7 +131,7 @@ A number above 103 does nothing.
 | move between menus | 1 2 3 4 91 |
 | show a screen or text | 0 5 15 38 39 40 45 61 65 88 90 |
 | messages | 22 23 24 25 27 28 43 44 49 75 82 98 |
-| files | 30 31 32 33 34 35 36 37 54 68 74 76 101 |
+| files | 30 31 32 33 34 35 36 37 54 68 74 76 101 104 |
 | run doors and programs | 7 60 77 78 81 86 87 |
 | talk to others | 11 50 53 83 92 93 100 103 |
 | let callers change their details | 6 16 17 57 58 59 71 72 73 84 85 |

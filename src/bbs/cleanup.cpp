@@ -6,6 +6,7 @@
 #include <dos.h>
 #include <tswin.hpp>
 #include "proboard.hpp"
+#include "pbx_sounds.hpp"
 #include "pbx_hooks.hpp"
 #include "pbx_social.hpp"
 #include "pbx_msgc.hpp"
@@ -137,6 +138,7 @@ cleanup()
       if(io.baud || cfg.binloglocal) bl.append(pbx_invisible ? (char *)FileName(syspath, "INVISLOG.PB") : NULL);
 
       write_taglist();
+      try { pbx_sounds_cleanup(); } catch(...) {}
    }
 
    if(!quiet && io.baud>0 && !fatal)

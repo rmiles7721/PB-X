@@ -416,7 +416,23 @@ play(const std::string& d, long baud)
    pbx_mc_key();
 }
 
-void
+static std::string
+send_log()
+{
+   char log[1024];
+   pbx_host_path((std::string(mypath) + "PBXDL.LOG").c_str(), log, sizeof log);
+   return log;
+}
+
+/* download() writes there what the protocol says was sent */
+bool
+pbx_sent_last()
+{
+   struct stat st;
+   return !stat(send_log().c_str(), &st) && st.st_size > 0;
+}
+
+bool
 pbx_send_file(const std::string& host)
 {
    /* through a list file: the name may have spaces */
@@ -431,9 +447,13 @@ pbx_send_file(const std::string& host)
    for(char& c : dos) if(c == '/') c = '\\';
 #endif
    if(FILE *f = fopen(h, "wb")) { fprintf(f, "%s\r\n", dos.c_str()); fclose(f); }
+   unlink(send_log().c_str());
    pbx_mc_cls();
-   download((char *)("/F=@" + dosList + " /T /I /N").c_str());
+   download((char *)("/F=@" + dosList + " /T /I /N /L=" + full + "PBXDL.LOG").c_str());
    unlink(h);
+   bool sent = pbx_sent_last();
+   unlink(send_log().c_str());
+   return sent;
 }
 
 /* the viewer window.  gallery: ANSIVIEW template; else TEXTVIEW.  false =
