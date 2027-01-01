@@ -22,6 +22,22 @@ pbx_desc_pipe(const std::string& s, size_t i)
    return n < 24 ? n : -1;
 }
 
+/* how long the part is that a file list may have before the description: "MM-DD-YYYY  size [n] ", "size [n] "
+   or "[n] " (n = how often it was taken).  0 without the [n]: then it is all description.  count = n, or -1 */
+inline size_t
+pbx_desc_front(const std::string& d, int *count = nullptr)
+{
+   auto digits = [&](size_t i) { while(i < d.size() && d[i] >= '0' && d[i] <= '9') i++; return i; };
+   auto blanks = [&](size_t i) { while(i < d.size() && (d[i] == ' ' || d[i] == '\t')) i++; return i; };
+   if(count) *count = -1;
+   size_t i = 0, e;
+   if(digits(0) == 2 && d[2] == '-' && digits(3) == 5 && d[5] == '-' && digits(6) == 10 && blanks(10) > 10) i = blanks(10);
+   if((e = digits(i)) > i && blanks(e) > e) i = blanks(e);
+   if(i >= d.size() || d[i] != '[' || (e = digits(i + 1)) == i + 1 || e >= d.size() || d[e] != ']') return 0;
+   if(count) *count = atoi(d.c_str() + i + 1);
+   return blanks(e + 1);
+}
+
 struct PbxDescColour                       /* a colour that ANSI and pipe codes change */
 {
    int fg = 7, bg = 0;

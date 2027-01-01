@@ -86,6 +86,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - **New files** Yes/No for each file area, for many at once with Alt-W in pbxcfg's list or with `SYSTOOLS\NEWFILES.PY`. New file scans,
   Bluesky and the new files announcer all go by it ([docs/PBXCFG.md](docs/PBXCFG.md#new-files-yes-or-no))
 - pbxcfg's text fields no longer cut off a setting that is longer in PBX.INI or FTN.INI than the field was made for
+- The web file pages and scripts (`FileBase`) no longer show a file's date, size and counter from the list as part of its description.
+  A script that changes a description keeps them in the list
 
 **Add-ons**
 - FSCAN 1.1: areas with "New files" = No are off until the caller switches them on; more than 1000 areas; fits 40 columns

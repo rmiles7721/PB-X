@@ -107,7 +107,7 @@ std::vector<Entry> fileList(FileArea& fa)
       if(c0 == '"') { p = l.find('"', 1); x.name = l.substr(1, p == S::npos ? S::npos : p - 1); p = p == S::npos ? l.size() : p + 1; }
       else { p = l.find_first_of(" \t"); x.name = l.substr(0, p); if(p == S::npos) p = l.size(); }
       S t = bbs_trim(l.substr(p));
-      if(!t.empty() && t[0] == '[') { size_t k = t.find(']'); if(k != S::npos && k < 8) t = bbs_trim(t.substr(k + 1)); }   /* the download counter */
+      t = t.substr(pbx_desc_front(t));
       x.desc = pbx_desc_plain(t);
       out.push_back(x);
       last = true;

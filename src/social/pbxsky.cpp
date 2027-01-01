@@ -206,19 +206,6 @@ static S key(const S& name)                         /* by name only: a file that
    return b;
 }
 
-/* a description without what the list may have in front of it: "MM-DD-YYYY  size [n] ", "size [n] " or "[n] "
-   (n = how often it was taken).  Without the [n] it is all description. */
-static S bare(const S& d)
-{
-   auto digits = [&](size_t i) { while(i < d.size() && isdigit((unsigned char)d[i])) i++; return i; };
-   auto blanks = [&](size_t i) { while(i < d.size() && (d[i] == ' ' || d[i] == '\t')) i++; return i; };
-   size_t i = 0, e;
-   if(digits(0) == 2 && d[2] == '-' && digits(3) == 5 && d[5] == '-' && digits(6) == 10 && blanks(10) > 10) i = blanks(10);
-   if((e = digits(i)) > i && blanks(e) > e) i = blanks(e);
-   if(i >= d.size() || d[i] != '[' || (e = digits(i + 1)) == i + 1 || e >= d.size() || d[e] != ']') return d;
-   return strip(d.substr(e + 1));
-}
-
 /* false: the state can't be kept, so nothing is announced */
 static bool newFiles(long long now)
 {
@@ -272,7 +259,7 @@ static bool newFiles(long long now)
          seen.insert(k);
          add.push_back(k);
          if(learn || !open) continue;
-         desc = bare(desc);
+         desc = desc.substr(pbx_desc_front(desc));
          desc = strip(pbx_desc_plain(desc));
          show.push_back(name + (desc.empty() ? "" : ": " + desc));
       }
