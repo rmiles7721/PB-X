@@ -244,6 +244,7 @@ Put one of these straight in front of a value code or another code on this page:
 | `\|XX` | nothing (ends a code when text follows) |
 | `\|-Y` / `\|-N` | the next Yes/No question starts at Yes / No |
 | `\|IS##` | the next answer can be ## characters at most |
+| `\|IW##` | the box for the next answer is ## places wide, [see below](#a-smaller-box-for-an-answer) |
 | `\|RP##` | set the line counter for "More" to ## |
 | `\|SF##` | terminal font ## |
 | `\|TF` `\|LF` | the terminal's own font |
@@ -252,6 +253,17 @@ Put one of these straight in front of a value code or another code on this page:
 Read and then ignored, so Mystic's screens don't show them: `|AA` `|AO`
 `|IN##` `|IF` `|IB`.  To stop or allow "More" and Space, use
 [Ctrl-B, C, D and E](#single-control-keys).
+
+### A smaller box for an answer
+
+The box of a question is as wide as the longest answer: 35 places for the name
+at the login, 25 for the password.  Where a picture stands beside the question,
+`|IW##` at the end of the prompt's text makes the box ## places wide, for
+example `|IW18`.  The box starts after the blank that PB-X puts behind most
+prompts.  The answer can be as long as before: the text slides in the
+box.  It counts for one answer, on a screen of any width.  Less than 4 counts
+as 4, and a number above the longest answer changes nothing.  Callers without
+ANSI have no box.  For a shorter *answer* use `|IS##`; both can be together.
 
 ### Speed
 

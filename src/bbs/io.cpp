@@ -1336,12 +1336,17 @@ fossilio::read(char *s,int max,byte mode)
 
  if(pbx_read_max > 0) { if(pbx_read_max < max) max = pbx_read_max; pbx_read_max = 0; }   // PB-X: |IS##
 
+ // PB-X: |IW##: a box of ## places; a longer answer slides in it, as on a narrow screen
+ const int want = pbx_read_width ? std::max(pbx_read_width, 4) : 0;
+ const bool small_box = want && want < max;
+ pbx_read_width = 0;
+
  if(!(mode&READMODE_NOFIELD))
-   drawfield(max);
+   drawfield(small_box ? want : max);
 
 
  i=0;
- const int box = (mode&READMODE_NOFIELD) || !pbx_narrow() || !ansi_mode || field_width < 8 ? 0 : field_width;
+ const int box = (mode&READMODE_NOFIELD) || !(small_box || pbx_narrow()) || !ansi_mode || field_width < (small_box ? 4 : 8) ? 0 : field_width;
  int first = 0;                                   // PB-X: the first character shown, when the answer is longer than the box
  auto slide = [&](int to)
  {

@@ -38,6 +38,7 @@
 /* ------------------------------------------------- input-field codes */
 int pbx_ask_default = -1;           /* |-Y / |-N: the next Yes/No question's default */
 int pbx_read_max    = 0;            /* |IS##: the next text input's longest answer   */
+int pbx_read_width  = 0;            /* |IW##: how wide its box is drawn              */
 bool pbx_ice_colors = false;        /* a screen turned bright backgrounds on (|CY) */
 
 /* --------------------------------------------- Mystic template codes */
@@ -1191,9 +1192,10 @@ pbx_mci(const char *s, bool file)
    /* input fields */
    if(a == '-' && (b == 'Y' || b == 'N')) { pbx_ask_default = b == 'Y' ? 1 : 0; return 3; }
    if((a == 'I' && (b == 'F' || b == 'B'))) return 3;
-   if(a == 'I' && (b == 'N' || b == 'S') && isdigit((unsigned char)s[3]) && isdigit((unsigned char)s[4]))
+   if(a == 'I' && (b == 'N' || b == 'S' || b == 'W') && isdigit((unsigned char)s[3]) && isdigit((unsigned char)s[4]))
    {
       if(b == 'S') pbx_read_max = (s[3] - '0') * 10 + (s[4] - '0');
+      if(b == 'W') pbx_read_width = (s[3] - '0') * 10 + (s[4] - '0');
       return 5;
    }
    if(a == 'R' && b == 'P' && isdigit((unsigned char)s[3]) && isdigit((unsigned char)s[4]))

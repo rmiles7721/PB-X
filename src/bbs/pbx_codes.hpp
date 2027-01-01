@@ -15,6 +15,7 @@ extern bool pbx_caller_text;    /* message text going out: only colour and curso
 
 extern int pbx_ask_default;     /* |-Y / |-N for the next Yes/No question (-1: none) */
 extern int pbx_read_max;        /* |IS## for the next text input (0: none) */
+extern int pbx_read_width;      /* |IW##: its box is ## wide (0: as wide as the answer) */
 
 /* the JavaScript engine (task 17) puts itself here: run "name args"; -1 = can't */
 extern int (*pbx_run_js)(const char *args);
