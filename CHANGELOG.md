@@ -5,6 +5,9 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 ## 0.4.0 - not released yet
 
 **Callers' screens**
+- Menus with a picture can have a light bar: Up, Down, Left, Right and Enter, and the hotkeys as before. A theme switches it on
+  for a menu with a small file beside the picture ([docs/MENUKEYS.md](docs/MENUKEYS.md#a-light-bar)); without it nothing changes
+- The library of text files has lines for 132 columns too, `GFHI.C132` and `GFLO.C132`, beside `GFMAIN.C132`
 - Callers earn badges for calls, messages, files, hours and years; a new one is shown like a node message,
   and menu function 102 lists them. Off until you switch it on ([docs/BADGES.md](docs/BADGES.md))
 - The list of message groups can have a heading of the theme, `MG_HEAD`, and a group's own screen comes on an empty screen

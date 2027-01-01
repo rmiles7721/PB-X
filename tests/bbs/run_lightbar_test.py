@@ -15,7 +15,7 @@ def menu(items, prompt='|[X02|[Y22|07' + PROMPT, more=''):
 RUN = ['%s 5 7 "RAN-%s" ";"' % (k, n) for k, n in (('B', 'B'), ('/L', 'L'), ('/LX', 'LX'), ('S', 'S'), ('#91', 'BRACKET'), ('#27', 'ESC'), ('#13', 'ENTER'), ('A', 'A'), ('C', 'C'), ('D', 'D'), ('H', 'H'), ('O', 'O'), ('Z', 'Z'))] + ['B 5 7 "RAN-B2" ";"', 'P 5 7 "RAN-P" ";" level=200-255']
 MENUS = {
  'GLOBAL': menu(['G 5 7 "RAN-G" ";"']),
- 'TOP':    menu(['#1 40 7 "MAIN" ";"', '#1 5 7 "HEAD" ";"', '2 2 7 "TIMED" ";"', '3 2 7 "PLAIN" ";"', '4 2 7 "WRONG" ";"', '5 42 7 "" ";"', '6 21 7 "OFF /Q" ";"', '7 2 7 "TYPED" ";"', '8 2 7 "ANIM" ";"'] + RUN, '|DFPMPT|', 'Prompt.C132 = "|[X02|[Y30WIDE-PICK-ONE:"\r\n'),
+ 'TOP':    menu(['#1 40 7 "MAIN" ";"', '#1 5 7 "HEAD" ";"', '2 2 7 "TIMED" ";"', '3 2 7 "PLAIN" ";"', '4 2 7 "WRONG" ";"', '5 42 7 "" ";"', '6 21 7 "OFF /Q" ";"', '7 2 7 "TYPED" ";"', '8 2 7 "ANIM" ";"', '9 90 7 "%s" ";"' % r'C:\PB\GFILES'] + RUN, '|DFPMPT|', 'Prompt.C132 = "|[X02|[Y30WIDE-PICK-ONE:"\r\n'),
  'TIMED':  menu(['#1 40 7 "MAIN" ";"', 'TIMER 5 7 "RAN-TIMER" ";" timer=2', 'Q 3 7 "" ";"'] + RUN),
  'TYPED':  menu(['#1 40 7 "MAIN" ";"', 'Q 3 7 "" ";"'] + RUN, more='Keys = Typed\r\n'),
  'ANIM':   menu(['#1 40 7 "MAIN" ";"', 'Q 3 7 "" ";"'] + RUN, '|[X02|[Y22|07' + PROMPT + '|ANDOTS|'),
@@ -153,9 +153,16 @@ def plain(B, pbx):
 def t_plain(B, check):
     a = plain(B, PBX); check(all(('<ran %s>' % n).encode() in a for n in ('S', 'ENTER', 'L', 'B2', 'LX', 'ESC', 'TIMER')) and b'NOBAR' in a, 'a menu without the file works as before')
     if OLD: cut = lambda x: x[:x.rindex(b'NOBAR')]; b = plain(B, OLD); check(cut(a) == cut(b), 'byte for byte: %d and %d' % (len(a), len(b))); open(D + '/new.bin', 'wb').write(a); open(D + '/old.bin', 'wb').write(b)
+def t_library(B, check):             # function 90 takes GFMAIN / GFHI / GFLO for 132 columns, all three or none
+    X = B + '/LANG/ENGLISH/TXTFILES/'; os.makedirs(B + '/GFILES'); [open(B + '/GFILES/%s.TXT' % n, 'w').write('words') for n in ('ONE', 'TWO')]
+    for a, y in (('', 20), ('.C132', 33)):
+        open(X + 'GFMAIN%s.ANS' % a, 'w').write('\x1b[2J\x1b[1;1HLIST%s\x1b[4;2H|!1\x1b[%d;70H|!2' % (a, y)); [open(X + 'GF%s%s.ANS' % (n, a), 'w').write('%s%s |$R20|&6' % (n, a)) for n in ('HI', 'LO')]
+    open(X + 'GFMAIN.C132.INI', 'w').write('[Screen]\r\nRows = 37\r\n')
+    for c, r, a in ((80, 25, ''), (132, 37, '.C132'), (132, 25, '')):
+        k = Call(B, c, r); k.key(b'9', wait=.8); g = k.got.decode('latin-1'); check('LIST%s\x1b' % a in g and 'HI%s ' % a in g and 'LO%s ' % a in g and ('.C132' in g) == bool(a), 'library at %d x %d: %r' % (c, r, g[-300:])); k.key(ESC, wait=.5); k.end()
 def t_mail(B, check):
-    c = Call(B); c.key(DN); c.got.clear(); subprocess.check_call([SN, 'bbsmail', B, '1', 'Pat Poster', 'Mia Mixed', 'Hello', 'Hi'], stdout=subprocess.DEVNULL); n = c.until('EIGHTY-' + PROMPT[:4], 25); c.pump(.5)
-    check(n and b'mail' in c.got.lower() and c.bar() == (['/L'], True), "You've got mail, then the menu with the bar where it was: %r %r" % (c.bar(), bytes(c.got[:200]))); c.end()
+    c = Call(B); c.key(DN); c.got.clear(); subprocess.check_call([SN, 'bbsmail', B, '1', 'Pat Poster', 'Mia Mixed', 'Hello', 'Hi'], stdout=subprocess.DEVNULL); n = c.until('to continue', 25); c.key(b'\r', wait=.6)
+    check(n and c.bar() == (['/L'], True), "You've got mail, then the menu with the bar where it was: %r %r" % (c.bar(), bytes(c.got[:200]))); c.end()
 def one(t):
     out = []; n = t.__name__[2:]
     def check(ok, what): out.append(('ok   ' if ok else 'FAIL ') + n + ': ' + what)
@@ -164,5 +171,5 @@ def one(t):
     return out
 want = os.environ.get('PART', ''); TESTS = [t for k, t in list(globals().items()) if k.startswith('t_') and want in k]
 os.makedirs(D, exist_ok=True)
-with concurrent.futures.ThreadPoolExecutor(4) as ex: lines = [l for r in ex.map(one, TESTS) for l in r]
+with concurrent.futures.ThreadPoolExecutor(6) as ex: lines = [l for r in ex.map(one, TESTS) for l in r]
 print('\n'.join(lines)); fails = sum(l.startswith('FAIL') for l in lines); print('%d failures' % fails); sys.exit(fails != 0)

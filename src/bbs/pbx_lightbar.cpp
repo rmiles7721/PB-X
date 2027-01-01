@@ -109,7 +109,7 @@ std::string pbx_file_shown;
 int pbx_view_cols(int c) { return pbx_as_80 && c > 80 ? 80 : c; }
 
 static int term_cols() { int c = pbx_session_console ? pbx_session_console->termCols() : 80; return c < 20 ? 80 : c; }
-static int term_rows() { int r = pbx_session_console ? pbx_session_console->termRows() : 25; return r <= 10 ? 25 : r; }
+int pbx_term_rows() { int r = pbx_session_console ? pbx_session_console->termRows() : 25; return r <= 10 ? 25 : r; }
 
 /* NAME.C132.ANS -> "C132", NAME.ANS -> "" */
 static std::string
@@ -165,7 +165,7 @@ PbxLightbar::begin()
    pictures.clear();
    present = false;
    cols = term_cols();
-   rows = term_rows();
+   rows = pbx_term_rows();
 }
 
 void
@@ -371,7 +371,7 @@ PbxLightbar::wait(const char *hotkeys, long seconds)
       else if((c = (unsigned char)io.inputbuffer.getnext()) != 0) io.external = 0;
       else if(g_arrows.empty() || size_differs) c = io.readkey();
 
-      const int tc = term_cols(), tr = term_rows();
+      const int tc = term_cols(), tr = pbx_term_rows();
       if(tc != c2 || tr != r2) { c2 = tc; r2 = tr; resized = Clock::now(); }
       size_differs = tc != cols || tr != rows;
       if(size_differs && ms_since(resized) > 300) return AGAIN;          /* when the caller is done dragging */

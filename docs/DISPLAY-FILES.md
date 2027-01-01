@@ -36,7 +36,8 @@ callers:
 | `NAME.C132.ANS` | 132 columns or wider |
 | `NAME.ANS` | all others, and when the one above isn't there |
 
-The same goes for `.ASC` `.AVT` `.AVP` `.RIP`.  Always make an `.ASC` beside your
+A menu with a [light bar](MENUKEYS.md#a-light-bar) for 132 columns shows its screens for 80
+when the window has too few rows.  The same goes for `.ASC` `.AVT` `.AVP` `.RIP`.  Always make an `.ASC` beside your
 `.ANS`, or callers without ANSI see nothing.
 
 All [display codes](DISPLAY-CODES.md) work in these files.  SAUCE information at
