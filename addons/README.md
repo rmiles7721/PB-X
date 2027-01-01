@@ -23,7 +23,7 @@ make; the last screen of the install says which.
 | DOORPARTY | [SSDPTY10.ZIP](SSDPTY10.ZIP) | DLL | DoorParty door network (menu function 87) | An account from DoorParty |
 | DOORSTAT | [SSDCNT10.ZIP](SSDCNT10.ZIP) | DLL | Door play counter |  |
 | ELSIEKB | [SSELKB10.ZIP](SSELKB10.ZIP) | Python | AI chat door that knows your board | an AI service; see its .DOC |
-| FONTVIEW | [SSFONT10.ZIP](SSFONT10.ZIP) | DLL | TheDraw font gallery |  |
+| FONTVIEW | [SSFONT11.ZIP](SSFONT11.ZIP) | DLL | TheDraw font gallery |  |
 | FSCAN | [SSFSCN10.ZIP](SSFSCN10.ZIP) | PEX | New file scan settings |  |
 | GATEKEEP | [SSGATE11.ZIP](SSGATE11.ZIP) | PEX | Bot check with random letters | `BotCheck = GATEKEEP` under `[Login]` in PBX.INI |
 | ILC | [SSILC10.ZIP](SSILC10.ZIP) | JavaScript | InterBBS last callers | an InterBBS last callers echo |
@@ -32,7 +32,7 @@ make; the last screen of the install says which.
 | MAGIC8 | [SS8BAL10.ZIP](SS8BAL10.ZIP) | DLL | Magic 8 Ball |  |
 | NEWFANN | [SSNFAN20.ZIP](SSNFAN20.ZIP) | Python | New files announcer |  |
 | NEWS | [SSNWPB14.ZIP](SSNWPB14.ZIP) | PEX | News board |  |
-| NEWUSERS | [SSNEWU12.ZIP](SSNEWU12.ZIP) | DLL | New users list |  |
+| NEWUSERS | [SSNEWU13.ZIP](SSNEWU13.ZIP) | DLL | New users list |  |
 | NODELIST | [SSNDLS10.ZIP](SSNDLS10.ZIP) | DLL | Node list browser | node lists in the NODELIST folder |
 | NODES | [SSNDPB11.ZIP](SSNDPB11.ZIP) | PEX | Who's online |  |
 | ONELINER | [SSLIPB12.ZIP](SSLIPB12.ZIP) | PEX | One-liner wall |  |
@@ -47,7 +47,7 @@ make; the last screen of the install says which.
 | TGRELAY | [SSTGPB11.ZIP](SSTGPB11.ZIP) | DLL | Telegram relay and logon posts | a Telegram bot |
 | TIMEBANK | [SSTBNK10.ZIP](SSTBNK10.ZIP) | DLL | Time bank: save minutes for another day |  |
 | TIMEZONE | [SSTZON10.ZIP](SSTZON10.ZIP) | DLL | World times |  |
-| TOPCALL | [SSTOPC12.ZIP](SSTOPC12.ZIP) | DLL | Top users screen |  |
+| TOPCALL | [SSTOPC13.ZIP](SSTOPC13.ZIP) | DLL | Top users screen |  |
 | TOPFILES | [SSTOPF10.ZIP](SSTOPF10.ZIP) | DLL | Top downloads |  |
 | VOTE | [SSVOTE10.ZIP](SSVOTE10.ZIP) | DLL | Voting booth |  |
 | WEATHER | [SSWEPB12.ZIP](SSWEPB12.ZIP) | DLL | Weather bar and forecast |  |

@@ -14,13 +14,13 @@ D = {  # zip: (files, notes), one line about it
  'SSILC10': ((['ILC/* = JS/MODS/ILC'], ['Set "address" and "area" in JS\\mods\\ilc\\ilc.ini', 'Menu items: function 81, data ilc/ilc.js send  and  ilc/ilc.js']), 'ILC - InterBBS last callers (JavaScript)'),
 }
 # these come with their own PBXADDON.INI and are copied as they are
-M = {'SS8BAL10': 'MAGIC8 - Magic 8 Ball', 'SSDCNT10': 'DOORSTAT - door play counter', 'SSFONT10': 'FONTVIEW - TheDraw font gallery',
+M = {'SS8BAL10': 'MAGIC8 - Magic 8 Ball', 'SSDCNT10': 'DOORSTAT - door play counter', 'SSFONT11': 'FONTVIEW - TheDraw font gallery',
  'SSNDLS10': 'NODELIST - node list browser', 'SSSATT10': 'SATTRACK - satellite tracker (Python)', 'SSTBBG10': 'BBSGUIDE - Telnet BBS Guide browser',
  'SSTZON10': 'TIMEZONE - world times', 'SSAFK11': 'RCSAFK - idle timer with away screens', 'SSLOGM10': 'LOGINMSG - tells who logged on, not for invisible callers',
  'SSJSDB10': 'SSJSONDB - score database for Synchronet JavaScript doors (Python)', 'SSNFAN20': 'NEWFANN - new files announcer (Python)', 'SSGATE11': 'GATEKEEP - bot check with random letters (PEX)',
  'SSVOTE10': 'VOTE - Voting booth', 'SSTBNK10': 'TIMEBANK - Time bank: save minutes for another day', 'SSQWKM10': 'QWKMENU - QWK mail packets for callers (menu function 98)', 'SSBLNK11': 'BBSLINK - BBSLink door network (menu function 86)', 'SSDPTY10': 'DOORPARTY - DoorParty door network (menu function 87)', 'SSDIAL10': 'DIALUP - callers with a modem or a serial cable', 'SSWEPB12': 'WEATHER - weather bar and forecast', 'SSTGPB11': 'TGRELAY - Telegram relay and logon posts', 'SSNWPB14': 'NEWS - news board (PEX)', 'SSZMPB10': 'PBXZ - Z-machine games, with Zork I',
- 'SSBTPB11': 'ANTIBOT - bot check before login (PEX)', 'SSLIPB12': 'ONELINER - one-liner wall (PEX)', 'SSNEWU12': 'NEWUSERS - new users list',
- 'SSTDIH12': 'TDIH - this day in history', 'SSTOPF10': 'TOPFILES - top downloads', 'SSTOPC12': 'TOPCALL - top users screen', 'SSNDPB11': "NODES - who's online (PEX)",
+ 'SSBTPB11': 'ANTIBOT - bot check before login (PEX)', 'SSLIPB12': 'ONELINER - one-liner wall (PEX)', 'SSNEWU13': 'NEWUSERS - new users list',
+ 'SSTDIH12': 'TDIH - this day in history', 'SSTOPF10': 'TOPFILES - top downloads', 'SSTOPC13': 'TOPCALL - top users screen', 'SSNDPB11': "NODES - who's online (PEX)",
  'SSLCPB14': 'LASTCALL - last callers (PEX)', 'SSSYST10': 'SYSTOOLS - sysop tools (Python)', 'SSELKB10': 'ELSIEKB - AI chat door (Python)'}
 crlf = lambda d: d.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
 out = R + '/addons'; os.makedirs(out, exist_ok=True)

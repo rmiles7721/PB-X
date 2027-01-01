@@ -21,6 +21,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - `|PO` in a screen file turns the More prompt off for that screen, as in Mystic. It was read and ignored
 - The "OO" at the end of a Zmodem upload no longer gets into the file's description
 - Lists of groups start with the group that has everything, "All Message Bases" or "All File Bases"; the rest stay in order of name
+- Add-ons: the new users list (NEWUSERS 1.3), the top users (TOPCALL 1.3) and the font gallery (FONTVIEW 1.1) can have a screen
+  of the theme's own for 40, 80 and 132 columns, with the places of the lists in the theme's .INI. Themes without one look as before
 
 **Mail and messages**
 - Message areas of other boards on the fediverse (bbs-rs) and Lemmy communities can be followed into a local area (docs/FEDIVERSE.md).
