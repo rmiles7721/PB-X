@@ -639,17 +639,19 @@ check_dszlog(protocol& p , LinkedList<String>& downloads , LinkedList<String>& u
 {
    File dszlog;
    int i;
-   char s[200];
+   char s[1200];                                        // PB-X: was 200, long folder and file names
 
    if(dszlog.open(p.logfile,fmode_read | fmode_text))
    {
 
-      while(dszlog.readLine(s,199))
+      while(dszlog.readLine(s,1199))
       {
          bool found_upload   = FALSE;
          bool found_download = FALSE;
 
          strip_linefeed(s);
+
+         const std::string line = s;                    // PB-X: strtok() cuts it up
 
          char *ptr=strtok(s," ");
 
@@ -674,6 +676,19 @@ check_dszlog(protocol& p , LinkedList<String>& downloads , LinkedList<String>& u
          for(i=0;i<p.wordnr && ptr!=NULL;i++) ptr = strtok(NULL," ");
 
          if(ptr==NULL) continue;
+
+         // PB-X: a name or folder with spaces: all up to the serial number that ends the line
+         if(found_download)
+         {
+            std::string rest = line.substr(size_t(ptr - s));
+            size_t last = rest.find_last_of(' ');
+
+            if(last != std::string::npos && last + 1 < rest.size() && rest.find_first_not_of("-0123456789",last + 1) == std::string::npos)
+            {
+               rest.resize(rest.find_last_not_of(' ',last) + 1);
+               snprintf(ptr,sizeof s - size_t(ptr - s),"%s",rest.c_str());
+            }
+         }
 
          strip_path(ptr);
          strupr(ptr);

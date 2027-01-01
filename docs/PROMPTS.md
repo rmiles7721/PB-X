@@ -431,3 +431,42 @@ screen, month names, and what add-ons print (they have their own settings).
 | 872 | SKY_FEED_POST | above each post: &1 date and time |
 | 873 | SKY_FEED_NONE | nothing there, or `pbxsky` hasn't run yet |
 | 874 | SKY_FEED_OLD | Bluesky couldn't be reached for an hour or more: &1 when it could |
+| 875 | SL_TITLE | the title when the menu item has none |
+| 876 | SL_HEAD | without a screen `SOUNDLIB`, the top: &1 title, &2 the rule |
+| 877 | SL_RULE | the rule under the list |
+| 878 | SL_FOLDER | a category: &1 name, &2 how many, &3 "sounds" |
+| 879 | SL_FOLDER_BAR | the same under the light bar |
+| 880 | SL_ROW | a sound: &1 mark, &2 file name, &3 size, &4 description |
+| 881 | SL_ROW_BAR | the same under the light bar |
+| 882 | SL_DETAIL1 | below the list: the whole file name |
+| 883 | SL_DETAIL2 | the description, two lines |
+| 884 | SL_DETAIL3 | length, source, license |
+| 885 | SL_STATUS | the line for the count and for messages |
+| 886 | SL_FOOT | the keys |
+| 887 | SL_FOOT40 | the keys below 80 columns |
+| 888 | SL_HELP | help, without a screen `SOUNDHLP` |
+| 889 | SL_HELP_SYSOP | what the sysop has too |
+| 890 | SL_NO_SOUND | Enter in a terminal without sound |
+| 891 | SL_CANT_PLAY | a kind of file that can only be downloaded, or a broken one |
+| 892 | SL_SENDING | while the sound goes to the terminal |
+| 893 | SL_PLAYING | &1 its length, or 895 |
+| 894 | SL_FIRST | a long one: &1 seconds are played |
+| 895 | SL_TAGS_FULL | 100 sounds or 300 MB |
+| 896 | SL_NONE_TAGGED | sound library |
+| 897 | SL_PACKING | while the ZIP is made: &1 of &2 |
+| 898 | SL_CANT_PACK | sound library |
+| 899 | SL_ASK_FIND | F |
+| 900 | SL_NOT_FOUND | &1 what was looked for |
+| 901 | SL_FOUND | the title over what was found |
+| 902 | SL_TAGGED | the title over the tagged ones |
+| 903 | SL_EDIT_HEAD | E, the sysop: &1 file name |
+| 904 | SL_ASK_DESC | sound library |
+| 905 | SL_ASK_SOURCE | sound library |
+| 906 | SL_ASK_LICENSE | sound library |
+| 907 | SL_PLAIN_ROW | callers without ANSI: &1 number, &2 name, &3 description |
+| 908 | SL_PLAIN_ASK | their question |
+| 909 | LT_FILES | logoff: &1 tagged files wait |
+| 910 | LT_SOUNDS | logoff: &1 tagged sounds wait |
+| 911 | LT_ASK | keys: download, clear, keep |
+| 912 | LT_CLEARED | after clear |
+| 913 | SL_CANT_SAVE | `SOUNDS.TXT` can't be written |

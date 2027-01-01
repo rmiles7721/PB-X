@@ -274,6 +274,9 @@ add_test(NAME tagline COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_taglin
 set_tests_properties(tagline PROPERTIES TIMEOUT 180)
 add_test(NAME lightbar COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_lightbar_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/lightbar)
 set_tests_properties(lightbar PROPERTIES TIMEOUT 120)
+# the library of sounds, menu function 104
+add_test(NAME sounds COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_sounds_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> $<TARGET_FILE:sexyz> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/sounds)
+set_tests_properties(sounds PROPERTIES TIMEOUT 180)
 add_test(NAME fullwidth COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_fullwidth_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/fullwidth)
 set_tests_properties(fullwidth PROPERTIES TIMEOUT 120)
 add_test(NAME msgart COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_msgart_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/msgart)

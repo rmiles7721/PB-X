@@ -27,6 +27,7 @@ John Riley and the ProBoard Development Ninja Team.
 | libssh | Aris Adamantiadis, Andreas Schneider and others (AUTHORS in `src/ext/libssh`) | LGPL 2.1 | SSH |
 | Mbed TLS | The Mbed TLS contributors | Apache 2.0 | TLS |
 | miniz | Rich Geldreich, RAD Game Tools, Valve Software, Tenacious Software | MIT | ZIP |
+| dr_wav, dr_mp3, stb_vorbis | David Reid (mackron); Sean Barrett | public domain | reading WAV, MP3 and Ogg for the library of sounds |
 | libarchive | Tim Kientzle and others | BSD, below | `pbxdiz`: TAR, 7Z |
 | liblzma (XZ Utils) | Lasse Collin and others | 0BSD | `pbxdiz`: XZ, 7Z |
 | bzip2 | Julian Seward | BSD style, below | `pbxdiz`: BZIP2 |

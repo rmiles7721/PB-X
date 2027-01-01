@@ -439,8 +439,8 @@ pbx_tapplus_event(int what)
                  cache it, then play it on TAP+ channel 0
    |AUSTOP|    : stop (both)
    |AM<music>| : ANSI music (ESC [ M <music> ^N) */
-static std::string
-base64(const std::string& in)
+std::string
+pbx_base64(const std::string& in)
 {
    static const char t[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
    std::string o;
@@ -507,7 +507,7 @@ sound(const std::string& arg)
    for(char c : base) cname += isalnum((unsigned char)c) || strchr("._-", c) ? c : '_';
    io.flush();
    if(pbx_term_cterm != 1) { LOG(3, "|AU%s|: not a SyncTERM-type terminal - no sound", arg.c_str()); return; }
-   std::string apc = "\x1b_SyncTERM:C;S;" + cname + ";" + base64(data) + ST
+   std::string apc = "\x1b_SyncTERM:C;S;" + cname + ";" + pbx_base64(data) + ST
                    + "\x1b_SyncTERM:A;Load;S=250;" + cname + ST
                    + "\x1b_SyncTERM:A;Queue;C=2;S=250" + ST;
    if(pbx_session_console) { pbx_session_console->outRaw(apc); pbx_session_console->flush(); }

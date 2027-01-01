@@ -73,6 +73,7 @@ The complete lists, for when you are setting up menus and screens.
 | [Uploads and file search](UPLOADS.md) | approval, descriptions, virus scan |
 | [FTP server](FTP.md) | |
 | [Gallery, BBS list, text files](BROWSE.md) | menu functions 88, 89, 90 |
+| [Library of sounds](SOUNDS.md) | callers hear sounds in their terminal and download them |
 
 ## Doors, add-ons and scripts
 

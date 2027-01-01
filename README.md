@@ -62,6 +62,7 @@ A short list. The [documentation](docs) has the rest.
 
 **Files**
 * Uploads with a [virus scan](docs/UPLOADS.md) (ClamAV), approval by the sysop, and descriptions from FILE_ID.DIZ
+* A [library of sounds](docs/SOUNDS.md): callers hear them in their terminal and download one or a batch
 * X, Y and ZModem, an [FTP server](docs/FTP.md) and downloads from the web site
 
 **For the sysop**

@@ -66,6 +66,8 @@ static const char *const pbx_credits[] =
    "*miniz (ZIP)",
    " Rich Geldreich, RAD Game Tools, Valve Software,",
    " Tenacious Software",
+   "*dr_wav, dr_mp3 and stb_vorbis (sounds)",
+   " David Reid, Sean Barrett",
    "*MQTT-C (Home Assistant)",
    " Liam Bindle",
    "*QR Code generator (two-factor login)",
