@@ -152,7 +152,9 @@ alone when the `FILE_ID.DIZ` has more. It changes nothing; `LOGS\CUTDESC.TXT` ha
 the text there is now and the one it found. `-c -w` puts those in, with the same
 care as `-u -w`: an entry that was changed in between stays as it is, and the old
 lists are kept with a `RESTORE.BAT`. Other texts, also shorter ones of your own, aren't
-touched. `-a12` does only area 12. Here a description may have 25 lines, whatever
+touched. When an archive has no `FILE_ID.DIZ`, the `FILES.BBS` in the area's own
+folder is used the same way, if the board keeps its list elsewhere.
+`-a12` does only area 12. Here a description may have 25 lines, whatever
 "Lines used of it" says, so that drawn boxes stay whole.
 
 ## File search (menu function 35)

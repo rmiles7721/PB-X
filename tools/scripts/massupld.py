@@ -21,7 +21,8 @@ file areas go into the file lists.
     -u -w             do what the last -u showed; the old lists are kept
     -c, -c -w         the same for files with one line in the lists that is only the
                       end of the first line of their FILE_ID.DIZ, or that line without
-                      the ones after it (LOGS\\CUTDESC.TXT)
+                      the ones after it (LOGS\\CUTDESC.TXT); with no FILE_ID.DIZ, the
+                      FILES.BBS that lies in the area's own folder
 
 For each new file: a virus scan (PBX.INI [Uploads] VirusScan, ClamAV), the
 description from the archive (FILE_ID.DIZ, else DESC.SDI, an .NFO, a README,
@@ -195,6 +196,24 @@ def is_cut(have, lines):
     return bool(v) and len(have) > 2 and v[0].endswith(have) and (v[0] != have or len(v) > 1)
 
 
+def own_list(folder, lst):
+    """the FILES.BBS that came with the files, when the board uses another list: {NAME: lines}"""
+    p = os.path.join(folder, 'FILES.BBS')
+    v, cur = {}, None
+    try:
+        if os.path.normcase(os.path.realpath(p)) == os.path.normcase(os.path.realpath(lst)): return v
+        raw = open(p, 'rb').read().split(b'\x1a')[0].splitlines()
+    except OSError: return v
+    for l in raw:
+        m = ONELINE.fullmatch(l) if l and l[0] > 32 and l[:1] not in b'-+|!;*' else None
+        if m: cur = v[m[1].strip(b'"').decode(NAMES, 'replace').upper()] = [m[3].decode('cp437').strip()]
+        elif l.strip()[:1] in (b'+', b'|') and cur is not None: cur.append(re.sub(r'^\s*[+|] ?', '', re.sub(r'[\x00-\x1f]', ' ', l.decode('cp437'))).rstrip())
+        elif l.strip(): cur = None
+    for d in v.values():
+        while len(d) > 1 and not d[-1]: d.pop()
+    return v
+
+
 def zip_diz(path):
     """the lines of a ZIP file's FILE_ID.DIZ, [] when it has none; None: not a ZIP file this can read.
     Only to pass over most files quickly: pbxdiz reads the description itself"""
@@ -224,6 +243,7 @@ def look(areas, plan, report, ini, pbxdiz, say, cut=False):
             except OSError as e:
                 say("area %d %s: can't be read (%s)" % (a, name, e.strerror)); failed += 1; continue
             if not cut: say('area %d %s: %d without a description' % (a, name, len(todo)))
+            own = own_list(folder, lst) if cut else {}
             ion, new, old = {} if cut else ion_file(folder), {}, {}
             for _, n, m in todo:
                 p = here.get(n.upper())
@@ -232,15 +252,19 @@ def look(areas, plan, report, ini, pbxdiz, say, cut=False):
                 if cut:
                     have = m[3].decode('cp437').strip()
                     quick = zip_diz(p)
-                    if quick is not None and not is_cut(have, quick): continue
-                    d, why = description(p, ini, pbxdiz, ion, src, 25)         # a drawn box with its bottom
-                    if not src or os.path.basename(src[0]).upper() != 'FILE_ID.DIZ' or not is_cut(have, d if quick is None else quick): continue
-                    if words(d[0]) == words(have) and len(d) < 2: continue
+                    d = []
+                    if quick is None or is_cut(have, quick):
+                        d, why = description(p, ini, pbxdiz, ion, src, 25)         # a drawn box with its bottom
+                        if not src or os.path.basename(src[0]).upper() != 'FILE_ID.DIZ' or not is_cut(have, d if quick is None else quick) \
+                           or words(d[0]) == words(have) and len(d) < 2: d = []
+                    if not d:
+                        d, src = own.get(n.upper(), [])[:25], ["the folder's FILES.BBS"]
+                        if not is_cut(have, d): continue
                     old[n.upper()] = have
                     new[n.upper()] = [l.rstrip() for l in d]
                     found += 1
                     say('area %d %s: %s  %s' % (a, name, n, d[0].strip()))
-                    rep.write('Area %d %s: %s\n  now\n    %s\n  then\n%s\n\n' % (a, name, n, plain(have), '\n'.join('    ' + plain(l) for l in d)))
+                    rep.write('Area %d %s: %s  (from %s)\n  now\n    %s\n  then\n%s\n\n' % (a, name, n, src[0], plain(have), '\n'.join('    ' + plain(l) for l in d)))
                     continue
                 d, why = description(p, ini, pbxdiz, ion, src)
                 if why: say('area %d %s: %s %s' % (a, name, n, why))
