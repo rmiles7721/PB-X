@@ -25,6 +25,9 @@ themes folder, as Mystic keeps its themes:
   back where it was read from.
 * The language lists (the login picker, function 69, pbxcfg) show the
   languages of both places.
+* The lists callers see have the order of `PBX.INI [Themes]` (a `Theme =` line for
+  each), and only those themes. Without such lines: all of them, in the order of the
+  folders on the disk (by name on Windows).
 * Fallback (a theme's "Falls back to") works the same with either layout;
   the system's own MENUS / TXTFILES (CONFIG.PRO) stay the last fallback.
 

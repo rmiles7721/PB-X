@@ -14,3 +14,12 @@ decides what happens.  Nothing is set up in PB-X for it (sysop 2026-12-23):
 Anything after a `/` in the field (the speed) is ignored; case doesn't
 matter.  The menu is looked up like any menu: the caller's language first,
 then the languages it falls back to, then MENUS.
+
+## Window size
+
+PB-X asks the client for the size of its window as RFC 1282 says (the byte 0x80
+as urgent data) and picks the `.C40` and `.C132` screens by the answer, also by
+later ones. A client that doesn't answer within half a second gets the 80 column
+screens. The answer comes in with the typing, so a window that is made bigger or
+smaller while a door runs sends the door 12 bytes it may not expect; that is how
+rlogin works. SSH doesn't have this.

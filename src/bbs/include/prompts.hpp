@@ -1295,5 +1295,6 @@
 #define S_BD_NEXT_ROW pb_lang[ 840 ].s
 #define S_BD_FOOT pb_lang[ 841 ].s
 #define S_BD_NONE pb_lang[ 842 ].s
+#define S_SELECT_THEME pb_lang[ 843 ].s
 #define S_QUOTE_LINE                                         pb_lang[ 630 ].s
 #define K_QUOTE_LINE                                         pb_lang[ 630 ].hotkeys

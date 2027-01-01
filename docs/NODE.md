@@ -13,7 +13,7 @@ another program can do so too.
 | `-H<handle>` | the number of a connected, inheritable socket (Windows handle).  Mailers and telnet servers that answer the call themselves pass it to the BBS, often as `%1` or `*H` |
 | `-B<n>` | any speed: the caller is remote.  Set by itself with `-H` |
 | `-RLOGIN` | the caller speaks rlogin |
-| `-RAWssh` | raw bytes, no telnet commands (the program did the encryption) |
+| `-RAWssh[:cols:rows]` | raw bytes, no telnet commands (the program did the encryption), and the size of the caller's window; a later size is a line `cols rows` in `NODE<n>\WINDOW.TXT` |
 | `-PEER<address>` | the caller's address, when the socket isn't theirs |
 | `-T<minutes>` | the next event is in so many minutes |
 | `-L<level>` | lowest level that may log on |

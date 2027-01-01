@@ -16,11 +16,13 @@
 #include <sys/stat.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
+#include <poll.h>
 
 #include "proboard.hpp"
 #include "session.hpp"
 
 bool send_files(protocol& p, LinkedList<DownloadFile>& files, LinkedList<String>& downloads, LinkedList<String>& uploads);
+void pbx_zmodem_goodbye(const char *command);
 bool check_dszlog(protocol& p, LinkedList<String>& downloads, LinkedList<String>& uploads);
 
 static int failures = 0;
@@ -31,8 +33,8 @@ class TestConsole : public PbxConsole
 public:
    intptr_t sock = -1;
    void out(const std::string&) override {}
-   bool keyReady() override { return false; }
-   int  readKey() override  { return -1; }
+   bool keyReady() override { struct pollfd p = { int(sock), POLLIN, 0 }; char c; return sock >= 0 && poll(&p, 1, 0) > 0 && recv(int(sock), &c, 1, MSG_PEEK) == 1; }
+   int  readKey() override  { unsigned char c; return recv(int(sock), &c, 1, 0) == 1 ? c : -1; }
    const char *protocol() override { return "telnet"; }
    intptr_t socketHandle() override { return sock; }
    void log(int, const char *text) override { printf("  [log] %s\n", text); }
@@ -157,7 +159,9 @@ main(int argc, char **argv)
    snprintf(env, sizeof env, "DSZLOG=%s/DSZLOG.TXT", dir.c_str());
    putenv(env);
    shell(command);
+   pbx_zmodem_goodbye(command);
    waitpid(pid, &st, 0);
+   CHECK(!console.keyReady());                       /* the sender's "OO" is not typing */
    close(sv[0]);
    LinkedList<String> d2, u2;
    CHECK(check_dszlog(p, d2, u2));
@@ -165,6 +169,29 @@ main(int argc, char **argv)
    CHECK(u2.count() == 1 && !strcmp(u2.get(), "UPLOAD.BIN"));
    CHECK(slurp(dir + "/UP/UPLOAD.BIN") == data.substr(0, data.size() / 2));
    printf("upload: %s, %d logged\n", slurp(dir + "/UP/UPLOAD.BIN") == data.substr(0, data.size() / 2) ? "file arrived intact" : "FAILED", u2.count());
+
+   /* the goodbye by itself: late, in two parts, not there, or something typed */
+   static const struct { const char *cmd, *sent, *left; } bye[] = {
+      { "*N*Qsexyz.exe 5 -telnet rz /up/", "OO", "" },   { "*N*Qsexyz.exe 5 -telnet rz /up/", "OOab", "ab" },
+      { "*N*Qsexyz.exe 5 -telnet rz /up/", "Ok", "Ok" }, { "*N*Qsexyz.exe 5 -telnet rz /up/", "x", "x" },
+      { "*N*Qsexyz.exe 5 -telnet rz /up/", "O", "" },    { "*N*Qsexyz.exe 5 -telnet ry /up/", "OO", "OO" } };
+   for(auto& b : bye)
+   {
+      CHECK(socketpair(AF_UNIX, SOCK_STREAM, 0, sv) == 0);
+      console.sock = sv[0];
+      pid = fork();
+      if(pid == 0) { for(const char *c = b.sent; *c; c++) { usleep(200000); if(write(sv[1], c, 1) != 1) _exit(1); } _exit(0); }
+      if(strstr(b.cmd, " ry ")) waitpid(pid, &st, 0);
+      pbx_zmodem_goodbye(b.cmd);
+      if(!strstr(b.cmd, " ry ")) waitpid(pid, &st, 0);
+      std::string left;
+      while(char c = io.inputbuffer.getnext()) left += c;
+      while(console.keyReady()) left += char(console.readKey());
+      printf("sent \"%s\" after %s: \"%s\" is left\n", b.sent, strstr(b.cmd, " ry ") ? "Ymodem" : "Zmodem", left.c_str());
+      CHECK(left == b.left);
+      close(sv[0]); close(sv[1]);
+   }
+   console.sock = -1;
 
    pbx_session_console = nullptr;
    printf("%s (%d failure%s)\n", failures ? "FAILED" : "smoke_xfer: PASSED", failures, failures == 1 ? "" : "s");

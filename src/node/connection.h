@@ -43,6 +43,8 @@ private:
 #endif
 };
 
+#define PBX_WINDOW_FILE "WINDOW.TXT"
+
 class TelnetConnection : public PbxConsole
 {
 public:
@@ -87,6 +89,8 @@ public:
       address, and for SSH no telnet commands at all (raw bytes) */
    void setPeer(const std::string& a) { if(!a.empty()) peerName = a; }
    void setRaw(const std::string& name, int c, int r) { rlogin = true; proto = name; if(c > 0) cols = c; if(r > 0) rows = r; }
+   /* PB-X: where pbxd writes an SSH caller's new window size (NODE<n>\WINDOW.TXT) */
+   void setSizeFile(const std::string& f) { sizeFile = f; }
    void setProtocol(const std::string& name) { proto = name; }
 
    /* PB-X: a dial-up caller, joined to this port by the DIALUP add-on (or
@@ -95,7 +99,8 @@ public:
    std::string dialupId() override { return dialId; }
 
    /* PB-X: an rlogin caller (RFC 1282): no telnet commands; the client
-      first sends \0 client-user \0 server-user \0 terminal/speed \0 */
+      first sends \0 client-user \0 server-user \0 terminal/speed \0, and
+      after it is asked (0x80, urgent) its window size, then each new one */
    bool rloginHandshake();
    const std::string& rloginUser() const { return rUser; }
    bool isUtf8() const { return utf8; }
@@ -132,6 +137,12 @@ private:
    int         tcmd = 0;
    std::string sb;
    bool        lastCR = false;
+   std::string winMsg;               /* an rlogin window size message, as far as it is here */
+   bool        gotSize = false;
+   std::string sizeFile;
+   uint32_t    sizeTicks = 0;
+   void setSize(int c, int r);
+   void readSizeFile();
 
    bool fill(int timeoutMs);          /* read from the socket */
    void feed(unsigned char c);        /* telnet protocol, keys -> 'keys' */
