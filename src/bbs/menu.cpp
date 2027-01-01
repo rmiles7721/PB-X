@@ -1,5 +1,6 @@
 #include <string>
 #include <vector>
+#include <algorithm>
 #include <thread>
 #include <chrono>
 #include "pbx_reload.hpp"
@@ -28,6 +29,7 @@ static int pbx_run_menu_key(const char *menu, const std::string& key);
 #include "pbx_prompt.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_areaorder.hpp"
+#include "pbx_lightbar.hpp"
 
 
 /* PB-X: the answer to the last Yes/No question (function 79, like Mystic's
@@ -937,6 +939,7 @@ menu_processor()
 
  menufile = new _MenuFile;
  PbxMenuPrompts sized;                       // PB-X: Prompt.C40 / Prompt.C132
+ PbxLightbar bar;                            // PB-X: a picture with a light bar (NAME.INI)
 
  if(rl_origin.empty())                       // PB-X: else the menu a door code opened
     strcpy(curmenu,pbx_matrix_on ? pbx_matrix_menu().c_str() : pbx_rlogin_start_menu());  // PB-X: [RLogin] Menu for rlogin callers
@@ -970,6 +973,7 @@ menu_processor()
     }
     menuchanged = FALSE;
     updatemenu  = FALSE;
+    bar.enter(curmenu);
 
     glob_numitems = 0;                       // PB-X: none if there is no GLOBAL.PBM
     if(!pbx_matrix_on && f.open(menu_path("GLOBAL")))   // PB-X: no global keys before the login
@@ -1045,11 +1049,16 @@ menu_processor()
 
    /* PB-X: run every item with this key (several with one key run one
       after another, as before); each = echo the key first unless typed */
+   auto has_key = [&](MenuItem *it, const std::string& cmd) {
+      return it->function && !is_timer(it) && it->checkAccess()
+             && (cmd.size() == 1 && (byte)cmd[0] <= 13 ? it->hotKey == (byte)cmd[0] : item_key(it) == cmd);
+   };
    auto run_key = [&](const std::string& cmd, bool echoed, bool echoEach) {
       bool any = false;
+      bar.pause();
+      bar.used(cmd);
       for(int x=0;x<numitems;x++)
-         if(items[x]->function && !is_timer(items[x]) && items[x]->checkAccess()
-            && (cmd.size() == 1 && (byte)cmd[0] <= 13 ? items[x]->hotKey == (byte)cmd[0] : item_key(items[x]) == cmd))
+         if(has_key(items[x], cmd))
          {
             if(echoEach && !stack_mode) { if(!echoed) io << cmd.c_str(); io << "\n\xFF"; }
             else if(!any && echoed) io << "\n\xFF";
@@ -1066,6 +1075,7 @@ menu_processor()
 
    again:
 
+    bar.pause();
     pbx_reload_tick(!pbx_matrix_on);
     if(updatemenu) break;
 
@@ -1087,6 +1097,14 @@ menu_processor()
     if(!pbx_matrix_on) pbx_mail_notify();    // PB-X: "You've got mail" (pbx_mailbox.cpp)
     if(!pbx_matrix_on) pbx_badge_check();                       // PB-X: a new badge (pbx_badges.cpp)
     if(!pbx_matrix_on) pbx_node_message_check();                // PB-X: node messages (pbx_nodemsg.cpp)
+    bar.begin();                             // PB-X: the pictures with a light bar
+    for(i=0;i<numitems;i++)
+       if(items[i]->function==40 && items[i]->checkAccess() && menu_show_at_all(items[i],menufile)) bar.picture(replace_stringvars(items[i]->data));
+    bar.prepare();
+    std::string shownKeys = hotkeys;         // the keys that work while the menu is being shown: Enter is the bar's
+    if(bar.mayHave()) shownKeys.erase(std::remove(shownKeys.begin(), shownKeys.end(), '\r'), shownKeys.end());
+    char *early = &shownKeys[0];
+
     io.disablestop();
     {
        /* PB-X: a menu with a picture (function 40) always starts on a clear
@@ -1119,7 +1137,10 @@ menu_processor()
                if(!menu_show_local(items[i],menufile))  io.show_local  = FALSE;
                if(!menu_show_remote(items[i],menufile)) io.show_remote = FALSE;
 
-               k=showansasc(replace_stringvars(items[i]->data),hotkeys);
+               String picture = replace_stringvars(items[i]->data);
+               pbx_file_shown.clear();
+               k=showansasc(picture,early);
+               if(!k) bar.shown(picture);
 
                io.show_local  = TRUE;
                io.show_remote = TRUE;
@@ -1155,7 +1176,10 @@ menu_processor()
                 }
                 else
                 {
+                  const bool arrows = pbx_arrows_on;             // PB-X: a program gets the keys as they come
+                  pbx_arrows_on = false;
                   execute_function(items[i]);
+                  pbx_arrows_on = arrows;
                 }
                if(menuchanged) break;
                }
@@ -1171,7 +1195,7 @@ menu_processor()
                                         items[i]->color,
                                         menufile->highlight,
                                         FALSE),
-                    hotkeys);
+                    early);
 
          io.show_local  = TRUE;
          io.show_remote = TRUE;
@@ -1197,10 +1221,13 @@ menu_processor()
     if(menuchanged) break;
 
     io << '\n' << translate_menutext(const_cast<char *>(sized.pick(menufile->prompt,   // hidden constructor
-                                         pbx_session_console ? pbx_session_console->termCols() : 80)),
+                                         pbx_view_cols(pbx_session_console ? pbx_session_console->termCols() : 80))),
                                      menufile->color,
                                      menufile->highlight,
                                      TRUE);
+
+    if(bar.active())
+       bar.ready([&](const std::string& cmd) { for(int x=0;x<numitems;x++) if(has_key(items[x], cmd)) return true; return false; });
 
     /* PB-X: Mystic's TIMER item: nothing typed for its seconds = it runs
        (then the menu is shown again) */
@@ -1215,7 +1242,12 @@ menu_processor()
        if(secs)
        {
           int c;
-          for(;;)
+          if(bar.active())
+          {
+             c = bar.wait(hotkeys, secs);
+             if(c == bar.AGAIN) { io << "\n\xFF"; continue; }
+          }
+          else for(;;)
           {
              c = menu_key_within(secs * 1000L);
              if(c < 0 || strchr(hotkeys, toupper(c))) break;
@@ -1224,6 +1256,7 @@ menu_processor()
           if(c < 0)
           {
              io << "\n\xFF";
+             bar.pause();
              for(i=0;i<numitems;i++)
                 if(is_timer(items[i]) && items[i]->checkAccess() && long(pbx_item_timer(*items[i])) == secs
                    && !(timer_done && items[i]->extra[PBX_ITEM_TIMERTYPE] == PBX_TIMER_ONCE))
@@ -1239,7 +1272,19 @@ menu_processor()
        }
     }
 
-    if(!stack_mode)
+    std::string barkey;                      // PB-X: Enter on the light bar: its item
+    const bool bars = bar.hasBars();
+    if(bar.active() && !comstack.pollnext())
+    {
+       int c = prekey >= 0 ? prekey : bar.wait(stack_mode ? nullptr : hotkeys, 0);
+       if(c < 0) { io << "\n\xFF"; continue; }              // "You've got mail", or another window size: the menu again
+       if(c == '\r' && bars) barkey = bar.key();
+       else if(stack_mode) { char one[2] = { char(c), 0 }; io.inputbuffer.parse(one); }      // the first key of the line that is typed
+       prekey = toupper(c);
+    }
+
+    if(!barkey.empty()) k = '\r';
+    else if(!stack_mode)
     {
        if(!pbx_matrix_on) pbx_wait_check = pbx_mail_waiting;
        k = prekey >= 0 ? char(prekey) : io.wait(hotkeys);
@@ -1252,7 +1297,7 @@ menu_processor()
     std::string cmd;
     bool echoed = false;
 
-    if(k==';' || stack_mode)
+    if(barkey.empty() && (k==';' || stack_mode))
       {
       if(k==';' || !strchr(hotkeys,k) || !k)
          {
@@ -1271,7 +1316,9 @@ menu_processor()
          }
       }
 
-    if(k && k != '\r') cmd = menu_collect(k, keymode, fixedlen, items, numitems, echoed);
+    if(!barkey.empty()) cmd = barkey;
+    else if(k == '\r' && bars) cmd = "";     // PB-X: nothing typed, or no such key: not the item of Enter
+    else if(k && k != '\r') cmd = menu_collect(k, keymode, fixedlen, items, numitems, echoed);
     else cmd = std::string(1, k);
 
     if(!cmd.empty()) run_key(cmd, echoed, true);

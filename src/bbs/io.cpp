@@ -57,6 +57,7 @@ static uint32_t baud_start = 0;
 #include "pbx_settings.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_areaorder.hpp"
+#include "pbx_lightbar.hpp"
 #include "pbx_fit.hpp"
 
 static String align_string(char *s , int width , int alignment);
@@ -182,6 +183,8 @@ void fossilio::cooldown()
 byte
 fossilio::readkey()
 {
+   if(byte late = pbx_arrows_late()) { external = 1; return late; }   // PB-X: a menu with a light bar
+
    if(KB.hit())
    {
       KEY key=KB.get();
@@ -266,7 +269,7 @@ fossilio::readkey()
       external = 1;
       pbx_anim_key();
       timer.clearinactivity();             // PB-X
-      return fos_getch(port);
+      return pbx_arrows_on ? pbx_arrows_feed(fos_getch(port)) : fos_getch(port);
    }
    pbx_anim_tick();                  // PB-X: |AN..| prompts
 
@@ -609,9 +612,10 @@ byte avt_compr_char = '\0';
 //       columns, NAME.C132.ANS for 132 or more (Mystic's name.c40.ans);
 //       otherwise (or if there is none) NAME.ANS as before
 File f;
-std::string dbg_used;                       // PB-X debug: the file actually shown
+std::string dbg_used;                       // PB-X: the file actually shown (debug, the light bar of a menu)
+pbx_file_shown.clear();
 {
-   int cols = pbx_session_console ? pbx_session_console->termCols() : 80;
+   int cols = pbx_view_cols(pbx_session_console ? pbx_session_console->termCols() : 80);
    const char *size = cols < 80 ? "C40" : cols >= 132 ? "C132" : NULL;
    const char *dot = strrchr(fn, '.');
    const char *sep = strrchr(fn, '\\');
@@ -639,6 +643,7 @@ if(!f.opened())
    dbg_used = alt;
 }
 if(pbx_debug_on()) pbx_debug("display %s: showing %s", fn, dbg_used.c_str());
+pbx_file_shown = dbg_used;
 
 // PB-X: ANSI/ASCII screens end at Ctrl-Z; what follows is the SAUCE record
 //       (title, author ...), which DOS terminals never showed
