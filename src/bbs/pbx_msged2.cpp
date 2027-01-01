@@ -186,8 +186,7 @@ struct Editor
    int textAttr = 7, quoteAttr = 9;
    bool quoting = false;
    std::vector<std::string> quote;
-   std::string quoteHead;
-   bool quoteHeadDone = false;
+   bool quoteHead = false;                   /* quote[0] is the "On ..., ... said the following" line */
    int qsel = 0, qtop = 0;
    std::string to, subj;
    bool tmpl = false;
@@ -347,10 +346,25 @@ struct Editor
          pbx_mc_goto(1, qy1 + r);
          io.fullcolor(byte(i == qsel ? qBar : qAttr));
          std::string l = i < int(quote.size()) ? quote[size_t(i)] : "";
-         l.resize(79, ' ');
+         l.resize(size_t(std::min(79, pbx_mc_cols() - 1)), ' ');
          pbx_mc_raw(l);
       }
       io.fullcolor(byte(textAttr));
+   }
+
+   /* line i of the quote goes into the message; an empty line follows the header line */
+   void addQuote(int i)
+   {
+      lines.insert(lines.begin() + cy, quote[size_t(i)]);
+      cx = 0;
+      if(i == 0 && quoteHead)
+      {
+         size_t before = lines.size();
+         wrap(cy);                                      /* a long name, or a narrow screen */
+         cy += int(lines.size() - before) + 1;
+         lines.insert(lines.begin() + cy, "");
+      }
+      cy++;
    }
 
    /* the caller's setting "quote" is off: the lines with numbers, first and last are asked */
@@ -369,14 +383,7 @@ struct Editor
          pbx_mc_info({ std::to_string(quote.size()) });
          int b = atoi(pbx_mc_ask(S_QUOTE_NUM_TO, 4, "").c_str());
          if(b < 1 || b > int(quote.size())) b = int(quote.size());
-         if(!quoteHeadDone && !quoteHead.empty())
-         {
-            lines.insert(lines.begin() + cy, quoteHead);
-            lines.insert(lines.begin() + cy + 1, "");
-            cy += 2;
-            quoteHeadDone = true;
-         }
-         for(int i = a; i <= b; i++) lines.insert(lines.begin() + cy++, quote[size_t(i - 1)]);
+         for(int i = a; i <= b; i++) addQuote(i - 1);
          cx = 0;
          if(cy >= int(lines.size())) lines.push_back("");
          if(cy >= top + rows()) top = cy - rows() + 1;
@@ -401,15 +408,7 @@ struct Editor
          else if(k == MK_PGDN) qsel = std::min(int(quote.size()) - 1, qsel + (qy2 - qy1 + 1));
          else if(k == 13 || k == ' ')
          {
-            if(!quoteHeadDone && !quoteHead.empty())
-            {
-               lines.insert(lines.begin() + cy, quoteHead);
-               lines.insert(lines.begin() + cy + 1, "");
-               cy += 2;
-               quoteHeadDone = true;
-            }
-            lines.insert(lines.begin() + cy, quote[size_t(qsel)]);
-            cy++;
+            addQuote(qsel);
             cx = 0;
             if(qsel + 1 < int(quote.size())) qsel++;
             if(cy >= top + rows()) top = cy - rows() + 1;
@@ -676,8 +675,7 @@ bool pbx_mystic_editor(const std::string& to, std::string& subj, const std::vect
    e.to = to;
    e.subj = subj;
    std::string pre = " " + initials(quoteFrom) + "> ";
-   for(const std::string& l : quote) e.quote.push_back(l.empty() ? "" : pre + l);
-   if(!quoteFrom.empty())
+   if(!quoteFrom.empty() && !quote.empty())                     /* the first line to quote; only added when it is picked */
    {
       pbx_mc_info({ quoteDate, quoteFrom });
       std::string h;
@@ -686,8 +684,9 @@ bool pbx_mystic_editor(const std::string& to, std::string& subj, const std::vect
          if(*p == '|' && p[1] == '&' && p[2] >= '0' && p[2] <= '9') { h += pbx_prompt_info[p[2] - '0']; p += 2; continue; }
          h += *p;
       }
-      e.quoteHead = h;
+      if(!h.empty()) { e.quote.push_back(h); e.quoteHead = true; }
    }
+   for(const std::string& l : quote) e.quote.push_back(l.empty() ? "" : pre + l);
    if(startFromMsgtmp)
    {
       FILE *f = fopen("MSGTMP", "rb");

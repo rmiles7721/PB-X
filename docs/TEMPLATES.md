@@ -195,7 +195,8 @@ Screens: `MSG_EDITOR`, `MSG_EDITOR_QUOTE` (with the quote window),
 ## Taglines: TAGLINES.INI
 
 Screen `TAGLINES`, or `display_file` in `[Options]`; `search_size` (26) is the width of
-the search field.  `Coord1` left and top (2,4), `Coord2` right and bottom (78,12),
+the search field.  The list starts at a random tagline.  Narrower screens need `TAGLINES.C40.ANS` and
+`TAGLINES.C40.INI`; without them prompts 844-847 are used.  `Coord1` left and top (2,4), `Coord2` right and bottom (78,12),
 `Coord3` the search field (52,17,15).  `[Percent]` see above.
 
 | [Prompts] | |

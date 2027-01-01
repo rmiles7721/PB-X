@@ -19,6 +19,10 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - With the header lines on (V or K in the reader), a reply can quote them too: `@MSGID`, `@SEEN-BY`, `@PATH`, as plain text
 - Color codes in messages, `|00` to `|31`, are shown as colors, in every area; pbxcfg has a Yes/No for each area ("Color codes").
   No other code in a message does anything, and replies and the stored text keep the codes as they are
+- "On <date>, <name> said the following..." is the first line of the quote window now, and is added only when the caller picks it.
+  The words are prompt 427 of each theme's language
+- Taglines are picked from a list with a random one under the bar: Up and Down move, Enter takes it, Esc is none. Before,
+  a theme without `TAGLINES.INI` had only one line with keys. It fits 40 columns too ([docs/MSGCENTER.md](docs/MSGCENTER.md))
 
 **For the sysop**
 - What is saved in pbxcfg counts at once: ports, nodes, web, FTP, mail, MQTT, MRC, programs, add-ons, limits.

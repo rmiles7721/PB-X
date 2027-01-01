@@ -42,6 +42,7 @@ class Term:
                 elif f == 'C': s.x = min(s.w - 1, s.x + k)
                 elif f == 'D': s.x = max(0, s.x - k)
                 elif f == 'G': s.x = min(k, s.w) - 1
+                elif f == 'd': s.y = min(k, s.h) - 1
                 elif f == 's': s.sx, s.sy = s.x, s.y
                 elif f == 'u': s.x, s.y = s.sx, s.sy
                 elif f == 'K': s.c[s.y][s.x:] = [(32, s.col())] * (s.w - s.x)
