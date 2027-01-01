@@ -56,6 +56,7 @@ static PbxSettings g_st;
 static S g_board;
 static bool g_dry = false;                          /* preview: show, keep nothing */
 static const int PER_RUN = 5;
+static const int CALL_OLD = 1800;                   /* seconds: who came longer ago isn't news */
 static const int KEEP_DAYS = 3;                     /* what couldn't be sent for so long isn't news any more */
 
 static void say(const char *fmt, ...)
@@ -131,6 +132,14 @@ static std::vector<S> lines(const S& t)
 /* announcements                                                       */
 /* ------------------------------------------------------------------ */
 
+/* when it was made is in its name */
+static time_t made(const S& id)
+{
+   uint64_t v = 0;
+   for(char c : id) v = v << 5 | uint64_t(S("234567abcdefghijklmnopqrstuvwxyz").find(c));
+   return time_t((v >> 10) / 1000000);
+}
+
 /* Makes a post and notes in the file `name` that it was announced.  The post is held back until that is noted:
    when either can't be written, nothing goes out and it comes again with the next run, so it isn't lost and isn't sent twice. */
 static bool make(const char *kind, const S& text, const char *name, const S& state)
@@ -185,7 +194,7 @@ static bool wild(const char *p, const char *s)
    return !*s;
 }
 
-static int areaLevel() { S v = get("AreaLevel"); return v.empty() ? int(cfg.newuserlevel) : atoi(v.c_str()); }
+static int areaLevel() { return pbx_social_number(g_st, "AreaLevel", cfg.newuserlevel, 0, 65535); }
 
 static S key(const S& name)                         /* by name only: a file that moves to another area isn't new */
 {
@@ -349,6 +358,53 @@ static bool sayIt(const S& l, const struct tm& t, const S& today)
    return make("a text", text.substr(0, PBX_SOCIAL_MAX), "SAID.TXT", all + mark + "\n");
 }
 
+/* logons and logoffs: what the nodes left in Q\*.CALL becomes one post a run.  CALLS.TXT: "D <day> <posts that day>",
+   "P <on|off> <time> <handle>" for who was in a post lately, "E <id>" for what is in a post already */
+static bool calls(const S& today, long long now)
+{
+   std::vector<PbxSocial> ev = pbx_social_all(".CALL");
+   if(ev.empty()) return true;
+   const long long gap = pbx_social_number(g_st, "CallGap", 60, 0, 65535) * 60LL;
+   const int most = pbx_social_number(g_st, "CallsPerDay", 20, 0, 999);
+   const S path = g_dir + "CALLS.TXT";
+   S t;
+   if(!readAll(path, t) && ftn_exists(path)) { say("!can't read CALLS.TXT"); return false; }
+   int n = 0;
+   std::set<S> done, lately;
+   S keep;
+   for(const S& l : lines(t))
+   {
+      if(l.compare(0, 2, "D ") == 0 && l.compare(2, 10, today) == 0 && l.size() > 13) n = atoi(l.c_str() + 13);
+      if(l.compare(0, 2, "E ") == 0) done.insert(l.substr(2));
+      if(l.compare(0, 2, "P ") == 0)
+      {
+         const size_t a = l.find(' ', 2), b = a == S::npos ? a : l.find(' ', a + 1);
+         const long long at = b == S::npos ? 0 : atoll(l.c_str() + a + 1);
+         if(at && at <= now && now - at < gap) { keep += l + "\n"; lately.insert(l.substr(2, a - 2) + " " + l.substr(b + 1)); }
+      }
+   }
+   std::vector<S> show;
+   S ids;
+   for(const PbxSocial& e : ev)
+   {
+      if(done.count(e.id)) continue;
+      const long long at = made(e.id);
+      if(now - at > CALL_OLD || at - now > CALL_OLD || (e.kind != "on" && e.kind != "off") || !yes(e.kind == "on" ? "Logon" : "Logoff")) continue;
+      if(gap && !lately.insert(e.kind + " " + low(e.who)).second) continue;       /* a dropped line, or calling again and again */
+      show.push_back(e.who + (e.kind == "on" ? " logged on" : " logged off"));
+      keep += "P " + e.kind + " " + std::to_string(at) + " " + low(e.who) + "\n";
+      ids += "E " + e.id + "\n";
+   }
+   if(!show.empty() && n >= most) { say("Logons: %d posts today already, that is enough", n); show.clear(); }
+   if(!show.empty())
+   {
+      const S text = show.size() == 1 ? show[0] + (show[0].compare(show[0].size() - 3, 3, " on") == 0 ? " to " : " from ") + g_board : list("Callers of " + g_board + ":", show);
+      if(!make("calls", text, "CALLS.TXT", "D " + today + " " + std::to_string(n + 1) + "\n" + keep + ids)) return false;
+   }
+   if(!g_dry) for(const PbxSocial& e : ev) pbx_social_call_done(e.id);
+   return true;
+}
+
 static bool announce()
 {
    const time_t now = time(nullptr);
@@ -357,8 +413,9 @@ static bool announce()
    strftime(today, sizeof today, "%Y-%m-%d", &t);
    bool ok = true;
    for(const S& l : g_st.getAll("Bluesky", "Say")) if(!strip(l).empty()) ok = sayIt(strip(l), t, today) && ok;
+   ok = calls(today, now) && ok;
    int h = 18, m = 0;
-   sscanf(get("Time", "18:00").c_str(), "%2d:%2d", &h, &m);
+   if(sscanf(get("Time", "18:00").c_str(), "%2d:%2d", &h, &m) != 2 || h < 0 || h > 23 || m < 0 || m > 59) { say("!PBX.INI [Bluesky] Time isn't a time like 18:00; 18:00 it is"); h = 18; m = 0; }
    /* once a day; what was switched on since then learns what is there at once */
    S last;
    readAll(g_dir + "DAILY.TXT", last);
@@ -441,14 +498,6 @@ static int logIn(S& why)
 }
 
 static S isoTime(time_t t) { struct tm g = *gmtime(&t); char b[40]; strftime(b, sizeof b, "%Y-%m-%dT%H:%M:%S.000Z", &g); return b; }
-
-/* when it was made is in its name */
-static time_t made(const S& id)
-{
-   uint64_t v = 0;
-   for(char c : id) v = v << 5 | uint64_t(S("234567abcdefghijklmnopqrstuvwxyz").find(c));
-   return time_t((v >> 10) / 1000000);
-}
 
 static S record(const PbxSocial& p)
 {
@@ -622,6 +671,8 @@ static int run(int argc, char **argv)
    FtnLock locked(g_dir + "PBXSKY.RUN");
    if(!locked.ok) { say("!another pbxsky is running"); return 3; }
    dropHeld();
+   for(const PbxSocial& p : pbx_social_all())         /* also one that waited for the sysop too long */
+      if(p.kind == "calls" && time(nullptr) - made(p.id) > 2 * CALL_OLD) { say("Thrown away: a post about logons that is an hour old"); pbx_social_remove(p); }
    for(const PbxSocial& p : pbx_social_all())
       if(p.ok && time(nullptr) - made(p.id) > KEEP_DAYS * 86400LL && p.kind != "caller") { say("!Thrown away, it couldn't be sent for %d days: %s", KEEP_DAYS, p.kind.c_str()); pbx_social_remove(p); }
    bool ok = announce();

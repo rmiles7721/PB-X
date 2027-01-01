@@ -55,6 +55,7 @@
   <label class="tick"><input type="checkbox" name="set_available" value="1"{{#set_available}} checked{{/set_available}}> Others may chat with me</label>
   <label class="tick"><input type="checkbox" name="set_autosig" value="1"{{#set_autosig}} checked{{/set_autosig}}> My signature goes under new messages</label>
   <label class="tick"><input type="checkbox" name="set_qwke" value="1"{{#set_qwke}} checked{{/set_qwke}}> QWKE mail packets</label>
+  {{#bluesky_calls}}<input type="hidden" name="has_bluesky" value="1"><label class="tick"><input type="checkbox" name="set_bluesky" value="1"{{#set_bluesky}} checked{{/set_bluesky}}> The board may post on Bluesky, for everybody, when I log on and off</label>{{/bluesky_calls}}
   <button>Save</button>
 </form>
 </div>

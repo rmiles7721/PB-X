@@ -10,6 +10,7 @@
  */
 #include "proboard.hpp"
 #include "pbx_social.hpp"
+#include "pbx_callerset.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_platform.h"
 #include "pbx_prompt.hpp"
@@ -78,6 +79,16 @@ putOver(const S& from, const S& to)
 #endif
 }
 
+int
+pbx_social_number(const PbxSettings& st, const char *key, int def, int from, int to)
+{
+   S v = st.get("Bluesky", key, "");
+   while(!v.empty() && v.back() == ' ') v.pop_back();
+   if(v.empty() || v.size() > 6 || v.find_first_not_of("0123456789") != S::npos) return def;
+   const int n = atoi(v.c_str());
+   return n < from || n > to ? def : n;
+}
+
 static bool
 good(const S& id) { return id.size() == 13 && id.find_first_not_of("234567abcdefghijklmnopqrstuvwxyz") == S::npos; }
 
@@ -96,9 +107,9 @@ newId()
 static S one(S s) { for(char& c : s) if((unsigned char)c < 32) c = ' '; return s; }
 
 static bool
-write(const PbxSocial& p, bool fresh, bool hold = false)
+write(const PbxSocial& p, bool fresh, const char *ext = ".POST")
 {
-   const S to = file(p.id, hold ? ".HOLD" : ".POST"), t = fresh ? to : to + ".tmp";
+   const S to = file(p.id, ext), t = fresh ? to : to + ".tmp";
    FILE *f = fresh ? createNew(t) : fopen(t.c_str(), "wb");
    if(!f) return false;
    fprintf(f, "State=%s\nKind=%s\nWho=%s\nOwner=%s\nDate=%s\n", p.ok ? "ok" : "wait", p.kind.c_str(), one(p.who).c_str(), one(p.owner).c_str(), p.date.c_str());
@@ -116,8 +127,8 @@ write(const PbxSocial& p, bool fresh, bool hold = false)
    return fresh || putOver(t, to);
 }
 
-bool
-pbx_social_add(PbxSocial& p, bool hold)
+static bool
+add(PbxSocial& p, const char *ext)
 {
    S d = pbx_social_folder();
    pbx_mkdir(d.substr(0, d.size() - 1).c_str());
@@ -126,21 +137,22 @@ pbx_social_add(PbxSocial& p, bool hold)
    char b[32];
    strftime(b, sizeof b, "%Y-%m-%d %H:%M", localtime(&t));
    p.date = b;
-   for(int i = 0; i < 50; i++) { p.id = newId(); if(write(p, true, hold)) return true; }
+   for(int i = 0; i < 50; i++) { p.id = newId(); if(write(p, true, ext)) return true; }
    LOG(1, "Bluesky: can't write in %s", d.c_str());
    return false;
 }
 
+bool pbx_social_add(PbxSocial& p, bool hold) { return add(p, hold ? ".HOLD" : ".POST"); }
 bool pbx_social_save(const PbxSocial& p) { return good(p.id) && write(p, false); }
 bool pbx_social_release(const PbxSocial& p) { return good(p.id) && putOver(file(p.id, ".HOLD"), file(p.id)); }
 bool pbx_social_drop(const PbxSocial& p) { return good(p.id) && remove(file(p.id, ".HOLD").c_str()) == 0; }
 bool pbx_social_remove(const PbxSocial& p) { return good(p.id) && remove(file(p.id).c_str()) == 0; }
 
 bool
-pbx_social_load(PbxSocial& p, const S& id)
+pbx_social_load(PbxSocial& p, const S& id, const char *ext)
 {
    p = PbxSocial();
-   FILE *f = good(id) ? fopen(file(id).c_str(), "rb") : nullptr;
+   FILE *f = good(id) ? fopen(file(id, ext).c_str(), "rb") : nullptr;
    if(!f) return false;
    char b[4096];
    bool first = true, whole = false;
@@ -161,19 +173,37 @@ pbx_social_load(PbxSocial& p, const S& id)
 }
 
 std::vector<PbxSocial>
-pbx_social_all()
+pbx_social_all(const char *ext)
 {
    std::vector<S> ids;
    if(DIR *d = opendir((pbx_social_folder() + "Q").c_str()))
    {
-      while(struct dirent *e = readdir(d)) { S n = e->d_name; if(n.size() == 18 && n.compare(13, 5, ".POST") == 0) ids.push_back(n.substr(0, 13)); }
+      while(struct dirent *e = readdir(d)) { S n = e->d_name; if(n.size() == 18 && n.compare(13, 5, ext) == 0) ids.push_back(n.substr(0, 13)); }
       closedir(d);
    }
    std::sort(ids.begin(), ids.end());
    std::vector<PbxSocial> v;
    PbxSocial p;
-   for(const S& i : ids) if(pbx_social_load(p, i)) v.push_back(p);
+   for(const S& i : ids) if(pbx_social_load(p, i, ext)) v.push_back(p);
    return v;
+}
+
+bool pbx_social_call_done(const S& id) { return good(id) && remove(file(id, ".CALL").c_str()) == 0; }
+
+void
+pbx_social_call(bool on)
+{
+   if(pbx_invisible || user_recnr < 0 || (user.uFlags & UFLAG_GUEST)) return;
+   PbxSettings st;
+   st.load(syspath);
+   auto yes = [&](const char *k) { S v = st.get("Bluesky", k, "No"); return !v.empty() && strchr("YyTt1", v[0]); };
+   if(!yes("Enabled") || !yes(on ? "Logon" : "Logoff") || user.level < pbx_social_number(st, "CallLevel", st.get("Bluesky", "CallLevel", "").empty() ? 0 : 255, 0, 65535)) return;
+   if(!pbx_caller_set(PBX_SET_BLUESKY)) return;             /* only who wants it */
+   PbxSocial p;
+   p.who = pbx_public_name(user.name);
+   if(p.who == PBX_NO_HANDLE) return;
+   p.ok = true; p.kind = on ? "on" : "off"; p.text = "-";
+   add(p, ".CALL");
 }
 
 /* ------------------------------------------------- menu function 103 */
@@ -244,7 +274,7 @@ pbx_social(char *data)
    st.load(syspath);
    S on = st.get("Bluesky", "Enabled", "No"), d = data ? data : "";
    for(char& x : d) x = char(tolower((unsigned char)x));
-   const bool check = d.find("check") != S::npos, sysop = user.level >= atoi(st.get("Bluesky", "ApproveLevel", "255").c_str());
+   const bool check = d.find("check") != S::npos, sysop = user.level >= pbx_social_number(st, "ApproveLevel", 255, 1, 65535);
    if(user_recnr < 0 || (user.uFlags & UFLAG_GUEST)) return;
    if(on.empty() || !strchr("YyTt1", on[0])) { if(!check) { io << S_SKY_OFF; io << S_PRESS_ENTER_TO_CONTINUE; } return; }
    std::vector<PbxSocial> v;
