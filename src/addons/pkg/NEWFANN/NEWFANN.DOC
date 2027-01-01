@@ -14,6 +14,11 @@ New means: it wasn't in the area's FILES.BBS the last time.  NEWFANN.IDX keeps
 that.  The first run goes by the dates of the files.  Files that aren't on the
 disk are left out.
 
+NEWFANN.INI, [General]
+  NotBefore        a day, 2027-01-31: files from before it never count as new.
+                   It goes by the upload date in FILES.BBS (01-31-2027), and
+                   without one by when the file was put in its folder
+
 NEWFANN.INI, [Job name]
   MsgBase          message area number(s): 12 or 12, 15
   From, To, Subject  {bbsName} {date} {fromDate} {toDate} {totalFiles} in Subject
@@ -40,7 +45,8 @@ newfann\areas\<folder>.area_header.txt.
 From the Mystic version: NEWFANN.INI and the templates can be used as they are.
 Change Mystic = to PBX = , and the numbers in MsgBase and names in Areas.
 
-New in 2.1: "New files" of the file areas in pbxcfg counts (PB-X 0.4.0).
+New in 2.1: "New files" of the file areas in pbxcfg counts (PB-X 0.4.0), and
+NotBefore. Upload dates in FILES.BBS are not part of the description.
 NEWFANN.INI stays as it is, and Exclude still works.
 
 GPL 3.  Template layout modelled on the Latest Files Announcement mod for

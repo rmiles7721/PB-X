@@ -94,4 +94,5 @@ and the templates in the folder `newfann`, both as on Mystic; `[General] PBX = `
 is PB-X's folder, and `MsgBase` and `Areas` are PB-X areas (`--list-bases`).  On
 the first run it goes by the files' dates, after that by what is new in the lists.
 Areas with "New files" = No ([PBXCFG.md](PBXCFG.md#new-files-yes-or-no)) are left out, unless
-a job has their number in `Areas`.  `--dry-run` shows the result in `LOGS` and posts nothing.
+a job has their number in `Areas`.  `[General] NotBefore = 2027-01-31` leaves out
+everything that came in before that day. `--dry-run` shows the result in `LOGS` and posts nothing.

@@ -13,6 +13,7 @@
 #
 # A file is new when it wasn't in the area's list the last time this script
 # looked; NEWFANN.IDX remembers that.  The first run goes by the files' dates.
+# NotBefore in newfann.ini: files added before that day never count as new.
 # Run it from an event in pbxcfg (Shift-F1, type Command).  Python 3 only, no
 # extra packages.  It needs pbxpost.exe.
 #
@@ -21,6 +22,7 @@
 import configparser, datetime, fnmatch, gzip, json, os, re, subprocess, sys, textwrap, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+LISTDATE = {}                                                           # (list, name) -> upload date in the list, yyyymmdd
 INI = next((p for p in (os.path.join(HERE, n) for n in ('newfann.ini', 'NEWFANN.INI')) if os.path.exists(p)), os.path.join(HERE, 'newfann.ini'))
 LOGF = None
 
@@ -44,7 +46,9 @@ def load_config():
     pbx = g.get('pbx', r'C:\PB')
     cfg = {'pbx': pbx, 'pbxpost': g.get('pbxpost', os.path.join(pbx, 'pbxpost.exe')), 'bbsname': g.get('bbsname', 'My BBS'),
            'templates': g.get('templates', os.path.join(HERE, 'newfann')), 'state': g.get('statefile', os.path.join(HERE, 'newfann.dat')),
-           'index': g.get('indexfile', os.path.join(HERE, 'NEWFANN.IDX')), 'dateformat': g.get('dateformat', '%m/%d/%Y'), 'jobs': []}
+           'index': g.get('indexfile', os.path.join(HERE, 'NEWFANN.IDX')), 'dateformat': g.get('dateformat', '%m/%d/%Y'), 'jobs': [],
+           'notbefore': re.sub(r'\D', '', g.get('notbefore', ''))}
+    if g.get('notbefore', '').strip() and not re.fullmatch(r'\d{4}-?\d\d-?\d\d', g['notbefore'].strip()): sys.exit('newfann: NotBefore must be a day such as 2027-01-31, not "%s"' % g['notbefore'])
     for sec in cp.sections():
         m = re.match(r'job\s*[:\s]\s*(\S+)$', sec, re.I)
         if m: cfg['jobs'].append(dict(cp[sec], name=m.group(1)))
@@ -80,8 +84,22 @@ def files_bbs(path):
             continue
         if l[0] in ' \t-;*': continue
         m = re.match(r'"([^"]+)"\s*(.*)|(\S+)\s*(.*)', l)
-        out.append((m.group(1) or m.group(3), [re.sub(r'^\[\d+\]\s*', '', m.group(2) or m.group(4) or '')]))
+        u = re.match(r'(\d\d)-(\d\d)-(\d{4})\s', m.group(2) or m.group(4) or '')
+        if u: LISTDATE[path, (m.group(1) or m.group(3)).lower()] = u.group(3) + u.group(1) + u.group(2)
+        out.append((m.group(1) or m.group(3), [re.sub(r'^(?:\d\d-\d\d-\d{4}\s+)?(?:\d+\s+)?\[\d+\]\s*', '', m.group(2) or m.group(4) or '')]))
     return out
+
+
+def too_old(cfg, b, name, now):
+    """added before NotBefore?  By the upload date in the list; without one, by when
+    the file was put in its folder.  A date in the future is an old file too."""
+    if not cfg['notbefore']: return False
+    day = lambda t: time.strftime('%Y%m%d', time.localtime(t))
+    d = LISTDATE.get((b['list'], name.lower()))
+    if not d:
+        try: d = day(os.path.getctime(os.path.join(b['path'], name)))
+        except OSError: return True
+    return not cfg['notbefore'] <= d <= day(now + 86400)
 
 
 def look(cfg, bases, index, now):
@@ -97,9 +115,10 @@ def look(cfg, bases, index, now):
             if k in seen: continue
             t = now
             if first:
-                try: t = min(now, os.path.getmtime(os.path.join(b['path'], name)))
+                try: t = os.path.getmtime(os.path.join(b['path'], name))
                 except OSError: t = 0
-            seen[k] = int(t)
+                if t > now: t = 0                                # a date in the future is an old file with a wrong date
+            seen[k] = 0 if too_old(cfg, b, name, now) else int(t)
         for k in [k for k in seen if k not in there]: del seen[k]
 
 

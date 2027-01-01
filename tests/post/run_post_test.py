@@ -78,4 +78,12 @@ quiet(1); check(run('areas')[1].splitlines()[0].endswith('|quiet'), 'areas: quie
 open(B + '/F1/C.ZIP', 'wb').write(b'z'); open(B + '/F1/FILES.BBS', 'ab').write(b'C.ZIP Quiet\r\n'); time.sleep(1.1); job('*'); nf('--dry-run'); time.sleep(1.1)
 for areas, n in (('*', 0), ('games', 0), ('1', 1)): job(areas); t = nf('--dry-run'); check('%d new file(s)' % n in t, 'Areas = %s: %s' % (areas, t))
 quiet(0); job('*'); check('1 new file(s)' in nf('--dry-run'), 'Yes again')
+# NotBefore: the upload date in the list counts, then when the file came
+i = S + '/newfann.ini'; was = open(i).read()
+def since(d): open(i, 'w').write(was.replace('BBSName', 'NotBefore = %s\nBBSName' % d))
+nf(); today_ = time.strftime('%m-%d-%Y'); time.sleep(1.1)
+for n, d in (('OLD.ZIP', '12-31-2020  [0] '), ('NEW.ZIP', today_ + '  12 [0] '), ('BARE.ZIP', ''), ('WRONG.ZIP', '01-01-2099 [0] ')): open(B + '/F1/' + n, 'wb').write(b'n'); open(B + '/F1/FILES.BBS', 'ab').write(('%s %sText of %s\r\n' % (n, d, n)).encode())
+since('2021-01-01'); t = nf('--dry-run'); m = open(B + '/LOGS/newfann_local.txt').read(); check('2 new file(s)' in t and 'NEW.ZIP' in m and 'BARE.ZIP' in m and 'Text of NEW.ZIP' in m and '[0]' not in m and today_ not in m, 'NotBefore: %s %s' % (t, m))
+since('2098-01-01'); check('0 new file(s)' in nf('--dry-run'), 'NotBefore: nothing is from then')
+since('Jan 1'); check('must be a day' in nf('--dry-run'), 'NotBefore: a slip is told'); open(i, 'w').write(was)
 sys.exit(1 if fails else 0)
