@@ -11,6 +11,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - SSH and rlogin callers get the screens for the size of their window, as telnet callers do, also when they change it while they are on
 - The list of themes in the settings (menu function 69) has the order of PBX.INI `[Themes]`, as the one before the login,
   and its question says that Enter keeps the theme (new prompt 843)
+- At a More prompt the right arrow shows the next screen, as Down and Page Down do. Before, it was taken for C, Continuous,
+  and the rest of a new file scan ran past without a stop. Other arrow and function keys do nothing at prompts that want a letter
 - The "OO" at the end of a Zmodem upload no longer gets into the file's description
 - Lists of groups start with the group that has everything, "All Message Bases" or "All File Bases"; the rest stay in order of name
 

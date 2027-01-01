@@ -118,7 +118,7 @@ filelist_more()
       if(eol)
          rep = wait_language_hotkeys(keys);
       else
-         rep = wait_language_hotkeys(keys);
+         rep = wait_language_hotkeys(keys, TRUE, TRUE);   // PB-X: Right, Down, PgDn = the next screen
 
       if(pbx_narrow()) pbx_fit_wipe(before);
       else io << '\r' << String(' ',79) << '\r';

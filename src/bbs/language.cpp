@@ -392,7 +392,7 @@ ReadLanguage( char *langname )
 }
 
 char
-wait_language_hotkeys(char *hk, bool enter)
+wait_language_hotkeys(char *hk, bool enter, bool next)
 {
    String hotkeys;
 
@@ -400,7 +400,7 @@ wait_language_hotkeys(char *hk, bool enter)
    if(enter)
       hotkeys << '\r';
 
-   char k = io.wait(hotkeys);
+   char k = io.wait(hotkeys, next);
 
    k = hotkeys.find(String(char(k)));
 

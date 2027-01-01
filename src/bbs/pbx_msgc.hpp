@@ -10,6 +10,7 @@ class MsgArea;
 enum { MK_UP = 0x101, MK_DOWN, MK_LEFT, MK_RIGHT, MK_HOME, MK_END, MK_PGUP, MK_PGDN, MK_INS, MK_DEL, MK_ESC };
 
 int  pbx_mc_key();                                   /* a key, arrows as MK_* */
+int  pbx_mc_after_esc(int& behind);                  /* an Escape was read: which key it began */
 void pbx_mc_raw(const std::string& s);               /* caller text: no codes read */
 void pbx_mc_goto(int x, int y);
 void pbx_mc_cls();
