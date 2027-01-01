@@ -80,6 +80,10 @@ PBX.INI, or pbxcfg as above:
 
     Night Owl logged on to Example BBS
 
+Callers can be asked first whether they want social media at all: `[Login] AskSocial`
+([EMAILVAL.md](EMAILVAL.md#two-flags-verified-and-social-media)). Then only who said yes is named in a
+post or can write one.
+
 With `Logon` or `Logoff` on, the board posts this **only of callers who switched it on
 for themselves**, because it tells everybody when they are online. Callers do that with
 menu function 94, data `bluesky` ([CALLERSET.md](CALLERSET.md)), or on their account

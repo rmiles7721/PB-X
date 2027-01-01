@@ -21,6 +21,7 @@
 #include "proboard.hpp"
 #include "pbx_hooks.hpp"
 #include "pbx_social.hpp"
+#include "pbx_msgc.hpp"
 #include "pbx_rlogin.hpp"
 #include "pbx_platform.h"
 #include "session.hpp"
@@ -386,6 +387,8 @@ node_main(int argc,char *argv[])
       run_sdkfile("/I BIRTHDAY");
       showansascrip("BIRTHDAY");
    }
+
+   pbx_social_first();                       // PB-X: callers whose address was verified before are asked now
 
    menu_processor();
 }

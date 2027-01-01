@@ -19,6 +19,9 @@ A menu item with function 94 changes one of the caller's settings. Data:
 | `autosig` | the signature goes under new messages | not | off |
 | `qwke` | mail packets (function 98) in QWKE format | plain QWK | off |
 | `bluesky` | the board may post on Bluesky when the caller logs on and off ([BLUESKY.md](BLUESKY.md#logons-and-logoffs)) | never | off |
+| `social` | access to the board's social media, by the access flag `[Login] SocialFlag` ([EMAILVAL.md](EMAILVAL.md#two-flags-verified-and-social-media)) | no access | asked |
+
+`social` needs a verified email address; without one the caller can verify it there. Switching it on shows the explanation and asks.
 
 The caller sees what it is now (prompts 737-748, `docs/PROMPTS.md`).
 

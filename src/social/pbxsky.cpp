@@ -27,6 +27,7 @@
 #include "session.hpp"
 #include "pbx_platform.h"
 #include "pbx_settings.hpp"
+#include "pbx_socialflag.hpp"
 #include "pbx_dbglog.hpp"
 #include "pbx_desc.hpp"
 #include "pbx_public.hpp"
@@ -288,10 +289,15 @@ static bool badges()
    const S pos = std::to_string(end) + "\n";
    if(learn) return note("BADGES.POS", pos);
    std::vector<S> v;
+   PbxSettings st;
+   st.load(syspath);
    for(const S& l : lines(t.substr(from, end > from ? end - from : 0)))
    {
       size_t a = l.find('\t'), e = a == S::npos ? a : l.find('\t', a + 1);
-      if(e != S::npos) v.push_back(pbx_public_name(l.substr(a + 1, e - a - 1).c_str()) + ": " + l.substr(e + 1));
+      if(e == S::npos) continue;
+      User u;
+      if(pbx_social_asks(st) && (!u.search((char *)l.substr(a + 1, e - a - 1).c_str()) || !pbx_social_allowed(st, u.aFlags))) continue;      /* said no, or wasn't asked */
+      v.push_back(pbx_public_name(l.substr(a + 1, e - a - 1).c_str()) + ": " + l.substr(e + 1));
    }
    return v.empty() ? note("BADGES.POS", pos) : make("badges", list("New badges for callers of " + g_board + ":", v), "BADGES.POS", pos);
 }

@@ -1104,6 +1104,9 @@ bool newuser( char *username )
 
                if ( ! ask.empty()  &&  toupper( (unsigned char) ask[ 0 ] ) == 'Y' )
                {
+                    if ( atoi( st.get( "Email", "MailArea", "0" ).c_str() ) > 0  &&  ! st.get( "Email", "Domain" ).empty() )
+                         io << S_NEWUSER_EMAIL_WHY;     // only where it can be verified
+
                     std::string a = pbx_mc_ask( S_NEWUSER_ASK_EMAIL, 60, "" );
 
                     if ( a.find( '@' ) != std::string::npos ) 

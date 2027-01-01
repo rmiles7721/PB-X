@@ -37,6 +37,9 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - The board can have its own Bluesky account: new program `pbxsky`. It announces new files, badges, new games and texts at set times,
   logons and logoffs of callers who want that, each with its own switch, and posts what callers write with menu function 103 once the sysop approves it. Off until you switch it on
   ([docs/BLUESKY.md](docs/BLUESKY.md))
+- Callers can be asked once, after their email address is verified, whether they want access to social media. A yes sets an access flag (S)
+  for menus; without it nothing is posted by or about them. The sign-up says what verifying the address is good for. Off until you switch
+  it on ([docs/EMAILVAL.md](docs/EMAILVAL.md#two-flags-verified-and-social-media))
 - Posts for a followed area that can't be used for a while wait now. Before, they were thrown away
 - What a caller writes while reading an area or its new messages comes up as the newest one before they leave it,
   and so does what came in meanwhile. Next, Quit and Next area all show it first; the older new ones stay new

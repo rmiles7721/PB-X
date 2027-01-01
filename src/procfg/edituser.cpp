@@ -33,6 +33,7 @@
 #include <vector>
 #include "thprocfg.hpp"
 #include "pbx_settings.hpp"
+#include "pbx_socialflag.hpp"
 #include "template.hpp"
 #include "pbx_valtpl.hpp"
 
@@ -1004,11 +1005,9 @@ void editUser(char *sysPath, int argc, char *argv[])
       if(!!(user.pbxFlags & PBXU_LOCKED) != !!uLocked) user.setPbxFlag(PBXU_LOCKED, uLocked != 0);
       if(!!(user.pbxFlags & PBXU_VERIFIED) != !!uVerified)
       {
-         user.setPbxFlag(PBXU_VERIFIED, uVerified != 0);
          PbxSettings st;
          st.load(sysPath);
-         int f = toupper((unsigned char)(st.get("Login", "VerifiedFlag", "V") + " ")[0]) - 'A' + 1;
-         if(f >= 1 && f <= 26) { if(uVerified) user.aFlags.setflag(f); else user.aFlags.clearflag(f); }
+         pbx_mark_verified(st, user, uVerified != 0);
       }
       if(strcmp(uEmail, user.email)) user.setEmail(uEmail);
 

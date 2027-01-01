@@ -83,6 +83,8 @@ void pbx_node_message(char *data);                   /* pbx_nodemsg.cpp: functio
 void pbx_node_message_check();                       /* at the menu: waiting node messages */
 void pbx_validate_email(char *data);                 /* pbx_emailval.cpp: function 84 (Mystic -V [level]) */
 bool pbx_email_validated();
+void pbx_social_first();                             /* the question about social media, once; after verifying and at the login */
+void pbx_social_setting(const std::string& arg);     /* function 94 "social" */
 /* Internet email is for callers with a verified address (PBX.INI [Email] VerifiedOnly); the sysop always may */
 bool pbx_internet_mail_ok();
 bool pbx_internet_mail_ask();                        /* the same; if not, says why and offers to verify the address now */

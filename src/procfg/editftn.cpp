@@ -202,7 +202,7 @@ struct Ini
 
 /* ------------------------------------------------ a generic settings form */
 
-enum { K_STR, K_YES, K_CHOICE, K_PASS, K_MGROUPS, K_FGROUPS, K_NUM };   /* K_PASS: a K_STR shown as ***; K_MGROUPS, K_FGROUPS: a K_STR with area groups; K_NUM: a number, blank only when that is the default */
+enum { K_STR, K_YES, K_CHOICE, K_PASS, K_MGROUPS, K_FGROUPS, K_NUM, K_FLAG };   /* K_PASS: a K_STR shown as ***; K_MGROUPS, K_FGROUPS: a K_STR with area groups; K_NUM: a number, blank only when that is the default; K_FLAG: a letter, each one of the form another */
 bool isText(int kind) { return kind != K_YES && kind != K_CHOICE; }
 
 struct Item
@@ -265,6 +265,13 @@ checkNumber(const std::string& s, const Item& it)
    if(s.empty() && !it.def[0]) return "";
    if(!s.empty() && s.find_first_not_of("0123456789") == std::string::npos && atoi(s.c_str()) <= 65535 && !(level && atoi(s.c_str()) == 0)) return "";
    return std::string(level ? "A level from 1 up, please" : "A number, please") + (it.def[0] ? std::string("; the default is ") + it.def : ", or nothing");
+}
+
+std::string
+checkFlag(const std::string& s, const std::string& other)
+{
+   if(s.size() != 1 || !isalpha((unsigned char)s[0])) return "One letter from A to Z, please";
+   return strcasecmp(s.c_str(), other.c_str()) ? "" : "The two flags need different letters";
 }
 
 bool
@@ -331,8 +338,10 @@ editItems(Ini& ini, const std::string& sec, const char *title, const Item *it, i
       for(int i = 0; i < n && ok; i++)
       {
          const bool port = it[i].kind == K_STR && it[i].len == 5 && isPort(it[i].key);
-         if(it[i].kind != K_NUM && ((it[i].kind != K_MGROUPS && it[i].kind != K_FGROUPS && !port) || trimS(v[i].s) == ini.get(sec, it[i].key, it[i].def))) continue;
-         std::string bad = it[i].kind == K_NUM ? checkNumber(trimS(v[i].s), it[i]) : port ? checkPort(trimS(v[i].s)) : checkGroups(v[i].s, it[i].kind == K_FGROUPS);
+         if(it[i].kind != K_NUM && it[i].kind != K_FLAG && ((it[i].kind != K_MGROUPS && it[i].kind != K_FGROUPS && !port) || trimS(v[i].s) == ini.get(sec, it[i].key, it[i].def))) continue;
+         std::string other;
+         for(int k = 0; k < n; k++) if(k != i && it[k].kind == K_FLAG) other += trimS(v[k].s);
+         std::string bad = it[i].kind == K_FLAG ? checkFlag(trimS(v[i].s), other) : it[i].kind == K_NUM ? checkNumber(trimS(v[i].s), it[i]) : port ? checkPort(trimS(v[i].s)) : checkGroups(v[i].s, it[i].kind == K_FGROUPS);
          if(bad.empty()) { w.showField(i); continue; }
          tsw_showfooter(("\x1" + bad + "\x1   - press a key").c_str(), BAR_NORM, BAR_HIGH);
          KB.get();
@@ -2237,6 +2246,11 @@ edit_pbx_menu()
       { "Told to level and up"       , "ShowLevel"   , K_STR, 5, "25", NULL },
       { "... who has the flags"      , "ShowFlags"   , K_STR, 32, "", NULL },
    };
+   static const Item flags[] = {
+      { "Flag: email verified"       , "VerifiedFlag", K_FLAG, 1, "V", NULL },
+      { "Ask about social media"     , "AskSocial"   , K_YES, 0 , "No", NULL },       /* once, after verifying or at the next login */
+      { "Flag: wants social media"   , "SocialFlag"  , K_FLAG, 1, "S", NULL },
+   };
    static const char *onOff[] = { "On", "Off", NULL };
    static const Item callers[] = {
       { "Quote window"               , "QuoteWindow"   , K_CHOICE, 0, "On", onOff },
@@ -2443,13 +2457,16 @@ edit_pbx_menu()
             { 'C', 6, 6, "     Callers' settings: the defaults" },
             { 'B', 6, 6, "     Message area list" },
             { 'A', 6, 6, "     Badges callers earn" },
+            { 'V', 6, 6, "     Verified and social media flags" },
             { 0, 0, 0, NULL }
          };
-         int k = pickMenu(lg, "Login", 38, 14, 76, 20);
+         int k = pickMenu(lg, "Login", 38, 14, 76, 21);
          if(k < 1) break;
          Ini ini;
          ini.load("PBX.INI");
          if(k == 5) editBadges();
+         if(k == 6) saved(ini, editItems(ini, "Login", "Verified and social media flags (PBX.INI [Login])", flags, sizeof flags / sizeof *flags,
+                              "Access flags A-Z for menus and areas.  Two different letters"));
          if(k == 2) saved(ini, editItems(ini, "Matrix", "Matrix login (PBX.INI [Matrix])", matrix, sizeof matrix / sizeof *matrix,
                               "A menu before the name is asked.  Functions 95-97.  Blank: no password"));
          if(k == 4) saved(ini, editItems(ini, "Messages", "Message area list (PBX.INI [Messages])", areaList, sizeof areaList / sizeof *areaList,
