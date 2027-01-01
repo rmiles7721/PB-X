@@ -116,6 +116,7 @@ screen (`|!1`, `|&1`) say where.  What they mean in each one is in
 | `SA_HEAD` | list of message areas with numbers: the top | |
 | `SA_ASK` | the same: above the question | |
 | `MG_HEAD` | list of message groups (function 82 `groups`): the top. Without it only the list is shown | |
+| `AI_CLAUDE` | AI chat (function 100) named Claude: the heading, which stays in view. `AI_<NAME>` for another chat. Without it prompts 779 and 780 | |
 | `MSG_EDITOR` | message editor | `MSG_EDITOR.INI` |
 | `MSG_EDITOR_QUOTE` | the editor's quote window | |
 | `MSG_EDITOR_HELP` | the editor's help | |

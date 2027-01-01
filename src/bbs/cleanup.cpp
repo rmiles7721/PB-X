@@ -18,6 +18,7 @@ void
 exit_proboard(int level)
 {
  pbx_editor_emergency_draft();     // PB-X: dropped while writing a message: keep a draft
+ pbx_ai_unpin();                   // PB-X: dropped or out of time in an AI chat: the whole screen scrolls again
  if(net_entered || echo_entered) pbx_ftn_signal("FTNLOGOFF.SEM");   // PB-X: pbxd sends it (SendMail = AtLogoff)
  if(pbx_debug_on())
    pbx_debug("exit_proboard(%d): user \"%s\", net %d echo %d", level, user.name, int(net_entered), int(echo_entered));

@@ -170,6 +170,7 @@ add_test(NAME rss COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/rss/run_rss_test.p
 add_test(NAME fedi COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/fedi/run_fedi_test.py $<TARGET_FILE:pbxfedi> $<TARGET_FILE:pbxweb> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/web ${PBX_TEST_DIR}/fedi)
 set_tests_properties(fedi PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 add_test(NAME ai COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/ai/run_ai_test.py ${CMAKE_SOURCE_DIR}/tools/claudebridge ${PBX_TEST_DIR}/ai)
+add_test(NAME aichat COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/ai/run_aichat_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/aichat)
 add_test(NAME web COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/web/run_web_test.py $<TARGET_FILE:pbxweb> $<TARGET_FILE:pbxpng> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/web ${PBX_TEST_DIR}/web $<TARGET_FILE:pbxdiz>)
 add_executable(smoke_wiki web/smoke_wiki.cpp ${CMAKE_SOURCE_DIR}/src/web/wiki.cpp ${CMAKE_SOURCE_DIR}/src/web/webos.cpp)
 target_link_libraries(smoke_wiki PRIVATE pbxwebdata md4c_pbx)

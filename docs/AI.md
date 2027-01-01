@@ -15,6 +15,13 @@ is on and open to this caller.  The level counts wherever the menu item is.
 
 In a chat: `/new` starts over, `/q` goes back, Esc stops waiting, `/help`.
 
+Kinds Model and Claude start on an empty screen with a heading, which stays in view while the
+chat scrolls under it (ANSI callers).  A theme's own heading is the screen `AI_` and the chat's
+name, letters and digits only: `AI_CLAUDE.ANS`, `.C40.ANS` for 40 columns, `.ASC` for plain text
+([THEMES.md](THEMES.md)).  It is shown in place of prompts 779 and 780, so it should say the keys.
+Keep it low: the chat gets the lines under it, and with fewer than 10 left the heading scrolls away.
+A Program draws its own screen.
+
 ## Program: a chat door
 
 `Command` is a command line as in menu function 7.  `%s` in it is what comes after the name

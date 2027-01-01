@@ -103,6 +103,7 @@ void pbx_2fa_login();                                /* after the password */
 void pbx_bbslink(char *data);                        /* pbx_doorlinks.cpp: function 86 */
 void pbx_rss(char *data);                            /* pbx_rss.cpp: function 99 */
 void pbx_ai(char *data);                             /* pbx_ai.cpp: function 100 */
+void pbx_ai_unpin();                                 /* the whole screen scrolls again (exit_proboard) */
 void pbx_approve(char *data);                        /* pbx_hold.cpp: function 101 */
 void pbx_badges(char *data);                         /* pbx_badges.cpp: function 102 */
 void pbx_badge_check();                              /* at the menu: a new badge */
