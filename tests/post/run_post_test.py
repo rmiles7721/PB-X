@@ -27,6 +27,37 @@ e = everything(); check(b'\x1b[1;31mBig ad' in e and b'SAUCE00' not in e and b'\
 rc, t = run('ads', 'off'); check(rc == 0 and 'Second' in t, 'one by name ' + t)
 check(run('ads', 'none')[0] == 1 and run('text', area, 'a', 'b', 's', B + '/none.txt')[0] == 1, 'errors')
 check(not [x for x in os.listdir(B + '/LOGS') if x.startswith('POST') and x != 'POST.LOG'], 'nothing left behind')
+# the entry for the Synchronet BBS List
+import json, datetime
+def ini(**kv):
+    t = open(B + '/PBX.INI').read().split('\n[BBSList]')[0]
+    open(B + '/PBX.INI', 'w').write(t + '\n[BBSList]\n' + ''.join('%s = %s\n' % x for x in kv.items()))
+entry = dict(Enabled='Yes', Name='Test "A" BBS', Sysop='Captain Obvious', Year='1991', Address='bbs.example.com', Location='Villa Rica, GA', Description1='One\\two', Description3='Three', Doors='12')
+m = bytearray(open(B + '/MESSAGES.PB', 'rb').read()); i = 500 * (int(area) - 1)
+ini(**entry); rc, t = run('bbslist'); check(rc == 1 and 'SYNCDATA is not in AREAS.BBS' in t, 'no echo ' + t)
+ini(**dict(entry, Area=area)); m[i + 86] = 0; open(B + '/MESSAGES.PB', 'wb').write(m)
+rc, t = run('bbslist'); check(rc == 1 and 'is no echo' in t, 'a local area ' + t)
+m[i + 86] = 2; open(B + '/MESSAGES.PB', 'wb').write(m)
+ini(**dict(entry, Area=area, Name='N' * 31, Description1='d' * 51)); rc, t = run('bbslist'); check(rc == 1 and 'the name is longer' in t and 'description is longer' in t, 'too long ' + t)
+state = B + '/BBSLIST.DAT'; state = state if os.path.exists(state) else B + '/DATA/BBSLIST.DAT'
+check(open(state).read() == '', 'nothing noted for entries that were refused')
+ini(**dict(entry, Area=area)); rc, t = run('bbslist', 'show'); check(rc == 0 and 'PROBLEM' not in t, 'show ' + t)
+j = json.loads(t.split('json-begin')[1].split('json-end')[0])
+check(j['name'] == 'Test "A" BBS' and j['description'] == ['One\\two', 'Three'] and j['first_online'][:4] == '1991' and j['total']['doors'] == 12 and j['total']['files'] == 2
+      and j['service'][0] == dict(protocol='telnet', address='bbs.example.com', port=23) and j['software'].startswith('PB-X ') and j['sysop'] == [dict(name='Captain Obvious')], 'the JSON %r' % j)
+sent = lambda: everything().count(b'json-begin')
+check(sent() == 0, 'show posts nothing')
+both = [subprocess.Popen([POST, '-D' + B, 'bbslist'], stdout=subprocess.DEVNULL) for _ in range(6)]; [x.wait() for x in both]
+check(sent() == 1, 'six at once post %d' % sent())
+today = datetime.date.today(); check(open(state).read().strip() == str(today), 'the day is noted')
+rc, t = run('bbslist'); check(rc == 0 and "this month's went out" in t and sent() == 1, 'again the same month ' + t)
+for last, want in (('junk', 'no date'), (str(today + datetime.timedelta(40)), 'is the clock right')):
+    open(state, 'w').write(last); rc, t = run('bbslist'); check(want in t and sent() == 1, last + ' ' + t)
+if today.day < 7: open(state, 'w').write(str(today - datetime.timedelta(today.day))); rc, t = run('bbslist'); check('less than a week' in t and sent() == 1, 'within a week ' + t)
+open(state, 'w').write(str(today - datetime.timedelta(40)))
+if today.day < 28: ini(**dict(entry, Area=area, Day='28')); rc, t = run('bbslist'); check('on day 28' in t and sent() == 1, 'not the day yet ' + t)
+ini(**dict(entry, Area=area)); rc, t = run('bbslist'); check(rc == 0 and sent() == 2, 'the next month ' + t)
+ini(**dict(entry, Area=area, Enabled='No')); open(state, 'w').write(''); rc, t = run('bbslist'); check('is off' in t and sent() == 2, 'off ' + t)
 # the announcer
 S = B + '/SCRIPTS'; os.makedirs(S + '/newfann'); shutil.copy(NF, S + '/newfann.py')
 open(S + '/newfann.ini', 'w').write('[General]\nPBX = %s\nPBXPOST = %s\nBBSName = Test BBS\n[Job local]\nMsgBase = %s\nFrom = Announcer\nSubject = New at {bbsName}\nExclude = zz*\n' % (B, POST, area))

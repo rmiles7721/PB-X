@@ -64,7 +64,7 @@ The complete lists, for when you are setting up menus and screens.
 | [FidoNet and other networks](FTN.md) | mailer, tosser, areas |
 | [QWK networks](QWK.md) | |
 | [Newsgroups](NEWS.md) | Usenet, pbxnews |
-| [Post texts by itself](POST.md) | pbxpost |
+| [Post texts by itself](POST.md) | pbxpost; the board's entry for the Synchronet BBS List |
 
 ## Files
 

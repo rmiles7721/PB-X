@@ -32,6 +32,48 @@ Then make an event for the day and time (pbxcfg, Shift-F1, type Command):
 - Echomail goes out with the next `pbxtoss scan`.
 - What was posted is in `LOGS\POST.LOG`.
 
+## The Synchronet BBS List
+
+Synchronet boards send each other a list of boards in the echo SYNCDATA. `pbxpost bbslist`
+puts this board in it, once a month. The list on synchro.net's web page shows only boards
+that run Synchronet; the others are in the dialing list for SyncTERM (`syncterm.lst`)
+and in the lists the Synchronet boards have themselves.
+
+1. Get the echo SYNCDATA from your hub (FidoNet and DOVE-Net have it).
+2. pbxcfg: PB-X Settings (Shift-F4), Networks, "Synchronet BBS List". In PBX.INI:
+
+        [BBSList]
+        Enabled      = Yes
+        Day          = 1                  ; day of the month, 1 to 28
+        Name         =                    ; blank: the board's name.  30 letters at most
+        Sysop        = Captain Obvious    ; blank: the sysop's name in CONFIG.PRO
+        Year         = 1991               ; on line since
+        Address      = bbs.example.com    ; blank: [Web] HostName
+        WebSite      = https://bbs.example.com
+        Location     = Villa Rica, GA
+        Email        =                    ; everybody can read it; blank: not in the entry
+        Description1 = Up to five lines   ; Description1 to Description5, 50 letters each
+        Doors        =                    ; number of games; blank: those in DOORLIST.DAT
+        Area         =                    ; blank: the area of SYNCDATA in AREAS.BBS
+
+3. Look at the entry: `pbxpost bbslist show` (also while it is off). It posts nothing, and says what is wrong.
+4. Run it every hour, in PBX.INI:
+
+        [Schedule]
+        Every = 60 C:\PB\pbxpost.exe bbslist
+
+Software, ports of telnet and SSH, nodes, users, messages, files, areas and the networks
+with an active link are filled in each time.
+
+- **When it goes out**: on `Day`, or the first time it runs after that day when the board was off.
+  Switched on later in the month, the first entry goes out at once.
+- **Never twice**: the day is written in `DATA\BBSLIST.DAT` before the entry is posted. Running it again,
+  a restart, or two at the same time post nothing more that month, and there is a week at least between two entries.
+  If posting itself fails, that month is left out; `LOGS\POST.LOG` says so. An entry stays in the lists for 180 days.
+- **Keep the name of the board, of the sysop, and the address of your network the same**: other boards take
+  changes to an entry only from who sent the first one.
+- Don't put the board in by hand on another Synchronet board as well: that board then refuses the entries from the echo.
+
 ## From a script
 
     pbxpost text 12,15 "Shadowscope" "All" "New files" C:\PB\TEMP\new.txt
