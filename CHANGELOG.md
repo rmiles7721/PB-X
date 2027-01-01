@@ -89,7 +89,7 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 
 **Add-ons**
 - FSCAN 1.1: areas with "New files" = No are off until the caller switches them on; more than 1000 areas; fits 40 columns
-- NEWFANN 2.1: leaves out areas with "New files" = No
+- NEWFANN 2.1: leaves out areas with "New files" = No, and with `NotBefore` all files that came in before a day
 
 ## 0.3.0 - 2026-12-31
 
