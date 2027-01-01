@@ -6,7 +6,7 @@ PBX.INI `[Matrix]` (pbxcfg: PB-X Settings, "Login, matrix, callers' settings"):
     Enabled   = No
     Menu      = MATRIX      the menu's name
     Password  =             asked by function 97; empty = none
-    ShowLevel = 25          who is told the password by function 96 ...
+    ShowLevel = 25          who is told the password by function 96 (0 = every caller) ...
     ShowFlags =             ... and has all of these flags
 
 Without the menu in the theme the normal login is used (and the log says so).

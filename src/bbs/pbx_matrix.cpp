@@ -135,7 +135,9 @@ pbx_matrix_check(char *)
       too_many();
       return;
    }
-   bool ok = int(u.level) >= atoi(setting("ShowLevel", "25").c_str()) && u.level > 0 && !(u.pbxFlags & PBXU_LOCKED);
+   PbxSettings st;
+   st.load(syspath);
+   bool ok = int(u.level) >= st.number("Matrix", "ShowLevel", 25, 0, 65535) && u.level > 0 && !(u.pbxFlags & PBXU_LOCKED);
    for(char c : setting("ShowFlags", ""))
    {
       c = char(toupper((unsigned char)c));

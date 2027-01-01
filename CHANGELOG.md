@@ -70,6 +70,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - A `[MQTT Sub]` action no longer runs again and again for a message that the broker keeps
 - `MASSUPLD.PY -c` finds descriptions that lost their beginning or their other lines in an import, and shows the whole text
   from the archive's `FILE_ID.DIZ`; `-c -w` puts it in ([docs/UPLOADS.md](docs/UPLOADS.md))
+- A level that is blank or no number in PBX.INI counted as 0: then every caller could approve uploads, write in the wiki or get the
+  matrix password. Now it counts as the usual level (100, 255, 25, 25), and pbxcfg no longer keeps such a value
 
 ## 0.3.0 - 2026-12-31
 

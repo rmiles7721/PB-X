@@ -2187,7 +2187,7 @@ edit_pbx_menu()
       { "New callers can sign up"    , "SignUp"      , K_YES, 0 , "No", NULL },
       { "... a day from one address" , "SignUpsPerDay", K_STR, 3, "3", NULL },
       { "Wiki (everybody can read)"  , "Wiki"        , K_YES, 0 , "No", NULL },
-      { "... changes from level"     , "WikiLevel"   , K_STR, 5 , "25", NULL },
+      { "... changes from level"     , "WikiLevel"   , K_NUM, 5 , "25", NULL },
       { "... an hour from one caller", "WikiChangesPerHour", K_STR, 4, "30", NULL },
       { "Watch page: who is on now"  , "Watch"       , K_YES, 0 , "No", NULL },
       { "Level to log in"            , "LoginLevel"  , K_STR, 5 , "0", NULL },
@@ -2243,7 +2243,7 @@ edit_pbx_menu()
       { "Matrix login on"            , "Enabled"     , K_YES, 3, "No", NULL },
       { "Menu"                       , "Menu"        , K_STR, 8, "MATRIX", NULL },
       { "Matrix password"            , "Password"    , K_STR, 40, "", NULL },         /* empty: none asked */
-      { "Told to level and up"       , "ShowLevel"   , K_STR, 5, "25", NULL },
+      { "Told to level and up"       , "ShowLevel"   , K_NUM, 5, "25", NULL },
       { "... who has the flags"      , "ShowFlags"   , K_STR, 32, "", NULL },
    };
    static const Item flags[] = {

@@ -45,7 +45,7 @@ To try it first: `Port = 8088`, `TLSPort = 0`, no host name, and open
 | `SignUp` | No | new callers can make an account on the web site |
 | `SignUpsPerDay` | 3 | accounts a day from one address; 0 = no limit |
 | `Wiki` | No | the wiki at `/wiki/`: everybody can read it |
-| `WikiLevel` | 25 | level needed to write in it |
+| `WikiLevel` | 25 | level needed to write in it. 0 = every caller; blank or no number = 25 |
 | `WikiChangesPerHour` | 30 | changes one caller can save in an hour; 0 = no limit. The sysop has none |
 | `Watch` | No | the page `/watch`: who is on now, for everybody (see below) |
 | `LoginLevel` | 0 | level needed for the web login |

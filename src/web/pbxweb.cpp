@@ -2206,7 +2206,7 @@ static void useSettings(const PbxSettings& st)
    n.signUpsPerDay = atoi(get("SignUpsPerDay", "3").c_str());
    n.wiki = yes(get("Wiki", ""), false);
    n.watch = yes(get("Watch", ""), false);
-   n.wikiLevel = atoi(get("WikiLevel", "25").c_str());
+   n.wikiLevel = st.number("Web", "WikiLevel", 25, 0, 65535);
    n.wikiPerHour = atoi(get("WikiChangesPerHour", "30").c_str());
    n.emailArea = atoi(st.get("Email", "MailArea", "0").c_str());
    FediCfg fc = fedi_config(st, cfg.bbsname[0] ? U(cfg.bbsname) : n.name);
