@@ -176,7 +176,7 @@ static char more_or_number()
      String keys( K_MORE );
      keys << "\r0123456789";
 
-     const char k  =  io.wait( keys );
+     const char k  =  io.wait( keys, true );
 
      if ( isdigit( k ) )
      {
@@ -254,7 +254,7 @@ int linecounter( int reset )
                if ( pbx_more_number )
                     rep  =  more_or_number();
                else
-                    rep  =  wait_language_hotkeys( K_MORE );
+                    rep  =  wait_language_hotkeys( K_MORE, TRUE, TRUE );
 
 
                if ( pbx_fit_lines > before )                 // PB-X: more than one line on a narrow screen

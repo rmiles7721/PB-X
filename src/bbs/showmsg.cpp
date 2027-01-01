@@ -161,7 +161,7 @@ for(long txt_off = 0; !msgdone ;txt_off += 255)
 
   for(int j=0;j<l;j++)
     {
-    byte x=toupper(io.readkey());
+    byte x=toupper(pbx_poll_key());
     switch(x)
       {
       case 'S':

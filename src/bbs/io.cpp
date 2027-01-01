@@ -430,7 +430,7 @@ fossilio::send(char *str,char *hotkeys_in)
       // PB-X: with a key waiting in inputbuffer (the first digit of a number
       //       typed at More) the keys behind it are the rest of the answer
       if(hotkeys || (stopenabled && !inputbuffer.pollnext()))
-         c = toupper(readkey());
+         c = toupper(pbx_poll_key(hotkeys));
 
       if(hotkeys && c)
          if(strchr(hotkeys,c))
@@ -669,7 +669,7 @@ bool str_esc  = false;
 bool stop_asked = false;
 for(;;)
    {
-   byte c = hotkeys || !inputbuffer.pollnext() ? toupper(readkey()) : 0;   // PB-X: as in send()
+   byte c = hotkeys || !inputbuffer.pollnext() ? toupper(pbx_poll_key(hotkeys)) : 0;   // PB-X: as in send()
    if(hotkeys && c) if(strchr(hotkeys,c))
    {
       return c;
@@ -744,6 +744,7 @@ for(;;)
          }
          else done = false;
       }
+      else if(a=='P' && b=='O') moreok = FALSE;       // Mystic: no More prompt in this screen, as ^E
       else if(a=='[' && b && strchr("ABCDXYK01", b))
       {
          int n = -1;
@@ -1238,8 +1239,20 @@ fossilio::wait(char c)
    }
 }
 
+/* PB-X: a key typed while something is shown.  An arrow or function key is
+   taken whole: the letter it ends with (Right = ESC [ C) was read as a key */
 byte
-fossilio::wait(char *s_in)
+pbx_poll_key(const char *hotkeys)
+{
+   byte c = io.readkey();
+   if(c != 27 || (hotkeys && strchr(hotkeys, 27))) return c;
+   int behind;
+   pbx_mc_after_esc(behind);
+   return behind > 0 ? byte(behind) : 0;
+}
+
+byte
+fossilio::wait(char *s_in, bool next)
 {
    char s[256];                       // PB-X: upper-case a copy; callers
    strncpy(s, s_in, sizeof s - 1);    //       pass string literals
@@ -1249,6 +1262,16 @@ fossilio::wait(char *s_in)
    for(;;)
    {
       char k = toupper(wait());
+
+      // PB-X: an arrow or function key is one key, not ESC, [ and a letter:
+      //       Right (ESC [ C) was "Continuous" at a More prompt
+      if(k == 27 && !strchr(s, 27))
+      {
+         int behind, key = pbx_mc_after_esc(behind);
+         if(next && (key == MK_RIGHT || key == MK_DOWN || key == MK_PGDN)) return '\r';
+         if(behind <= 0) continue;
+         k = toupper(behind);
+      }
 
       if(strchr(s,k)) return k;
    }

@@ -74,9 +74,19 @@ int pbx_mc_key()
    if(c == 13) { int d = rawk(15); if(d >= 0 && d != 10 && d != 0) g_pend = d; return 13; }
    if(c == 0) return pbx_mc_key();
    if(c != 27) return c;
+   int behind, k = pbx_mc_after_esc(behind);
+   if(behind >= 0) g_pend = behind;
+   return k ? k : pbx_mc_key();
+}
+
+/* PB-X: an Escape was read: the rest of an arrow or function key, as MK_*; 0 = a key without a
+   name here, MK_ESC = the Escape key itself (behind = the key read after it, -1 = none) */
+int pbx_mc_after_esc(int& behind)
+{
+   behind = -1;
    int d = rawk(120);
    if(d < 0) return MK_ESC;
-   if(d != '[' && d != 'O') { g_pend = d; return MK_ESC; }
+   if(d != '[' && d != 'O') { behind = d; return MK_ESC; }
    std::string p;
    int e;
    for(;;)
@@ -108,7 +118,7 @@ int pbx_mc_key()
             case 6: return MK_PGDN;
          }
    }
-   return pbx_mc_key();
+   return 0;
 }
 
 /* ------------------------------------------------------------ output */
