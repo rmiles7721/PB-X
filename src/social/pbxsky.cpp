@@ -603,6 +603,133 @@ static bool sendAll()
    return true;
 }
 
+/* ------------------------------------------------------------------ */
+/* what is on the account, for menu function 103 "read"                */
+/* ------------------------------------------------------------------ */
+
+static const size_t FEED_POSTS = 20;
+
+/* text for the callers' screens: no emoji, no control characters; letters that code page 437 doesn't have are ? */
+static S plain(const S& u)
+{
+   S o;
+   bool gone = false;
+   for(size_t i = 0; i < u.size();)
+   {
+      const unsigned char c = (unsigned char)u[i];
+      const size_t n = c < 0x80 ? 1 : c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 0;
+      if(!n || i + n > u.size()) { i++; continue; }
+      unsigned cp = n == 1 ? c : c & (0xFF >> (n + 1));
+      for(size_t k = 1; k < n; k++) cp = cp << 6 | ((unsigned char)u[i + k] & 63);
+      const S one = u.substr(i, n);
+      i += n;
+      if(cp == '\n')
+      {
+         while(!o.empty() && o.back() == ' ') o.pop_back();
+         if(o.size() < 2 || o.compare(o.size() - 2, 2, "\n\n") != 0) o += '\n';
+         gone = false;
+         continue;
+      }
+      if(cp < 32 || (cp >= 127 && cp < 160)) continue;
+      const S s = n == 1 ? one : utf8_to_cp437(one);
+      const bool sign = (cp >= 0x2000 && cp < 0x2C00) || cp == 0x3030 || cp == 0x303D || cp == 0x3297 || cp == 0x3299 || (cp >= 0xE000 && cp < 0xF900) || (cp >= 0xFE00 && cp < 0xFE10) || cp >= 0x1F000;
+      if(n > 1 && s == "?" && sign) { gone = true; continue; }
+      if(gone && s == " " && (o.empty() || o.back() == ' ' || o.back() == '\n')) continue;      /* one space where an emoji was */
+      if(!s.empty()) gone = false;
+      o += s;
+   }
+   return strip(o);
+}
+
+static bool webAddress(const S& u)
+{
+   if(u.size() > 500 || (u.compare(0, 8, "https://") != 0 && u.compare(0, 7, "http://") != 0)) return false;
+   for(unsigned char c : u) if(c <= 32 || c > 126) return false;
+   return true;
+}
+
+static S media(const mj::Value& e)
+{
+   const S t = e["$type"].str();
+   S o;
+   if(t == "app.bsky.embed.images")
+      for(const mj::Value& x : e["images"].a)
+      {
+         S alt = plain(x["alt"].str());
+         std::replace(alt.begin(), alt.end(), '\n', ' ');
+         o += alt.empty() ? "\n[Picture]" : "\n[Picture: " + (alt.size() > 200 ? alt.substr(0, 197) + "..." : alt) + "]";
+      }
+   else if(t == "app.bsky.embed.video") o = "\n[Video]";
+   else if(t == "app.bsky.embed.record") o = "\n[About another post]";
+   else if(t == "app.bsky.embed.recordWithMedia") o = media(e["media"]) + "\n[About another post]";
+   else if(t == "app.bsky.embed.external" && webAddress(e["external"]["uri"].str()) && e["external"]["uri"].str() != get("Link")) o = "\n" + e["external"]["uri"].str();
+   return o;
+}
+
+static S feedText(const mj::Value& r)
+{
+   S t = r["text"].str();
+   /* bsky.app shortens addresses: the whole one is beside the text.  From the end, so the places before stay right */
+   std::vector<std::pair<std::pair<size_t, size_t>, S>> links;
+   for(const mj::Value& f : r["facets"].a)
+   {
+      const double a = f["index"]["byteStart"].n, e = f["index"]["byteEnd"].n;
+      for(const mj::Value& x : f["features"].a)
+         if(x["$type"].str() == "app.bsky.richtext.facet#link" && webAddress(x["uri"].str()) && a >= 0 && e > a && e <= double(t.size())) links.push_back({ { size_t(a), size_t(e) }, x["uri"].str() });
+   }
+   std::sort(links.begin(), links.end());
+   size_t end = t.size();
+   for(size_t i = links.size(); i--;)
+   {
+      const size_t a = links[i].first.first, e = links[i].first.second;
+      if(e > end) continue;
+      end = a;
+      const S seen = t.substr(a, e - a), uri = links[i].second;
+      if(seen == uri) continue;
+      S start = seen;
+      if(start.size() > 3 && (start.compare(start.size() - 3, 3, "...") == 0 || start.compare(start.size() - 3, 3, "\xE2\x80\xA6") == 0)) start.erase(start.size() - 3);
+      const S bare = uri.substr(uri.find("://") + 3);
+      if(bare.compare(0, start.size(), start) == 0 || uri.compare(0, start.size(), start) == 0 || bare.compare(0, start.size() + 4, "www." + start) == 0) t.replace(a, e - a, uri);
+      else t.insert(e, " (" + uri + ")");
+   }
+   S m = media(r["embed"]), o = plain(t);
+   if(m.size() > 1 && o.find(m.substr(1)) != S::npos) m.clear();
+   o = strip(o + m);
+   return o.empty() ? "[No text]" : o;
+}
+
+/* The account's own posts, newest first, straight from its server: that needs no login.  Without its answers to others.
+   -1 = not now: what was there stays.  keep = false: only count */
+static int fetchFeed(bool keep)
+{
+   S who = low(get("Handle")), why;
+   if(!who.empty() && who[0] == '@') who.erase(0, 1);
+   if(who.empty() || who.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789.-:") != S::npos || (server().compare(0, 8, "https://") != 0 && !getenv("PBXSKY_TEST"))) return -1;
+   mj::Value v;
+   const int st = call("com.atproto.repo.listRecords?repo=" + who + "&collection=app.bsky.feed.post&limit=100", "", v, why);
+   const bool good = st >= 200 && st < 300;
+   if(!good || v["records"].type != mj::Value::Array) { say("!Can't read the account's posts: %s; callers see the ones from before", good ? "that isn't an answer of a Bluesky server" : why.c_str()); return -1; }
+   std::vector<std::pair<S, S>> posts;
+   for(const mj::Value& x : v["records"].a)
+   {
+      const S uri = x["uri"].str(), id = uri.substr(uri.rfind('/') + 1), up = x["value"]["reply"]["parent"]["uri"].str();
+      if(uri.compare(0, 5, "at://") != 0 || id.size() != 13 || id.find_first_not_of("234567abcdefghijklmnopqrstuvwxyz") != S::npos) continue;
+      const size_t mine = uri.find('/', 5) + 1;
+      if(!up.empty() && up.compare(0, mine, uri, 0, mine) != 0) continue;
+      posts.push_back({ id, feedText(x["value"]) });
+   }
+   std::sort(posts.rbegin(), posts.rend());
+   if(posts.size() > FEED_POSTS) posts.resize(FEED_POSTS);
+   S o = "Time=" + std::to_string((long long)time(nullptr)) + "\nHandle=" + who + "\n";
+   for(const auto& p : posts)
+   {
+      o += "Post=" + std::to_string((long long)made(p.first)) + "\n";
+      for(const S& l : lines(p.second)) o += "Text=" + l + "\n";
+   }
+   if(keep && !writeAll(g_dir + PBX_SOCIAL_FEED, o + "End=\n")) say("!can't write %s; again with the next run", PBX_SOCIAL_FEED);
+   return int(posts.size());
+}
+
 /* a run that was stopped in the middle of make() */
 static void dropHeld()
 {
@@ -654,6 +781,9 @@ static int run(int argc, char **argv)
       S why;
       if(logIn(why) < 1) { say("!Can't log in at Bluesky: %s", why.c_str()); return 1; }
       printf("Logged in as %s (%s).  Posts are %s.\n", g_handle.c_str(), g_did.c_str(), yes("Enabled") ? "switched on" : "switched off");
+      const int n = fetchFeed(false);
+      if(n < 0) return 1;
+      printf("Callers can see %d posts of the account (menu function 103, read).\n", n);
       return 0;
    }
    if(what == "status")
@@ -683,6 +813,7 @@ static int run(int argc, char **argv)
       if(p.ok && time(nullptr) - made(p.id) > KEEP_DAYS * 86400LL && p.kind != "caller") { say("!Thrown away, it couldn't be sent for %d days: %s", KEEP_DAYS, p.kind.c_str()); pbx_social_remove(p); }
    bool ok = announce();
    ok = sendAll() && ok;
+   fetchFeed(true);                                  /* after sending: the new ones are in it */
    return ok ? 0 : 1;
 }
 

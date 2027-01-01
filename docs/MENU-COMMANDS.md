@@ -119,7 +119,7 @@ You set these in pbxcfg (Menus), or in the menu's text file (`MENUS\NAME.MNU`,
 | 100 | AI chat ([AI.md](AI.md)) | empty = the first one the caller may use; `<name> [text]` |
 | 101 | the sysop looks at held uploads ([UPLOADS.md](UPLOADS.md)) | `check` = only says when there are any |
 | 102 | the caller's badges ([BADGES.md](BADGES.md)) | |
-| 103 | posts for the board's Bluesky account ([BLUESKY.md](BLUESKY.md)) | empty = the sysop looks at what waits, others write; `write`; `check` = only says how many wait |
+| 103 | posts for the board's Bluesky account ([BLUESKY.md](BLUESKY.md)) | empty = the sysop looks at what waits, others write; `write`; `read` = the newest posts on the account; `check` = only says how many wait |
 
 A number above 103 does nothing.
 

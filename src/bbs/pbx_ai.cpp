@@ -157,7 +157,7 @@ static bool askModel(const AiChat& a, const S& model, const S& persona, const st
 
 /* ------------------------------------------------------------- the screen */
 
-static std::vector<S> wrapped(const S& t, int w)
+std::vector<S> pbx_wrapped(const S& t, int w)
 {
    std::vector<S> v;
    size_t i = 0;
@@ -211,7 +211,7 @@ static void heading(const AiChat& a)
 static void show(const S& utf8)
 {
    linecounter(2 + g_pinned);
-   for(const S& l : wrapped(pbx_utf8_to_cp437(utf8), pbx_mc_cols() - 2)) { pbx_mc_raw(l); io << "\r\n"; if(linecounter()) break; }
+   for(const S& l : pbx_wrapped(pbx_utf8_to_cp437(utf8), pbx_mc_cols() - 2)) { pbx_mc_raw(l); io << "\r\n"; if(linecounter()) break; }
    io << "\r\n";
 }
 

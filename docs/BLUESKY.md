@@ -6,7 +6,7 @@ PB-X can post on [Bluesky](https://bsky.app) under an account of the board:
   callers' logons and logoffs, and texts of yours at set times. Each has its own switch, and all are off at first.
 * **Posts people write on the board.** A caller's post waits until the sysop approves it.
 
-It only posts. It doesn't read answers, follow anybody or like anything. Bluesky
+Callers can read the account's newest posts on the board too (below). It doesn't read answers, follow anybody or like anything. Bluesky
 asks that a program is marked as one, so the first run adds the label "bot" to the
 account's profile; the rest of the profile stays as it is.
 
@@ -105,6 +105,7 @@ chose (pbxcfg: Login, matrix, callers' settings).
 |---|---|
 | empty | the sysop looks at the posts that wait; everybody else writes one |
 | `write` | writes one, the sysop too |
+| `read` | the account's newest posts, for everybody who may use the item |
 | `check` | only says how many wait for you. For an automatic item in the sysop's menu |
 
 The sysop gets each post with Approve, Delete, Edit, Next, Previous and Quit. The post
@@ -113,6 +114,19 @@ goes out with the next run of `pbxsky`.
 A caller sees how many characters are left (Bluesky takes 300) and is told that the
 post is public. It is signed with the handle and the board's name. Three posts of one
 caller can wait; guests can't write. Give the item a level to say who may use it.
+
+### Reading the account's posts
+
+`103 read` shows the 20 newest posts on the account, newest first, with date and time.
+Posts made or deleted at bsky.app count too; answers to other people are left out.
+
+* `pbxsky` fetches them with every run, so callers never wait for Bluesky, and a change
+  is seen after the next run. When Bluesky can't be reached, callers see the last known
+  posts; after an hour the screen says from when they are.
+* Emoji are left out and shortened web addresses are written in full. A picture is
+  `[Picture]`, with its description if it has one.
+* A theme can have a heading, `SKY_FEED.ANS` (`SKY_FEED.C40.ANS` for 40 columns). End it
+  with a new line. Without it the prompt 871 is shown.
 
 ## When something goes wrong
 
@@ -146,6 +160,7 @@ All in `DATA\SOCIAL`. Keep the folder in your backup.
 |---|---|
 | `Q\*.POST` | posts that wait |
 | `SENT.TXT` | what went out: date, kind, who, address |
+| `FEED.TXT` | the account's newest posts, for `103 read` |
 | `PBXSKY.LOG` | what happened |
 | `Q\*.CALL` `CALLS.TXT` | logons and logoffs for the next run, and who was in a post lately |
 | `FILES.TXT` `DOORS.TXT` `BADGES.POS` | what is known. Without one of them, what is there then counts as known |
