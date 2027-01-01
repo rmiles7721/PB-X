@@ -45,6 +45,12 @@ A prompt that *is* in the file with empty text stays empty (ProBoard uses that
 to hide a prompt). In pbxcfg a missing prompt shows the default; it stays
 "missing" when saved unless you edit it.
 
+## Menus with a light bar
+
+A picture of a menu (`NAME.ANS`) with a `NAME.INI` beside it in TXTFILES has a light bar:
+Up, Down and Enter, besides the hotkeys.  Each theme decides for itself, menu by menu, and
+for each width (`NAME.C40.INI`, `NAME.C132.INI`).  The file: [MENUKEYS.md](MENUKEYS.md#a-light-bar).
+
 ## The theme picker before login
 
 `PBX.INI [Themes] Picker = Built-in` (pbxcfg: PB-X Settings > Theme picker before login), with `Ask = Yes`, shows PB-X's own picker after the bot check. Then comes INTRO of the picked theme, unless that theme's name prompt (000) shows a screen of its own (`|DFname|`), and the name prompt. With `Picker = PEX` (the default) `_LOGIN.PEX` shows its list as before; with `Built-in`, `_LOGIN.PEX` isn't run and PB-X asks for the name itself.

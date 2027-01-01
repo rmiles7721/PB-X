@@ -1,7 +1,7 @@
-# Menu keys longer than one character, and the TIMER item
+# Menu keys longer than one character, the light bar and the TIMER item
 
-PB-X menu items can have keys of up to 8 characters (Mystic's long keys), and
-Mystic's TIMER item.  Every menu function and item setting:
+PB-X menu items can have keys of up to 8 characters (Mystic's long keys), a
+light bar over the menu's picture, and Mystic's TIMER item.  Every menu function and item setting:
 [MENU-COMMANDS.md](MENU-COMMANDS.md).
 
 ## Keys
@@ -28,6 +28,53 @@ How the keys are typed is set for each menu (`[Menu] Keys`, pbxcfg Alt-P
 | `Hotkeys` (default) | One key acts at once, as before.  A key that starts a longer key (`/`) waits for the rest; the command runs as soon as what is typed is a key and no longer key starts with it, or on Enter.  Backspace corrects, Esc cancels. (Mystic's mixed mode.) |
 | `Typed` | Every command is typed and ended with Enter (Mystic's long keys), e.g. `M` Enter, `/SYSOP` Enter. |
 | `Fixed n` | Every command is n characters (1-8): it runs after n keys, or Enter for a shorter one. |
+
+## A light bar
+
+A menu with a picture (function 40, `NAME`) gets a light bar when the theme has
+`NAME.INI` in its TXTFILES with a `[Lightbar]` part.  Without that file a menu works
+exactly as before.  The hotkeys work with a bar too.
+
+```
+[Lightbar]
+Color = 79            ; the bar's colour, 0-255: background * 16 + foreground
+Rows  = 24            ; the rows the picture needs
+Item1 = B,4,8,24      ; key, column, row, width; the first place is 1,1
+Item2 = /L,4,9,24     ; a long key
+Item3 = #27,4,10,24   ; a key by its code, as in the menu
+```
+
+Up to `Item60`.  The bar colours what the picture shows in that place, and puts it
+back when it moves; the file has no texts.  The colours under a bar must be the 16
+of classic ANSI.
+
+| Key | |
+|---|---|
+| Up, Down | the item before / after, in the order of the file, around the end |
+| Left, Right | the nearest column on that side, the closest row in it |
+| Home, End | the first / the last item |
+| Enter | the item, as if its key was typed.  An item with the key `#13` doesn't run while there is a bar, unless the bar is on it |
+
+* Items that this caller has no access to are left out.
+* The bar starts on the item used last in this menu during this call, else on the first.
+* An arrow key is never taken for Escape.  For that, Escape alone waits 0.4 seconds.
+* An `|ANname|` in the prompt moves until the first key, as in other menus.
+* When the caller's window gets another size, the menu is shown again in the version for it.
+
+**For each width a file of its own.**  `NAME.C40.INI` goes with `NAME.C40.ANS`,
+`NAME.C132.INI` with `NAME.C132.ANS`.  The places are right for one picture only, so
+there is no bar when the picture has a size, or a theme, of its own and the `.INI`
+has not.
+
+**When there is no room.**  No bar, only the hotkeys: fewer rows than `Rows`, fewer
+columns than an item reaches, no ANSI, Commodore callers.  One exception: a window of
+132 columns with fewer rows than `Rows` in `NAME.C132.INI` (132x25) gets the whole menu
+as for 80 columns: picture, `.INI`, prompt, and what its `#1` items show.
+
+**The picture** must not end on the last row: the prompt starts with a new line, and so
+does each item without `;` as its text.  That would move the picture up, away from the
+bars.  End it with a move to the top (`ESC[1;1H`) and give the prompt a place
+(`|[X02|[Y23`).
 
 ## A prompt for each width
 

@@ -7,6 +7,7 @@ names, numbers and text.  This page has all of them.
 
 | Look of | Files | |
 |---|---|---|
+| A menu's light bar | `NAME.INI` of its picture | [MENUKEYS.md](MENUKEYS.md#a-light-bar) |
 | Last callers | `LASTCALL.INI` | [below](#last-callers-lastcallini) |
 | User list | `USERLIST.INI` | [below](#user-list-userlistini) |
 | Messages: list and reader | `ANSIMLST` `ANSIMRD` | [below](#message-list-and-reader) |
@@ -272,7 +273,9 @@ columns, `|&7` lines, `|&8` size, `|&9` size in words, `|&A` date.
 ## Text files library
 
 For function 90.  Below 80 columns the names end in `40`: `GFMAIN40` `GFHI40`
-`GFLO40` `GFHELP40` `TEXTVIEW40`.
+`GFLO40` `GFHELP40` `TEXTVIEW40`.  From 132 columns `GFMAIN.C132` is used when there is
+one, with `GFHI.C132` and `GFLO.C132`.  `GFMAIN.C132.INI` with `[Screen]` `Rows = 37` says how many
+rows it needs: a lower window gets the ones for 80 columns.
 
 | File | |
 |---|---|

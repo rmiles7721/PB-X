@@ -33,6 +33,7 @@ void pbx_msggroup_screen();        /* setarea.cpp */
 #include "pbx_codes.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_msgart.hpp"
+#include "pbx_lightbar.hpp"
 #include "pbx_browse.hpp"
 #include "pbx_callerset.hpp"
 
@@ -154,7 +155,7 @@ bool pbx_mc_screen(const char *name)
 int pbx_mc_cols()
 {
    int c = pbx_session_console ? pbx_session_console->termCols() : 80;
-   return c < 20 ? 80 : c;
+   return c < 20 ? 80 : pbx_view_cols(c);
 }
 int pbx_mc_rows()
 {

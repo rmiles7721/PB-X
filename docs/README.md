@@ -45,7 +45,7 @@ The complete lists, for when you are setting up menus and screens.
 
 | | |
 |---|---|
-| [Menu keys](MENUKEYS.md) | long keys, timers, prompts for each width |
+| [Menu keys](MENUKEYS.md) | long keys, a light bar, timers, prompts for each width |
 | [Callers' settings](CALLERSET.md) | what callers can change themselves |
 | [Badges](BADGES.md) | what callers earn by calling, writing, sending files |
 | [Access lists](ACCESS.md) | who may connect: addresses and countries |
