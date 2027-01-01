@@ -236,6 +236,7 @@ Put one of these straight in front of a value code or another code on this page:
 | `\|PA` | show the "Press Enter to continue" prompt (006) and wait |
 | `\|PN` | wait for any key |
 | `\|PE` | wait for Enter |
+| `\|PO` | no "More" prompt in the rest of this screen, as Ctrl-E (only in a screen file) |
 | `\|PB` | forget keys typed ahead |
 | `\|PI` | shows a `\|` |
 | `\|CHx` | shows the character x as it is |
@@ -248,7 +249,7 @@ Put one of these straight in front of a value code or another code on this page:
 | `\|TF` `\|LF` | the terminal's own font |
 | `\|DI##` | display speed, [see below](#speed) |
 
-Read and then ignored, so Mystic's screens don't show them: `|AA` `|AO` `|PO`
+Read and then ignored, so Mystic's screens don't show them: `|AA` `|AO`
 `|IN##` `|IF` `|IB`.  To stop or allow "More" and Space, use
 [Ctrl-B, C, D and E](#single-control-keys).
 

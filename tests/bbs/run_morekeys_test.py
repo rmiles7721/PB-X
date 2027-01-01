@@ -10,9 +10,10 @@ subprocess.check_call([SN, 'setup', B], stdout=subprocess.DEVNULL); subprocess.c
 os.makedirs(B + '/DATA', exist_ok=True); os.makedirs(L)
 shutil.copy(TH + '/ENGLISH.TXT', L); shutil.copytree(TH + '/MENUS', L + '/MENUS'); shutil.copytree(TH + '/TXTFILES', L + '/TXTFILES')
 subprocess.check_call([TXT, 'txt2lang', L + '/ENGLISH.TXT', L + '/ENGLISH.PBL'], stdout=subprocess.DEVNULL)
-ITEMS = ((1, 37, '*'), (2, 5, 'LONG'))
+ITEMS = ((1, 37, '*'), (2, 5, 'LONG'), (3, 5, 'NOPAUSE'))
 open(L + '/MENUS/TOP.MNU', 'w', newline='').write('[Menu]\r\nPrompt = "PICK-ONE:"\r\nColor = 7\r\nHighlight = 3\r\nAttr = 0\r\nRIP = ""\r\n\r\n[Items]\r\n' + ''.join('%s %d 7 "%s" "" terminals=255\r\n' % i for i in ITEMS))
 open(L + '/TXTFILES/LONG.ASC', 'w').write('\x04' + ''.join('ROW%03d\r\n' % i for i in range(90)))
+open(L + '/TXTFILES/NOPAUSE.ASC', 'w').write('\x04|PO' + ''.join('ROW%03d\r\n' % i for i in range(90)))
 open(B + '/LIMITS.PRO', 'wb').write(struct.pack('<Hhhh6sHBHHhh3x', 100, 60, 1000, 0, b'TEST', 0, 0, 1000, 0, 0, 60))
 subprocess.check_call([SN, 'adduser', B, 'Mia Mixed', 'secret99', '100', 'Night Owl', 'ansi'], stdout=subprocess.DEVNULL)
 AREAS, EACH = 3, 40
@@ -83,6 +84,10 @@ try:
     a.sendall(b'\r'); until(re.escape(MENU), True)
     a.sendall(b'2\r'); d = quiet(); a.sendall(b'\x1b[C'); e = quiet()
     check(0 < len(re.findall(rb'ROW', d)) < 30 and 5 < len(re.findall(rb'ROW', e)) < 30, 'the plain More prompt: Right is one screen more')
+    a.sendall(b'N'); until(re.escape(MENU), True)
+    a.sendall(b'3\r'); d = quiet(); check(len(re.findall(rb'ROW', d)) == 90 and b'|PO' not in d, '|PO: a screen without a More prompt')
+    a.sendall(b'\r'); until(re.escape(MENU), True)
+    a.sendall(b'2\r'); check(len(re.findall(rb'ROW', quiet())) < 30, 'the next screen has it again')
 finally:
     p.kill(); p.wait()
 print('%d failed' % fails); sys.exit(1 if fails else 0)

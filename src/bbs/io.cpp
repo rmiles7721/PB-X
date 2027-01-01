@@ -739,6 +739,7 @@ for(;;)
          }
          else done = false;
       }
+      else if(a=='P' && b=='O') moreok = FALSE;       // Mystic: no More prompt in this screen, as ^E
       else if(a=='[' && b && strchr("ABCDXYK01", b))
       {
          int n = -1;
