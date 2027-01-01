@@ -19,6 +19,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - At a More prompt the right arrow shows the next screen, as Down and Page Down do. Before, it was taken for C, Continuous,
   and the rest of a new file scan ran past without a stop. Other arrow and function keys do nothing at prompts that want a letter
 - `|PO` in a screen file turns the More prompt off for that screen, as in Mystic. It was read and ignored
+- A moving "Press Enter" (`|AN`) is no longer drawn twice under a screen with lines that fill the whole width.
+  Such screens have the same rows on every terminal now; some showed an empty row after each of those lines
 - The "OO" at the end of a Zmodem upload no longer gets into the file's description
 - Lists of groups start with the group that has everything, "All Message Bases" or "All File Bases"; the rest stay in order of name
 

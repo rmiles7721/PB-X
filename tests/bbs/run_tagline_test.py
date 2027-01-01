@@ -37,11 +37,11 @@ def base(B):
     f = b''.join(struct.pack('<HHI', k, 0, len(v)) + v for k, v in ((2, NAME), (3, b'All'), (6, b'Hello'), (4, b'1:2/3 1'))); t = b'First words\r\rLast words\r'; p = B + '/JAM/A1'
     open(p + '.JHR', 'wb').write(struct.pack('<4sIIIII1000x', b'JAM\0', 1, 1, 1, 0xFFFFFFFF, 1) + struct.pack('<4sHH17I', b'JAM\0', 1, 0, len(f), 0, 0xFFFFFFFF, 0xFFFFFFFF, 0, 0, 0, 1750000000, 0, 1750000000, 1, 0x00800000, 0, 0, len(t), 0xFFFFFFFF, 0) + f)
     open(p + '.JDX', 'wb').write(struct.pack('<II', crc(b'All'), 1024)); open(p + '.JDT', 'wb').write(t); open(p + '.JLR', 'wb').write(b'')
-def session(B, cols=80, ansi=True, high=25):
+def session(B, cols=80, ansi=True, high=25, late=False, start=(b'1\r', b'\r'), most=8):
     """logged in, the message open; gives the terminal, what sends keys, and everything that came"""
-    base(B); a, b = socket.socketpair(); a.settimeout(.05); T = Term(high, False, cols); got = bytearray()
+    base(B); a, b = socket.socketpair(); a.settimeout(.05); T = Term(high, late, cols); got = bytearray()
     p = subprocess.Popen([PBX, '-D' + B, '-N1', '-H%d' % b.fileno(), '-B38400', '-RAWraw:%d:%d' % (cols, high)], pass_fds=[b.fileno()], cwd=B, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); b.close()
-    def pump(quiet=.15, secs=8):
+    def pump(quiet=.15, secs=most):
         last = end = time.time(); end += secs
         while time.time() < end and time.time() - last < quiet:
             try: x = a.recv(65536)
@@ -59,7 +59,7 @@ def session(B, cols=80, ansi=True, high=25):
         if not until(b'PICK-ONE:'): check(False, 'logged in: %r' % bytes(got[-300:])); return
         pump(.6)
         if not ansi: key(b'B\r', .5)
-        got.clear(); T.odd.clear(); key(b'1\r', .5); key(b'\r'); yield T, key, got
+        got.clear(); T.odd.clear(); key(start[0], .5); [key(k) for k in start[1:]]; yield T, key, got
     finally:
         a.close()
         try: p.wait(10)
