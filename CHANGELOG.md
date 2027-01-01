@@ -11,6 +11,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - SSH and rlogin callers get the screens for the size of their window, as telnet callers do, also when they change it while they are on
 - The list of themes in the settings (menu function 69) has the order of PBX.INI `[Themes]`, as the one before the login,
   and its question says that Enter keeps the theme (new prompt 843)
+- A moving "Press Enter" (`|AN`) is no longer drawn twice under a screen with lines that fill the whole width.
+  Such screens have the same rows on every terminal now; some showed an empty row after each of those lines
 - The "OO" at the end of a Zmodem upload no longer gets into the file's description
 - Lists of groups start with the group that has everything, "All Message Bases" or "All File Bases"; the rest stay in order of name
 
