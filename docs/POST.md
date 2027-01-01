@@ -80,10 +80,10 @@ with an active link are filled in each time.
 
 `pbxpost areas` lists the file and message areas, one a line:
 
-    file|number|name|FILES.BBS|folder
+    file|number|name|FILES.BBS|folder|new or quiet
     msg|number|name|local, echo or net
 
-The new files announcer (`NEWFANN.PY`) uses both.  Exit code 0 means everything
+`quiet` = the area has "New files" = No in pbxcfg.  The new files announcer (`NEWFANN.PY`) uses both.  Exit code 0 means everything
 was posted.
 
 ## New files announcer
@@ -93,4 +93,5 @@ files that came in since its last run.  Its settings are its own: `newfann.ini`
 and the templates in the folder `newfann`, both as on Mystic; `[General] PBX = `
 is PB-X's folder, and `MsgBase` and `Areas` are PB-X areas (`--list-bases`).  On
 the first run it goes by the files' dates, after that by what is new in the lists.
-`--dry-run` shows the result in `LOGS` and posts nothing.
+Areas with "New files" = No ([PBXCFG.md](PBXCFG.md#new-files-yes-or-no)) are left out, unless
+a job has their number in `Areas`.  `--dry-run` shows the result in `LOGS` and posts nothing.

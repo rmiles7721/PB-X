@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The add-on packages for the file base: tools/mkpkg.py <out folder> [folder with NEWS.PEX, NEWSBG.ANS, DOORLIST.PEX, zork1.z3, zork1.lic; what is missing there is left out]
+"""The add-on packages for the file base: tools/mkpkg.py <out folder> [folder with NEWS.PEX, NEWSBG.ANS, DOORLIST.PEX, FSCAN.PEX, zork1.z3, zork1.lic; what is missing there is left out]
 Windows programs come from build/win32 and build/win64.  DOS line ends, sorted names, no paths of this PC."""
 import glob, os, sys, zipfile
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); out = sys.argv[1]; ext = sys.argv[2] if len(sys.argv) > 2 else ''
@@ -43,6 +43,8 @@ addon('BBSLINK', 'SSBLNK', (), ('bbs/pbx_net.cpp', 'bbs/pbx_net.hpp', 'compat/pb
 def has(*n): return ext and all(os.path.exists(ext + '/' + x) for x in n)
 if has('DOORLIST.PEX'):
     f = base('DOORLIST'); f['DOORLIST.PEX'] = rd(ext + '/DOORLIST.PEX'); f['SRC/DOORLIST.C'] = rd(R + '/tools/pexsdk/shadowscope/DOORLIST.C'); pack('SSDLST', f)
+if has('FSCAN.PEX'):
+    f = base('FSCAN'); f['FSCAN.PEX'] = rd(ext + '/FSCAN.PEX'); f['SRC/FSCAN.C'] = rd(R + '/tools/pexsdk/shadowscope/FSCAN.C'); pack('SSFSCN', f)
 if has('NEWS.PEX', 'NEWSBG.ANS'):
     f = base('NEWS'); f['NEWS.PEX'] = rd(ext + '/NEWS.PEX'); f['NEWSBG.ANS'] = rd(ext + '/NEWSBG.ANS'); f['SRC/NEWS.C'] = rd(R + '/tools/pexsdk/shadowscope/NEWS.C')
     f['NEWS.TXT'] = b'|15Welcome\r\n|07This is the news board. Replace this text with your own.\r\n'; f['EXAMPLE/NEWS.INI'] = rd(P + 'NEWS/EXAMPLE/NEWS.INI'); pack('SSNWPB', f)

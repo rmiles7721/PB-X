@@ -277,7 +277,7 @@ checkFlag(const std::string& s, const std::string& other)
 bool
 editItems(Ini& ini, const std::string& sec, const char *title, const Item *it, int n, const char *footer)
 {
-   struct Val { char s[256]; byte b; };                  /* (an API key can have 160 characters) */
+   struct Val { char s[1024]; byte b; };                 /* as long as a line of an .INI can be */
    std::vector<Val> v(n);
    std::vector<Field> frm(n);
    int lw = 0;
@@ -299,7 +299,7 @@ editItems(Ini& ini, const std::string& sec, const char *title, const Item *it, i
       if(it[i].kind == K_MGROUPS) f.func = pick_mgroups;
       if(it[i].kind == K_FGROUPS) f.func = pick_fgroups;
       f.data  = it[i].kind == K_CHOICE ? (void *)it[i].choices : NULL;
-      f.len   = str ? (it[i].len > 255 ? 255 : it[i].len) : 3;
+      f.len   = str ? std::max(it[i].len, int(strlen(v[i].s))) : 3;       /* a longer value in the .INI is never cut */
       f.width = str ? (f.len > 74 - lw - 6 ? 74 - lw - 6 : f.len) : 12;
       f.x     = lw + 6;
       f.y     = i + 2;
@@ -2168,7 +2168,7 @@ edit_pbx_menu()
       { "Level that approves posts"  , "ApproveLevel", K_NUM, 5 , "255", NULL },
       { "New files, once a day"      , "NewFiles"    , K_YES, 0 , "No", NULL },
       { "... of areas up to level"   , "AreaLevel"   , K_NUM, 5 , "", NULL },
-      { "... not of areas named"     , "SkipAreas"   , K_STR, 120, "*crack*;*adult*;*xxx*", NULL },
+      { "... not of areas named"     , "SkipAreas"   , K_STR, 500, "*crack*;*adult*;*xxx*", NULL },
       { "Callers' badges, once a day", "Badges"      , K_YES, 0 , "No", NULL },
       { "New games in the door list" , "NewDoors"    , K_YES, 0 , "No", NULL },
       { "Time of day for these"      , "Time"        , K_STR, 5 , "18:00", NULL },

@@ -16,7 +16,7 @@ open(B + '/F1/FILES.BBS', 'wb').write(b'A.ZIP  [3] First file\r\n+ more |04of it
 z = lambda t, n: t.encode().ljust(n, b'\0')
 open(B + '/FILECFG.PRO', 'wb').write(z('Games', 80) + z('', 80) + z('C:\\PB\\F1\\', 80) + struct.pack('<H4sBhhBB4sBB4sB2s', 10, b'', 0, 0, 0, 0, 0, b'\0' * 4, 1, 0, b'', 1, b''))
 rc, t = run('areas'); msg = [l.split('|') for l in t.splitlines() if l.startswith('msg|')]
-check(rc == 0 and msg and t.startswith('file|1|Games|'), 'areas ' + t)
+check(rc == 0 and msg and t.startswith('file|1|Games|') and t.splitlines()[0].endswith('|new'), 'areas ' + t)
 area = msg[0][1]
 everything = lambda: b''.join(open(os.path.join(p, f), 'rb').read() for p, _, fs in os.walk(B) for f in fs if f.upper().endswith(('.JDT', '.SQD', 'MSGTXT.BBS', '.JHR', '.MSG')))
 open(B + '/AD.ANS', 'wb').write(b'\x1b[1;31mBig ad\x1b[0m\n\x01MSGID: fake\n\xdb\xdb\r\n\x1aSAUCE00')
@@ -71,4 +71,11 @@ import time; time.sleep(1.1)             # newfann keeps times in whole seconds
 t = nf('--dry-run'); check('1 new file(s)' in t and 'dry run' in t, 'dry run ' + t)
 import time; time.sleep(1.1)
 t = nf(); check('1 new file(s)' in t and 'posted' in t, 'a new file with an old date ' + t)
+# an area with "New files" = No: only a job that has its number
+def quiet(on): f = open(B + '/FILECFG.PRO', 'r+b'); f.seek(265); f.write(bytes([on])); f.close()
+def job(areas): i = S + '/newfann.ini'; t = open(i).read().split('Areas =')[0]; open(i, 'w').write(t + 'Areas = %s\n' % areas)
+quiet(1); check(run('areas')[1].splitlines()[0].endswith('|quiet'), 'areas: quiet'); check('(New files: No)' in nf('--list-bases'), 'its list says so')
+open(B + '/F1/C.ZIP', 'wb').write(b'z'); open(B + '/F1/FILES.BBS', 'ab').write(b'C.ZIP Quiet\r\n'); time.sleep(1.1); job('*'); nf('--dry-run'); time.sleep(1.1)
+for areas, n in (('*', 0), ('games', 0), ('1', 1)): job(areas); t = nf('--dry-run'); check('%d new file(s)' % n in t, 'Areas = %s: %s' % (areas, t))
+quiet(0); job('*'); check('1 new file(s)' in nf('--dry-run'), 'Yes again')
 sys.exit(1 if fails else 0)

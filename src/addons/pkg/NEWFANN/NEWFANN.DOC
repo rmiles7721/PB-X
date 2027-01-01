@@ -1,4 +1,4 @@
-NEWFANN 2.0 - New Files Announcer for PB-X
+NEWFANN 2.1 - New Files Announcer for PB-X
 ==========================================
 
 Posts a message with the files that came in since its last run, sorted by file
@@ -19,6 +19,8 @@ NEWFANN.INI, [Job name]
   From, To, Subject  {bbsName} {date} {fromDate} {toDate} {totalFiles} in Subject
   Address          netmail areas only
   Areas, Exclude   number, folder name or area name; * and ? work; comma between
+                   An area with "New files" = No in pbxcfg is left out, unless
+                   its number is in Areas
   Period           lastrun; day; week; or a number of days
   FirstRun         days, for the first time with lastrun
   MaxFilesPerArea  0 = all, else the newest so many
@@ -37,6 +39,9 @@ newfann\areas\<folder>.area_header.txt.
 
 From the Mystic version: NEWFANN.INI and the templates can be used as they are.
 Change Mystic = to PBX = , and the numbers in MsgBase and names in Areas.
+
+New in 2.1: "New files" of the file areas in pbxcfg counts (PB-X 0.4.0).
+NEWFANN.INI stays as it is, and Exclude still works.
 
 GPL 3.  Template layout modelled on the Latest Files Announcement mod for
 ENiGMA 1/2 by NuSkooler.  Captain Obvious, Shadowscope BBS

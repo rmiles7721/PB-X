@@ -220,7 +220,7 @@ fillView(int fa)
       if(!area->read(num)) continue;
       std::string name, tag, kind;
       int g;
-      if(fa) { FileArea *a = (FileArea *)area; name = a->name; tag = a->filepath; g = a->allGroups ? 0 : a->groups[0]; }
+      if(fa) { FileArea *a = (FileArea *)area; name = a->name; tag = a->filepath; g = a->allGroups ? 0 : a->groups[0]; if(!a->newFiles()) kind = "New files: No"; }
       else
       {
          MsgArea *a = (MsgArea *)area;
@@ -267,7 +267,7 @@ makeView(int fa)
 }
 
 static std::string
-askFilter(const std::string& now)
+askFilter(const std::string& now, int fa)
 {
    char v[31];
    snprintf(v, sizeof v, "%s", now.c_str());
@@ -281,7 +281,7 @@ askFilter(const std::string& now)
    w.attrib(0x3F);
    w.title("Show only", 0x3E);
    w << "\n  Areas with:";
-   tsw_showfooter("Part of the name, data name, group or kind; empty = every area", BAR_COLOR);
+   tsw_showfooter(fa ? "Part of the name, folder or group, or: New files: No; empty = every area" : "Part of the name, data name, group or kind; empty = every area", BAR_COLOR);
    tsw_cursoron();
    int r = w.process();
    tsw_cursoroff();
@@ -389,6 +389,44 @@ changeGroups(int fa)
    say(std::to_string(change) + (change == 1 ? " area" : " areas") + " changed");
 }
 
+/* Alt-W: "New files" Yes or No, for the marked file areas or every one in the list */
+static void
+changeNewFiles()
+{
+   std::vector<int> nums;
+   const bool marked = area->selStart() >= 0;
+   int off = 0;
+   for(int i = 0; i < (int)g_view.size(); i++)
+      if((!marked || (i >= area->selStart() && i <= area->selEnd())) && area->read(g_view[i] + 1)) { nums.push_back(g_view[i] + 1); off += !((FileArea *)area)->newFiles(); }
+   if(nums.empty()) { tsw_beep(); return; }
+
+   menu_item it[] = { { 'Y', 6, 6, "     Yes: in new file scans and posts" },
+                      { 'N', 6, 6, "     No:  only when a caller asks for the area" },
+                      { 0, 0, 0, NULL } };
+   int op;
+   {
+      PopMenu m(it, 0x70, 0x5E);
+      m.open(10, 9, 70, 12, 0x5F, SHADOW | BRACKETS, CHISEL_BORDER, 0x5D, NULL, 0x51);
+      m.title(("New files of " + std::string(marked ? "the " : g_filter[1].empty() ? "all " : "the listed ") + std::to_string(nums.size()) + (marked ? " marked" : "")
+               + " file areas (" + std::to_string(off) + " say No)").c_str(), 0x5E);
+      tsw_showfooter(marked ? "Only the marked areas (AltU: no marks, then every area in the list)" : "Every area in the list (Space marks some, AltF shows some)", BAR_COLOR);
+      op = m.process();
+   }
+   if(op < 1) return;
+   const int change = op == 1 ? off : int(nums.size()) - off;
+   if(!change) { say("Nothing to change"); return; }
+   const std::string c = std::to_string(change) + (change == 1 ? " file area" : " file areas");
+   tsw_showfooter("", BAR_COLOR);
+   if(yesNoEsc(("New files = " + std::string(op == 1 ? "Yes" : "No") + " for " + c + "?").c_str()) != 1) return;
+   for(int n : nums)
+   {
+      if(!area->read(n) || ((FileArea *)area)->newFiles() == (op == 1)) continue;
+      ((FileArea *)area)->newFiles(op == 1);
+      if(!area->write(n)) { say("Area " + std::to_string(n) + " can't be saved, stopped there"); return; }
+   }
+   say(c + " changed");
+}
+
 /* a saved file area: make the folders of its files and its list, parents too */
 static void
 makeFolders(const FileArea& a)
@@ -446,7 +484,7 @@ edit_areas(int fa)
    fa = fa ? 1 : 0;
    makeView(fa);
 
-   KEY hotkeys[]={ ' ','1','2','3','4','5','6','7','8','9',KEY_INS, KEY_DEL , KEY_ALTC, KEY_ALTA, KEY_ALTD, KEY_ALTS, KEY_ALTM, KEY_ALTU, KEY_ALTF, KEY_ALTO, KEY_ALTN, KEY_ALTG, NULL };
+   KEY hotkeys[]={ ' ','1','2','3','4','5','6','7','8','9',KEY_INS, KEY_DEL , KEY_ALTC, KEY_ALTA, KEY_ALTD, KEY_ALTS, KEY_ALTM, KEY_ALTU, KEY_ALTF, KEY_ALTO, KEY_ALTN, KEY_ALTG, KEY_ALTW, NULL };
 
    SelectWindow sw;
 
@@ -516,6 +554,7 @@ edit_areas(int fa)
 
          sw.title( viewTitle(fa).c_str(), 0x70 );
          if(!fa) sw.direct( 60, tsw_vsize - 4, 0x7E, " <AltG> Groups " );   // the three lines are full here
+         if(fa)  sw.direct( 57, tsw_vsize - 4, 0x7E, " <AltW> New files " );
          choice=sw.process();
 
          if(choice==SL_ESC) break;
@@ -535,7 +574,7 @@ edit_areas(int fa)
 
             if(sw.hotkey == KEY_ALTF)
             {
-               g_filter[fa] = askFilter(g_filter[fa]);
+               g_filter[fa] = askFilter(g_filter[fa], fa);
                makeView(fa);
                sw.redefine(int(g_view.size()) + (g_plain ? 1 : 0));
                sw.current = 0;
@@ -556,6 +595,16 @@ edit_areas(int fa)
             {
                changeGroups(fa);
                makeView(fa);                                    // the order can be by group
+               sw.redefine(int(g_view.size()) + (g_plain ? 1 : 0));
+               for(int i = 0; i < (int)g_view.size(); i++) if(g_view[i] == cur) sw.current = i;
+               continue;
+            }
+
+            if(sw.hotkey == KEY_ALTW)
+            {
+               if(!fa) continue;
+               changeNewFiles();
+               makeView(fa);                                    // the filter can be by it
                sw.redefine(int(g_view.size()) + (g_plain ? 1 : 0));
                for(int i = 0; i < (int)g_view.size(); i++) if(g_view[i] == cur) sw.current = i;
                continue;
@@ -906,7 +955,8 @@ fa_help(int i)
       "Maximum number of downloaded files per day for this area (0=unlimited)",
       "Maximum number of downloaded Kbytes per day for this area (0=unlimited)",
       "The date format that is used in FILES.BBS for this area (if listed)",
-      "Scan new files of this area for viruses?  No = never (cracks, false alarms)"
+      "Scan new files of this area for viruses?  No = never (cracks, false alarms)",
+      "New files in new file scans and posts?  No = only when a caller asks for it"
    };
 
    tsw_showfooter(txt[i], BAR_COLOR);
@@ -1091,7 +1141,8 @@ FileArea::edit()
          { FRM_INT     , 0 , 0,0 , 0         , 5  , 6 , 54,10 },
          { FRM_INT     , 0 , 0,0 , 0         , 5  , 6 , 54,11 },
          { FRM_CHOICE  , 0 ,dateFormats,0,0  , 8  , 8 , 54,13 },
-         { FRM_YESNO   , 0 , 0,0 , 0         , 3  , 3 , 54,14 }    // PB-X: virus scan
+         { FRM_YESNO   , 0 , 0,0 , 0         , 3  , 3 , 54,14 },   // PB-X: virus scan
+         { FRM_YESNO   , 0 , 0,0 , 0         , 3  , 3 , 54,15 }    // PB-X: new files
       };
 
    AccessFlags *fl[2];
@@ -1101,6 +1152,7 @@ FileArea::edit()
 
    int tops = (notops) ? 0 : 1;
    int scan = (noScan) ? 0 : 1;
+   int fresh = newFiles() ? 1 : 0;
 
    frm[0].value = name;
    frm[1].value = filepath;
@@ -1119,6 +1171,7 @@ FileArea::edit()
    frm[14].value = &maxkb;
    frm[15].value = &dateFormat;
    frm[16].value = &scan;
+   frm[17].value = &fresh;
 
    KEY form_keys[] = { KEY_PGUP , KEY_PGDN, 0 };
 
@@ -1134,7 +1187,7 @@ FileArea::edit()
                  0x10 );
 
    w.define( frm,
-             17,
+             18,
              0x1B,
              0x4E,
              form_keys,
@@ -1156,7 +1209,7 @@ FileArea::edit()
           "     Free Area:\n"
           "                              FILES.BBS Date Format:\n"
           "      Group #1:                          Virus Scan:\n"
-          "      Group #2:\n"
+          "      Group #2:                           New files:\n"
           "      Group #3:\n"
           "      Group #4:\n"
           "    All Groups:";
@@ -1170,6 +1223,7 @@ FileArea::edit()
 
    notops = (tops) ? 0 : 1;
    noScan = (scan) ? 0 : 1;
+   newFiles(fresh != 0);
 
    if(!listpath[0] && filepath[0])
    {

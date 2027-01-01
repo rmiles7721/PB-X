@@ -163,6 +163,7 @@ if(UNIX)
   target_include_directories(dkim_sign PRIVATE ${CMAKE_SOURCE_DIR}/src/mail)
   target_link_libraries(dkim_sign PRIVATE pbbs pbxnet)
   add_test(NAME mystic2pbx_codes COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tools/test_mci.py)
+add_test(NAME newfiles_script COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tools/test_newfiles.py)
 add_test(NAME massupld COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tools/test_massupld.py $<TARGET_FILE:pbxdiz>)
 add_test(NAME diz COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/diz/run_diz_test.py $<TARGET_FILE:pbxdiz> ${PBX_TEST_DIR}/diz)
 set_tests_properties(diz PROPERTIES DEPENDS prepare TIMEOUT 120)
@@ -274,6 +275,9 @@ add_test(NAME tagline COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_taglin
 set_tests_properties(tagline PROPERTIES TIMEOUT 180)
 add_test(NAME lightbar COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_lightbar_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/lightbar)
 set_tests_properties(lightbar PROPERTIES TIMEOUT 120)
+# the new file scan, and areas with "New files" = No
+add_test(NAME newfiles COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_newfiles_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/newfiles)
+set_tests_properties(newfiles PROPERTIES TIMEOUT 180)
 # the library of sounds, menu function 104
 add_test(NAME sounds COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_sounds_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> $<TARGET_FILE:sexyz> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/sounds)
 set_tests_properties(sounds PROPERTIES TIMEOUT 180)

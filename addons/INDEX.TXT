@@ -7,13 +7,13 @@ SSDPTY10.ZIP  DOORPARTY - DoorParty door network (menu function 87)
 SSDCNT10.ZIP  DOORSTAT - door play counter
 SSELKB10.ZIP  ELSIEKB - AI chat door (Python)
 SSFONT10.ZIP  FONTVIEW - TheDraw font gallery
-SSFSCN10.ZIP  FSCAN - new file scan settings (PEX)
+SSFSCN11.ZIP  FSCAN - new file scan settings (PEX)
 SSGATE11.ZIP  GATEKEEP - bot check with random letters (PEX)
 SSILC10.ZIP   ILC - InterBBS last callers (JavaScript)
 SSLCPB14.ZIP  LASTCALL - last callers (PEX)
 SSLOGM10.ZIP  LOGINMSG - tells who logged on, not for invisible callers
 SS8BAL10.ZIP  MAGIC8 - Magic 8 Ball
-SSNFAN20.ZIP  NEWFANN - new files announcer (Python)
+SSNFAN21.ZIP  NEWFANN - new files announcer (Python)
 SSNWPB14.ZIP  NEWS - news board (PEX)
 SSNEWU12.ZIP  NEWUSERS - new users list
 SSNDLS10.ZIP  NODELIST - node list browser

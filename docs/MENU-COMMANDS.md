@@ -53,7 +53,7 @@ You set these in pbxcfg (Menus), or in the menu's text file (`MENUS\NAME.MNU`,
 | 34 | shows what is in an archive the caller picks | `[area]` where the bar starts |
 | 35 | searches descriptions for a word | `<areas>` `[/FG]` `[/FG=n]` |
 | 36 | searches file names | `<areas>` `[/FG]` `[/FG=n]` |
-| 37 | lists new files | `<areas>` `[/FG]` `[/FG=n]` |
+| 37 | lists new files. Areas with "New files" = No in pbxcfg only when they are named by number or `X` | `<areas>` `[/FG]` `[/FG=n]` `[/LIST=<file>]` |
 | 38 | shows a text file whose name the caller types | `<path>` it is in |
 | 39 | shows one text file | `<path and name>` |
 | 40 | shows a display file as the menu's picture; menu keys work while it is shown.  With `<name>.INI`: a [light bar](MENUKEYS.md#a-light-bar) | `<name>` |
@@ -205,6 +205,11 @@ For 49 (pick a message area), `<areas>` limits the list, and:
 | `/MG` | only the current message group; `/MG=n` = group n |
 
 ## Files: 30 to 39, 54, 68, 76, 101
+
+For 37 (new files), an area with **New files** = No ([PBXCFG.md](PBXCFG.md#new-files-yes-or-no)) is left
+out of `*`, ranges such as `1-40`, `C` and groups. It is scanned when its own number is there (`* 35`) or
+with `X`, the area the caller is in. `/LIST=<file>` is for add-ons such as FSCAN: a file with one bit for each
+area, the first bit is area 1, in place of `<areas>`. If it can't be read, `<areas>` counts.
 
 For 32 (download), `<areas>` limits where files may come from, and:
 

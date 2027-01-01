@@ -13,7 +13,7 @@ import glob, os, re, subprocess, sys, zipfile
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROGRAMS = ('pbx pbxd pbxcfg pbxmail pbxweb pbxftp pbxpng pbxnews pbxtoss pbxbink pbxbinkd pbxfreq pbxqwk pbxrss pbxfedi pbxsky pbxpost '
             'pbxmaint pbximport pbxtext pbxjs pbxipcheck pbxadduser pbxdraw pbxz pbxdos pbxdiz sexyz').split()
-SCRIPTS = ('tools/scripts/massupld.py', 'tools/scripts/pbxmpy.py', 'tools/scripts/mystic_bbs.py', 'tools/pbxcaupd.py', 'tools/pbxusage.py')
+SCRIPTS = ('tools/scripts/massupld.py', 'tools/scripts/newfiles.py', 'tools/scripts/pbxmpy.py', 'tools/scripts/mystic_bbs.py', 'tools/pbxcaupd.py', 'tools/pbxusage.py')
 FORBIDDEN = re.compile(r'(?i)(^|/)(pbx\.ini|ftn\.ini|config\.pro|users.*\.bbs|.*\.pb|.*\.log|.*\.key|.*\.pem|telegram\.cfg|.*\.pre-.*|.*\.dll|.*\.pex)$')
 TEXT = ('.md', '.txt', '.ini', '.py', '.asc', '.mnu', '.html', '.css', '.js', '.diz')
 

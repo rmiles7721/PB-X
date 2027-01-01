@@ -1,0 +1,28 @@
+  FSCAN 1.1  -  New file scan settings for PB-X
+  ---------------------------------------------
+  Captain Obvious, Shadowscope BBS  (bbs.shadowscope.com)   Jan 2027
+
+  WHAT IT DOES
+  FSCAN DATE    the caller sets the date new files are listed from
+  FSCAN AREAS   the caller switches file areas on and off for the scan
+  FSCAN SCAN    lists new files in the areas that are on
+
+  New areas are on until the caller switches them off.  Areas with
+  "New files" = No in pbxcfg are the other way round: off until the caller
+  switches them on.  D puts every area back to that.  The choice is kept in
+  FSCAN2.DAT (DATA folder, or the BBS folder without one).
+
+  INSTALL
+  1. Copy FSCAN.PEX into the PEX folder.
+  2. Menu items: function 60, data  FSCAN DATE, FSCAN AREAS, FSCAN SCAN
+     (FSCAN SCAN in place of function 37 with data *).
+
+  NEW IN 1.1
+  - Needs PB-X 0.4.0.  With an older one everything works as in 1.0, but a
+    caller with many separate areas gets all of them scanned.
+  - Areas with "New files" = No are off at first.
+  - Fits 40 columns.
+  - Any number of areas; 1.0 stopped at area 1000.
+  - What callers chose in 1.0 (FSCAN.DAT) is taken over.  Leave that file.
+
+  Build: PB-X's tools/pexsdk (Open Watcom), makepex.sh FSCAN.C

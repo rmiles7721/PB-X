@@ -546,7 +546,7 @@ String meganum(word);
 void  readconfig();
 int   parse_data(char *s,String *param,int max);     // ret=number of params
 template<int N> int parse_data(char *s,String (&param)[N]) { return parse_data(s,param,N); }   // PB-X: never more than there is room for
-void  create_arealist(String param[],int numpara,BitArray& arealist,bool msgareas = FALSE);
+void  create_arealist(String param[],int numpara,BitArray& arealist,bool msgareas = FALSE,bool newscan = FALSE);
 void  adjust_limits();
 void  deltrailspaces(char *);
 int   wordwrap(char *,String&,int max);
