@@ -21,7 +21,9 @@ void pbx_build_lang_chain(const char *baseMenu, const char *baseText);
    first directory of the list and doesn't exist, the first later
    directory that has the same file name.  Returns false if none has it
    (path unchanged). */
-bool pbx_lang_fallback(std::string& path, const std::vector<std::string>& dirs);
+/* before: another name in the same folder as path, which goes first in each
+   folder (NAME.C40S.ANS before NAME.C40.ANS) */
+bool pbx_lang_fallback(std::string& path, const std::vector<std::string>& dirs, const std::string& before = "");
 
 /* the menu NAME from the language chain; NAME.MNU (text) and NAME.PBM are
    brought in step first (the newer one wins).  firstDir = cfg.mnupath. */

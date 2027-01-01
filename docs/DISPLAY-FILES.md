@@ -32,6 +32,7 @@ callers:
 
 | File | For a screen |
 |---|---|
+| `NAME.C40S.ANS` | narrower than 80 columns and lower than 35 rows, such as 40 x 25: [short screens](THEMES.md#short-screens-for-40-x-25) |
 | `NAME.C40.ANS` | narrower than 80 columns (phones) |
 | `NAME.C132.ANS` | 132 columns or wider |
 | `NAME.ANS` | all others, and when the one above isn't there |

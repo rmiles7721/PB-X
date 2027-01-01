@@ -2,7 +2,7 @@
  * pbx_lightbar.cpp - PB-X: a light bar for menus with a picture
  *
  * A menu picture (menu function 40, NAME) gets a bar when the theme has
- * NAME.INI (NAME.C40.INI, NAME.C132.INI) with
+ * NAME.INI (NAME.C40.INI, NAME.C40S.INI, NAME.C132.INI) with
  *
  *   [Lightbar]
  *   Color = 79              the bar's colour (background * 16 + foreground)
@@ -111,6 +111,15 @@ int pbx_view_cols(int c) { return pbx_as_80 && c > 80 ? 80 : c; }
 static int term_cols() { int c = pbx_session_console ? pbx_session_console->termCols() : 80; return c < 20 ? 80 : c; }
 int pbx_term_rows() { int r = pbx_session_console ? pbx_session_console->termRows() : 25; return r <= 10 ? 25 : r; }
 
+/* narrow and too low for the .C40 screens, which can have 35 rows and more: NAME.C40S goes first.  Only when the
+   terminal told its rows */
+bool
+pbx_short_screen()
+{
+   int r = pbx_session_console ? pbx_session_console->termRows() : 0;
+   return term_cols() < 80 && r > 10 && r < 35;
+}
+
 /* NAME.C132.ANS -> "C132", NAME.ANS -> "" */
 static std::string
 size_of(const std::string& path)
@@ -119,7 +128,7 @@ size_of(const std::string& path)
    if(e == std::string::npos) return "";
    std::string s = path.substr(e + 1, d - e - 1);
    for(char& c : s) c = char(toupper((unsigned char)c));
-   return s == "C40" || s == "C132" ? s : "";
+   return s == "C40" || s == "C40S" || s == "C132" ? s : "";
 }
 /* the theme it is from: 0 = the caller's own, 1 = the one that falls back to ... */
 static size_t

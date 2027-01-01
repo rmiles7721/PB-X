@@ -50,13 +50,13 @@ def board(D):
     subprocess.check_call([SN, 'adduser', B, 'Mia Mixed', 'secret99', '50', '', 'ansi+hot'], **q); return B
 class Call:
     def __init__(s, B, cols=80, rows=25, pbx=None, naws=False):
-        a, b = socket.socketpair(); s.a = a; a.settimeout(.02); s.cols, s.rows, s.naws = cols, rows, naws; s.T = Term(rows, True, cols); s.got = bytearray(); s.all = bytearray()
+        a, b = socket.socketpair(); s.a = a; a.settimeout(.02); s.cols, s.rows, s.naws = cols, rows, naws; s.T = Term(rows or 45, True, cols); s.got = bytearray(); s.all = bytearray()
         s.p = subprocess.Popen([pbx or PBX, '-D' + B, '-N1', '-H%d' % b.fileno(), '-B38400'] + ([] if naws else ['-RAWraw:%d:%d' % (cols, rows)]), pass_fds=[b.fileno()], cwd=B, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); b.close()
         if naws: s.size(cols, rows)
         s.until('last name'); a.sendall(b'Mia Mixed\r'); s.until('our password'); a.sendall(b'secret99\r'); assert s.until(PROMPT, 25), bytes(s.got[-300:])
         s.pump(.5); s.T.odd.clear()
     def size(s, c, r, term=True):
-        if term: s.T = Term(r, True, c); s.cols, s.rows = c, r
+        if term: s.T = Term(r or 45, True, c); s.cols, s.rows = c, r
         s.a.sendall(b'\xff\xfb\x1f\xff\xfa\x1f' + struct.pack('>HH', c, r) + b'\xff\xf0')
     def pump(s, quiet=.2, secs=6):
         last = end = time.time(); end += secs
@@ -68,7 +68,7 @@ class Call:
             last = time.time(); s.all += x
             if s.naws: x = re.sub(rb'\xff[\xfb-\xfe].', b'', x)
             s.got += x; s.T.feed(x)
-            if b'\x1b[6n' in x: s.a.sendall(b'\x1b[%d;%dR' % (s.rows, s.cols))
+            if b'\x1b[6n' in x: s.a.sendall(b'\x1b[%d;%dR' % (s.rows or 45, s.cols))
     def until(s, t, secs=20):
         end = time.time() + secs
         while t.encode() not in s.got and time.time() < end: s.pump(.3 if t == PROMPT else .05, 1); (t == PROMPT and t.encode() not in s.got and s.a.sendall(b'\r'))
@@ -146,6 +146,24 @@ def t_resize(B, check):
     c = Call(B, 80, 25, naws=True); c.key(DN); check(c.bar() == (['/L'], True), 'telnet, 80 x 25'); c.got.clear(); c.size(90, 30, False); time.sleep(.1); c.size(132, 40, True); c.pump(.8)
     b = moved(60, 9); check(mark(c) == ['HUGE'] and c.bar(b) == (['/L'], True) and c.got.count(b'WIDE-PICK') == 1, 'a wider window: shown again, once, with the bar on the same item: %r %r %d' % (mark(c), c.bar(b), c.got.count(b'WIDE-PICK')))
     c.size(132, 25); c.pump(.8); check(mark(c) == ['EIGHTY'] and c.bar() == (['/L'], True), 'lower: %r' % (c.bar(),)); c.size(80, 15); c.pump(.8); c.size(80, 24); c.pump(.8); check(c.bar() == (['/L'], True) and c.key(b'\r') == ['L'], 'too low for a while, and back'); c.end()
+def t_short(B, check):               # narrow and low: NAME.C40S before the same theme's NAME.C40
+    X = B + '/LANG/ENGLISH/TXTFILES/'; low, tall = moved(-2, -2), moved(-1, 1); show = lambda c: ('SHORT' in c.T.text(0), 'FORTY' in c.T.text(0)[20:])
+    def put(x, n, t): open(x + n, 'w', encoding='latin-1', newline='').write(t)
+    def files(x): put(x, 'MAIN.C40S.ANS', picture('SHORT', low, 40)); put(x, 'MAIN.C40S.INI', ini(low, 24)); put(x, 'PMPT.C40S.ANS', '\x1b[20;2H\x1b[0;37mSHORT-' + PROMPT)
+    files(X)
+    c = Call(B, 40, 25); check(show(c) == (True, False) and c.bar(low) == (['B'], True) and b'SHORT-PICK' in c.got and b'HEAD-FORTY' in c.got, '40 x 25: the short picture, its bars and prompt, and .C40 where there is no short one: %r %r' % (show(c), c.bar(low)))
+    c.key(DN); check(c.key(b'\r') == ['L'], '40 x 25: the bar works'); c.key(b'4', wait=.5); check(b'SZ40' in c.got, '40 x 25: a menu without a short picture'); c.end()
+    c = Call(B, 40, 35, naws=True); check(show(c) == (False, True) and c.bar(tall) == (['B'], True) and b'SHORT' not in c.got, '40 x 35: the .C40 one: %r' % (show(c),))
+    c.key(DN); c.size(40, 34); c.pump(.8); check(show(c) == (True, False) and c.bar(low) == (['/L'], True), 'made lower: the short one, the bar on the same item'); c.end()
+    c = Call(B, 40, 0, naws=True); check(show(c) == (False, True), 'rows not known: the .C40 one: %r' % (show(c),)); c.end()
+    c = Call(B, 80, 25); check(mark(c) == ['EIGHTY'] and b'SHORT' not in c.got, '80 x 25: as before'); c.end()
+    F = B + '/LANG/BASE/TXTFILES/'; os.makedirs(F); files(F); [os.remove(X + n) for n in ('MAIN.C40S.ANS', 'MAIN.C40S.INI', 'PMPT.C40S.ANS')]      # a theme it falls back to
+    shutil.copy(B + '/LANG/ENGLISH/ENGLISH.TXT', B + '/LANG/BASE/BASE.TXT'); subprocess.check_call([TXT, 'txt2lang', B + '/LANG/BASE/BASE.TXT', B + '/LANG/BASE/BASE.PBL'], stdout=subprocess.DEVNULL)
+    t = open(B + '/LANG/ENGLISH/ENGLISH.TXT', encoding='latin-1', newline='').read(); t, n = re.subn(r'(?mi)^(\[Language\]\r?\n)(FallsBackTo.*\n)?', lambda m: m[1] + 'FallsBackTo = "BASE"\r\n', re.sub(r'(?mi)^FallsBackTo.*\n', '', t), count=1); check(n == 1, 'the fallback is set')
+    open(B + '/LANG/ENGLISH/ENGLISH.TXT', 'w', encoding='latin-1', newline='').write(t); subprocess.check_call([TXT, 'txt2lang', B + '/LANG/ENGLISH/ENGLISH.TXT', B + '/LANG/ENGLISH/ENGLISH.PBL'], stdout=subprocess.DEVNULL)
+    c = Call(B, 40, 25); check(show(c) == (False, True) and c.bar(tall) == (['B'], True), "the theme's own .C40 goes before a short one of the theme it falls back to: %r" % (show(c),)); c.end()
+    for n in ('MAIN.C40.ANS', 'MAIN.C40.INI'): put(F, n, 'x'); os.remove(X + n)
+    c = Call(B, 40, 25); check(show(c) == (True, False) and c.bar(low) == (['B'], True), 'without its own: the short one from there: %r %r' % (show(c), c.bar(low))); c.end()
 def plain(B, pbx):
     c = Call(B, pbx=pbx); c.key(b'3', wait=.5); c.all.clear()
     for k in (b's', b'\r', b'/', b'l\r', b'b', b'/lx', b'[', ESC, b'p', b';', b's;b\r', DN): c.key(k, wait=.3)

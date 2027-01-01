@@ -62,7 +62,8 @@ of classic ANSI.
 * When the caller's window gets another size, the menu is shown again in the version for it.
 
 **For each width a file of its own.**  `NAME.C40.INI` goes with `NAME.C40.ANS`,
-`NAME.C132.INI` with `NAME.C132.ANS`.  The places are right for one picture only, so
+`NAME.C132.INI` with `NAME.C132.ANS`, and `NAME.C40S.INI` with `NAME.C40S.ANS`
+([short screens](THEMES.md#short-screens-for-40-x-25) for 40 x 25).  The places are right for one picture only, so
 there is no bar when the picture has a size, or a theme, of its own and the `.INI`
 has not.
 
