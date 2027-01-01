@@ -4,6 +4,7 @@
 #include <string.h>
 #include "proboard.hpp"
 #include "pbx_prompt.hpp"
+#include "pbx_settings.hpp"
 
 const int MAX_LANGUAGES = 20;
 
@@ -51,13 +52,15 @@ select_language(char *data)
 
    FileName *languages = new FileName[20];
 
-   std::vector<std::string> names = pbx_lang_names(syspath);   // PB-X: themes folder too
+   PbxSettings st;
+   st.load(syspath);
+   std::vector<std::string> names = st.themes.empty() ? pbx_lang_names(syspath) : st.themes;   // PB-X: in the order of the list before the login
 
    int i = 0;   // PB-X: was declared in for()
    for(size_t k = 0; k < names.size() && i < 20; k++)
    {
       std::string nm = names[k];
-      if(nm == "_DEFAULT")
+      if(nm == "_DEFAULT" || nm.size() > 8)
          continue;
 
       File f(pbx_lang_pbl(syspath, nm.c_str()).c_str());
@@ -81,7 +84,9 @@ select_language(char *data)
       }
    }
 
-   io << '\n' << S_SELECT_LANGUAGE;
+   io << '\n';
+   if(data) pbx_say((char *)S_SELECT_THEME, { pb_curlang.name });     // PB-X: from a menu: Enter keeps the theme
+   else     io << S_SELECT_LANGUAGE;                                  // sign-up: Enter = the default
 
    int num=0;
 

@@ -471,6 +471,7 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 840, "BD_NEXT_ROW", 7, 15, 0, 0, "", " |07|$R21|&1 |11|$L05|&2|08 of |11|$R05|&3 |07|&4|CR" },
    { 841, "BD_FOOT", 7, 15, 0, 0, "", "|CR|PA" },
    { 842, "BD_NONE", 7, 15, 0, 0, "", "|CR|07This board gives no badges.|CR|PA" },
+   { 843, "SELECT_THEME", 7, 15, 7, 1, "", "|07Select your theme |08[|15Enter|08/|15Current|08]|07: " },   /* function 69 from a menu; 331 is the sign-up's */
    { 844, "TL_HEAD", 7, 15, 0, 0, "", "|15Choose a tagline |08(|07|&1|08)  |11|&2" },   /* the tagline list without the theme's TAGLINES screen; &1 how many &2 what is typed to search */
    { 845, "TL_ROW", 7, 15, 0, 0, "", " |07|&1" },
    { 846, "TL_ROW_BAR", 7, 15, 0, 0, "", "|15|17 |&1|16" },

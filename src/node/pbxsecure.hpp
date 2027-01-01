@@ -30,7 +30,11 @@ int sec_start_relay(SecKind kind, intptr_t caller, const std::string& peer);
    hangs up on those that take longer than 30 seconds */
 std::vector<std::pair<int, std::string>> sec_take_ready();
 /* the relay's end of the node's socket pair, -1 = all nodes busy */
-void sec_give_node(int id, intptr_t relayEnd);
+void sec_give_node(int id, intptr_t relayEnd, const std::string& sizeFile = std::string());
+/* the window size an SSH caller said (0 x 0: none).  Later changes go to
+   sizeFile, "cols rows" on one line: the node looks there.  Not over the
+   caller's connection, where a door would take it for typing. */
+void sec_size(int id, int& cols, int& rows);
 int sec_pending();
 
 /* lines the relay threads want in the log (taken by pbxd's main loop) */

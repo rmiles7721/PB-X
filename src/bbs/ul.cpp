@@ -17,6 +17,9 @@
 #include "pbx_upload.hpp"
 #include "pbx_hold.hpp"
 #include <map>
+#include <chrono>
+#include <thread>
+#include "session.hpp"
 
 
        bool file_in_index(FileName fn);
@@ -59,6 +62,29 @@ popdir()
    pbx_chdir(oldpath);                // PB-X: oldpath is a real (host) path
 }
 
+
+/* PB-X: a Zmodem sender ends with the letters "OO" (over and out).  The program
+   that received the file doesn't wait for them, so they came in as typing and
+   were the start of the file's description.  Anything else is kept. */
+void
+pbx_zmodem_goodbye(const char *command)
+{
+   std::string c = std::string(command) + ' ';
+   for(char& x : c) x = char(tolower((unsigned char)x));
+   if(c.find(" rz ") == std::string::npos || !pbx_session_console) return;
+
+   char got[3] = "";
+   int  n = 0;
+   auto start = std::chrono::steady_clock::now();
+   while(n < 2 && pbx_session_console->carrier() && std::chrono::steady_clock::now() - start < std::chrono::milliseconds(2000))
+   {
+      if(!pbx_session_console->keyReady()) { std::this_thread::sleep_for(std::chrono::milliseconds(10)); continue; }
+      int k = pbx_session_console->readKey();
+      if(k <= 0) break;
+      got[n++] = char(k);
+      if(toupper(k) != 'O') { io.inputbuffer.parse(got); return; }
+   }
+}
 
 void
 upload(char *data)
@@ -199,6 +225,7 @@ upload(char *data)
       pbx_file_transfer = true;               // PB-X: every byte as it is, for a PETSCII caller too
       shell(shell_vars(command));
       pbx_file_transfer = false;
+      pbx_zmodem_goodbye((char *)command);
    }
 
    popdir();
