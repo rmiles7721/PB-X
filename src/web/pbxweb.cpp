@@ -49,6 +49,7 @@
 #include "pbx_watch.hpp"
 #include "pbx_badges.hpp"
 #include "pbx_hooks.hpp"
+#include "pbx_social.hpp"
 #include "pbx_public.hpp"
 #include "bbsfiles.hpp"
 #include "ansiscreen.hpp"
@@ -2011,6 +2012,13 @@ static const FediCfg& g_fedi() { return *g_fediCfg; }
 static S g_fediDir;
 static bool fedi(Req& q, const S& target, const S& body, Resp& r)
 {
+   if(q.path == "/.well-known/atproto-did" && q.method != "POST")       /* Bluesky asks whose name this host is (docs/BLUESKY.md) */
+   {
+      if(!fedi_read(pbx_social_folder() + "DID.TXT", r.body) || r.body.compare(0, 4, "did:") != 0) { r.code = 404; r.body = "Not here\n"; }
+      else while(!r.body.empty() && (unsigned char)r.body.back() <= ' ') r.body.pop_back();
+      r.type = "text/plain";
+      return true;
+   }
    if(!g_fedi().on || (q.path.compare(0, 6, "/fedi/") != 0 && q.path != "/.well-known/webfinger")) return false;
    const bool post = q.method == "POST";
    const S list = "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"id\":" + mj::quote(g_fedi().base() + q.path) + ",\"type\":\"OrderedCollection\",\"totalItems\":0,\"orderedItems\":[]}";

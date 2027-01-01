@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""The board's Bluesky account (docs/BLUESKY.md): menu function 103 in the real pbx, and pbxsky against a mock server.
+run_bluesky_test.py pbx pbxsky pbxtext smoke_import smoke_news pbxweb source-folder scratch"""
+import glob, http.server, json, os, re, shutil, socket, struct, subprocess, sys, threading, time, urllib.request
+PBX, SKY, TXT, SI, SN, WEB, SRC, D = [os.path.abspath(a) for a in sys.argv[1:9]]; TH = SRC + '/themes/ENGLISH'
+q = dict(stdout=subprocess.DEVNULL); fails = 0
+for k in list(os.environ):
+    if k.lower().endswith('_proxy'): del os.environ[k]
+def check(ok, what):
+    global fails
+    if not ok: fails += 1; print('FAIL ' + what, flush=True)
+PW = 'abcd-efgh-SECRET'; DID = 'did:plc:abc123'; posts = {}; calls = []; mode = {'put': 200, 'lost': False}
+profile = {'cid': 'cid1', 'value': {'$type': 'app.bsky.actor.profile', 'displayName': 'Mine', 'avatar': {'$type': 'blob', 'size': 12345678}}}
+class Mock(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def say(self, c, v): b = json.dumps(v).encode(); self.send_response(c); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+    def do_GET(self):
+        calls.append(('GET', self.path)); ok = self.headers.get('Authorization') == 'Bearer tok'
+        self.say(200 if ok else 401, dict(profile, uri='x') if ok else {'error': 'AuthMissing'})
+    def do_POST(self):
+        b = json.loads(self.rfile.read(int(self.headers['Content-Length']))); w = self.path.split('.')[-1]; calls.append((w, b))
+        if w == 'createSession': return self.say(200, {'did': DID, 'handle': b['identifier'], 'accessJwt': 'tok'}) if b == {'identifier': 'bbs.bsky.social', 'password': PW} else self.say(401, {'error': 'AuthenticationRequired'})
+        if self.headers.get('Authorization') != 'Bearer tok': return self.say(401, {'error': 'x'})
+        if b['collection'] == 'app.bsky.actor.profile':
+            if b['swapRecord'] != profile['cid']: return self.say(400, {'error': 'InvalidSwap'})
+            profile['value'] = b['record']; return self.say(200, {})
+        if mode['put'] != 200: return self.say(mode['put'], {'error': 'Oops'})
+        posts[b['rkey']] = b['record']
+        if mode['lost']: self.close_connection = True; return         # it arrived, but no answer
+        self.say(200, {'uri': 'at://x'})
+srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Mock); threading.Thread(target=srv.serve_forever, daemon=True).start()
+B = D + '/PB'; L = B + '/LANG/ENGLISH'; shutil.rmtree(D, ignore_errors=True); os.makedirs(D); SO = B + '/DATA/SOCIAL/'
+subprocess.check_call([SN, 'setup', B], **q); subprocess.check_call([SI, 'board', B]); os.makedirs(B + '/DATA', exist_ok=True); os.makedirs(L)
+shutil.copytree(TH + '/TXTFILES', L + '/TXTFILES'); os.makedirs(L + '/MENUS'); shutil.copy(TH + '/ENGLISH.TXT', L); subprocess.check_call([TXT, 'txt2lang', L + '/ENGLISH.TXT', L + '/ENGLISH.PBL'], **q)
+open(L + '/MENUS/TOP.MNU', 'w', newline='').write('[Menu]\r\nPrompt = "PICK-ONE:"\r\nColor = 7\r\nHighlight = 3\r\nAttr = 0\r\nRIP = ""\r\n\r\n[Items]\r\n1 103 7 "sky" "" terminals=255\r\n2 103 7 "check" "check" terminals=255\r\n9 9 7 "bye" "" terminals=255\r\n')
+open(B + '/LIMITS.PRO', 'wb').write(b''.join(struct.pack('<Hhhh6sHBHHhh3x', l, 60, 1000, 0, b'TEST', 0, 0, 1000, 0, 0, 60) for l in (20, 255)))
+subprocess.check_call([SN, 'adduser', B, 'Mia Mixed', 'secret99', '20', 'Night_Owl'], **q); subprocess.check_call([SN, 'adduser', B, 'Real Sysop', 'secret99', '255', 'Boss'], **q)
+base = open(B + '/PBX.INI').read() if os.path.exists(B + '/PBX.INI') else ''
+def ini(t='', on='Yes', pw=PW): open(B + '/PBX.INI', 'w').write(base + '\n[Bluesky]\nEnabled = %s\nHandle = @bbs.bsky.social\nAppPassword = %s\nServer = http://127.0.0.1:%d\nTime = 00:00\nLink = https://bbs.test/\nLinkText = Telnet too\n%s' % (on, pw, srv.server_port, t))
+def sky(*a): calls.clear(); posts.clear(); r = subprocess.run([SKY, '-D' + B, *a], capture_output=True, text=True, encoding='cp437', env=dict(os.environ, PBXSKY_TEST='1'), timeout=60); check(r.returncode in (0, 1), 'pbxsky ended with %d %s' % (r.returncode, r.stderr)); return r.stdout
+waiting = lambda: glob.glob(SO + 'Q/*')
+def call(name, steps, secs=8):
+    """steps: (what to wait for, keys)"""
+    a, b = socket.socketpair(); a.settimeout(.1)
+    p = subprocess.Popen([PBX, '-D' + B, '-N1', '-H%d' % b.fileno(), '-B38400', '-RAWraw:80:25'], pass_fds=[b.fileno()], cwd=B, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **q); b.close(); out = ''
+    def until(t, enter=False):
+        g, n, end = b'', 0, time.time() + secs; plain = ''
+        while not re.search(t, plain) and time.time() < end:
+            try: x = a.recv(65536); n = 0
+            except socket.timeout:
+                n += 1
+                if enter and n % 8 == 0: a.sendall(b'\r')
+                continue
+            except OSError: break
+            if not x: break
+            g += x; plain = re.sub(rb'\x1b\[[0-9;?]*[A-Za-z]', b'', g).decode('cp437')
+            if b'\x1b[6n' in x: a.sendall(b'\x1b[25;80R')
+        return plain
+    try:
+        until('last name:'); time.sleep(.2); a.sendall(name.encode() + b'\r'); until('assword'); time.sleep(.2); a.sendall(b'secret99\r'); until('PICK-ONE:', True)
+        for w, k in steps:
+            time.sleep(.2); a.sendall(k); g = until(w); out += g
+            if not re.search(w, g): print('   (waited in vain for %r: %r)' % (w, g[-300:])); break
+        a.sendall(b'\r'); out += until('PICK-ONE:', True) if not out.rstrip().endswith('PICK-ONE:') else ''; a.sendall(b'9\r'); time.sleep(.3)
+        return out
+    finally: a.close(); p.kill(); p.wait()
+try:
+    # ---- off; a wrong password
+    ini(on='No'); check('switched off' in sky() and not calls, 'off: nothing happens'); check('no Bluesky account' in call('Mia Mixed', [('no Bluesky', b'1\r')]), 'function 103 while it is off')
+    ini(pw='wrong'); check("Can't log in" in sky('check'), 'check: a wrong password'); ini(); check('Logged in as bbs.bsky.social' in sky('check') and not posts and len(calls) == 1, 'check posts nothing')
+    # ---- a caller's post waits for the sysop
+    t = call('Mia Mixed', [('done\\.\\s+\\d+ $', b'1\r'), ('x\\.\\s+\\d+ $', b'Hello from <me> \x82 https://a.test/x.\r'), ('second\\s+\\d+ $', b'second\r'), ('sysop\\?', b'\r'), ('Thank', b'y')]); check('Thank you' in t and len(waiting()) == 1, 'a caller writes ' + t)
+    check('1 waiting for the sysop' in sky('status') and 'Posted' not in sky() and not calls, 'it waits')
+    check('waiting for your OK: 1' in call('Real Sysop', [('waiting for your OK: \\d', b'2\r')]), 'the sysop is told')
+    t = call('Real Sysop', [('uit: ', b'1\r'), ('No posts', b'A')]); check('From: Night_Owl' in t and 'Hello from <me>' in t and 'Mia' not in t, 'the sysop sees it ' + t)
+    t = sky(); p = list(posts.values()); check(len(p) == 1 and not waiting(), 'approved: it goes out ' + t); p = p[0] if p else {}
+    check(p.get('text') == 'Hello from <me> \u00e9 https://a.test/x.\nsecond\n- Night_Owl, Test BBS' and p['$type'] == 'app.bsky.feed.post' and re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.000Z', p['createdAt']), 'the text %s' % p)
+    f = p['facets'][0]; check(p['text'].encode()[f['index']['byteStart']:f['index']['byteEnd']] == b'https://a.test/x' and f['features'][0]['uri'] == 'https://a.test/x', 'an address can be clicked'); check(p['embed']['external'] == {'uri': 'https://bbs.test/', 'title': 'Test BBS', 'description': 'Telnet too'}, 'the card')
+    v = profile['value']; check(v['labels']['values'] == [{'val': 'bot'}] and v['displayName'] == 'Mine' and v['avatar']['size'] == 12345678, 'the bot label, the rest stays %s' % v); check(open(SO + 'DID.TXT').read().strip() == DID, 'DID.TXT')
+    sky(); check(not calls, 'then nothing any more')
+    # ---- the sysop's own; deleting; three at most
+    t = call('Real Sysop', [('done\\.\\s+300 $', b'1\r'), ('sysop\\s+\\d+ $', b'From the sysop\r'), ('Bluesky\\?', b'\r'), ('few minutes', b'y')]); check('few minutes' in t, "the sysop's own " + t)
+    mode['lost'] = True; t = sky(); k1 = list(posts); check(len(waiting()) == 1 and 'again with the next run' in t, 'no answer: it stays ' + t); mode['lost'] = False; t = sky(); check(list(posts) == k1 and not waiting() and list(posts.values())[0]['text'] == 'From the sysop', 'sent again under the same name: no second one')
+    check(not [c for c in calls if c[0] == 'GET'], 'the label only once')
+    def put(i, text, state='wait', who='Night_Owl', owner='Mia Mixed'): open(SO + 'Q/3lb%s.POST' % (str(i) * 10), 'w').write('State=%s\nKind=caller\nWho=%s\nOwner=%s\nDate=2027-01-01 10:00\nText=%s\nEnd=\n' % (state, who, owner, text))
+    for i in (2, 3, 4): put(i, 'n%d' % i)
+    check('waiting already' in call('Mia Mixed', [('waiting already', b'1\r')]), 'not more than three')
+    t = call('Real Sysop', [('uit: ', b'1\r'), ('uit: ', b'N'), ('Delete it', b'D'), ('uit: ', b'y'), ('uit: ', b'P')]); check([os.path.basename(x)[3] for x in sorted(waiting())] == ['2', '4'] and 'Post 2 of 3' in t, 'next, delete ' + t)
+    # ---- refused and errors
+    for x in waiting(): os.remove(x)
+    put(5, 'x', 'ok'); ini(pw='wrong'); sky(); n = len(calls); t = sky(); check(n == 1 and not calls and '1 posts wait' in t, 'a wrong password is tried once'); ini(); mode['put'] = 502; sky(); check(len(waiting()) == 1, 'their server is down'); mode['put'] = 400; check('Thrown away' in sky() and not waiting(), 'a post they refuse'); mode['put'] = 200
+    open(SO + 'Q/3lb6666666666.POST', 'w').write('State=ok\nText=half'); sky(); check(not posts, 'a file that is being written'); os.remove(SO + 'Q/3lb6666666666.POST')
+    for i in range(2, 8): put(i, 'm%d' % i, 'ok')
+    sky(); check([p['text'] for p in posts.values()] == ['m2', 'm3', 'm4', 'm5', 'm6'], 'five a run, in order'); sky(); check(len(posts) == 1, 'the rest')
+    # ---- announcements: nothing that is there already
+    os.makedirs(B + '/F1'); os.makedirs(B + '/F2'); os.makedirs(B + '/F3')
+    rec = lambda name, path, lv: struct.pack('<80s80s80sH', name, b'', path, lv) + bytes(284 - 242)
+    return_ = os.path.getsize(B + '/FILECFG.PRO') if os.path.exists(B + '/FILECFG.PRO') else 0
+    open(B + '/FILECFG.PRO', 'wb').write(rec(b'Utilities', b'C:\\PB\\F1\\', 10) + rec(b'BBS - Cracks', b'C:\\PB\\F2\\', 10) + rec(b'Sysops', b'C:\\PB\\F3\\', 200))
+    def files(d, *l):
+        with open(B + '/%s/FILES.BBS' % d, 'a') as f: f.write(''.join(x + '\n' for x in l))
+        for x in l:
+            if x[0] not in ' +': open(B + '/%s/%s' % (d, x.split()[0]), 'w').write('x')
+    files('F1', 'OLD.ZIP      [3] Old one', '+more'); all_ = 'AreaLevel = 20\nNewFiles = Yes\nBadges = Yes\nNewDoors = Yes\n'
+    open(B + '/DATA/BADGES.TXT', 'w').write('20270101\tMia Mixed\tOld badge\n'); dl = B + '/DATA/DOORLIST.DAT'; open(dl, 'w').write('C\tRPG\t-\t1\t-\nG\tOld Game\tRPG\tAl\t-\t-\t-\t-\n')
+    ini(all_); t = sky(); check('1 files are known' in t and not posts, 'what is there is not new ' + t)
+    day = lambda: os.path.exists(SO + 'DAILY.TXT') and os.remove(SO + 'DAILY.TXT')
+    files('F1', 'NEW.ZIP      [0] |12A new \x1b[1mtool', '+second line'); files('F2', 'CRK.ZIP      crack'); files('F3', 'SECRET.ZIP   x'); open(B + '/F1/FILES.BBS', 'a').write('GONE.ZIP  not there\n')
+    open(B + '/DATA/BADGES.TXT', 'a').write('20270101\tMia Mixed\tRegular\n'); open(dl, 'a').write('G\tNew Game\tRPG\tBo\t-\t-\t-\t-\nG\tHigh\tRPG\tBo\ts200\t-\t-\t-\nC\tHid\t-\t1\tH\nG\tHidden\tRPG\tBo\t-\t-\t-\t-\n')
+    check(not sky() or not posts, 'once a day'); t = sky('preview'); check('NEW.ZIP: A new tool' in t and not posts and not waiting(), 'preview ' + t)
+    # a write error: nothing is lost, nothing comes twice
+    day(); os.rename(SO + 'Q', D + '/aside'); open(SO + 'Q', 'w').close(); t = sky(); check(t.count('again with the next run') == 3 and not posts and not os.path.exists(SO + 'DAILY.TXT'), 'no queue: ' + t); os.remove(SO + 'Q'); os.rename(D + '/aside', SO + 'Q')
+    os.makedirs(SO + 'FILES.TXT.new'); t = sky(); got_ = [p['text'] for p in posts.values()]; check("can't write FILES.TXT; again" in t and len(got_) == 2 and not glob.glob(SO + 'Q/*') and not os.path.exists(SO + 'DAILY.TXT'), 'no list of files: ' + t); os.rmdir(SO + 'FILES.TXT.new')
+    open(SO + 'Q/3lb7777777777.HOLD', 'w').write('State=ok\nText=half\nEnd=\n'); day(); sky(); check(not glob.glob(SO + 'Q/*'), 'a held one is cleaned up'); posts.update({str(i): {'text': x} for i, x in enumerate(got_)})
+    t = sorted(p['text'] for p in posts.values()); check(t == ['1 new file on Test BBS:\nNEW.ZIP: A new tool', 'New badges for callers of Test BBS:\nNight_Owl: Regular', 'New to play on Test BBS:\nNew Game by Bo'], 'the three %s' % t)
+    day(); sky(); check(not posts, 'not twice'); os.rename(B + '/F1/NEW.ZIP', B + '/F3/NEW.ZIP'); files('F3', 'NEW.ZIP moved'); day(); sky(); check(not posts, 'moved is not new')
+    files('F1', *['F%03d.ZIP      Number %d %s' % (i, i, 'long ' * 9) for i in range(30)]); day(); sky(); t = [p['text'] for p in posts.values()]; check(len(t) == 1 and t[0].startswith('30 new files') and re.search(r'\n\.\.\. and \d+ more$', t[0]) and len(t[0]) <= 300, 'a lot %s' % t)
+    ini(all_ + 'AskFirst = Yes\n'); files('F1', 'ASK.ZIP x'); day(); sky(); check(not posts and len(waiting()) == 1, 'asked first'); os.remove(waiting()[0])
+    # ---- a name of its own: Bluesky asks the web server whose it is
+    with socket.socket() as k: k.bind(('127.0.0.1', 0)); port = k.getsockname()[1]
+    shutil.copytree(SRC + '/web', B + '/WEB'); open(B + '/PBX.INI', 'a').write('[Web]\nPages = %s/WEB/PAGES\n' % B)
+    w = subprocess.Popen([WEB, '-D' + B, '-P%d' % port], env=dict(os.environ, PBXWEB_KEY='k'), stderr=subprocess.DEVNULL, **q); r = ''
+    try:
+        for i in range(50):
+            try: r = urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:%d/.well-known/atproto-did' % port, headers={'X-Pbx-Key': 'k', 'X-Pbx-Peer': '10.0.0.1', 'X-Pbx-Tls': '1'}), timeout=3).read(); break
+            except OSError as e: r = e; time.sleep(.1)
+    finally: w.terminate(); w.wait()
+    check(r == DID.encode(), 'the web server answers %r' % r)
+    # ---- texts at set times
+    now = time.localtime(time.time() - 60); hm = time.strftime('%H:%M', now); wd = 'Sun Mon Tue Wed Thu Fri Sat'.split()[(now.tm_wday + 1) % 7]; other = 'Sun Mon Tue Wed Thu Fri Sat'.split()[(now.tm_wday + 2) % 7]
+    ini('Say = %s,%s %s Come and play!\nSay = %s %s not today\nSay = Daily\n' % (other, wd, hm, other, hm)); t = sky(); check([p['text'] for p in posts.values()] == ['Come and play!'] and 'it is <days>' in t, 'a text %s %s' % (t, posts)); sky(); check(not posts, 'once')
+    logs = b''.join(open(f, 'rb').read() for f in glob.glob(B + '/**/*.*', recursive=True) if os.path.isfile(f) and not f.endswith('PBX.INI')); check(b'SECRET\n' not in logs and PW.encode() not in logs and b'tok"' not in logs, 'the app password is in no file but PBX.INI')
+finally: srv.shutdown()
+print('%d failed' % fails if fails else 'ok'); sys.exit(1 if fails else 0)

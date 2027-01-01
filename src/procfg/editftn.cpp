@@ -2124,6 +2124,24 @@ edit_pbx_menu()
       { "Title (blank = BBS name)"   , "Title"       , K_STR, 60, "", NULL },
       { "Posts fetched at the start" , "FirstPosts"  , K_STR, 2 , "10", NULL },
    };
+   static const Item sky[] = {
+      { "Bluesky on"                 , "Enabled"     , K_YES, 0 , "No", NULL },
+      { "Account (bbs.bsky.social)"  , "Handle"      , K_STR, 80, "", NULL },
+      { "App password (not its own!)", "AppPassword" , K_PASS, 60, "", NULL },
+      { "Ask me first, always"       , "AskFirst"    , K_YES, 0 , "No", NULL },
+      { "Level that approves posts"  , "ApproveLevel", K_STR, 5 , "255", NULL },
+      { "New files, once a day"      , "NewFiles"    , K_YES, 0 , "No", NULL },
+      { "... of areas up to level"   , "AreaLevel"   , K_STR, 5 , "", NULL },
+      { "... not of areas named"     , "SkipAreas"   , K_STR, 120, "*crack*;*adult*;*xxx*", NULL },
+      { "Callers' badges, once a day", "Badges"      , K_YES, 0 , "No", NULL },
+      { "New games in the door list" , "NewDoors"    , K_YES, 0 , "No", NULL },
+      { "Time of day for these"      , "Time"        , K_STR, 5 , "18:00", NULL },
+      { "Link under each post"       , "Link"        , K_STR, 120, "", NULL },
+      { "... and its description"    , "LinkText"    , K_STR, 120, "", NULL },
+      { "Board's name (blank = same)", "Title"       , K_STR, 60, "", NULL },
+      { "Language of the posts"      , "Language"    , K_STR, 5 , "en", NULL },
+      { "Server"                     , "Server"      , K_STR, 80, "https://bsky.social", NULL },
+   };
    static const char *webFront[] = { "Home", "Terminal", NULL };
    static const Item webItems[] = {
       { "Web server on"              , "Enabled"     , K_YES, 0 , "No", NULL },
@@ -2357,9 +2375,10 @@ edit_pbx_menu()
             { 'V', 6, 6, "     Fediverse (follow areas)" },
             { 'W', 6, 6, "     WAN addresses (monitor)" },
             { 'S', 6, 6, "     Posts to Discord, Slack .." },
+            { 'K', 6, 6, "     Bluesky: the board's posts" },
             { 0, 0, 0, NULL }
          };
-         int k = pickMenu(nets, "Networks", 40, 9, 76, 23);
+         int k = pickMenu(nets, "Networks", 40, 8, 76, 23);
          if(k < 1) break;
          Ini ini;
          ini.load("PBX.INI");
@@ -2389,6 +2408,13 @@ edit_pbx_menu()
          if(k == 8) editFeeds();
          if(k == 9) editPosts();
          if(k == 13) editHooks();
+         if(k == 14)
+         {
+            bool ch = editItems(ini, "Bluesky", "Bluesky (PBX.INI [Bluesky])", sky, sizeof sky / sizeof *sky,
+                                "Make the app password at bsky.app, Settings.  Level blank: a new user's.  docs/BLUESKY.md");
+            ch = editList(ini, "Bluesky", "Say", "Texts posted at set times", 0, "<days> <hh:mm> <text>   days: Daily or Mon,Wed,Fri   e.g. Fri 18:00 Come and play!") || ch;
+            saved(ini, ch);
+         }
          if(k == 3) saved(ini, editItems(ini, "MRC", "Multi Relay Chat (PBX.INI [MRC])", mrc, sizeof mrc / sizeof *mrc,
                                    "Menu function 92 (data = a room).  Changes count at once"));
          if(k == 2) saved(ini, editItems(ini, "DoorParty", "DoorParty (PBX.INI [DoorParty])", doorparty, sizeof doorparty / sizeof *doorparty,

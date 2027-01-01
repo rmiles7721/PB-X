@@ -1,0 +1,7 @@
+# pbxsky: the board's Bluesky account (docs/BLUESKY.md)
+add_executable(pbxsky pbxsky.cpp ${CMAKE_SOURCE_DIR}/src/addons/tgrelay/http.cpp)
+target_include_directories(pbxsky PRIVATE ${CMAKE_SOURCE_DIR}/src/addons/tgrelay)
+target_link_libraries(pbxsky PRIVATE pbbs pbxnet pbxftn)
+if(WIN32)
+  target_link_libraries(pbxsky PRIVATE winhttp)
+endif()
