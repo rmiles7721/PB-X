@@ -531,7 +531,7 @@ static S idOf(const mj::Value& v)                    /* an address, a thing with
    return v["id"].type == mj::Value::String ? v["id"].s : v["href"].str();
 }
 
-/* https://host/u/alice, /users/alice, /@alice: alice@host.  Nobody is asked who that is */
+/* https://host/u/alice, /users/alice, /@alice: alice@host.  Some servers have a number there (NodeBB: /uid/2): see number() */
 static S person(const S& uri)
 {
    S h = fedi_url_host(uri);
@@ -541,6 +541,19 @@ static S person(const S& uri)
    n = n.substr(n.rfind('/') + 1);
    if(!n.empty() && n[0] == '@') n.erase(0, 1);
    return goodName(n) ? n + "@" + h : h;
+}
+
+/* the address has no name in it, only a number */
+static bool number(const S& from)
+{
+   const size_t at = from.find('@');
+   return at == S::npos || from.find_first_not_of("0123456789") == at;
+}
+
+S fedi_actor_name(const mj::Value& a, const S& url)
+{
+   const S n = a["preferredUsername"].str(), h = fedi_url_host(url);
+   return a["id"].str() == url && goodName(n) && !h.empty() ? n + "@" + h : S();
 }
 
 static S line(const S& s, size_t most)               /* one line, cut between letters */
@@ -569,6 +582,7 @@ int fedi_announced(const mj::Value& a, const S& group, FediPost& p)
    if(fedi_url_host(p.id).empty()) return FEDI_NOTHING;
    p.from = person(idOf((*o)["attributedTo"]));
    if(p.from.empty()) return FEDI_NOTHING;
+   if(number(p.from)) p.actor = idOf((*o)["attributedTo"]);
    p.subject = line(pbx_html_text((*o)["name"].str()), 200);
    p.reply = idOf((*o)["inReplyTo"]);
    S html = (*o)["content"].str();

@@ -91,7 +91,8 @@ int fedi_inbox(const FediCfg& c, const std::string& dir, const std::string& targ
                std::map<std::string, std::string>& h, const std::string& body, std::string& why);
 
 /* a post, out of an Announce (or an outbox) */
-struct FediPost { std::string id, from, subject, text, reply, link; long long when = 0; };
+struct FediPost { std::string id, from, subject, text, reply, link, actor; long long when = 0; };   /* actor: ask there for the name; "" = from has it */
+std::string fedi_actor_name(const mj::Value& actor, const std::string& url);   /* name@host of a person's own page; "" = not usable */
 enum { FEDI_NOTHING, FEDI_POST, FEDI_DELETE };
 int fedi_announced(const mj::Value& activity, const std::string& group, FediPost& p);
 

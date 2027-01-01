@@ -52,6 +52,9 @@ class Them(http.server.BaseHTTPRequestHandler):
             return self.say({'links': [{'rel': 'self', 'type': 'text/html', 'href': G}, {'rel': 'self', 'type': 'application/activity+json', 'href': 'https://evil.test/c/' + n},
                                        {'rel': 'self', 'type': 'application/activity+json', 'href': 'http://%s/c/%s' % (THEM, n)}]})
         if p == '/c/general/outbox': return self.say({'type': 'OrderedCollection', 'orderedItems': outbox})
+        if p.startswith('/uid/'):
+            got.append(('GET', p, 'Signature' in self.headers and verify(self.headers, 'GET', p))); w = {'2': 'Kichae', '3': 'a b', '5': 'Liar'}.get(p[5:])
+            return self.say({'id': 'http://%s/uid/%s' % (THEM, '6' if w == 'Liar' else p[5:]), 'type': 'Person', 'preferredUsername': w} if w else {}, 200 if w else 404)
         n = p.split('/')[-1]; i = 'http://%s/c/%s' % (THEM, n)
         got.append(('GET', p, 'Signature' in self.headers and verify(self.headers, 'GET', p)))
         self.say({'id': i, 'type': kind[n], 'name': 'General', 'preferredUsername': n, 'inbox': i + '/inbox', 'outbox': i + '/outbox', 'publicKey': {'id': i + '#main-key', 'owner': i, 'publicKeyPem': pem(key)}})
@@ -151,6 +154,13 @@ try:
     check('Re: Subject' in d and 'line one' in d and 'line <two>' in d and 'here (https://a.test/x)' in d and 'bad()' not in d and '\x1b[2J' not in d and '\u00e9' in d, 'a reply ' + d)
     check('First words of a post that has no title at all and goes...' in d and ' --- tear' in d and 'https://pic.test/a.png' in d and 'Marked as sensitive: spoiler' in d and max(map(len, d.replace('\r', '\n').split('\n'))) < 300, 'no title ' + d)
     n = d.count('From:') or d.count('alice@'); send(ok); send(announce(page('r1', 'again'))); fedi(); check('again' not in dump() and dump() == d, 'nothing twice')
+    # ---- servers with numbers for names
+    uid = lambda n, h=THEM: 'http://%s/uid/%s' % (h, n); asked = lambda: [x[1:] for x in got if x[0] == 'GET' and x[1].startswith('/uid/')]
+    got.clear(); [send(announce(page('nr%d' % i, 'numbered %d' % i, attributedTo=a))) for i, a in enumerate((uid(2), uid(2), uid(3), uid(4), uid(5), uid(2, 'elsewhere.test')))]; fedi(); e = dump()
+    check(e.count('Kichae@' + THEM.split(':')[0]) == 2 and 'Liar' not in e and 'a b@' not in e and '3@localhost' in e and '4@localhost' in e and '2@elsewhere' in e, 'names for numbers ' + e[-2500:])
+    check(asked() == [('/uid/%d' % i, True) for i in (2, 3, 4, 5)], 'each asked once, signed, nobody elsewhere %s' % asked())
+    send(announce(page('nr7', 'numbered 7', attributedTo=uid(2)))); send(announce(page('nr8', 'numbered 8', attributedTo=uid(4)))); fedi(); check(len(asked()) == 4 and dump().count('Kichae@') == 3, 'kept for later runs')
+    [send(announce('http://%s/post/nr%d' % (THEM, i), 'Delete')) for i in (0, 1, 2, 3, 4, 5, 7, 8)]; fedi()
     # ---- taken back
     send(announce('http://%s/post/r1' % THEM, 'Delete')); send(announce({'type': 'Tombstone', 'id': 'http://%s/post/never' % THEM}, 'Delete')); t = fedi(); check('taken back' in t and 'line one' not in dump(), 'deleted ' + t)
     send(announce(page('never', 'too late'))); send(announce(page('r1', 'back'))); fedi(); d = dump(); check('too late' not in d and 'back' not in d, 'stays deleted')
