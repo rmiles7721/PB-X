@@ -5,18 +5,22 @@
  *   DATA\TAGLINES_<n>.DAT      user n's personal taglines (n = user record + 1)
  *   DATA\USERX\<n>.INI         TaglineMode = On / Off / Global / Personal
  *                              (default: PBX.INI [Taglines] DefaultMode, On)
- * On: the picker (Mystic's TAGLINES template + TAGLINES.INI from the theme)
- * after the message is written; Global / Personal: one at random; Off: none.
+ * On: the picker after the message is written: a list with a random tagline
+ * under the bar; Global / Personal: one at random; Off: none.
  * The tagline is added to the message as "... <tagline>".
  *
  * Picker keys (Mystic's): Up/Down/PgUp/PgDn/Home/End, Enter uses the one under
  * the bar, Esc none, typing searches (Ctrl-A next match, Ctrl-Y clears),
  * Ctrl-R random, Ctrl-V the other database, Ctrl-K copy to personal, Ctrl-N a
  * new tagline (personal; global for the sysop while viewing it), Ctrl-D delete.
- * Without the template (or ANSI): prompt 441, Enter / R / S / N.
+ * It is drawn with Mystic's TAGLINES template + TAGLINES.INI from the theme, or
+ * without those (or when they are too wide) with prompts 844-847.
+ * Without ANSI: prompt 441, Enter / R / S / N, and the arrows.
  */
 #include "pbx_msgc.hpp"
 #include "pbx_msgc_ini.hpp"
+#include "pbx_browse.hpp"
+#include "pbx_fit.hpp"
 #include "pbx_settings.hpp"
 #include "proboard.hpp"
 #include "pbx_platform.h"
@@ -26,6 +30,7 @@
 #include <cstring>
 #include <cstdlib>
 #include <ctime>
+#include <algorithm>
 
 /* ------------------------------------------------------------ files */
 static std::string
@@ -48,7 +53,7 @@ read_lines(const std::string& path)
    while(fgets(b, sizeof b, f))
    {
       std::string l = b;
-      while(!l.empty() && (l.back() == '\n' || l.back() == '\r')) l.pop_back();
+      l.erase(std::remove_if(l.begin(), l.end(), [](char c) { return (unsigned char)c < 32 || c == 127; }), l.end());
       if(l.size() > 75) l.resize(75);
       if(!l.empty()) v.push_back(l);
    }
@@ -164,26 +169,39 @@ static std::string
 pick_plain(const std::vector<std::string>& tl)
 {
    if(tl.empty()) return "";
-   std::string cur = tl[size_t(rand()) % tl.size()];
+   size_t at = size_t(rand()) % tl.size();
    for(;;)
    {
+      const std::string& cur = tl[at];
       io << "\r\n";
       pbx_mc_raw("... " + cur);
       io << S_MC_TAGLINE_ASK;
       int k = pbx_mc_key();
       if(k == 13) return cur;
-      if(k == 'r' || k == 'R') { cur = tl[size_t(rand()) % tl.size()]; continue; }
+      if(k == 'r' || k == 'R') { at = size_t(rand()) % tl.size(); continue; }
+      if(k == MK_UP)   { at = (at + tl.size() - 1) % tl.size(); continue; }
+      if(k == MK_DOWN) { at = (at + 1) % tl.size(); continue; }
       if(k == 'n' || k == 'N' || k == MK_ESC) return "";
       if(k == 's' || k == 'S')
       {
          std::string q = lower(pbx_mc_ask(S_MC_TAGLINE_FIND, 30, ""));
-         for(const std::string& t : tl) if(lower(t).find(q) != std::string::npos) { cur = t; break; }
+         for(size_t i = 0; i < tl.size(); i++) if(lower(tl[i]).find(q) != std::string::npos) { at = i; break; }
       }
    }
 }
 
+/* the theme's template fits this screen */
+static bool
+template_fits(const PbxIni& ini)
+{
+   int x = 78, y = 12, a = 0;
+   ini.coord("coord2", x, y, a);
+   return x <= pbx_mc_cols() && y <= pbx_mc_rows();
+}
+
+/* own: no template, PB-X draws it with prompts 844-847 */
 static std::string
-pick_template(PbxIni& ini, std::vector<std::string>& global, std::vector<std::string>& personal, bool startGlobal)
+pick_list(PbxIni& ini, bool own, std::vector<std::string>& global, std::vector<std::string>& personal)
 {
    auto str = [&](int n, const char *def) { return ini.get("prompts", (std::string("str") + std::to_string(n)).c_str(), def); };
    int x1 = 2, y1 = 4, a1 = 0, x2 = 78, y2 = 12, a2 = 0, sx = 52, sy = 17, sa = 15;
@@ -197,10 +215,11 @@ pick_template(PbxIni& ini, std::vector<std::string>& global, std::vector<std::st
    int pLow = ini.num("percent", "low_char", 176), pLowA = ini.num("percent", "low_attr", 8);
    int pHigh = ini.num("percent", "high_char", 219), pHighA = ini.num("percent", "high_attr", 9);
    std::string screen = ini.get("options", "display_file", "taglines");
+   if(own) { x1 = 1; y1 = 3; x2 = pbx_mc_cols() - 1; y2 = pbx_mc_rows() - 2; pct = false; }
    int rows = y2 - y1 + 1;
    if(rows < 1) rows = 1;
 
-   bool viewGlobal = startGlobal || personal.empty();
+   bool viewGlobal = !global.empty();
    std::string search;
    int sel = 0, top = 0;
    bool sysop = user.level >= 255 || !stricmp(user.name, cfg.sysopname);
@@ -220,6 +239,20 @@ pick_template(PbxIni& ini, std::vector<std::string>& global, std::vector<std::st
          pbx_mc_raw(c);
       }
    };
+   auto random = [&]()                                    /* one at random, in the middle of the ones around it */
+   {
+      int n = int(list().size());
+      sel = n ? rand() % n : 0;
+      top = std::max(0, std::min(n - rows, sel - rows / 2));
+   };
+   auto drawHead = [&]()
+   {
+      pbx_mc_goto(1, 1);
+      io.fullcolor(7);
+      io.clreol();
+      pbx_mc_info({ std::to_string(list().size()), search.substr(0, size_t(std::max(0, std::min(searchSize, pbx_mc_cols() - 30)))) });
+      pbx_fit_line((char *)S_TL_HEAD);
+   };
    auto drawRows = [&]()
    {
       auto& l = list();
@@ -234,7 +267,15 @@ pick_template(PbxIni& ini, std::vector<std::string>& global, std::vector<std::st
          if(i < int(l.size()))
          {
             pbx_mc_info({ l[size_t(i)], std::to_string(i + 1) });
-            io << (char *)str(i == sel ? 2 : 1, i == sel ? "|15|17 |$R75|&1 |XX" : "|07|16 |$R75|&1 |XX").c_str();
+            if(own)
+            {
+               std::string t = l[size_t(i)];
+               t.resize(size_t(std::min(75, pbx_mc_cols() - 3)), ' ');
+               pbx_mc_info({ t, std::to_string(i + 1) });
+               io << (char *)(i == sel ? S_TL_ROW_BAR : S_TL_ROW);
+               io.fullcolor(7);
+            }
+            else pbx_show_fields(str(i == sel ? 2 : 1, i == sel ? "|15|17 |$R75|&1 |XX" : "|07|16 |$R75|&1 |XX"));
          }
          else
          {
@@ -242,6 +283,7 @@ pick_template(PbxIni& ini, std::vector<std::string>& global, std::vector<std::st
             pbx_mc_raw(std::string(size_t(x2 - x1 + 1), ' '));
          }
       }
+      if(own) { drawHead(); pbx_mc_goto(1, y1 + sel - top); io.flush(); return; }
       drawPercent();
       pbx_mc_info({ std::to_string(l.size()) });
       io << (char *)str(viewGlobal ? 5 : 6, "").c_str();
@@ -268,10 +310,16 @@ pick_template(PbxIni& ini, std::vector<std::string>& global, std::vector<std::st
    auto redrawAll = [&]()
    {
       pbx_mc_cls();
-      pbx_mc_screen(screen.c_str());
+      if(own)
+      {
+         pbx_mc_goto(1, pbx_mc_rows());
+         pbx_fit_line((char *)S_TL_FOOT);
+      }
+      else pbx_mc_screen(screen.c_str());
       drawRows();
    };
 
+   random();
    redrawAll();
    for(;;)
    {
@@ -287,10 +335,18 @@ pick_template(PbxIni& ini, std::vector<std::string>& global, std::vector<std::st
       else if(k == MK_PGDN) { sel += rows; if(sel >= n) sel = n - 1; }
       else if(k == MK_HOME) sel = 0;
       else if(k == MK_END)  sel = n - 1;
-      else if(k == 18 && n) sel = rand() % n;                       /* Ctrl-R */
+      else if(k == 18 && n) random();                                /* Ctrl-R */
       else if(k == 1 && !search.empty() && n) findFrom(sel + 1);     /* Ctrl-A */
       else if(k == 25) search.clear();                               /* Ctrl-Y */
-      else if(k == 22)                                               /* Ctrl-V */
+      else if(own && k == 22)                                        /* Ctrl-V: the other list, no pop-up */
+      {
+         if(global.empty() || personal.empty()) continue;
+         viewGlobal = !viewGlobal;
+         search.clear();
+         random();
+      }
+      else if(own && (k == 11 || k == 4 || k == 14)) continue;       /* those ask with the template's texts */
+      else if(k == 22)
       {
          std::string p = str(7, "GP |#V#2#26#9# Select Database #-,G-Global Tagline Database,P-Personal Tagline Database,-#");
          if(p.empty()) continue;
@@ -303,8 +359,8 @@ pick_template(PbxIni& ini, std::vector<std::string>& global, std::vector<std::st
          int c = toupper((unsigned char)io.inputbuffer.getnext());   /* the key the pop-up chose (none after Esc) */
          if(keys.size() > 0 && c == toupper((unsigned char)keys[0])) viewGlobal = true;
          if(keys.size() > 1 && c == toupper((unsigned char)keys[1])) viewGlobal = false;
-         sel = top = 0;
          search.clear();
+         random();
          redrawAll();
          continue;
       }
@@ -369,7 +425,11 @@ pbx_choose_tagline()
                                                    : personal[size_t(rand()) % personal.size()];
    if(global.empty() && personal.empty()) return "";
    PbxIni ini;
-   if(ansi_mode && ini.load("TAGLINES.INI")) return pick_template(ini, global, personal, true);
+   if(ansi_mode)
+   {
+      bool own = !ini.load("TAGLINES.INI") || !template_fits(ini);
+      return pick_list(ini, own, global, personal);
+   }
    return pick_plain(global.empty() ? personal : global);
 }
 

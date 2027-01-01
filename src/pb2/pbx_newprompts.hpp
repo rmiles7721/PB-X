@@ -472,9 +472,13 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 841, "BD_FOOT", 7, 15, 0, 0, "", "|CR|PA" },
    { 842, "BD_NONE", 7, 15, 0, 0, "", "|CR|07This board gives no badges.|CR|PA" },
    { 843, "SELECT_THEME", 7, 15, 7, 1, "", "|07Select your theme |08[|15Enter|08/|15Current|08]|07: " },   /* function 69 from a menu; 331 is the sign-up's */
+   { 844, "TL_HEAD", 7, 15, 0, 0, "", "|15Choose a tagline |08(|07|&1|08)  |11|&2" },   /* the tagline list without the theme's TAGLINES screen; &1 how many &2 what is typed to search */
+   { 845, "TL_ROW", 7, 15, 0, 0, "", " |07|&1" },
+   { 846, "TL_ROW_BAR", 7, 15, 0, 0, "", "|15|17 |&1|16" },
+   { 847, "TL_FOOT", 7, 15, 0, 0, "", "|08[|15Enter|08] |07use  |08[|15Up/Down|08] |07move  |08[|15Esc|08] |07none" },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 844;                  /* 0 .. 843: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 848;                  /* 0 .. 847: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

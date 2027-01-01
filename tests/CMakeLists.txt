@@ -259,6 +259,8 @@ add_test(NAME jsterm COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_jsterm_
 set_tests_properties(jsterm PROPERTIES TIMEOUT 120)
 add_test(NAME feedback COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_feedback_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/feedback)
 set_tests_properties(feedback PROPERTIES TIMEOUT 120)
+add_test(NAME tagline COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_tagline_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/tagline)
+set_tests_properties(tagline PROPERTIES TIMEOUT 180)
 add_test(NAME msgart COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_msgart_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/msgart)
 add_test(NAME personal COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_personal_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/personal)
 set_tests_properties(userlist PROPERTIES TIMEOUT 90)

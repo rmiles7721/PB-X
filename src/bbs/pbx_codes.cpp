@@ -663,8 +663,9 @@ boxCode(const char *s)
       std::string head = need == 4 ? f[2] : f[0], text = need == 4 ? f[3] : f[1];
       int y = need == 4 ? atoi(f[1].c_str()) : 0;
       int w = int(std::max(head.size(), text.size())) + 6;
-      if(w > 78) w = 78;
-      int x1 = (80 - w) / 2 + 1, y1 = y > 0 ? y : 10;
+      const int cols = std::min(80, pbx_mc_cols());      /* in the middle of a narrow screen too */
+      if(w > cols - 2) w = cols - 2;
+      int x1 = (cols - w) / 2 + 1, y1 = y > 0 ? y : 10;
       PbxBox bx(need == 4 ? atoi(f[0].c_str()) : 1);
       if(!ansi_mode) { io << "\r\n"; put(head); io << "\r\n"; put(text); io << "\r\n"; }
       else
@@ -798,8 +799,9 @@ static int popupY(const char *s)
    if(!ansi_mode) { io << "\r\n"; io << (char *)f[3].c_str(); io << " "; return int(end - s); }
    int w = int(std::max(f[2].size() + 4, f[3].size() + 6));
    if(w < 24) w = 24;
-   if(w > 78) w = 78;
-   int x1 = (80 - w) / 2 + 1, y1 = std::max(1, atoi(f[1].c_str())), x2 = x1 + w - 1, y2 = y1 + 5;
+   const int cols = std::min(80, pbx_mc_cols());
+   if(w > cols - 2) w = cols - 2;
+   int x1 = (cols - w) / 2 + 1, y1 = std::max(1, atoi(f[1].c_str())), x2 = x1 + w - 1, y2 = y1 + 5;
    PbxBox bx(atoi(f[0].c_str()));
    bx.open(x1, y1, x2, y2, f[2]);
    put(form("\x1b[%d;%dH", y1 + 2, x1 + 3));

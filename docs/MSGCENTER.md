@@ -136,7 +136,7 @@ Messages without codes are shown as they always were.
 | 424 | MC_SEARCH_FOR | 310 / 396 |
 | 425 | MC_SCANNING_AREA |  |
 | 426 | MC_MANDATORY | 302 / 406 |
-| 427 | MC_QUOTE_HEADER |  |
+| 427 | MC_QUOTE_HEADER | first line of the quote window: &1 date, &2 name |
 | 428 | MC_STATUS_WORDS | 490 |
 | 429 | MC_READER_KEYS |  |
 | 430 | MC_INDEX_KEYS |  |
@@ -150,7 +150,7 @@ Messages without codes are shown as they always were.
 | 438 | MC_DELETED |  |
 | 439 | MC_FORWARDED_NOTE |  |
 | 440 | MC_SET_LASTREAD |  |
-| 441 | MC_TAGLINE_ASK |  |
+| 441 | MC_TAGLINE_ASK | callers without ANSI |
 | 442 | MC_PERSONAL_ASK | &1 count (Mystic personalscan) |
 
 ## Taglines (Mystic 1.12 A49 style)
@@ -159,8 +159,9 @@ After a message is written (Message Center posts and mailbox mail), a tagline ca
 
 - `DATA\TAGLINES.DAT`: the global taglines, one per line (Mystic's own file can be copied as is). `DATA\TAGLINES_<n>.DAT`: user n's personal ones (n = user record number + 1).
 - Each caller's mode is in `DATA\USERX\<n>.INI` (`TaglineMode`): **On** = the picker, **Global** / **Personal** = one at random, **Off** = none. New callers get `PBX.INI [Taglines] DefaultMode` (pbxcfg: PB-X Settings > Taglines; default On). Callers change theirs with menu function 82 `tagmode`.
-- The picker uses Mystic's `TAGLINES` screen and `TAGLINES.INI` (Coord1/Coord2 list window, Coord3 search text, [Percent] bar, str1-str13) from the theme. Keys: Up/Down/PgUp/PgDn/Home/End, Enter uses it, Esc none, typing searches (Ctrl-A next match, Ctrl-Y clears), Ctrl-R random, Ctrl-V the other database (str7), Ctrl-K copy to personal (str8), Ctrl-N new (str12/13; into the global list only for the sysop while viewing it), Ctrl-D delete (str9; global only for the sysop, else str11).
-- Without the screen or ANSI: prompt 441 (Enter use, R random, S search, N none).
+- The picker is a list with a random tagline under the bar and the ones around it: Up and Down move, Enter takes it, Esc is none. It uses Mystic's `TAGLINES` screen and `TAGLINES.INI` (Coord1/Coord2 list window, Coord3 search text, [Percent] bar, str1-str13) from the theme. Keys: Up/Down/PgUp/PgDn/Home/End, Enter uses it, Esc none, typing searches (Ctrl-A next match, Ctrl-Y clears), Ctrl-R random, Ctrl-V the other database (str7), Ctrl-K copy to personal (str8), Ctrl-N new (str12/13; into the global list only for the sysop while viewing it), Ctrl-D delete (str9; global only for the sysop, else str11).
+- Without `TAGLINES.INI` in the theme, or when it is too wide for the caller's screen (40 columns and no `TAGLINES.C40.INI`), PB-X draws the list with prompts 844 (heading: `|&1` how many, `|&2` what is typed to search), 845 (a line), 846 (the line under the bar) and 847 (the keys). Ctrl-V, Ctrl-R and typing work there too.
+- Without ANSI: prompt 441 (Enter use, R random, S search, N or Esc none; Up and Down go to the one before and after).
 
 ## The caller's own new messages
 
@@ -176,6 +177,13 @@ A message written with E in the list is under the bar at once. Not in the mailbo
 reader and on the web site. pbxcfg's message area editor has **Color codes** (Yes unless changed; No is bit 1 of the area
 record's last spare byte). Nothing else a stranger writes does anything: `|UN`, `|CL` and the rest stay text. Colors in a quoted
 line end with it, and the tear and origin lines have their usual color. The stored message, exports and quotes keep the codes.
+
+## Quoting: who wrote it
+
+The first line of the quote window is "On 01 Jan 2027, Pat Poster said the following...", under the bar when the window opens.
+Enter adds it, with an empty line after it, like any other line; a caller who doesn't want it goes on with Down. It is never
+added by itself. The words are prompt 427 of each theme's language (pbxcfg, or the theme's `.TXT`): `|&1` the date, `|&2` the
+name. Empty = no such line. With the quote window off in the caller's settings it is number 1 of the numbered list.
 
 ## Header lines in a reply
 

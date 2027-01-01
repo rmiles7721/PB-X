@@ -400,3 +400,7 @@ screen, month names, and what add-ons print (they have their own settings).
 | 841 | BD_FOOT | under the list |
 | 842 | BD_NONE | function 102 while badges are off |
 | 843 | SELECT_THEME | under the list of menu function 69: Enter keeps the theme the caller has (&1 its name). At sign-up it is 331, where Enter takes the default |
+| 844 | TL_HEAD | the tagline list without the theme's screen ([MSGCENTER.md](MSGCENTER.md)): &1 how many, &2 what is typed to search |
+| 845 | TL_ROW | a tagline: &1 text, &2 number |
+| 846 | TL_ROW_BAR | the one under the bar |
+| 847 | TL_FOOT | the keys, on the last line |
