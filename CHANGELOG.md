@@ -11,6 +11,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - Callers earn badges for calls, messages, files, hours and years; a new one is shown like a node message,
   and menu function 102 lists them. Off until you switch it on ([docs/BADGES.md](docs/BADGES.md))
 - The list of message groups can have a heading of the theme, `MG_HEAD`, and a group's own screen comes on an empty screen
+- The AI chats (menu function 100) start on an empty screen, with a heading that stays in view while the chat scrolls.
+  A theme can have its own, `AI_CLAUDE` ([docs/AI.md](docs/AI.md))
 - SSH and rlogin callers get the screens for the size of their window, as telnet callers do, also when they change it while they are on
 - The list of themes in the settings (menu function 69) has the order of PBX.INI `[Themes]`, as the one before the login,
   and its question says that Enter keeps the theme (new prompt 843)

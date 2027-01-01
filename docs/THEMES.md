@@ -68,3 +68,6 @@ named after the group (letters and digits: group "fsxNet" = `FSXNET.ANS`).
 If there is neither, nothing is shown.
 The message centre clears the screen first. The heading over its list of groups is
 the screen `MG_HEAD` (`MG_HEAD.C40.ANS` for 40 columns).
+
+## A heading for an AI chat
+`AI_<NAME>` (`AI_CLAUDE`), see [AI.md](AI.md): end it with a new line, the chat starts there.
