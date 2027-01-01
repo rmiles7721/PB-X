@@ -79,6 +79,8 @@ ApproveLevel = 100
 FailedLevel  = 255
 ```
 
+A level that is blank, 0 or no number counts as the one above.
+
 ## Files that failed a scan
 
 Old DOS programs give many false alarms, so a file is only deleted when

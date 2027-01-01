@@ -16,7 +16,7 @@ A menu item with function 94 changes one of the caller's settings. Data:
 | `filelist` | lightbar file list | ProBoard's own | off |
 | `nodechat` | full screen chat between nodes | line by line | off |
 | `available` | others may chat and send node messages | they are told the caller isn't available | on |
-| `autosig` | the signature goes under new messages | not | off |
+| `autosig` | the signature goes under new messages, but not in areas that go to the fediverse | not | off |
 | `qwke` | mail packets (function 98) in QWKE format | plain QWK | off |
 | `bluesky` | the board may post on Bluesky when the caller logs on and off ([BLUESKY.md](BLUESKY.md#logons-and-logoffs)) | never | off |
 | `social` | access to the board's social media, by the access flag `[Login] SocialFlag` ([EMAILVAL.md](EMAILVAL.md#two-flags-verified-and-social-media)) | no access | asked |

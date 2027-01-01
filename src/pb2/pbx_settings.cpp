@@ -46,6 +46,16 @@ PbxSettings::get(const char *section, const char *key, const char *def) const
    return def;
 }
 
+int
+PbxSettings::number(const char *section, const char *key, int def, int from, int to) const
+{
+   std::string v = get(section, key);
+   while(!v.empty() && (v.back() == ' ' || v.back() == '\t')) v.pop_back();
+   if(v.empty() || v.size() > 6 || v.find_first_not_of("0123456789") != std::string::npos) return def;
+   const int n = atoi(v.c_str());
+   return n < from || n > to ? def : n;
+}
+
 std::vector<std::string>
 PbxSettings::getAll(const char *section, const char *key) const
 {

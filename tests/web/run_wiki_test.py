@@ -171,6 +171,7 @@ try:
     check(joe.save('door-games', 'a', 'Door games', 5)[0] == 303 and joe.save('con', 'a device', 'Con')[0] == 303 and joe.save('door-games', 'b', 'Door games', 6)[0] == 400 and joe.post('/wiki/door-games/revert', rev=1)[0] == 429 and boss.save('door-games', 'b', 'Door games', 6)[0] == 303, 'changes in an hour')
     check(boss.post('/wiki/lonely-place/restore')[0] == 303 and 'nothing links' in g.get('/wiki/lonely-place')[1], 'restore')
     boss.post('/wiki/lonely-place/delete'); check(boss.post('/wiki/lonely-place/erase')[0] == 400 and boss.post('/wiki/lonely-place/erase', sure=1)[0] == 303 and not os.path.exists(F + '/lonely-place.WIK') and boss.get('/wiki/lonely-place')[0] == 404 and boss.get('/wiki/alone')[0] == 404, 'erase')
+    for bad in ('', 'abc'): start('Wiki = Yes\nWikiLevel = %s\n' % bad); low = Who('Low Level', 'pw3'); check(low.save('a-slip', 'x', 'A slip')[0] == 403, 'WikiLevel = "%s" is 25' % bad)
     start(); g = Who(); check('<p>b</p>' in g.get('/wiki/door-games')[1] and 'a device' in g.get('/wiki/con')[1], 'and after another restart')
     os.chmod(F + '/door-games.WIK', 0o444)
     for u in ('/wiki/../PBX.INI', '/wiki/%2e%2e/%2e%2e/PBX.INI', '/wiki/door-games/x', '/wiki/door-games/edit/x', '/wiki/%00', '/wiki/!!!', '/wiki/door-games/diff?a=-1&b=x', '/wiki/door-games?rev=99'): check(g.get(u)[0] in (303, 404) and 'Joe Caller' not in g.get(u)[1], u)

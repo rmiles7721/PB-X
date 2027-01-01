@@ -116,6 +116,12 @@ try:
     check(acc(what='settings', set_autosig='1')[0] == 303, 'settings'); t = req('GET', '/account')[1]
     check('name="set_autosig" value="1" checked' in t and 'name="set_reader" value="1">' in t, 'settings kept')
     sky = lambda: 'set_bluesky" value="1" checked' in req('GET', '/account')[1]
+    # the signature stays out of areas that go to the fediverse, also while it is off
+    acc(what='signature', signature='-- Sigrid'); was = open(B + '/PBX.INI').read(); seen = []
+    for i, f in enumerate(('', 'Follow = %s rpg@x.example\n' % areas[0], 'Follow = %s rpg@x.example bridge\n' % areas[0], 'Follow = %s rpg@x.example  Post\n' % areas[0], 'Follow = 999 rpg@x.example post\n')):
+        open(B + '/PBX.INI', 'w').write(was + '\n[Fediverse]\nEnabled = No\n' + f); req('POST', '/messages/%s/post' % areas[0], {'to': 'All', 'subject': 'Sig%d' % i, 'text': 'body%d' % i, 'csrf': csrf})
+        m = [x for x in subprocess.run([SN, 'dump', B, str(areas[0])], capture_output=True).stdout.decode('cp437').split('#') if 'body%d' % i in x]; seen.append(len(m) == 1 and '-- Sigrid' in m[0])
+    open(B + '/PBX.INI', 'w').write(was); check(seen == [True, True, False, False, True], 'signatures %s' % seen)
     check('set_bluesky' not in t, 'no Bluesky: not asked'); was = open(B + '/PBX.INI').read(); open(B + '/PBX.INI', 'a').write('\n[Bluesky]\nEnabled = Yes\nLogon = Yes\n'); check('set_bluesky' in req('GET', '/account')[1] and not sky(), 'asked, off at first')
     acc(what='settings', set_autosig='1', set_bluesky='1', has_bluesky='1'); check(sky(), 'on'); acc(what='settings', set_autosig='1'); check(sky(), 'a page without it leaves it'); acc(what='settings', set_autosig='1', has_bluesky='1'); check(not sky(), 'off'); open(B + '/PBX.INI', 'w').write(was)
     check(acc(what='signature', signature='Joe\n\x1b[2Jhere')[0] == 303 and '>Joe\n' in req('GET', '/account')[1], 'signature')

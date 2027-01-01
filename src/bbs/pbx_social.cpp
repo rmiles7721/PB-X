@@ -83,11 +83,7 @@ putOver(const S& from, const S& to)
 int
 pbx_social_number(const PbxSettings& st, const char *key, int def, int from, int to)
 {
-   S v = st.get("Bluesky", key, "");
-   while(!v.empty() && v.back() == ' ') v.pop_back();
-   if(v.empty() || v.size() > 6 || v.find_first_not_of("0123456789") != S::npos) return def;
-   const int n = atoi(v.c_str());
-   return n < from || n > to ? def : n;
+   return st.number("Bluesky", key, def, from, to);
 }
 
 static bool

@@ -103,6 +103,12 @@ int main(int argc, char **argv)
       system("rm -rf UPLOADS AREA; mkdir AREA");
       ini("[Uploads]\nApproval = Yes\nApproveLevel = 90\n");
       PbxHoldCfg c = pbx_hold_cfg(); CHECK(c.on && c.level == 90 && c.failedLevel == 255);
+      for(const char *bad : { "", "abc", "0", "9x", "-1", "99999" })      /* a slip doesn't let everybody approve */
+      {
+         ini((std::string("[Uploads]\nApproval = Yes\nApproveLevel = ") + bad + "\nFailedLevel = " + bad + "\n").c_str());
+         c = pbx_hold_cfg(); CHECK(c.level == 100 && c.failedLevel == 255);
+      }
+      ini("[Uploads]\nApproval = Yes\nApproveLevel = 90\n"); c = pbx_hold_cfg();
       auto put = [](const char *n, const char *why) {
          FILE *f = fopen("up.tmp", "w"); fputs("data", f); fclose(f);
          PbxHeld h; h.name = n; h.dir = "C:\\PB\\AREA\\"; h.list = h.dir + "FILES.BBS"; h.user = "Joe"; h.failed = why; h.desc = { "|12One", "Two" };

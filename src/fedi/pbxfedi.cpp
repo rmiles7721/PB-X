@@ -370,6 +370,42 @@ static void put(char *to, size_t n, const S& s) { snprintf(to, n, "%s", s.substr
 
 static bool g_mail = false;                          /* something for pbxtoss to send */
 
+/* who an address with only a number is.  Asked once: NAMES.TXT has address, name, when.  Only the server the post is from is
+   asked; when it doesn't say, the number stays and it is asked again a day later */
+static S nameOf(const FediPost& p)
+{
+   static std::map<S, std::pair<S, long long>> known;
+   static bool loaded = false;
+   static int bad = 0, asked = 0;
+   if(p.actor.empty() || !fedi_same_host(p.actor, fedi_url_host(p.id))) return p.from;
+   const S file = g_dir + "NAMES.TXT";
+   if(!loaded)
+   {
+      loaded = true;
+      S t;
+      fedi_read(file, t);
+      for(size_t i = 0; i < t.size();)
+      {
+         size_t e = t.find('\n', i); if(e == S::npos) e = t.size();
+         const S l = t.substr(i, e - i);
+         i = e + 1;
+         const size_t a = l.find('\t'), b = a == S::npos ? a : l.find('\t', a + 1);
+         if(b != S::npos) known[l.substr(0, a)] = { l.substr(a + 1, b - a - 1), atoll(l.c_str() + b + 1) };
+      }
+   }
+   const long long now = time(nullptr);
+   auto k = known.find(p.actor);
+   if(k != known.end() && !k->second.first.empty()) return k->second.first;
+   if((k != known.end() && now - k->second.second < 86400) || bad >= 3 || asked >= 20) return p.from;
+   asked++;
+   mj::Value v;
+   S why, n;
+   if(get(p.actor, v, why, true)) n = fedi_actor_name(v, p.actor); else bad++;
+   known[p.actor] = { n, now };
+   if(FILE *f = fopen(file.c_str(), "ab")) { fprintf(f, "%s\t%s\t%lld\n", p.actor.c_str(), n.c_str(), now); fclose(f); }
+   return n.empty() ? p.from : n;
+}
+
 /* 1 = posted, 0 = had it, -1 = can't write now */
 static int post(const FediState& f, const FediPost& p)
 {
@@ -395,7 +431,7 @@ static int post(const FediState& f, const FediPost& p)
       if(subj.size() > 60) { size_t c = subj.rfind(' ', 57); subj = subj.substr(0, c == S::npos || c < 20 ? 57 : c) + "..."; }
       if(!p.reply.empty()) subj = "Re: " + subj;
    }
-   put(m.from, sizeof m.from, utf8_to_cp437(p.from));
+   put(m.from, sizeof m.from, utf8_to_cp437(nameOf(p)));
    put(m.to, sizeof m.to, to);
    put(m.subj, sizeof m.subj, subj);
    time_t w = time_t(p.when);

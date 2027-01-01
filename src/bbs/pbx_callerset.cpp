@@ -151,11 +151,27 @@ pbx_set_signature(const std::vector<std::string>& v)
    return fclose(f) == 0;
 }
 
-/* under a new message, above the tagline */
-void
-pbx_add_signature(const char *msgtmp)
+/* does the area go to the fediverse: [Fediverse] Follow = <area> <name@host> post, or bridge (fedi_config reads it too).
+   Also while Enabled is No: what is written now can go out once it is on */
+static bool
+goes_to_fediverse(int area)
 {
-   if(!pbx_caller_set(PBX_SET_AUTOSIG)) return;
+   PbxSettings st;
+   st.load(syspath);
+   for(const std::string& l : st.getAll("Fediverse", "Follow"))
+   {
+      int n = 0;
+      char word[16] = "";
+      if(sscanf(l.c_str(), "%d %*s %15s", &n, word) == 2 && n == area && (!stricmp(word, "post") || !stricmp(word, "bridge"))) return true;
+   }
+   return false;
+}
+
+/* under a new message, above the tagline.  Signatures can have real names in them: not on the public internet */
+void
+pbx_add_signature(const char *msgtmp, int area)
+{
+   if(!pbx_caller_set(PBX_SET_AUTOSIG) || goes_to_fediverse(area)) return;
    std::vector<std::string> v = read_text(sig_file(), sig_lines());
    if(v.empty()) return;
    if(FILE *f = fopen(msgtmp, "ab"))

@@ -852,6 +852,8 @@ LCL void editTransfer()
    tsw_cursoron();
    w.process();
    tsw_cursoroff();
+   if(approveLevel < 1) approveLevel = 100;              /* PB-X: blank or 0 would let everybody approve */
+   if(failedLevel < 1) failedLevel = 255;
    ex.save();
 }
 

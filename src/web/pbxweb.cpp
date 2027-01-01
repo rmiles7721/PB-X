@@ -922,7 +922,7 @@ static void postPage(const Req& q, Resp& r, Session *se, int area)
    if(!f) { form(text("SaveFailed")); return; }
    for(const S& l : lines) fprintf(f, "%s\r\n", l.c_str());
    fclose(f);
-   pbx_add_signature("MSGTMP");
+   pbx_add_signature("MSGTMP", target);
    if(to.find('@') != S::npos && to.size() > sizeof msg.to - 1) pbx_msg_add_kludges.push_back("TO-ADDR: " + to);
    else if(isReply) pbx_mail_reply_to(msg, orig);
    msg.postDate.today();
@@ -2206,7 +2206,7 @@ static void useSettings(const PbxSettings& st)
    n.signUpsPerDay = atoi(get("SignUpsPerDay", "3").c_str());
    n.wiki = yes(get("Wiki", ""), false);
    n.watch = yes(get("Watch", ""), false);
-   n.wikiLevel = atoi(get("WikiLevel", "25").c_str());
+   n.wikiLevel = st.number("Web", "WikiLevel", 25, 0, 65535);
    n.wikiPerHour = atoi(get("WikiChangesPerHour", "30").c_str());
    n.emailArea = atoi(st.get("Email", "MailArea", "0").c_str());
    FediCfg fc = fedi_config(st, cfg.bbsname[0] ? U(cfg.bbsname) : n.name);

@@ -62,8 +62,9 @@ posts go there from then on. The other settings count at once too.
 
 ## What comes in
 
-* The author is `name@host`, cut at 35 characters. A post without a title gets the
-  title of the one it answers, or its first words.
+* The author is `name@host`, cut at 35 characters. Some servers have only a number in
+  their addresses (`2@forum.example`): PB-X asks those once for the name and keeps it.
+  A post without a title gets the title of the one it answers, or its first words.
 * HTML becomes plain text, pictures and links become addresses, and the last line
   is the address of the post.
 * A post that is taken back there is deleted here too. Edits are not followed: the
@@ -84,8 +85,10 @@ goes out.
 * **Tell your callers.** What they write in that area is public on the internet and
   can't be called back for certain. The area's name or the menu is a good place.
 * The post comes from the board's account and begins with "Zapper wrote on My
-  Board:". Callers without a handle are "A caller". Check what callers put in their
-  signatures: that goes out as they wrote it.
+  Board:". Callers without a handle are "A caller". PB-X leaves
+  their automatic signature out in these areas (also in the copy on the board), as it
+  may have a real name in it. What they type themselves goes out as they wrote it, and
+  so does a signature in an offline mail packet or from another board of an echo.
 * Only public messages of callers of this board go out. Feeds, ads and other
   programs that post under another name stay here, and so do private messages.
 * An answer goes under the message it answers. PB-X takes the nearest one in the
@@ -174,7 +177,7 @@ In `DATA\FEDI`: `BOARD.KEY` (the board's secret key: **back it up and give it to
 nobody**; without it nobody believes this board any more), `ACTOR.TXT` (the name it
 has), `FOLLOWS.TXT`, `SEEN.TXT` (what came in, so nothing comes twice), `SENT.TXT` (what
 went out), `P` (the posts that went out: other servers may ask for them),
-`LONGIDS.TXT` (addresses too long for a message), `BRIDGED.TXT` (echoes of a bridge), `IN` and `OUT` (waiting), `PBXFEDI.LOG`. What other servers ask and what is refused is in
+`LONGIDS.TXT` (addresses too long for a message), `NAMES.TXT` (names of people whose address is a number), `BRIDGED.TXT` (echoes of a bridge), `IN` and `OUT` (waiting), `PBXFEDI.LOG`. What other servers ask and what is refused is in
 `LOGS\WEB.LOG`.
 
 A busy community sends every vote. When WEB.LOG or their sysop says that this board

@@ -66,8 +66,8 @@ pbx_hold_cfg()
    PbxHoldCfg c;
    S v = st.get("Uploads", "Approval", "No");
    c.on = !v.empty() && strchr("YyTt1", v[0]);
-   c.level = atoi(st.get("Uploads", "ApproveLevel", "100").c_str());
-   c.failedLevel = atoi(st.get("Uploads", "FailedLevel", "255").c_str());
+   c.level = st.number("Uploads", "ApproveLevel", 100, 1, 65535);
+   c.failedLevel = st.number("Uploads", "FailedLevel", 255, 1, 65535);
    return c;
 }
 
