@@ -85,16 +85,17 @@ FediCfg fedi_config(const PbxSettings& st, const S& boardName)
       S who = sp == S::npos ? S() : trim(l.substr(sp)), more;
       size_t s2 = who.find_first_of(" \t");
       if(s2 != S::npos) { more = low(trim(who.substr(s2))); who.erase(s2); }
-      if(f.area < 1 || !fedi_handle(who, n, h) || (!more.empty() && more != "post")) { c.wrong = "Follow = " + l.substr(0, 80) + ": it is <area number> <name@host>, and the word post when callers may write there"; continue; }
+      if(f.area < 1 || !fedi_handle(who, n, h) || (!more.empty() && more != "post" && more != "bridge")) { c.wrong = "Follow = " + l.substr(0, 80) + ": it is <area number> <name@host>, and the word post when callers may write there, or bridge for an echo"; continue; }
       f.handle = n + "@" + h;
       f.post = !more.empty();
+      f.bridge = more == "bridge";
       for(const FediFollow& x : c.follow) if(x.handle == f.handle) c.wrong = f.handle + " is there twice";
       c.follow.push_back(f);
    }
    /* or one message would go to two places */
    for(const FediFollow& a : c.follow)
       for(const FediFollow& b : c.follow)
-         if(a.post && a.handle != b.handle && a.area == b.area) c.wrong = "area " + std::to_string(a.area) + " is there twice: an area with the word post can only have one line";
+         if(a.post && a.handle != b.handle && a.area == b.area) c.wrong = "area " + std::to_string(a.area) + " is there twice: an area with the word post or bridge can only have one line";
    return c;
 }
 

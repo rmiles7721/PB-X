@@ -257,6 +257,7 @@ jam_deleted(const S& base, std::vector<JamGone>& v, S& why)
          p += sizeof x;
          if(x.len > h.subLen - p) break;
          if(x.id == 2) g.from.assign(s.data() + p, x.len);           /* the sender's name */
+         if(x.id == 4) g.msgid.assign(s.data() + p, x.len);
          p += x.len;
       }
       v.push_back(g);

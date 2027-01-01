@@ -98,7 +98,7 @@ The complete lists, for when you are setting up menus and screens.
 | [Messages to other boards](MSP.md) | |
 | [AI chat](AI.md) | |
 | [News feeds](RSS.md) | RSS |
-| [Fediverse](FEDIVERSE.md) | following message areas of bbs-rs boards and Lemmy communities, and posting in them |
+| [Fediverse](FEDIVERSE.md) | following message areas of bbs-rs boards and Lemmy communities, posting in them, and a bridge to echomail |
 
 ## Servers and network
 

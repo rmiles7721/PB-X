@@ -14,7 +14,8 @@
 
 struct PbxSettings;
 
-struct FediFollow { int area = 0; std::string handle; bool post = false; };         /* name@host, lower case; what callers write there goes out */
+struct FediFollow { int area = 0; std::string handle; bool post = false, bridge = false; };
+/* name@host, lower case; post: what callers write there goes out; bridge: the area is an echo, both ways */
 
 struct FediCfg
 {

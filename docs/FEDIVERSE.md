@@ -18,7 +18,8 @@ fediverse; a caller is named by the handle, never by the real name.
   them. After the first run PB-X refuses to work under another name.
 * Make a **local** message area (JAM) for each area you want to follow. PB-X
   refuses an echo, the email area and an area that a QWK network or newsgroup
-  uses, so nothing can get from here into a network.
+  uses, so nothing can get from here into a network. Only a [bridge](#a-bridge-to-echomail)
+  works with an echo, and only with a new one of your own.
 
 ## Set it up
 
@@ -54,7 +55,7 @@ that can't be reached is tried ten times in about four days.
 | `Name` | the BBS name, only its letters and digits | the board's account is `Name@HostName`; can't change later |
 | `Title` | the BBS name | what people see |
 | `FirstPosts` | 10 | posts fetched when a follow is accepted (0 to 50) |
-| `Follow` | | `<area> <name@host>`, one line each. `!name@host` is fine too. With the word `post` behind it, callers can write there (below) |
+| `Follow` | | `<area> <name@host>`, one line each. `!name@host` is fine too. With the word `post` behind it, callers can write there (below); with `bridge` the area is an echo |
 
 Take a line out to stop following; the messages stay. Another area number: new
 posts go there from then on. The other settings count at once too.
@@ -105,6 +106,60 @@ goes out.
   goes out.
 * Take the word out to stop. What went out stays there.
 
+## A bridge to echomail
+
+With the word `bridge` a community and an **echo of your own** are one: boards that are
+linked to the echo read the community's posts and can write in it, and so can your
+callers.
+
+        Follow  = 150 rpg@lemmy.example bridge
+
+Your board is the top of that echo: it starts here, under your network address, and
+other boards get it from you.
+
+1. pbxcfg, Message Areas: make an **Echomail** area (JAM) with a new tag, such as
+   `LEMMY_RPG`, and your address under "Use AKA". An area that you follow already can
+   be changed to Echomail; what is in it isn't sent to anybody.
+2. pbxcfg, FidoNet, Echoes: `Ins`, the same tag, and choose that area. **No links yet.**
+3. Put `bridge` behind the `Follow` line, and run `pbxfedi check`.
+4. Boards join later: switch on their link in that list, or they ask AreaFix for it.
+   They get what comes from then on.
+
+What goes where:
+
+* A post from there gets a MSGID of your address, a tear line and an Origin line, and
+  its own address in the kludge `FEDI`. `pbxtoss` sends it to the links like a message
+  that was written here.
+* A message of another board goes there from your board's account and begins with "Alan
+  B. wrote on Dark Side BBS (1:2/3):". **People use their real names in echomail, so only
+  the first name and a letter go out**; a name of one word stays as it is. What they
+  write in the text goes out as it is. Tear line and Origin line stay behind.
+* Answers keep their place in the thread, both ways. An answer to something that never
+  went there becomes a topic of its own.
+* Everything under "Callers write there too" counts here as well: seven days, five a
+  run, nothing from before.
+* A post that is taken back there is deleted here, but not on the other boards: echomail
+  can't do that. When you delete a message here, of a caller or of another board, it is
+  taken back there.
+* **Tell the other boards' sysops** that what is written in this echo is public on the
+  internet, under your board's account, and that the community's rules count. If their
+  callers misbehave, it is your account that is blocked there.
+
+Nothing goes twice or round in circles:
+
+* Only a new echo can be a bridge. PB-X refuses an echo that has links or mail of other
+  boards when the bridge starts, and at any time an echo that comes from an uplink. So
+  no echo of FidoNet or another network can get on the internet by mistake. `BRIDGED.TXT`
+  has the ones that were let in.
+* What came over the bridge never goes back over it. PB-X knows it by the kludges, by
+  your address in the MSGID or the Origin line, and by the post's address in the text
+  when other software made a new message of it. A message without a MSGID doesn't go
+  there.
+* What went out is in `SENT.TXT`, by MSGID, and is written down before it is sent.
+* **Only one board may bridge a community to an echo.** When another PB-X does it too,
+  posts that came over the echo already aren't posted again, but its callers'
+  messages come twice.
+
 ## Safety
 
 * Only what a followed area has signed is taken in. Everything else is refused.
@@ -119,7 +174,7 @@ In `DATA\FEDI`: `BOARD.KEY` (the board's secret key: **back it up and give it to
 nobody**; without it nobody believes this board any more), `ACTOR.TXT` (the name it
 has), `FOLLOWS.TXT`, `SEEN.TXT` (what came in, so nothing comes twice), `SENT.TXT` (what
 went out), `P` (the posts that went out: other servers may ask for them),
-`LONGIDS.TXT` (addresses too long for a message), `IN` and `OUT` (waiting), `PBXFEDI.LOG`. What other servers ask and what is refused is in
+`LONGIDS.TXT` (addresses too long for a message), `BRIDGED.TXT` (echoes of a bridge), `IN` and `OUT` (waiting), `PBXFEDI.LOG`. What other servers ask and what is refused is in
 `LOGS\WEB.LOG`.
 
 A busy community sends every vote. When WEB.LOG or their sysop says that this board

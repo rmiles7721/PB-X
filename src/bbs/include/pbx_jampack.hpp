@@ -18,7 +18,7 @@ bool jam_scan(const std::string& base, std::vector<JamMsgInfo>& v, std::string& 
 
 /* the messages that were deleted and not packed away yet: who wrote them (as in the
    message), when, and whether that was here */
-struct JamGone { long num = 0; std::string from; uint32_t written = 0, processed = 0; bool local = false; };
+struct JamGone { long num = 0; std::string from, msgid; uint32_t written = 0, processed = 0; bool local = false; };
 bool jam_deleted(const std::string& base, std::vector<JamGone>& v, std::string& why);
 
 /* marks these numbers deleted; how many */
