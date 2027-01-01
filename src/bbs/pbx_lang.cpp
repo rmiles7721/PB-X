@@ -73,7 +73,7 @@ exists(const std::string& dos)
 }
 
 bool
-pbx_lang_fallback(std::string& path, const std::vector<std::string>& dirs)
+pbx_lang_fallback(std::string& path, const std::vector<std::string>& dirs, const std::string& before)
 {
    if(dirs.size() < 2) return false;
    const std::string& first = dirs[0];
@@ -81,10 +81,12 @@ pbx_lang_fallback(std::string& path, const std::vector<std::string>& dirs)
    std::string name = path.substr(first.size());
    if(strchr(name.c_str(), '\\') || strchr(name.c_str(), '/')) return false;
    for(size_t i = 1; i < dirs.size(); i++)
-   {
-      std::string cand = dirs[i] + name;
-      if(exists(cand)) { path = cand; return true; }
-   }
+      for(const std::string& p : { before, path })
+      {
+         if(p.size() <= first.size()) continue;
+         std::string cand = dirs[i] + p.substr(first.size());
+         if(exists(cand)) { path = cand; return true; }
+      }
    return false;
 }
 

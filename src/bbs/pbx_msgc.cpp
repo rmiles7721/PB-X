@@ -147,7 +147,7 @@ void pbx_mc_info(std::initializer_list<std::string> v)
    for(const std::string& s : v) { if(i < 15) pbx_prompt_info[i == 10 ? 0 : i] = s; i++; }
 }
 
-/* the last row NAME.C40.ANS writes on or marks (|!1); 0 = there is none */
+/* the last row NAME.C40.ANS (or NAME.C40S.ANS, where that is shown) writes on or marks (|!1); 0 = there is none */
 static int narrow_height(const char *name)
 {
    std::vector<std::string> dirs = pbx_text_dirs;
@@ -156,9 +156,9 @@ static int narrow_height(const char *name)
    for(std::string p : dirs)
    {
       if(!p.empty() && p.back() != '\\' && p.back() != '/') p += '\\';
-      p += std::string(name) + ".C40.ANS";
+      p += name;
       File f;
-      if(!f.open(p.c_str(), fmode_read)) continue;
+      if(!(pbx_short_screen() && f.open((p + ".C40S.ANS").c_str(), fmode_read)) && !f.open((p + ".C40.ANS").c_str(), fmode_read)) continue;
       char b[4096];
       for(int n; (n = f.read(b, sizeof b)) > 0;) all.append(b, size_t(n));
       break;

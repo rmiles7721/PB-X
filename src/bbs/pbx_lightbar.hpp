@@ -13,6 +13,7 @@ byte pbx_arrows_late();                /* a key that waited to see if it starts 
 extern bool pbx_as_80;                 /* this menu is shown as for 80 columns on a wider, but too low, screen */
 int pbx_view_cols(int cols);           /* the columns to choose screens, .INI files and prompts by */
 int pbx_term_rows();                   /* the rows of the caller's window */
+bool pbx_short_screen();               /* fewer than 80 columns and 35 rows: NAME.C40S before NAME.C40 */
 extern std::string pbx_file_shown;     /* the file the last display file came from, "" = none */
 
 class PbxLightbar

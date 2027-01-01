@@ -49,7 +49,27 @@ to hide a prompt). In pbxcfg a missing prompt shows the default; it stays
 
 A picture of a menu (`NAME.ANS`) with a `NAME.INI` beside it in TXTFILES has a light bar:
 Up, Down and Enter, besides the hotkeys.  Each theme decides for itself, menu by menu, and
-for each width (`NAME.C40.INI`, `NAME.C132.INI`).  The file: [MENUKEYS.md](MENUKEYS.md#a-light-bar).
+for each size (`NAME.C40.INI`, `NAME.C40S.INI`, `NAME.C132.INI`).  The file: [MENUKEYS.md](MENUKEYS.md#a-light-bar).
+
+## Short screens for 40 x 25
+
+A `.C40` screen can be made for a tall window, such as 40 x 50 on a phone.  For windows that are narrow *and* low a theme
+can have a second one with an S (short) in its name:
+
+| The caller's window | PB-X looks for |
+|---|---|
+| under 80 columns, 11 to 34 rows | `NAME.C40S.ANS`, then `NAME.C40.ANS`, then `NAME.ANS` |
+| under 80 columns, 35 rows or more, or rows not known | `NAME.C40.ANS`, then `NAME.ANS` |
+
+* The same goes for `.ASC` and the other kinds, and for `.INI` files: `NAME.C40S.INI` belongs to `NAME.C40S.ANS`.
+  A screen with an `.INI` needs both, because the places in a `.C40.INI` are right only for the `.C40` screen.
+* A menu with a [light bar](MENUKEYS.md#a-light-bar) changes between the two when the caller's window changes.
+* The menu's own prompt: `Prompt.C40` is used for both.  When the short screen needs the prompt in another row, put the
+  prompt in a display file of its own and let the menu show it: `Prompt.C40 = "|DFMAINPR|"` with `MAINPR.C40S.ANS` and
+  `MAINPR.C40.ANS` (no new line at the end of the file).
+* A theme's own `.C40` goes before a `.C40S` of the theme it falls back to.  A theme without `.C40S` files of its own
+  shows its `.C40` ones as before.
+* The screens PB-X draws in (editor, message list ...) can have a `.C40S` too; without one that fits PB-X draws its own.
 
 ## The theme picker before login
 

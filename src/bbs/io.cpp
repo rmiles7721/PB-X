@@ -610,7 +610,8 @@ byte avt_compr_char = '\0';
 
 // PB-X: per-size screens - NAME.C40.ANS for a caller narrower than 80
 //       columns, NAME.C132.ANS for 132 or more (Mystic's name.c40.ans);
-//       otherwise (or if there is none) NAME.ANS as before
+//       otherwise (or if there is none) NAME.ANS as before.  Narrow and
+//       low (40 x 25): NAME.C40S.ANS goes before the same theme's .C40
 File f;
 std::string dbg_used;                       // PB-X: the file actually shown (debug, the light bar of a menu)
 pbx_file_shown.clear();
@@ -621,11 +622,13 @@ pbx_file_shown.clear();
    const char *sep = strrchr(fn, '\\');
    if(size && dot && (!sep || dot > sep))
    {
-      std::string sized = std::string(fn, dot - fn) + "." + size + dot;
-      if(!f.open(sized.c_str(), fmode_read, 1024))
+      std::string sized = std::string(fn, dot - fn) + "." + size + dot, low;
+      if(pbx_short_screen()) low = std::string(fn, dot - fn) + ".C40S" + dot;
+      if(!low.empty() && f.open(low.c_str(), fmode_read, 1024)) dbg_used = low;
+      else if(!f.open(sized.c_str(), fmode_read, 1024))
       {
          std::string alt = sized;
-         if(pbx_lang_fallback(alt, pbx_text_dirs) && f.open(alt.c_str(), fmode_read, 1024)) dbg_used = alt;
+         if(pbx_lang_fallback(alt, pbx_text_dirs, low) && f.open(alt.c_str(), fmode_read, 1024)) dbg_used = alt;
       }
       else dbg_used = sized;
    }
