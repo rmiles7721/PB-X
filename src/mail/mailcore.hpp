@@ -70,6 +70,7 @@ struct MailCfg
    std::string workDir;                 // DATA\MAIL (host)
    std::string logFile;
    bool        load(const PbxSettings& st, const std::string& dataDir, std::string& err);
+   bool        portsOk(std::string& err) const;     /* each 0 (off) to 65535 */
 };
 
 /* the ones in use.  pbxmail replaces them when pbxcfg has saved others: a new

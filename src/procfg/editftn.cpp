@@ -10,6 +10,7 @@
  * pbxcfg doesn't show are kept.  A setting left at its default isn't
  * written unless it was already in the file.  Both files hold passwords.
  */
+#include "pbx_inifile.hpp"
 #include "pbx_badgelist.hpp"
 #include "pbx_dbglog.hpp"
 #include <string.h>
@@ -106,10 +107,9 @@ struct Ini
    }
    bool save()
    {
-      FILE *f = fopen(path.c_str(), "wb");
-      if(!f) return false;
-      for(const L& l : lines) fprintf(f, "%s\r\n", l.raw.c_str());
-      return fclose(f) == 0;
+      std::string t;
+      for(const L& l : lines) t += l.raw + "\r\n";
+      return pbx_write_file(path, t);
    }
    bool has(const std::string& s, const std::string& k) const
    {
@@ -244,6 +244,20 @@ checkGroups(char *text, bool files)
 }
 
 /* the form; true if something changed */
+/* a key that holds one port: Port, SmtpPort, Port40 ... */
+static bool
+isPort(const std::string& key)
+{
+   return key.find("Port") != std::string::npos;
+}
+
+static std::string
+checkPort(const std::string& v)
+{
+   const bool digits = v.find_first_not_of("0123456789") == std::string::npos;
+   return v.empty() || (digits && atol(v.c_str()) <= 65535) ? "" : "A port is a number from 1 to 65535";
+}
+
 bool
 editItems(Ini& ini, const std::string& sec, const char *title, const Item *it, int n, const char *footer)
 {
@@ -307,8 +321,9 @@ editItems(Ini& ini, const std::string& sec, const char *title, const Item *it, i
       ok = true;
       for(int i = 0; i < n && ok; i++)
       {
-         if((it[i].kind != K_MGROUPS && it[i].kind != K_FGROUPS) || trimS(v[i].s) == ini.get(sec, it[i].key, it[i].def)) continue;
-         std::string bad = checkGroups(v[i].s, it[i].kind == K_FGROUPS);
+         const bool port = it[i].kind == K_STR && it[i].len == 5 && isPort(it[i].key);
+         if((it[i].kind != K_MGROUPS && it[i].kind != K_FGROUPS && !port) || trimS(v[i].s) == ini.get(sec, it[i].key, it[i].def)) continue;
+         std::string bad = port ? checkPort(trimS(v[i].s)) : checkGroups(v[i].s, it[i].kind == K_FGROUPS);
          if(bad.empty()) { w.showField(i); continue; }
          tsw_showfooter(("\x1" + bad + "\x1   - press a key").c_str(), BAR_NORM, BAR_HIGH);
          KB.get();

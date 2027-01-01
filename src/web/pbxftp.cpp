@@ -902,6 +902,9 @@ static void useSettings(const PbxSettings& st)
    auto get = [&](const char *k, const char *d) { return bbs_trim(st.get("FTP", k, d)); };
    auto num = [&](const char *k, int d) { S v = get(k, ""); return v.empty() ? d : atoi(v.c_str()); };
    n.port = num("Port", 21);
+   const int notPort = n.port < 1 || n.port > 65535 ? n.port : 0;
+   const bool badPort = n.port < 1 || n.port > 65535;
+   if(badPort) n.port = g().port;
    if(sscanf(get("PassivePorts", "60000-60100").c_str(), "%d-%d", &n.pasvFrom, &n.pasvTo) == 1) n.pasvTo = n.pasvFrom + 100;
    if(n.pasvFrom < 1024 || n.pasvTo > 65535 || n.pasvTo < n.pasvFrom) { n.pasvFrom = 60000; n.pasvTo = 60100; }
    n.pasvAddress = get("PassiveAddress", "");
@@ -936,6 +939,7 @@ static void useSettings(const PbxSettings& st)
    n.tmpDos = bbs_dos + "UPLOADS\\FTP\\";
    n.tmp = bbs_host(bbs_dos + "UPLOADS\\FTP") + "/";
    g_settings = new FtpSettings(n);
+   if(badPort) flog("%d is not a port (1 to 65535): port %d is used", notPort, n.port);
 }
 
 static void started(const char *how, int port)
@@ -978,10 +982,13 @@ int main(int argc, char **argv)
    netconn_startup();
    signal(SIGINT, onSignal);
    signal(SIGTERM, onSignal);
-   std::vector<long long> ls = ftpos_listen_all(g().port);
+   int inUse = 0;                        /* more than 0: another program has the port for IPv4 or IPv6 */
+   std::vector<long long> ls = ftpos_listen_all(g().port, &inUse);
    if(ls.empty()) { flog("can't use port %d", g().port); return 3; }
    int port = g().port;                  /* the one that is open */
    started("started", port);
+   auto half = [&] { if(inUse) flog("port %d is in use by another program for IPv4 or IPv6, only the other one is answered; trying again every 30 seconds", port); };
+   half();
    time_t tried = 0, certLook = time(nullptr);
    static std::mutex mx;
    static std::map<S, int> here;
@@ -1014,15 +1021,25 @@ int main(int argc, char **argv)
       if(g().port != port && now - tried >= 30)         /* another port: the old one closes when the new one is open; calls that are on stay */
       {
          tried = now;
-         std::vector<long long> fresh = ftpos_listen_all(g().port);
+         int taken = 0;
+         std::vector<long long> fresh = ftpos_listen_all(g().port, &taken);
+         if(taken) { for(long long s : fresh) ftpos_close(s); fresh.clear(); }           /* all of it, or the old one stays */
          if(fresh.empty()) flog("can't use port %d, it stays on port %d for now", g().port, port);
          else
          {
             for(long long s : ls) ftpos_close(s);
             ls.swap(fresh);
             port = g().port;
+            inUse = 0;
             flog("now on port %d", port);
          }
+      }
+      if(inUse && g().port == port && now - tried >= 30)
+      {
+         tried = now;
+         int taken = 0;
+         for(long long s : ftpos_listen_all(port, &taken)) ls.push_back(s);
+         if(taken <= int(ls.size()) && ls.size() > 1) { inUse = 0; flog("port %d answers on IPv4 and IPv6 now", port); }
       }
       S ip;
       long long s = ftpos_accept_any(ls, 1000, ip);

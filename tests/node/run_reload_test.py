@@ -36,7 +36,7 @@ def save(**k):                                          # as pbxcfg: the whole f
         if v is None: S.pop(n, None)
         else: S.setdefault(n, {}).update(v)
     t = base + ''.join('\n[%s]\n%s' % (n, ''.join('%s = %s\n' % x for x in v.items())) for n, v in S.items())
-    open(INI, 'w').write(t)
+    open(INI, 'w').write(t + '; (end of file)\n')                       # its mark: the file is whole
 def logs():
     t = open(D + '/pbxd.out', 'rb').read()
     for r, _, fs in os.walk(B):
@@ -155,7 +155,7 @@ try:
     check(until(lambda: logs().count(b'off (Enabled') > n), 'an add-on is loaded and started'); time.sleep(3); dial('Yes'); check(until(lambda: b'no Device in DIALUP.INI' in logs()), '... started again with its new settings file')
     save(Addons=None); time.sleep(4); check(b'DIALUP stopped' in logs(), '... and stopped')
     check(p.poll() is None and 'Z' not in sum(children().values(), []), 'pbxd still runs, and nothing dead is left over %s' % children())
-    t = logs(); check(b'PBX.INI is new: [Telnet]' in t and b'other.bbs' not in b''.join(x for x in t.splitlines() if b'PBX.INI is new' in x), 'the log names the sections, not what is in them')
+    t = logs(); check(b'cut off' not in t and b'MQTT: switched off' in t, 'a whole file is never taken for half of one'); check(b'PBX.INI is new: [Telnet]' in t and b'other.bbs' not in b''.join(x for x in t.splitlines() if b'PBX.INI is new' in x), 'the log names the sections, not what is in them')
 finally:
     p.terminate()
     try: p.wait(15)

@@ -9,6 +9,7 @@
 #pragma once
 #include <cstdint>
 #include <ctime>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -23,9 +24,15 @@ public:
    /* call this after reading file n: false = it was written again meanwhile
       (poll reports it once more), so what was read may be half a file */
    bool still(int n);
+   /* an .INI file that looks cut off - sections that were there are missing, or
+      its last line has no end - is only taken when it stays so for 30 seconds.
+      What to log about that, once; "" = nothing */
+   std::string doubt();
 
 private:
-   struct Item { std::string path; long long mtime = -1, size = -1; uint64_t known = 0, seen = 0; bool waiting = false; };
+   struct Item { std::string path; long long mtime = -1, size = -1; uint64_t known = 0, seen = 0; bool waiting = false;
+                 bool ini = false; std::set<std::string> sections; uint64_t doubted = 0; time_t since = 0; };
    std::vector<Item> items;
    time_t last = 0;
+   std::string say;
 };

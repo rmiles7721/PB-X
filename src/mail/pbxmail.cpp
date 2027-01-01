@@ -172,7 +172,7 @@ run(int argc, char **argv)
          PbxSettings fresh;
          MailCfg *m = new MailCfg;
          std::string why = "PBX.INI can't be read";
-         if(fresh.load(sysDos.c_str()) && m->load(fresh, data, why))
+         if(fresh.load(sysDos.c_str()) && m->load(fresh, data, why) && m->portsOk(why))
          {
             pbx_log_reload(sysDos.c_str());
             g_mailCfg = m;

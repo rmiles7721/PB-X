@@ -1031,11 +1031,13 @@ void mqtt_tick(const std::vector<MqttNode>& nodes, const MqttWeb& web)
    {
       if(g_running && !g_done) return;             /* the thread is still saying goodbye to the old broker */
       g_change = g_stop = g_running = g_done = false;
+      const bool was = C.enabled;
       mqtt_configure(g_sys, g_data);
       g_nextTry = g_lastRepublish = 0;
       g_republish = false;
       g_lastFail.clear();
-      mlog(C.enabled ? "new settings, connecting again" : "switched off");
+      if(C.enabled) mlog(was ? "new settings, connecting again" : "switched on");
+      else if(was) mlog("switched off");
    }
    if(!C.enabled) return;
    { std::lock_guard<std::mutex> lk(g_snapLock); g_snapNodes = nodes; g_snapWeb = web; }

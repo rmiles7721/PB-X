@@ -44,6 +44,17 @@ used more than the new time still gets five minutes.
 * **A port that is in use** (or not allowed): the log says so, an old port stays
   open, and pbxd tries again every 30 seconds.  On Windows a port can also stay in
   use for as long as somebody who came in on it is still on.
+  A new port that another program has for IPv4 or IPv6 alone is not taken either.
+  One that is opened for the first time answers on the free half meanwhile, and
+  the log says which half is missing.
+* **A number that is no port** (1 to 65535): the log says so and the old port stays
+  open.  pbxcfg doesn't accept one.
+* **Half a settings file**: PB-X's programs write `PBX.INI` and `FTN.INI` beside the
+  old file and then put the new one in its place, with `; (end of file)` as the last
+  line.  A file without that line in which whole sections are missing, or whose last
+  line isn't finished, counts only when it stays so for 30 seconds; the log says so.
+  If you take a section out with a text editor and leave that last line in, it
+  counts at once.
 * **Settings that make no sense**, such as a mail server without a domain: the log
   says so, and the ones from before stay.
 * **Switching a service off** ends it at once, also for those who use it (the web

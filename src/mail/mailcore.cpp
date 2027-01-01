@@ -51,6 +51,14 @@ yes(const std::string& v, bool def)
 }
 
 bool
+MailCfg::portsOk(std::string& err) const
+{
+   for(int p : { smtpPort, submissionPort, smtpsPort, pop3Port, pop3sPort, imapPortS, imapsPort, jmapPort, jmapsPort })
+      if(p < 0 || p > 65535) { err = std::to_string(p) + " is not a port (1 to 65535, 0 = off)"; return false; }
+   return true;
+}
+
+bool
 MailCfg::load(const PbxSettings& st, const std::string& dataDir, std::string& err)
 {
    const char *E = "Email";

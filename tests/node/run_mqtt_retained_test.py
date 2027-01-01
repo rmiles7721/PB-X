@@ -78,6 +78,13 @@ try:
     end = time.time() + 45
     while len(subscribed) < 4 and time.time() < end: time.sleep(.2)
     check(sorted(subscribed) == sorted(list(KEPT) * 2) and until(lambda: count(SERVER) == 3), 'connection lost: subscribed and announced again')
+    # settings changed in pbxcfg: one new connection each, and no more than one announcement
+    ini = open(B + '/DATA/PBX.INI').read()
+    for i, (what, a, b) in enumerate((('[MQTT]', 'PublishQoS = 0', 'PublishQoS = 0\nRetain = Yes'), ('[Nodes]', '[MQTT]', '[Nodes]\nCount = 3\n[MQTT]'))):
+        ini = ini.replace(a, b, 1); before, calls = count(SERVER), len(conns); open(B + '/DATA/PBX.INI', 'w').write(ini)
+        check(until(lambda: count(SERVER) > before), what + ' changed: announced again'); time.sleep(6)
+        print('     in 6 s: %d x connection, %d x discovery, %d x subscribe' % (len(conns) - calls, count(SERVER) - before, len(subscribed) - 4 - 2 * i))
+        check(len(conns) == calls + 1 and count(SERVER) == before + 1 and len(subscribed) == 4 + 2 * (i + 1), '... once, not over and over')
 finally:
     p.terminate()
     try: p.wait(10)

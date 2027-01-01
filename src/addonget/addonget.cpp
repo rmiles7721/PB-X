@@ -17,6 +17,7 @@
  *
  * Copyright (C) 2026 PB-X contributors.  GPL 3.
  */
+#include "pbx_inifile.hpp"
 #include "addonget.hpp"
 #include "../addons/tgrelay/http.hpp"
 #include "../addons/tgrelay/minijson.hpp"
@@ -381,10 +382,7 @@ addon_install(const AddonPack& p, const S& sysDir, S& err)
          FILE *b = fopen((ini + ".OLD").c_str(), "wb");
          bool ok = b && fwrite(have.data(), 1, have.size(), b) == have.size();
          if(b) ok = fclose(b) == 0 && ok;
-         FILE *o = ok ? fopen(ini.c_str(), "ab") : NULL;
-         more = (have.empty() || have.back() == '\n' ? "\r\n" : "\r\n\r\n") + more;
-         ok = o && fwrite(more.data(), 1, more.size(), o) == more.size();
-         if(o) ok = fclose(o) == 0 && ok;
+         ok = ok && pbx_write_file(ini, have + (have.empty() || have.back() == '\n' ? "\r\n" : "\r\n\r\n") + more);
          if(!ok) { err = "can't write " + ini; return false; }
          continue;
       }

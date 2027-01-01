@@ -7,6 +7,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <cctype>
+#include <cstdarg>
+#include "pbx_inifile.hpp"
 #include "pbx_settings.hpp"
 #include "pb_lib.hpp"
 #include "pbx_platform.h"
@@ -234,36 +236,46 @@ bool
 PbxSettings::save() const
 {
    if(path.empty()) return false;
-   FILE *f = fopen(path.c_str(), "wt");
-   if(!f) return false;
+   std::string text;
+   auto out = [&text](const char *fmt, ...) {
+      va_list a, b;
+      va_start(a, fmt);
+      va_copy(b, a);
+      const int n = vsnprintf(nullptr, 0, fmt, a);
+      va_end(a);
+      std::vector<char> t(size_t(n > 0 ? n : 0) + 1);
+      vsnprintf(t.data(), t.size(), fmt, b);
+      va_end(b);
+      text += t.data();
+   };
 
-   fprintf(f, "; PBX.INI - PB-X settings that CONFIG.PRO has no room for.\n"
+   out("; PBX.INI - PB-X settings that CONFIG.PRO has no room for.\n"
               "; Edited by pbxcfg (Shift-F7 PB-X Settings); read by pbxd and pbx.\n\n");
-   fprintf(f, "[Telnet]\nEnabled = %s\nPort    = %d\n", telnetEnabled ? "Yes" : "No", telnetPort);
-   fprintf(f, "; Charset: Auto (test each caller), UTF-8 or CP437\nCharset = %s\n\n",
+   out("[Telnet]\nEnabled = %s\nPort    = %d\n", telnetEnabled ? "Yes" : "No", telnetPort);
+   out("; Charset: Auto (test each caller), UTF-8 or CP437\nCharset = %s\n\n",
            charset == 1 ? "UTF-8" : charset == 0 ? "CP437" : "Auto");
-   fprintf(f, "[RLogin]\nEnabled = %s\nPort    = %d\n",
+   out("[RLogin]\nEnabled = %s\nPort    = %d\n",
            rloginEnabled ? "Yes" : "No", rloginPort);
    if(!rloginTrusted.empty())
-      fprintf(f, "; TrustedHosts: addresses (also 2001:db8:1:2::/64) whose rlogin callers\n"
+      out("; TrustedHosts: addresses (also 2001:db8:1:2::/64) whose rlogin callers\n"
                  "; log in by user name alone, without a password\nTrustedHosts = %s\n",
               rloginTrusted.c_str());
-   fprintf(f, "\n");
-   fprintf(f, "[Nodes]\nFirst = %d\nCount = %d\n\n", firstNode, numNodes);
-   fprintf(f, "[Themes]\n; The theme picker at login: one Theme line per language (NAME.PBL),\n"
+   out("\n");
+   out("[Nodes]\nFirst = %d\nCount = %d\n\n", firstNode, numNodes);
+   out("[Themes]\n; The theme picker at login: one Theme line per language (NAME.PBL),\n"
               "; in the order they are listed.  No Theme lines: every language.\n"
               "Ask    = %s\n", themeAsk ? "Yes" : "No");
-   if(!themeHeader.empty()) fprintf(f, "Header = %s\n", themeHeader.c_str());
-   if(!themePrompt.empty()) fprintf(f, "Prompt = %s\n", themePrompt.c_str());
+   if(!themeHeader.empty()) out("Header = %s\n", themeHeader.c_str());
+   if(!themePrompt.empty()) out("Prompt = %s\n", themePrompt.c_str());
    if(!themesFolder.empty())
-      fprintf(f, "; Folder: where the themes are, one folder each (NAME\\NAME.PBL, MENUS, TXTFILES)\nFolder = %s\n",
+      out("; Folder: where the themes are, one folder each (NAME\\NAME.PBL, MENUS, TXTFILES)\nFolder = %s\n",
               themesFolder.c_str());
-   fprintf(f, "; Picker: Built-in (PB-X's lightbar list with a preview of each theme) or PEX\n"
+   out("; Picker: Built-in (PB-X's lightbar list with a preview of each theme) or PEX\n"
               ";   (_LOGIN.PEX shows its own list).  Preview: screen in each theme's TXTFILES.\n"
               ";   Bar colours are PC attributes; ListRow/ListColumn/ListWidth place the list.\n"
               "Picker = %s\nPreview = %s\nBarColor = %d\nBarHighColor = %d\nListRow = %d\nListColumn = %d\nListWidth = %d\n",
            themePicker ? "Built-in" : "PEX", themePreview.c_str(), themeBar, themeBarHigh, themeListRow, themeListCol, themeListWidth);
-   for(const std::string& t : themes) fprintf(f, "Theme  = %s\n", t.c_str());
+   for(const std::string& t : themes) out("Theme  = %s\n", t.c_str());
 
    /* everything else (other sections, comments in them) as it was */
    static const char *known[] = { "Telnet", "RLogin", "Nodes", "Themes", NULL };
@@ -276,15 +288,17 @@ PbxSettings::save() const
       if(isKnown || l.section.empty()) continue;
       if(l.section != cur)
       {
-         fprintf(f, "\n[%s]\n", l.section.c_str());
+         out("\n[%s]\n", l.section.c_str());
          cur = l.section;
          open = true;
          std::string t = trim(l.raw);
          if(t.size() > 1 && t[0] == '[') continue;        /* the header line itself */
       }
-      if(!trim(l.raw).empty()) fprintf(f, "%s\n", l.raw.c_str());
+      if(!trim(l.raw).empty()) out("%s\n", l.raw.c_str());
    }
    (void)open;
-   fclose(f);
-   return true;
+#ifdef _WIN32
+   for(size_t p = 0; (p = text.find('\n', p)) != std::string::npos; p += 2) text.insert(p, 1, '\r');
+#endif
+   return pbx_write_file(path, text);
 }

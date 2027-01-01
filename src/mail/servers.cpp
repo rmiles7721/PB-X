@@ -7,6 +7,7 @@
 #include "mailcore.hpp"
 #include "article.hpp"
 #include "netconn.hpp"
+#include <cerrno>
 #include <ctime>
 #include <map>
 #include <atomic>
@@ -403,7 +404,7 @@ pop3Session(long long sock, std::string peer, bool implicitTls)
 
 /* listen on port (all addresses, IPv6 + IPv4, or the [Email] Listen one) */
 static std::vector<long long>
-listenOn(int port)
+listenOn(int port, int& inUse)
 {
    std::vector<long long> socks;
    struct addrinfo hints, *res = nullptr;
@@ -429,7 +430,17 @@ listenOn(int port)
 #ifdef IPV6_V6ONLY
       if(a->ai_family == AF_INET6) setsockopt((int)s, IPPROTO_IPV6, IPV6_V6ONLY, (const char *)&one, sizeof one);
 #endif
-      if(bind((int)s, a->ai_addr, (socklen_t)a->ai_addrlen) != 0 || ::listen((int)s, 16) != 0) { CLOSESOCK((int)s); continue; }
+      if(bind((int)s, a->ai_addr, (socklen_t)a->ai_addrlen) != 0 || ::listen((int)s, 16) != 0)
+      {
+#ifdef _WIN32
+         const int e = WSAGetLastError();
+         if(e == WSAEADDRINUSE || e == WSAEACCES) inUse++;
+#else
+         if(errno == EADDRINUSE || errno == EACCES) inUse++;
+#endif
+         CLOSESOCK((int)s);
+         continue;
+      }
       socks.push_back(s);
    }
    freeaddrinfo(res);
@@ -465,7 +476,7 @@ mail_serve(const std::function<void()>& tick)
    struct L { long long s; int kind; };
    std::vector<L> ls;
    struct P { int port; int kind; const char *what; bool needTls; };
-   struct Open { int port = 0; bool said = false; time_t tried = 0; std::string where; };      /* what each kind listens on; 0 = nothing */
+   struct Open { int port = 0; bool part = false; bool said = false; time_t tried = 0; std::string where; };      /* what each kind listens on; 0 = nothing */
    std::map<int, Open> open;
    int wanted = 0;
    const MailCfg *cfgOf = nullptr;
@@ -495,6 +506,7 @@ mail_serve(const std::function<void()>& tick)
                shut(p.kind);
                mail_log("%s: port %d closed", p.what, o.port);
                o.port = 0;
+               o.part = false;
             }
          }
       for(const P& p : want)
@@ -502,7 +514,7 @@ mail_serve(const std::function<void()>& tick)
          if(p.port <= 0) continue;
          wanted++;
          Open& o = open[p.kind];
-         if(o.port || now - o.tried < 30) continue;
+         if((o.port && !o.part) || now - o.tried < 30) continue;
          o.tried = now;
          if(p.needTls && !tlsReady())
          {
@@ -510,7 +522,17 @@ mail_serve(const std::function<void()>& tick)
             o.said = true;
             continue;
          }
-         std::vector<long long> got = listenOn(p.port);
+         int inUse = 0, have = 0;                     /* what is open already is in use, too */
+         for(const L& x : ls) have += x.kind == p.kind;
+         std::vector<long long> got = listenOn(p.port, inUse);
+         const bool was = o.part;
+         o.part = inUse > have && have + int(got.size()) > 0;
+         if(was)
+         {
+            for(long long s : got) ls.push_back({ s, p.kind });
+            if(!o.part) mail_log("%s: port %d answers on all addresses now", p.what, p.port);
+            continue;
+         }
          if(got.empty())
          {
             if(!o.said) mail_log("!can't listen on port %d (%s), trying again every 30 seconds", p.port, p.what);
@@ -521,6 +543,7 @@ mail_serve(const std::function<void()>& tick)
          o.where = m.listen;
          for(long long s : got) ls.push_back({ s, p.kind });
          mail_log("%s on port %d%s", p.what, p.port, p.needTls ? "" : tlsReady() ? (p.kind == K_POP3 ? " (STLS)" : p.kind == K_JMAP ? "" : " (STARTTLS)") : "");
+         if(o.part) mail_log("!port %d is in use by another program for some addresses, trying those again every 30 seconds", p.port);
       }
    };
    ports();

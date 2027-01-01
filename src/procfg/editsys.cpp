@@ -161,7 +161,7 @@ LCL void sysPathHelp(IntT field)
       "Drive+Directory for RIP sequences",
       "Drive+Directory for RIP icons used in RIP screens",
       "Drive+Directory for menu-files (*.MNU)",
-      "Drive+Directory for messagebase",
+      "Drive+Directory for messagebase (a change needs a restart of pbxd)",
       "Drive+Directory where uploads should be placed",
       "Drive+Directory where private uploads (user-to-user) should be placed",
       "Drive+Directory where raw nodelist is located",

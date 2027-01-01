@@ -107,6 +107,7 @@ struct Service
    bool        enabled = true;
    time_t      tried = 0;          /* a port that can't be used: tried last */
    int         newPort = 0;        /* the settings say this one, but it can't be used yet: port still answers */
+   bool        part = false;       /* in use by another program for IPv4 or IPv6, the other one answers */
    bool listening() const { return sock >= 0 || sock6 >= 0; }
 };
 
@@ -800,7 +801,7 @@ handleKey(KEY k)
    sockets (not IPv4-mapped IPv6 ones): DOSBox's socket inheritance and
    other door tools that hand the socket on only understand IPv4 sockets. */
 static intptr_t
-listenOn(int port, bool v6)
+listenOn(int port, bool v6, bool& inUse)
 {
    intptr_t ls = (intptr_t)socket(v6 ? AF_INET6 : AF_INET, SOCK_STREAM, 0);
    if(ls < 0) return -1;
@@ -832,15 +833,27 @@ listenOn(int port, bool v6)
       a.sin_family = AF_INET; a.sin_port = htons((unsigned short)port); a.sin_addr.s_addr = INADDR_ANY;
       r = bind((int)ls, (struct sockaddr *)&a, sizeof a);
    }
-   if(r != 0 || listen((int)ls, 16) != 0) { closeSocket(ls); return -1; }
+   if(r != 0 || listen((int)ls, 16) != 0)
+   {
+#ifdef _WIN32
+      const int e = WSAGetLastError();
+      inUse = inUse || e == WSAEADDRINUSE || e == WSAEACCES;       /* (another program's exclusive port: "access denied") */
+#else
+      inUse = inUse || errno == EADDRINUSE || errno == EACCES;
+#endif
+      closeSocket(ls);
+      return -1;
+   }
    return ls;
 }
 
 static void
 listenService(Service& svc)
 {
-   svc.sock  = listenOn(svc.port, false);
-   svc.sock6 = listenOn(svc.port, true);        /* no IPv6 on this machine: IPv4 only */
+   bool inUse = false;
+   svc.sock  = listenOn(svc.port, false, inUse);
+   svc.sock6 = listenOn(svc.port, true, inUse);        /* no IPv6 on this machine: IPv4 only */
+   svc.part  = inUse && svc.listening();
 }
 
 /* ------------------------------------------------------------------ */
@@ -2062,7 +2075,7 @@ mqttTick()
 
 static PbxSettings g_settings;                               /* the ones in use */
 static PbxWatch    g_watch;
-enum { W_PBX, W_FTN, W_AKA, W_CONFIG };
+enum { W_PBX, W_FTN, W_AKA, W_CONFIG, W_FTN2 };
 static int         g_argPort = -1, g_argCount = -1, g_argFirst = -1;      /* the command line wins over PBX.INI */
 static std::vector<int> g_binkpPorts;
 static bool        g_sshReady = false;                       /* there is a host key */
@@ -2090,6 +2103,7 @@ watchSettings()
    g_watch.add(ftnIniPath());
    g_watch.add(hostPathOf(sysDir + "AKA.PRO"));               /* these two: addresses and names in BINKD.CFG */
    g_watch.add(hostPathOf(sysDir + "CONFIG.PRO"));
+   g_watch.add(dataDirOr() + "FTN.INI");                      /* the first one ever is made here (ftnIniPath) */
 }
 
 static bool
@@ -2106,7 +2120,19 @@ wantedPorts(const PbxSettings& st)
 {
    std::vector<Want> v;
    auto num = [&](const char *sec, const char *key, int def) { std::string s = st.get(sec, key); return s.empty() ? def : atoi(s.c_str()); };
-   auto add = [&](const std::string& name, int port) { if(port > 0 && port < 65536) v.push_back({ name, port }); };
+   /* 0 = off, where it can be.  One that is no port: what answers now stays */
+   auto add = [&](const std::string& name, int port, bool canBeOff = false) {
+      if(port > 0 && port < 65536) { v.push_back({ name, port }); return; }
+      if(port == 0 && canBeOff) return;
+      for(const Service& s : services)
+         if(s.name == name && s.enabled)
+         {
+            logLine("%s: %d is not a port (1 to 65535), it stays on port %d", name.c_str(), port, s.port);
+            v.push_back({ name, s.port });
+            return;
+         }
+      logLine("%s: %d is not a port (1 to 65535), not opened", name.c_str(), port);
+   };
    if(st.telnetEnabled || g_argPort > 0) add("telnet", g_argPort > 0 ? g_argPort : st.telnetPort);
    if(st.rloginEnabled) add("rlogin", st.rloginPort);                    /* PB-X: rlogin server (PBX.INI [RLogin]) */
    /* PB-X: PETSCII ports (PBX.INI [PETSCII]): every caller there is a
@@ -2119,17 +2145,17 @@ wantedPorts(const PbxSettings& st)
    if(settingOn(st, "WebSocket"))
    {
       add("websocket", num("WebSocket", "Port", 8080));
-      if(sec_tls_ready()) add("websocket-tls", num("WebSocket", "TLSPort", 0));
+      if(sec_tls_ready()) add("websocket-tls", num("WebSocket", "TLSPort", 0), true);
    }
    int http = num("Certificate", "HttpPort", 0);
    if(settingOn(st, "Web"))
    {
       const int port = num("Web", "Port", 80);
-      add("web", port);
+      add("web", port, true);
       if(http == port) http = 0;                                         /* it answers Let's Encrypt too */
-      add("web-tls", num("Web", "TLSPort", 443));
+      add("web-tls", num("Web", "TLSPort", 443), true);
    }
-   add("http", http);
+   add("http", http, true);
    if(settingOn(st, "SSH") && g_sshReady) add("ssh", num("SSH", "Port", 22));
    for(int p : g_binkpPorts) add("binkp", p);
    return v;
@@ -2251,6 +2277,7 @@ setupSsh(const PbxSettings& st)
 static void
 setupBinkp()
 {
+   const std::vector<int> was = g_binkpPorts;
    g_binkpPorts.clear();
    FtnIni fi;
    if(!fi.load(ftnIniPath())) return;
@@ -2306,9 +2333,10 @@ setupBinkp()
    char *end;
    for(long n; (n = strtol(pp, &end, 10)), end != pp; pp = end)
    {
-      if(n <= 0 || n > 65535) continue;
+      if(n <= 0 || n > 65535) { logLine("binkp: %ld is not a port (1 to 65535)", n); continue; }
       g_binkpPorts.push_back(int(n));
    }
+   if(g_binkpPorts.empty() && !was.empty()) { g_binkpPorts = was; logLine("binkp: no port in FTN.INI, it stays on port %d", was[0]); }
 }
 
 /* the nodes first ... first + count - 1; one with a caller that isn't among them goes when he leaves */
@@ -2336,6 +2364,14 @@ closeService(Service& s)
    if(s.sock >= 0) closeSocket(s.sock);
    if(s.sock6 >= 0) closeSocket(s.sock6);
    s.sock = s.sock6 = -1;
+   s.part = false;
+}
+
+static void
+sayPart(const Service& s)
+{
+   if(s.part) logLine("%s: port %d is in use by another program for %s: only %s calls are answered, trying again every 30 seconds",
+                      s.name.c_str(), s.port, s.sock < 0 ? "IPv4" : "IPv6", s.sock < 0 ? "IPv6" : "IPv4");
 }
 
 /* open and close ports until they are what the settings say */
@@ -2385,11 +2421,14 @@ changePorts()
       n.newPort = 0;
       n.tried = time(nullptr);
       listenService(n);
+      const bool stay = s.listening() && n.part;            /* all of the new one, or the old one stays */
+      if(stay) closeService(n);
       if(n.listening())
       {
          closeService(s);
          s = n;
          logLine("%s: now on port %d", s.name.c_str(), s.port);
+         sayPart(s);
       }
       else if(s.listening())
       {
@@ -2415,16 +2454,28 @@ retryPorts()
    const time_t now = time(nullptr);
    for(Service& s : services)
    {
-      if(!s.enabled || (s.listening() && !s.newPort) || now - s.tried < 30) continue;
+      if(!s.enabled || (s.listening() && !s.newPort && !s.part) || now - s.tried < 30) continue;
       s.tried = now;
+      if(s.part && !s.newPort)                               /* the half that another program had */
+      {
+         bool inUse = false;
+         if(s.sock < 0) s.sock = listenOn(s.port, false, inUse);
+         if(s.sock6 < 0) s.sock6 = listenOn(s.port, true, inUse);
+         if(inUse) continue;
+         s.part = false;
+         logLine("%s: port %d answers on IPv4 and IPv6 now", s.name.c_str(), s.port);
+         continue;
+      }
       Service n = s;
       if(s.newPort) n.port = s.newPort;
       n.newPort = 0;
       listenService(n);
+      if(s.listening() && n.part) closeService(n);
       if(!n.listening()) continue;
       closeService(s);
       s = n;
       logLine("%s: now on port %d", s.name.c_str(), s.port);
+      sayPart(s);
       dirty = true;
    }
 }
@@ -2527,17 +2578,19 @@ checkSettings()
    static bool tls = sec_tls_ready();
    if(tls != sec_tls_ready()) { tls = !tls; changePorts(); }                /* the first certificate came: the ports that waited for it */
    const unsigned w = g_watch.poll();
+   const std::string d = g_watch.doubt();
+   if(!d.empty()) logLine("settings: %s", d.c_str());
    if(w & (1u << W_PBX))
    {
       PbxSettings st;
       if(st.load(sysDir.c_str())) { if(g_watch.still(W_PBX)) changeSettings(st); }
       else logLine("settings: PBX.INI can't be read, the ones from before stay");
    }
-   if(w & (1u << W_FTN | 1u << W_AKA | 1u << W_CONFIG))
+   if(w & (1u << W_FTN | 1u << W_FTN2 | 1u << W_AKA | 1u << W_CONFIG))
    {
-      logLine("settings: %s is new", w & (1u << W_FTN) ? "FTN.INI" : w & (1u << W_AKA) ? "AKA.PRO" : "CONFIG.PRO");
+      logLine("settings: %s is new", w & (1u << W_FTN | 1u << W_FTN2) ? "FTN.INI" : w & (1u << W_AKA) ? "AKA.PRO" : "CONFIG.PRO");
       setupBinkp();
-      for(int i : { W_FTN, W_AKA, W_CONFIG }) if(w & (1u << i)) g_watch.still(i);     /* written again meanwhile: once more */
+      for(int i : { W_FTN, W_FTN2, W_AKA, W_CONFIG }) if(w & (1u << i)) g_watch.still(i);     /* written again meanwhile: once more */
       changePorts();
    }
 }
@@ -2722,6 +2775,7 @@ main(int argc, char **argv)
    for(size_t i = 1; i < services.size(); i++)
       if(services[i].sock < 0 && services[i].sock6 < 0) logLine("pbxd: can't listen for %s on port %d", services[i].name.c_str(), services[i].port);
       else logLine("PB-X %s: %s on port %d", PBXD_VERSION, services[i].name.c_str(), services[i].port);
+   for(const Service& s : services) sayPart(s);
    if(telnetOn)
       logLine("PB-X %s: telnet on port %d, nodes %d-%d, node program %s", PBXD_VERSION, port, first,
               first + count - 1, pbxPath.c_str());
