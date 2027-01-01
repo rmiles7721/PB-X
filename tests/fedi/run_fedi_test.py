@@ -162,7 +162,7 @@ try:
     ini('1 general@' + THEM); web()
     # ---- the area became one that goes to a network: posts wait
     ini('1 general@' + THEM, more='[QWK Hub 2]\nID = Y\nArea = 1 2002 g\n'); send(announce(page('w', 'waits'))); t = fedi(); check('sends that area to a network' in t and 'waits' not in dump(), 'area in a QWK network ' + t)
-    check('following' in fedi('status'), 'still following'); 
+    check('following' in fedi('status') and q() == 1, 'still following, and they wait')
     # ---- what callers write goes out, with the word post
     sn = lambda *a: subprocess.run([SN, a[0], B, *a[1:]], capture_output=True).stdout.decode('cp437')
     sn('adduser', 'Real Person', 'pw', '20', 'Zapper'); sn('adduser', 'Shy Person', 'pw', '20')

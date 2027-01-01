@@ -108,19 +108,31 @@ msgidOf(long num, int area)
    return pm.kludge("MSGID");
 }
 
+static std::string
+ownId(const FtnMsg& m, const FtnAddr& aka, const Message& msg)
+{
+   /* always the same for this message: when it has to go again (a disk was full, the
+      program was stopped), every system on the way knows that it has it already */
+   char b[16];
+   const uint64_t h = ftn_dupe_text_hash(std::to_string(msg.num) + " " + std::to_string(msg.arrived) + " " + m.area, m);
+   snprintf(b, sizeof b, "%08x", unsigned(uint32_t(h ^ h >> 32)));
+   return aka.str(false, false) + " " + b;
+}
+
+std::string
+ftn_own_msgid(Message& msg, const std::string& tag, const FtnAddr& aka)
+{
+   FtnMsg m;
+   load(msg, m);
+   m.area = tag;
+   return m.kludge("MSGID").empty() ? ownId(m, aka, msg) : m.kludge("MSGID");
+}
+
 static void
 standardKludges(const FtnConfig& c, FtnMsg& m, const FtnAddr& aka, Message& msg, int area)
 {
    if(m.kludge("MSGID").empty())
-   {
-      /* always the same for this message: when it has to go again (a disk was full, the
-         program was stopped), every system on the way knows that it has it already */
-      char b[16];
-      const uint64_t h = ftn_dupe_text_hash(std::to_string(msg.num) + " " + std::to_string(msg.arrived) + " " + m.area, m);
-      snprintf(b, sizeof b, "%08x", unsigned(uint32_t(h ^ h >> 32)));
-      FtnAddr a = aka;
-      m.kludges.insert(m.kludges.begin(), "MSGID: " + a.str(false, false) + " " + b);
-   }
+      m.kludges.insert(m.kludges.begin(), "MSGID: " + ownId(m, aka, msg));
    if(m.kludge("REPLY").empty() && msg.prev > 0)
    {
       std::string r = msgidOf(msg.prev, area);

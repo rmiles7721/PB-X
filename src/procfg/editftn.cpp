@@ -2379,7 +2379,7 @@ edit_pbx_menu()
          {
             bool ch = editItems(ini, "Fediverse", "Fediverse (PBX.INI [Fediverse])", fediv, sizeof fediv / sizeof *fediv,
                                 "Host name and account name can't change after the first run!  docs/FEDIVERSE.md");
-            ch = editList(ini, "Fediverse", "Follow", "Areas and communities we follow", 0, "<our local area> <name@host> [post]   post: what callers write goes out too") || ch;
+            ch = editList(ini, "Fediverse", "Follow", "Areas and communities we follow", 0, "<area> <name@host> [post | bridge]  post: callers write there too; bridge: an echo, both ways") || ch;
             saved(ini, ch);
          }
          if(k == 12) saved(ini, editItems(ini, "Network", "WAN addresses (PBX.INI [Network])", wan, sizeof wan / sizeof *wan,

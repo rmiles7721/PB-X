@@ -9,6 +9,8 @@
 
 class Message;
 void ftn_load_msg(Message& msg, FtnMsg& m, bool route);
+/* the MSGID that a message of that echo goes out with (ours aren't in the base) */
+std::string ftn_own_msgid(Message& msg, const std::string& tag, const FtnAddr& aka);
 
 struct ScanStats { int echomail = 0, netmail = 0, attaches = 0, noRoute = 0; };
 
