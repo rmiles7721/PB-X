@@ -2142,6 +2142,24 @@ edit_pbx_menu()
       { "Title (blank = BBS name)"   , "Title"       , K_STR, 60, "", NULL },
       { "Posts fetched at the start" , "FirstPosts"  , K_STR, 2 , "10", NULL },
    };
+   static const Item sbl[] = {
+      { "Post our entry every month" , "Enabled"     , K_YES, 0 , "No", NULL },
+      { "On day (1-28)"              , "Day"         , K_NUM, 2 , "1", NULL },
+      { "Board (blank = BBS name)"   , "Name"        , K_STR, 30, "", NULL },
+      { "Sysop (blank = CONFIG's)"   , "Sysop"       , K_STR, 25, "", NULL },
+      { "On line since (year)"       , "Year"        , K_NUM, 4 , "", NULL },
+      { "Address (blank = web's)"    , "Address"     , K_STR, 35, "", NULL },
+      { "Web site"                   , "WebSite"     , K_STR, 40, "", NULL },
+      { "Location"                   , "Location"    , K_STR, 30, "", NULL },
+      { "Email address (is public!)" , "Email"       , K_STR, 40, "", NULL },
+      { "Description, line 1"        , "Description1", K_STR, 50, "", NULL },
+      { "Description, line 2"        , "Description2", K_STR, 50, "", NULL },
+      { "Description, line 3"        , "Description3", K_STR, 50, "", NULL },
+      { "Description, line 4"        , "Description4", K_STR, 50, "", NULL },
+      { "Description, line 5"        , "Description5", K_STR, 50, "", NULL },
+      { "Games (blank = counted)"    , "Doors"       , K_NUM, 5 , "", NULL },
+      { "Area (blank = SYNCDATA)"    , "Area"        , K_NUM, 5 , "", NULL },
+   };
    static const Item sky[] = {
       { "Bluesky on"                 , "Enabled"     , K_YES, 0 , "No", NULL },
       { "Account (bbs.bsky.social)"  , "Handle"      , K_STR, 80, "", NULL },
@@ -2405,9 +2423,10 @@ edit_pbx_menu()
             { 'W', 6, 6, "     WAN addresses (monitor)" },
             { 'S', 6, 6, "     Posts to Discord, Slack .." },
             { 'K', 6, 6, "     Bluesky: the board's posts" },
+            { 'L', 6, 6, "     Synchronet BBS List" },
             { 0, 0, 0, NULL }
          };
-         int k = pickMenu(nets, "Networks", 40, 8, 76, 23);
+         int k = pickMenu(nets, "Networks", 40, 7, 76, 23);
          if(k < 1) break;
          Ini ini;
          ini.load("PBX.INI");
@@ -2436,6 +2455,8 @@ edit_pbx_menu()
          if(k == 6) editQwkLinks(false);
          if(k == 8) editFeeds();
          if(k == 9) editPosts();
+         if(k == 15) saved(ini, editItems(ini, "BBSList", "Synchronet BBS List (PBX.INI [BBSList])", sbl, sizeof sbl / sizeof *sbl,
+                                   "[Schedule] Every = 60 pbxpost.exe bbslist   See it first: pbxpost bbslist show"));
          if(k == 13) editHooks();
          if(k == 14)
          {
