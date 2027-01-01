@@ -1,6 +1,6 @@
 # pbxpost: posts texts in message areas (docs/POST.md)
-add_executable(pbxpost pbxpost.cpp)
-target_link_libraries(pbxpost PRIVATE pbxwebdata)
+add_executable(pbxpost pbxpost.cpp bbslist.cpp)
+target_link_libraries(pbxpost PRIVATE pbxwebdata pbxftn)
 
 # pbxmaint: nightly and weekly clean-up (docs/MAINT.md)
 add_executable(pbxmaint pbxmaint.cpp)

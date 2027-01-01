@@ -56,6 +56,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
   a theme's `.C40` screen made for more rows than the caller has is not used, PB-X draws its own
 
 **For the sysop**
+- The board's entry for the Synchronet BBS List goes out by itself once a month in the echo SYNCDATA, with the numbers of that day:
+  `pbxpost bbslist`, settings in pbxcfg under Networks. It can't go out twice. Off until you switch it on ([docs/POST.md](docs/POST.md#the-synchronet-bbs-list))
 - What is saved in pbxcfg counts at once: ports, nodes, web, FTP, mail, MQTT, MRC, programs, add-ons, limits.
   Callers stay on, and pbxd needs no restart. What still does: [docs/SETTINGS.md](docs/SETTINGS.md)
 - PBX.INI is never left half written, and a port that can't be used leaves the old one open. pbxcfg takes telnet and rlogin ports above 32767

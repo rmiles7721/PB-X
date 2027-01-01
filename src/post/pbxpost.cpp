@@ -4,6 +4,7 @@
  *   pbxpost [-D<dir>] ads [number or name]     the messages of PBX.INI [Post 1], [Post 2] ...
  *   pbxpost [-D<dir>] text <area[,area]> <from> <to> <subject> <file> [address]
  *   pbxpost [-D<dir>] areas                    the areas, one a line, for scripts
+ *   pbxpost [-D<dir>] bbslist [show]           the board's entry for the Synchronet BBS List, once a month
  *
  * What Mystic's MUTIL does with [PostTextFiles].  ANSI files go in as they are,
  * without their SAUCE record.  docs/POST.md
@@ -27,6 +28,7 @@
 #include "pbx_settings.hpp"
 #include "pbx_version.h"
 #include "bbsdata.hpp"
+#include "bbslist.hpp"
 #ifdef _WIN32
 #  include <direct.h>
 #  define chdir _chdir
@@ -56,6 +58,8 @@ static S dated(S s)                      /* {date} {bbs} in a subject */
    return s;
 }
 
+static bool postText(const S& t, const S& areas, const S& from, const S& to, const S& subject, const S& address);
+
 /* true: posted in every area */
 static bool post(const S& areas, const S& from, const S& to, const S& subject, const S& file, const S& address)
 {
@@ -73,7 +77,11 @@ static bool post(const S& areas, const S& from, const S& to, const S& subject, c
       t += c; start = false;
    }
    if(!start) t += "\r\n";
+   return postText(t, areas, from, to, dated(subject), address);
+}
 
+static bool postText(const S& t, const S& areas, const S& from, const S& to, const S& subject, const S& address)
+{
    bool all = true;
    size_t i = 0;
    while(i < areas.size())
@@ -88,7 +96,7 @@ static bool post(const S& areas, const S& from, const S& to, const S& subject, c
       Message msg(a);
       snprintf(msg.from, sizeof msg.from, "%s", from.empty() ? (char *)cfg.sysopname : from.c_str());
       snprintf(msg.to, sizeof msg.to, "%s", to.empty() ? "All" : to.c_str());
-      snprintf(msg.subj, sizeof msg.subj, "%s", dated(subject).substr(0, 71).c_str());
+      snprintf(msg.subj, sizeof msg.subj, "%s", subject.substr(0, 71).c_str());
       if(ma.msgKind == MSG_NET)
       {
          int z = 0, n = 0, f = 0, p = 0;
@@ -109,6 +117,30 @@ static bool post(const S& areas, const S& from, const S& to, const S& subject, c
    return all;
 }
 
+/* the entry for the Synchronet BBS List: show it, or post it when this month's is due */
+static int bbsList(const PbxSettings& st, bool show)
+{
+   const S on = st.get("BBSList", "Enabled", "No");
+   if(!show && (on.empty() || !strchr("YyTt1", on[0]))) { puts("the Synchronet BBS List is off (pbxcfg, Networks)"); return 0; }
+   char today[16];
+   time_t now = time(nullptr);
+   strftime(today, sizeof today, "%Y-%m-%d", localtime(&now));
+   S why;
+   BbsListLog done;
+   if(!show)
+   {
+      if(!done.open(bbs_data + "BBSLIST.DAT", why)) { say("BBS list: %s", why.c_str()); return 1; }
+      if(!bbslist_due(done.last, today, st.number("BBSList", "Day", 1, 1, 28), why)) { printf("nothing to do: %s\n", why.c_str()); return 0; }
+   }
+   const BbsListEntry e = bbslist_entry(st);
+   if(show) printf("From:    %s\nTo:      SBL\nSubject: %s\nArea:    %d\n\n%s\n", e.from.c_str(), e.subject.c_str(), e.area, e.text.c_str());
+   for(const S& p : e.problems) { if(show) printf("PROBLEM: %s\n", p.c_str()); else say("BBS list: %s", p.c_str()); }
+   if(!e.problems.empty()) return 1;
+   if(show) return 0;
+   if(!done.write(today)) { say("BBS list: can't write BBSLIST.DAT, so nothing is posted"); return 1; }
+   return postText(e.text, std::to_string(e.area), e.from, "SBL", e.subject, "") ? 0 : 1;
+}
+
 static int run(int argc, char **argv)
 {
    pbx_log_args(argc, argv);
@@ -121,13 +153,15 @@ static int run(int argc, char **argv)
       else if(a.empty() && x.size() > 2 && x[0] == '-' && x[1] == 'S') dosDir = x.substr(2);
       else a.push_back(x);
    }
-   if(a.empty() || !(a[0] == "areas" || a[0] == "ads" || (a[0] == "text" && a.size() >= 6)))
+   if(a.empty() || !(a[0] == "areas" || a[0] == "ads" || (a[0] == "bbslist" && (a.size() == 1 || (a.size() == 2 && a[1] == "show"))) || (a[0] == "text" && a.size() >= 6)))
    {
       printf("pbxpost %s - PB-X: posts texts in message areas\n"
              "usage: pbxpost [-D<dir>] ads [number or name]\n"
              "       pbxpost [-D<dir>] text <area[,area]> <from> <to> <subject> <file> [address]\n"
              "       pbxpost [-D<dir>] areas\n"
-             "ads: the messages of pbxcfg, Messages to post (PBX.INI [Post 1] ...); docs/POST.md\n", PBX_VERSION);
+             "       pbxpost [-D<dir>] bbslist [show]\n"
+             "ads: the messages of pbxcfg, Messages to post (PBX.INI [Post 1] ...); docs/POST.md\n"
+             "bbslist: the board's entry for the Synchronet BBS List, once a month; show: only shows it\n", PBX_VERSION);
       return a.empty() ? 0 : 2;
    }
    S why;
@@ -170,7 +204,8 @@ static int run(int argc, char **argv)
    try
    {
    msgbase.open();
-   if(a[0] == "text") ok = post(a[1], a[2], a[3], a[4], file, a.size() > 6 ? a[6] : S());
+   if(a[0] == "bbslist") ok = bbsList(st, a.size() > 1) == 0;
+   else if(a[0] == "text") ok = post(a[1], a[2], a[3], a[4], file, a.size() > 6 ? a[6] : S());
    else
    {
       int did = 0;
