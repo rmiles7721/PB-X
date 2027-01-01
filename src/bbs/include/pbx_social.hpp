@@ -33,4 +33,7 @@ std::vector<PbxSocial> pbx_social_all(const char *ext = ".POST");   /* oldest fi
 /* a logon or logoff, for pbxsky to make a post of: kind "on" or "off", who = handle.  Only of callers who want it */
 void pbx_social_call(bool on);
 bool pbx_social_call_done(const std::string& id);
+/* DATA\SOCIAL\FEED.TXT, what is on the account: pbxsky writes it, function 103 "read" shows it, so no caller waits for Bluesky.
+   Time= when it was read (Unix), Handle=, and for each post, newest first, Post= its time and a Text= for each line; End= */
+static const char PBX_SOCIAL_FEED[] = "FEED.TXT";
 void pbx_social(char *data);                                /* menu function 103 */

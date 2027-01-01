@@ -499,9 +499,13 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 868, "SOCIAL_NAME", 7, 15, 0, 0, "", "Social media" },
    { 869, "SOCIAL_NEEDED", 7, 15, 0, 0, "", "|CR|12Social media is off for you.|CR|07You can switch it on in your settings.|CR" },
    { 870, "SOCIAL_VERIFY", 7, 15, 0, 0, "", "|CR|12Social media is only for callers with a verified email address.|CR" },   /* 831 follows */
+   { 871, "SKY_FEED_HEAD", 7, 15, 0, 0, "", "|15Our posts on Bluesky|CR|07bsky.app/profile/|&1|CR" },
+   { 872, "SKY_FEED_POST", 7, 15, 0, 0, "", "|CR|11|&1|CR|07" },
+   { 873, "SKY_FEED_NONE", 7, 15, 0, 0, "", "|CR|07There are no posts to show yet.|CR" },
+   { 874, "SKY_FEED_OLD", 7, 15, 0, 0, "", "|14As of |&1|CR" },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 871;                  /* 0 .. 870: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 875;                  /* 0 .. 874: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)
