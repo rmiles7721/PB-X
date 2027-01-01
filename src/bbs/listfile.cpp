@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 #include <map>
+#include <unordered_set>
 #include <algorithm>
 #include "pbx_desc.hpp"
 #include "proboard.hpp"
@@ -534,7 +535,14 @@ keyword_search(char *data)
 
 
 
-#define MAX_NEWFILES 200
+// PB-X: the names of an area's new files, for looking up in capitals or not
+static std::string
+name_key( const char *s )
+{
+     std::string k = s;
+     for ( char& c : k ) if ( c >= 'a'  &&  c <= 'z' ) c -= 'a' - 'A';
+     return k;
+}
 
 
 
@@ -546,12 +554,14 @@ void new_files( char *data )
      char     dateinput[ 9 ];
      String   param[ 40 ];
      BitArray arealist( MAX_FILE_AREAS, 1 );
-     
-     struct   newfile
-     {
-          char name[ 13 ];
-     }
-          *newf;
+
+     // PB-X: all of them, with long names (it was the first 200, 12 characters)
+     std::unordered_set<std::string> newf;
+
+     // PB-X: a file dated after tomorrow has a wrong date: it would be new in every scan
+     Date     latest;
+     latest.today();
+     latest++;
 
      int npara  =  parse_data( data, param );
 
@@ -625,9 +635,6 @@ void new_files( char *data )
      }
 
 
-     newf  =  new newfile[MAX_NEWFILES];
-
-
      linecounter( 2 );
 
      io.enablestop();
@@ -696,22 +703,20 @@ void new_files( char *data )
           DirScan find( FileName( fa.filepath, "*.*" ) );
 
 
-          int num_new;   // PB-X: was declared in for()
-          for(num_new = 0;  
-          
-                int( find )  &&  
-                num_new < MAX_NEWFILES;
-                
-                find++ )
+          newf.clear();
+
+          for ( ;  int( find );  find++ )
           {
-               if ( find.date() >= cmpdate )
+               Date d = find.date();
+
+               if ( d >= cmpdate  &&  d <= latest )
                {
-                    strcpy( newf[ num_new++ ].name,  find.name() );
+                    newf.insert( name_key( find.name() ) );
                }
           }
 
 
-          if ( ! num_new ) 
+          if ( newf.empty() )
           {
                continue;
           }
@@ -745,20 +750,7 @@ void new_files( char *data )
 
                     getfname( line, file );
 
-                    strupr( file );
-
-
-                    int i;   // PB-X: was declared in for()
-                    for(i = 0;  i < num_new;  i++ )
-                    {
-                         if ( ! strcmp( newf[ i ].name,  file ))
-                         {
-                              break;
-                         }
-                    }
-
-
-                    if ( i < num_new )
+                    if ( newf.count( name_key( file ) ) )
                     {
                          found = TRUE;
 
@@ -829,7 +821,6 @@ void new_files( char *data )
 
 
      delete [] line;
-     delete [] newf;
 
 
      io.more_func = NULLFUNC;

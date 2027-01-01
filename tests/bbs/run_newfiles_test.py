@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The new file scan, menu function 37, and "New files" = No of a file area (pbxcfg): left out for *, ranges and groups, not for a
+"""The new file scan, menu function 37: names with small letters, long names, more than 200 new files, files dated in the future.  And "New files" = No of a file area (pbxcfg): left out for *, ranges and groups, not for a
 number or X.  FSCAN.PEX 1.1 from the repository's package: these areas are off until the caller switches them on, also above area
 1000, what 1.0 kept still counts, and another user's choice never does.
 run_newfiles_test.py pbx pbxtext smoke_import smoke_news theme-folder scratch"""
@@ -12,7 +12,7 @@ os.makedirs(B + '/DATA', exist_ok=True); os.makedirs(L)
 shutil.copy(TH + '/ENGLISH.TXT', L); shutil.copytree(TH + '/MENUS', L + '/MENUS'); shutil.copytree(TH + '/TXTFILES', L + '/TXTFILES')
 subprocess.check_call([TXT, 'txt2lang', L + '/ENGLISH.TXT', L + '/ENGLISH.PBL'], stdout=subprocess.DEVNULL)
 import glob, zipfile
-ITEMS = ((1, 37, '*'), (2, 37, '1-9'), (3, 37, '* /FG=7'), (4, 37, '2'), (5, 37, '* 2 -1'), (6, 37, 'X'), (7, 60, 'FSCAN SCAN'), (8, 60, 'FSCAN AREAS'), (9, 37, '/LIST=C:\\PB\\NONE.X *'))
+ITEMS = ((1, 37, '*'), (2, 37, '1-9'), (3, 37, '* /FG=7'), (4, 37, '2'), (5, 37, '* 2 -1'), (6, 37, 'X'), (7, 60, 'FSCAN SCAN'), (8, 60, 'FSCAN AREAS'), (9, 37, '/LIST=C:\\PB\\NONE.X *'), ('B', 37, '1200'))
 open(L + '/MENUS/TOP.MNU', 'w', newline='').write('[Menu]\r\nPrompt = "PICK-ONE:"\r\nColor = 7\r\nHighlight = 3\r\nAttr = 0\r\nRIP = ""\r\n\r\n[Items]\r\n' + ''.join('%s %d 7 "%s" "" terminals=255\r\n' % i for i in ITEMS))
 open(B + '/LIMITS.PRO', 'wb').write(struct.pack('<Hhhh6sHBHHhh3x', 100, 60, 1000, 0, b'TEST', 0, 0, 1000, 0, 0, 60))
 for u in ('Mia Mixed', 'Ann Other'): subprocess.check_call([SN, 'adduser', B, u, 'secret99', '100', u.split()[0], 'ansi'], stdout=subprocess.DEVNULL)
@@ -101,5 +101,21 @@ c = Call('Mia Mixed', ':40:25')
 try:
     t = c.areas(); w = [len(x.strip('\r\f')) for x in re.sub(rb'\x1b\[[\d;]*[A-Za-z]', b'', t).decode('cp437').split('\n')]
     check(max(w) < 40 and b'D = default' in t, '40 columns: %d wide' % max(w)); is_(c.scan(7), [1, 3], 'and its scan')
+finally: c.end()
+# an area with a lot of files: small letters, long names, dates that are old or wrong
+d = B + '/FILES/A1200'; os.makedirs(d); day = 86400; now = time.time()
+lot = ['small%03d.zip' % i for i in range(450)] + ['Mixed.Zip', 'UPPER.ZIP', 'A Long name (1994) of a file.zip', 'other.zip', 'today.zip', 'tomorrow.zip']
+when = {'past.zip': now - 9000 * day, 'Future.zip': now + 3 * day, 'FAR.ZIP': now + 31000 * day, 'tomorrow.zip': now + day}
+for n in lot + list(when): open(d + '/' + n, 'w').write('x'); os.utime(d + '/' + n, (when.get(n, now),) * 2)
+open(B + '/FILES/A1200.BBS', 'w', newline='').write(''.join(('"%s"' % n if ' ' in n else n.upper() if n == 'other.zip' else n) + ' A file\r\n' for n in [*lot, 'past.zip 01-01-2033  5 [0]', 'Future.zip', 'FAR.ZIP', 'GONE.ZIP']))
+c = Call('Mia Mixed')
+try:
+    c.send('B\r'); c.until(rb'MM.DD.YY|ate'); time.sleep(.3); c.send('01012010\r'); t = b''; t0 = time.time()
+    while time.time() - t0 < 60 and MENU not in t:
+        t += c.until(re.escape(MENU) + rb'|ontinue', False, 5); time.sleep(.05)
+        if MENU not in t: c.send('\r')
+    t = re.sub(rb'\x1b\[[\d;]*[A-Za-z]', b'', t).decode('cp437').lower(); miss = [n for n in lot if n.lower() not in t]
+    check(not miss, 'all %d new files are listed, missing: %s' % (len(lot), miss[:5]))
+    is_([n for n in ('past.zip', 'future.zip', 'far.zip', 'gone.zip') if n in t], [], 'not the old ones, not those dated in the future, whatever the date in the list')
 finally: c.end()
 print('%d failed' % fails); sys.exit(1 if fails else 0)

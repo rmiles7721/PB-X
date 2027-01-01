@@ -459,12 +459,13 @@ static std::vector<const Entry *> selectFiles(JSContext *ctx, JsFileBase *fb, co
    fa.read(fb->area);
    std::vector<const Entry *> v;
    std::map<const Entry *, std::pair<time_t, off_t>> st;
+   const time_t now = time(nullptr);
    for(const Entry& e : fb->files)
    {
       if(!spec.empty() && !wildMatch(spec.c_str(), e.name.c_str())) continue;
       struct stat s;
       bool have = stat((filePath(fa) + e.name).c_str(), &s) == 0;
-      if(since && (!have || s.st_mtime < since)) continue;
+      if(since && (!have || s.st_mtime < since || s.st_mtime > now + 86400)) continue;      /* dated in the future: a wrong date, not new */
       st[&e] = { have ? s.st_mtime : 0, have ? s.st_size : 0 };
       v.push_back(&e);
    }

@@ -90,6 +90,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
   A script that changes a description keeps them in the list
 - A file's description that starts with a number keeps it in the callers' lists: "10 games" was shown as a file of 10 bytes,
   "3.11 for Workgroups" lost its 3.11, and "Pack [1994] of games" everything up to the bracket
+- The new files scan lists files with small letters in their name and files with long names; it left them out. It lists all new files
+  of an area, not only the first 200, and no longer those dated after tomorrow, which were new in every scan (scripts too: `get_list`)
 
 **Add-ons**
 - FSCAN 1.1: areas with "New files" = No are off until the caller switches them on; more than 1000 areas; fits 40 columns
