@@ -24,13 +24,13 @@ make; the last screen of the install says which.
 | DOORSTAT | [SSDCNT10.ZIP](SSDCNT10.ZIP) | DLL | Door play counter |  |
 | ELSIEKB | [SSELKB10.ZIP](SSELKB10.ZIP) | Python | AI chat door that knows your board | an AI service; see its .DOC |
 | FONTVIEW | [SSFONT10.ZIP](SSFONT10.ZIP) | DLL | TheDraw font gallery |  |
-| FSCAN | [SSFSCN10.ZIP](SSFSCN10.ZIP) | PEX | New file scan settings |  |
+| FSCAN | [SSFSCN11.ZIP](SSFSCN11.ZIP) | PEX | New file scan settings |  |
 | GATEKEEP | [SSGATE11.ZIP](SSGATE11.ZIP) | PEX | Bot check with random letters | `BotCheck = GATEKEEP` under `[Login]` in PBX.INI |
 | ILC | [SSILC10.ZIP](SSILC10.ZIP) | JavaScript | InterBBS last callers | an InterBBS last callers echo |
 | LASTCALL | [SSLCPB14.ZIP](SSLCPB14.ZIP) | PEX | Last callers |  |
 | LOGINMSG | [SSLOGM10.ZIP](SSLOGM10.ZIP) | DLL | Tells who logged on, not for invisible callers |  |
 | MAGIC8 | [SS8BAL10.ZIP](SS8BAL10.ZIP) | DLL | Magic 8 Ball |  |
-| NEWFANN | [SSNFAN20.ZIP](SSNFAN20.ZIP) | Python | New files announcer |  |
+| NEWFANN | [SSNFAN21.ZIP](SSNFAN21.ZIP) | Python | New files announcer |  |
 | NEWS | [SSNWPB14.ZIP](SSNWPB14.ZIP) | PEX | News board |  |
 | NEWUSERS | [SSNEWU12.ZIP](SSNEWU12.ZIP) | DLL | New users list |  |
 | NODELIST | [SSNDLS10.ZIP](SSNDLS10.ZIP) | DLL | Node list browser | node lists in the NODELIST folder |

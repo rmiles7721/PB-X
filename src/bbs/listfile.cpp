@@ -601,7 +601,28 @@ void new_files( char *data )
 
      create_arealist( param,
                       npara,
-                      arealist );
+                      arealist,
+                      FALSE,
+                      TRUE );                     // PB-X: without the areas that say "New files" = No
+
+     // PB-X: /LIST=<file>, the areas a caller picked (FSCAN): a bit for each, the first is area 1.
+     //       They count as they are.  Without the file it is the rest of the line.
+     for ( int i = 0;  i < npara;  i++ )
+     {
+          if ( strnicmp( param[ i ], "/LIST=", 6 ) ) continue;
+
+          File lf;
+          uint8_t bits[ MAX_FILE_AREAS / 8 ];
+          int n = lf.open( & param[ i ][ 6 ], fmode_read ) ? int( lf.read( bits, sizeof bits ) ) : 0;
+
+          if ( n <= 0 ) { LOG( "Can't read the list of areas %s", & param[ i ][ 6 ] ); continue; }
+
+          for ( int a = 1;  a < MAX_FILE_AREAS;  a++ )
+          {
+               if ( ( a - 1 ) / 8 < n  &&  ( bits[ ( a - 1 ) / 8 ] >> ( ( a - 1 ) % 8 ) & 1 ) ) arealist.set( a );
+               else                                                                            arealist.clear( a );
+          }
+     }
 
 
      newf  =  new newfile[MAX_NEWFILES];

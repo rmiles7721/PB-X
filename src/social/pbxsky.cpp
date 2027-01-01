@@ -232,7 +232,7 @@ static bool newFiles(long long now)
    for(int i = 1; i <= FileArea::highAreaNum(); i++)
    {
       if(!fa.read(i) || !fa.filepath[0]) continue;
-      bool open = fa.level <= level && !memcmp(&fa.flags, &none, sizeof none);
+      bool open = fa.newFiles() && fa.level <= level && !memcmp(&fa.flags, &none, sizeof none);
       for(const S& w : skip) if(!w.empty() && wild(w.c_str(), (const char *)fa.name)) open = false;
       S dir = (char *)fa.filepath;
       if(dir.back() != '\\') dir += '\\';

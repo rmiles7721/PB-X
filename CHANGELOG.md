@@ -31,6 +31,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - A library of sounds, menu function 104: categories, a description beside each name, Enter plays a sound in terminals that can
   (SyncTERM, Carrier, IcyTerm, the web terminal). One is downloaded as it is, tagged ones come in one ZIP ([docs/SOUNDS.md](docs/SOUNDS.md))
 - A caller who logs off with tagged files or sounds is asked: download now, clear the list, or keep it for the next call
+- New file scans can leave file areas out: **New files** = No in pbxcfg, for collections, CD-ROMs, backups and the like.
+  The areas stay in the lists, and a caller can still scan one by its number or switch it on in FSCAN
 - Downloads of files with spaces in the name or folder are counted; they were taken as not sent, and stayed tagged
 
 **Mail and messages**
@@ -81,6 +83,13 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
   from the archive's `FILE_ID.DIZ`; `-c -w` puts it in ([docs/UPLOADS.md](docs/UPLOADS.md))
 - A level that is blank or no number in PBX.INI counted as 0: then every caller could approve uploads, write in the wiki or get the
   matrix password. Now it counts as the usual level (100, 255, 25, 25), and pbxcfg no longer keeps such a value
+- **New files** Yes/No for each file area, for many at once with Alt-W in pbxcfg's list or with `SYSTOOLS\NEWFILES.PY`. New file scans,
+  Bluesky and the new files announcer all go by it ([docs/PBXCFG.md](docs/PBXCFG.md#new-files-yes-or-no))
+- pbxcfg's text fields no longer cut off a setting that is longer in PBX.INI or FTN.INI than the field was made for
+
+**Add-ons**
+- FSCAN 1.1: areas with "New files" = No are off until the caller switches them on; more than 1000 areas; fits 40 columns
+- NEWFANN 2.1: leaves out areas with "New files" = No
 
 ## 0.3.0 - 2026-12-31
 

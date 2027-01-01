@@ -61,7 +61,7 @@ def areas(cfg):
     files, msgs = [], []
     for l in r.stdout.decode('cp437', 'replace').splitlines():
         p = l.split('|')
-        if p[0] == 'file' and len(p) >= 5: files.append({'num': int(p[1]), 'name': p[2], 'list': p[3], 'path': p[4]})
+        if p[0] == 'file' and len(p) >= 5: files.append({'num': int(p[1]), 'name': p[2], 'list': p[3], 'path': p[4], 'quiet': p[5:6] == ['quiet']})
         if p[0] == 'msg' and len(p) >= 4: msgs.append({'index': int(p[1]), 'name': p[2], 'kind': p[3]})
     for a in files: a['file'] = os.path.basename(a['path'].rstrip('\\/')) or str(a['num'])
     return files, msgs
@@ -171,6 +171,12 @@ def match_any(b, patterns):
     return any(fnmatch.fnmatch(k, p) for p in patterns for k in keys)
 
 
+def wanted(b, job):
+    """in Areas, not in Exclude; an area with "New files" = No in pbxcfg only when its number is in Areas"""
+    only = patterns(job.get('areas', '*'))
+    return match_any(b, only) and not match_any(b, patterns(job.get('exclude', ''))) and (not b['quiet'] or str(b['num']) in only)
+
+
 def patterns(s): return [p.strip().lower() for p in (s or '').split(',') if p.strip()]
 
 
@@ -223,7 +229,7 @@ def run_job(cfg, job, state, now, dry, bases, msgs, index):
     since = window(job, state, now)
     found = []
     for b in bases:
-        if match_any(b, patterns(job.get('areas', '*'))) and not match_any(b, patterns(job.get('exclude', ''))):
+        if wanted(b, job):
             f = new_files(b, index, since, now)
             if f: found.append((b, f))
     log('[%s] %d new file(s) in %d area(s) since %s' % (name, sum(len(f) for b, f in found), len(found), time.strftime('%Y-%m-%d %H:%M', time.localtime(since))))
@@ -253,7 +259,7 @@ def main(argv):
     bases, msgs = areas(cfg)
     if '--list-bases' in argv:
         print('File areas (Areas= matches the number, the folder or the name):')
-        for b in bases: print('  %5d  %-20s %s' % (b['num'], b['file'], b['name']))
+        for b in bases: print('  %5d  %-20s %s%s' % (b['num'], b['file'], b['name'], '  (New files: No)' if b['quiet'] else ''))
         print('\nMessage areas (MsgBase= number):')
         for m in msgs: print('  %5d  %-6s %s' % (m['index'], m['kind'], m['name']))
         return 0

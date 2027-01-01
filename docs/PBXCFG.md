@@ -21,6 +21,7 @@ writes the text file when you save. Starting and ending pbxcfg touches none of t
 | Alt-F | show only the areas with this text in the name, data name, group or kind (empty = all) |
 | Alt-O | order: own order, number, name, group and name, data name, kind and name |
 | Alt-G | groups: add the marked areas (no marks: every area in the list) to a group, remove them from one, or turn "All groups" on or off |
+| Alt-W | file areas: [New files](#new-files-yes-or-no) Yes or No for the marked areas (no marks: every area in the list) |
 | Alt-N | unsubscribe from the echo (message areas) |
 | Space on a Group field of an area | the list of groups, to pick one from |
 | Space on a group field of "New areas" (FidoNet) | the list of groups: Space marks up to four, Enter is done. Or type names or numbers with commas: `3,10`. Space lists them only as the first key in the field, after that it is a space |
@@ -28,6 +29,31 @@ writes the text file when you save. Starting and ending pbxcfg touches none of t
 Alt-G says how many areas change and asks first. Adding takes the first free of an area's
 four group fields; an area with none free stays as it is. "All groups" = Yes shows the
 area in every group, whatever its own groups are.
+
+### New files: Yes or No
+
+Every file area has **New files**, and it is Yes until you change it. No is for big
+collections, CD-ROMs, backups and anything that not every caller wants to see:
+
+* new file scans (menu function 37) leave the area out, unless the menu or the caller
+  asks for it by its number;
+* in FSCAN (add-on, from 1.1) it is off until the caller switches it on;
+* `pbxsky` and the new files announcer (NEWFANN, from 2.1) don't post its files.
+
+The area stays in every list, and its files can be found and downloaded as before.
+
+For many areas: Alt-F shows those with a word in the name, folder or group, then Alt-W
+sets them all. Alt-F with `New files: No` shows the ones that are left out. Or with a
+list, `SYSTOOLS\NEWFILES.PY` (`tools/scripts/newfiles.py`, Python 3), with nobody in pbxcfg:
+
+    python C:\PB\SYSTOOLS\NEWFILES.PY                         the areas that say No
+    python C:\PB\SYSTOOLS\NEWFILES.PY no "*cdrom*" 40-95      what would change
+    python C:\PB\SYSTOOLS\NEWFILES.PY no -w "group:Simtel*"   changes it
+    python C:\PB\SYSTOOLS\NEWFILES.PY no -w @areas.txt        areas from a file, one a line
+
+Numbers, names with `*` and `?`, and `group:` with the name of a group can be mixed. A line
+of the file can be a number, a tab and a name: then the area must have that name. If
+something fits no area, nothing is written. The old file is kept as `FILECFG.BAK`.
 
 Saving a file area makes the folder of its files and the folder of its listing file when
 they aren't there yet (parent folders too), or says that it can't.

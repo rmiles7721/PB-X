@@ -601,7 +601,9 @@ struct _FileArea
    AccessFlags flagsNot;
    uint8_t dateFormat;
    pbbool noScan;                  // PB-X: no virus scan (was a spare byte, 0)
-   uint8_t extra[1];
+   uint8_t extra[1];               // PB-X: bit 0 = "New files" is No; the rest is free, and 0
+   bool newFiles() const       { return !(extra[0] & 1); }
+   void newFiles(bool on)      { extra[0] = uint8_t(on ? extra[0] & ~1 : extra[0] | 1); }
 };
 const uint8_t MSGBASE_HUDSON = 0;
 const uint8_t MSGBASE_SQUISH = 1;

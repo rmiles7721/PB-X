@@ -94,7 +94,7 @@ FileArea::highAreaNum()
 }
 
 void
-create_arealist(String param[],int numpara,BitArray& arealist,bool msgareas)
+create_arealist(String param[],int numpara,BitArray& arealist,bool msgareas,bool newscan)
 {
    FileArea fa;
    MsgArea ma;
@@ -104,6 +104,9 @@ create_arealist(String param[],int numpara,BitArray& arealist,bool msgareas)
       MAX = MsgArea::highAreaNum();
    else
       MAX = FileArea::highAreaNum();
+
+   // PB-X: a new file scan leaves areas with "New files" = No out, unless one is asked for by its number or X
+   auto leftOut = [&](int a) { return newscan && !msgareas && fa.read(a) && !fa.newFiles(); };
 
    for(int i=0;i<numpara;i++)
    {
@@ -129,7 +132,7 @@ create_arealist(String param[],int numpara,BitArray& arealist,bool msgareas)
             {
                for(int j=1;j<=MAX;j++)
                   if(incl)
-                     arealist.set(j);
+                     { if(!leftOut(j)) arealist.set(j); }
                   else
                      arealist.clear(j);
             }
@@ -144,7 +147,7 @@ create_arealist(String param[],int numpara,BitArray& arealist,bool msgareas)
                   if(fa.read(j))
                      if(fa.cdrom)
                         if(incl)
-                           arealist.set(j);
+                           { if(!leftOut(j)) arealist.set(j); }
                         else
                            arealist.clear(j);
                }
@@ -198,7 +201,7 @@ create_arealist(String param[],int numpara,BitArray& arealist,bool msgareas)
                   for(int j=from;j<=to;j++)
                   {
                      if(incl)
-                        arealist.set(j);
+                        { if(!leftOut(j)) arealist.set(j); }
                      else
                         arealist.clear(j);
                   }

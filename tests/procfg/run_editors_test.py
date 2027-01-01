@@ -124,6 +124,14 @@ c.key('\x1b[A', '\x1b[A'); c.key(' ', '\x1b[A', '\x1b[A', '\x1b[A', ENT); check(
 FC = B + '/DATA/FILECFG.PRO' if os.path.exists(B + '/DATA/FILECFG.PRO') else B + '/FILECFG.PRO'
 c = Cfg('FA'); c.until('Select file area'); c.key(ENT); check(c.until('Virus Scan: Yes'), 'file area: scanned unless it says No'); c.key(*[DN] * 16); c.key('n', ENT, ESC); c.until('Save'); c.key(ENT); c.pump(.5); c.close()
 check(open(FC, 'rb').read()[264] == 1, 'Virus Scan = No is saved')
+c = Cfg('FA'); c.until('Select file area'); c.key(ENT); check(c.until('New files: Yes'), 'file area: in new file scans unless it says No'); c.key(*[DN] * 17); c.key('n', ENT, ESC); c.until('Save'); c.key(ENT); c.pump(.5); c.close()
+check(open(FC, 'rb').read()[263:] == bytes([0, 1, 1]), 'New files = No is saved, and nothing else')
+one = open(FC, 'rb').read(); open(FC, 'wb').write(b''.join(n.ljust(80, b'\0') + one[80:265] + b'\0' for n in (b'Simtel 1', b'Games', b'Simtel 2', b'Tools')))
+flags = lambda: [open(FC, 'rb').read()[i * 266 + 265] for i in range(4)]
+c = Cfg('FA'); c.until('<AltW> New files'); c.key('\x1bf'); c.until('Show only'); c.key(*'simtel'); c.key(ENT); c.until('only "simtel"'); c.key('\x1bw'); check(c.until(r'New files of the listed 2 file areas \(0 say No\)'), 'Alt-W: every area in the list'); c.key('n'); check(c.until('New files = No for 2 file areas'), 'it asks first'); check(flags() == [0] * 4, 'nothing yet'); c.key('y'); c.until('2 file areas changed'); c.key(ENT); check(flags() == [1, 0, 1, 0], 'two areas changed')
+c.key('\x1bf'); c.until('Show only'); c.key(*['\x7f'] * 8); c.key(*'files: no'); c.key(ENT); c.until('only "files: no"'); t = c.text(); check('Simtel 1' in t and 'Simtel 2' in t and 'Games' not in t and 'Tools' not in t, 'the filter finds the areas that say No')
+c.key('\x1bw'); c.until('2 say No'); c.key('y'); c.until('New files = Yes for 2'); c.key('y'); c.until('changed'); c.key(ENT); check(flags() == [0] * 4, 'and back'); c.close()
+open(FC, 'wb').write(one[:264] + bytes(2))
 c = Cfg('MA'); c.until('Select Message Area'); c.key(ENT); c.until('Group #1'); c.key(*[DN] * 18); c.key(' ')
 check(c.until('Select Message Area Group') and ' 2  FidoNet' in c.text(), 'message area: Space opens its own groups')
 c.key('\x1b[F', ENT); check(c.until(r'Group #1: 2 '), 'and Enter takes one'); c.close()

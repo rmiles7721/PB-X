@@ -145,6 +145,12 @@ c = Cfg('PB'); c.until('Networks'); c.key('B'); c.until('Bluesky'); c.key('K'); 
 check(c.until('A level from 1 up, please; the default is 255'), 'a blank level that is there already is refused'); c.key(' ')
 for bad in ('abc', '0'): c.key(bad, ENT, ESC); check(c.until('A level from 1 up'), 'refused: ' + bad); c.key(' ')
 c.key('200', ENT, ESC); c.until('Save Changes'); c.key(ENT); c.pump(.5); c.key(ESC); c.pump(.5); c.close(); check(level() == ['200'], 'a number is kept: %s' % level())
+# a text that is longer than its field was made for stays whole, also when it is edited
+long = ';'.join('*area %03d*' % i for i in range(40)); f = next(p for p in (B + '/DATA/PBX.INI', B + '/PBX.INI') if os.path.exists(p)); open(f, 'w').write('[Bluesky]\nApproveLevel = 200\nSkipAreas = %s\n' % long)
+kept = lambda: [l.split('=', 1)[1].strip() for l in open(f) if l.startswith('SkipAreas')]
+for keys, want in ((('200', DN, 'y'), long), ((DN, DN, DN, '\x1b[F', 'Z'), long + 'Z')):
+    c = Cfg('PB'); c.until('Networks'); c.key('B'); c.until('Bluesky'); c.key('K'); c.until('Level that approves'); c.key(DN, DN, DN, DN); c.key(*keys); c.key(ENT, ESC); c.until('Save Changes'); c.key(ENT); c.pump(.5); c.key(ESC); c.pump(.5); c.close()
+    check(kept() == [want], '%d characters: %s' % (len(want), kept()))
 # the entry for the Synchronet BBS List
 c = Cfg('PB'); c.until('Networks'); c.key('B'); c.until('Synchronet BBS List'); c.key('L'); check(c.until('Description, line 5'), 'the Synchronet BBS List settings')
 c.key(' ', DN, DN, 'Test BBS', DN, 'Sys', DN, '1991', ESC); c.until('Save'); c.key(ENT); c.pump(1); c.close()

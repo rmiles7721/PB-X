@@ -55,7 +55,7 @@ PBX.INI, or pbxcfg as above:
 | `ApproveLevel` | 255 | who may approve, and whose own posts don't wait. Blank, 0 or a slip counts as 255 |
 | `NewFiles` | No | new files, one post a day with as many as fit |
 | `AreaLevel` | a new user's level | only files of areas that this level can see. Areas that need flags are never shown |
-| `SkipAreas` | `*crack*;*adult*;*xxx*` | areas that are never shown, by name, with `*` and `?`; `;` between them |
+| `SkipAreas` | `*crack*;*adult*;*xxx*` | more areas that are never shown, by name, with `*` and `?`; `;` between them. Areas with "New files" = No ([PBXCFG.md](PBXCFG.md#new-files-yes-or-no)) are never shown anyway |
 | `Badges` | No | badges callers earned ([BADGES.md](BADGES.md)), one post a day |
 | `NewDoors` | No | games that are new in the door list ([DOORLIST.md](DOORLIST.md)). Hidden ones and those a new user's level can't play are left out |
 | `Time` | 18:00 | when those three go out |

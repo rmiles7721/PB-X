@@ -104,10 +104,10 @@ try:
     for i in range(2, 8): put(i, 'm%d' % i, 'ok')
     sky(); check([p['text'] for p in posts.values()] == ['m2', 'm3', 'm4', 'm5', 'm6'], 'five a run, in order'); sky(); check(len(posts) == 1, 'the rest')
     # ---- announcements: nothing that is there already
-    os.makedirs(B + '/F1'); os.makedirs(B + '/F2'); os.makedirs(B + '/F3')
-    rec = lambda name, path, lv: struct.pack('<80s80s80sH', name, b'', path, lv) + bytes(284 - 242)
+    os.makedirs(B + '/F1'); os.makedirs(B + '/F2'); os.makedirs(B + '/F3'); os.makedirs(B + '/F4')
+    rec = lambda name, path, lv, quiet=0: struct.pack('<80s80s80sH23xB', name, b'', path, lv, quiet)
     return_ = os.path.getsize(B + '/FILECFG.PRO') if os.path.exists(B + '/FILECFG.PRO') else 0
-    open(B + '/FILECFG.PRO', 'wb').write(rec(b'Utilities', b'C:\\PB\\F1\\', 10) + rec(b'BBS - Cracks', b'C:\\PB\\F2\\', 10) + rec(b'Sysops', b'C:\\PB\\F3\\', 200))
+    open(B + '/FILECFG.PRO', 'wb').write(rec(b'Utilities', b'C:\\PB\\F1\\', 10) + rec(b'BBS - Cracks', b'C:\\PB\\F2\\', 10) + rec(b'Sysops', b'C:\\PB\\F3\\', 200) + rec(b'Simtel', b'C:\\PB\\F4\\', 10, 1))
     def files(d, *l):
         with open(B + '/%s/FILES.BBS' % d, 'a') as f: f.write(''.join(x + '\n' for x in l))
         for x in l:
@@ -116,7 +116,7 @@ try:
     open(B + '/DATA/BADGES.TXT', 'w').write('20270101\tMia Mixed\tOld badge\n'); dl = B + '/DATA/DOORLIST.DAT'; open(dl, 'w').write('C\tRPG\t-\t1\t-\nG\tOld Game\tRPG\tAl\t-\t-\t-\t-\n')
     ini(all_); t = sky(); check('1 files are known' in t and not posts, 'what is there is not new ' + t)
     day = lambda: os.path.exists(SO + 'DAILY.TXT') and os.remove(SO + 'DAILY.TXT')
-    files('F1', 'NEW.ZIP      [0] |12A new \x1b[1mtool', '+second line'); files('F2', 'CRK.ZIP      crack'); files('F3', 'SECRET.ZIP   x'); open(B + '/F1/FILES.BBS', 'a').write('GONE.ZIP  not there\n')
+    files('F1', 'NEW.ZIP      [0] |12A new \x1b[1mtool', '+second line'); files('F2', 'CRK.ZIP      crack'); files('F3', 'SECRET.ZIP   x'); files('F4', 'QUIET.ZIP    New files = No'); open(B + '/F1/FILES.BBS', 'a').write('GONE.ZIP  not there\n')
     open(B + '/DATA/BADGES.TXT', 'a').write('20270101\tMia Mixed\tRegular\n'); open(dl, 'a').write('G\tNew Game\tRPG\tBo\t-\t-\t-\t-\nG\tHigh\tRPG\tBo\ts200\t-\t-\t-\nC\tHid\t-\t1\tH\nG\tHidden\tRPG\tBo\t-\t-\t-\t-\n')
     check(not sky() or not posts, 'once a day'); t = sky('preview'); check('NEW.ZIP: A new tool' in t and not posts and not waiting(), 'preview ' + t)
     # a write error: nothing is lost, nothing comes twice

@@ -172,7 +172,7 @@ static int run(int argc, char **argv)
       for(int n = 1; n <= FileArea::highAreaNum(); n++)
       {
          FileArea fa;
-         if(fa.read(n) && fa.name[0]) printf("file|%d|%s|%s|%s\n", n, bbs_trim(fa.name).c_str(), bbs_host(fa.listpath).c_str(), bbs_host(fa.filepath).c_str());
+         if(fa.read(n) && fa.name[0]) printf("file|%d|%s|%s|%s|%s\n", n, bbs_trim(fa.name).c_str(), bbs_host(fa.listpath).c_str(), bbs_host(fa.filepath).c_str(), fa.newFiles() ? "new" : "quiet");
       }
       for(int n = 1; n <= MsgArea::highAreaNum(); n++)
       {

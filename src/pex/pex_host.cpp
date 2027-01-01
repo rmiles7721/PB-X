@@ -1295,12 +1295,15 @@ PexHost::dispatch(int slot)
       int count = 0, high = 0;
       bool found = false;
       int want = fn == "ReadFileArea" ? int16_t(arg16(0)) : -1;
-      while(f && fread(rec.data(), rec.size(), 1, f) == 1)
+      if(f && want >= 1)            /* straight to it: a PEX asks for one after the other, and there can be thousands */
+      {
+         found = !fseek(f, long(want - 1) * long(rec.size()), SEEK_SET) && fread(rec.data(), rec.size(), 1, f) == 1 && rec[offsetof(PB2_FILEAREA, name)];
+         if(found) writeBytes(argPtr(2), rec.data(), rec.size());
+      }
+      else while(f && fn == "NumFileAreas" && fread(rec.data(), rec.size(), 1, f) == 1)
       {
          count++;
-         bool used = rec[offsetof(PB2_FILEAREA, name)] != 0;
-         if(used) high = count;
-         if(count == want && used) { writeBytes(argPtr(2), rec.data(), rec.size()); found = true; break; }
+         if(rec[offsetof(PB2_FILEAREA, name)]) high = count;
       }
       if(f) fclose(f);
       if(fn == "ReadFileArea") ret16(found ? 0 : uint16_t(-1));
