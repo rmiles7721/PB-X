@@ -39,7 +39,7 @@ static S text(const sockaddr_storage& sa)
    return h;
 }
 
-static long long listenOn(const sockaddr *a, int len, int family, int queue)
+static long long listenOn(const sockaddr *a, int len, int family, int queue, int *inUse = nullptr)
 {
    sock_t s = socket(family, SOCK_STREAM, 0);
 #ifdef _WIN32
@@ -52,11 +52,21 @@ static long long listenOn(const sockaddr *a, int len, int family, int queue)
    setsockopt(s, SOL_SOCKET, SO_REUSEADDR, (const char *)&one, sizeof one);
 #endif
    if(family == AF_INET6) setsockopt(s, IPPROTO_IPV6, IPV6_V6ONLY, (const char *)&one, sizeof one);
-   if(bind(s, a, len) || listen(s, queue)) { ftpos_close((long long)s); return -1; }
+   if(bind(s, a, len) || listen(s, queue))
+   {
+#ifdef _WIN32
+      const int e = WSAGetLastError();
+      if(inUse && (e == WSAEADDRINUSE || e == WSAEACCES)) ++*inUse;
+#else
+      if(inUse && (errno == EADDRINUSE || errno == EACCES)) ++*inUse;
+#endif
+      ftpos_close((long long)s);
+      return -1;
+   }
    return (long long)s;
 }
 
-std::vector<long long> ftpos_listen_all(int port)
+std::vector<long long> ftpos_listen_all(int port, int *inUse)
 {
 #ifndef _WIN32
    signal(SIGPIPE, SIG_IGN);
@@ -64,11 +74,11 @@ std::vector<long long> ftpos_listen_all(int port)
    std::vector<long long> v;
    sockaddr_in a; memset(&a, 0, sizeof a);
    a.sin_family = AF_INET; a.sin_port = htons((unsigned short)port);
-   long long s = listenOn((sockaddr *)&a, sizeof a, AF_INET, 16);
+   long long s = listenOn((sockaddr *)&a, sizeof a, AF_INET, 16, inUse);
    if(s >= 0) v.push_back(s);
    sockaddr_in6 b; memset(&b, 0, sizeof b);
    b.sin6_family = AF_INET6; b.sin6_port = htons((unsigned short)port);
-   s = listenOn((sockaddr *)&b, sizeof b, AF_INET6, 16);
+   s = listenOn((sockaddr *)&b, sizeof b, AF_INET6, 16, inUse);
    if(s >= 0) v.push_back(s);
    return v;
 }

@@ -243,4 +243,16 @@ c = fresh(1, 4); c.key(ALTS); c.pump(.5); check(shown(c) == ['Kiwi', 'Apple', 'F
 c = fresh(0, 0); c.key(ALTC); sure(c, 'Clear this area', 'Clear'); c.key(HOME, DN, DN, ' ', ' ', HOME, DN, ALTM); c.pump(.5); check([n for n in shown(c) if n in NAMES] == ['Plum', 'Fig', 'Apple', 'Lime', 'Date'], 'a cleared area above, Alt-M: the marked ones move: %s' % shown(c)); check(names() == without('Kiwi'), 'and keep their numbers'); c.close()
 c = fresh(0, 0); c.key(ALTC); sure(c, 'Clear this area', 'Clear'); c.key(HOME, DN, DN, ' ', ' ', ALTS); c.pump(.5); check([n for n in shown(c) if n in NAMES] == ['Apple', 'Fig', 'Plum', 'Lime', 'Date'], 'a cleared area above, Alt-S: the marked ones are sorted: %s' % shown(c)); c.close()
 c = fresh(1, 2); c.key(ALTF, 'Lime', ENT); c.until('only "Lime"'); c.key(ALTM); check(c.until('Only in the whole list'), 'Alt-M: not in a filtered list'); c.key(' '); c.key(ALTF, ' ', ENT); c.pump(.5); c.key(DN, DN, DN, DN, ALTM); c.pump(.5); check(shown(c) == NAMES, 'and moves nothing after it without new marks: %s' % shown(c)); c.close()
+
+# 7. PB-X Settings: every port up to 65535, and the file is written whole
+PI = B + '/DATA/PBX.INI'; INO = lambda: os.stat(PI).st_ino
+write(PI, '[Telnet]\r\nEnabled = Yes\r\nPort = 23\r\n'); os.chmod(PI, 0o640); was = INO(); keep = open(PI)                 # kept open: its number can't be given to the new file
+def settings(*ks): c = Cfg('PB'); c.until('General settings'); c.key('G'); c.until('Telnet server'); c.key(DN, *ks); return c
+def port(): return re.search(r'(?ms)^\[Telnet\].*?^Port\s*= (\S+)', read(PI))[1]
+c = settings('50023', ENT, ESC); c.until('Save'); c.key(ENT); c.pump(.5); c.close(); check(port() == '50023', 'telnet port 50023 is saved as it is: ' + port())
+check(INO() != was and os.stat(PI).st_mode & 0o777 == 0o640 and read(PI).splitlines()[-1] == '; (end of file)' and not os.path.exists(PI + '.new'), 'PBX.INI is a new file in place of the old one, with its rights and the end mark')
+c = settings(); check(c.until(r'Port   : +50023'), 'and shown as it is'); c.key('70000', ENT, ESC); check(c.until('from 1 to 65535'), '70000 is refused'); c.key(' ', '2323', ENT, ESC); c.until('Save'); c.key(ENT); c.pump(.5); c.close()
+check(port() == '2323' and read(PI).count('(end of file)') == 1, 'the next try counts: ' + port())
+c = Cfg('PB'); c.until('General settings'); c.key('S'); c.until('SSH port'); c.key(DN, '99999', ENT, ESC); check(c.until('from 1 to 65535'), 'SSH port 99999 is refused'); c.key(' ', '40022', ENT, ESC); c.until('Save'); c.key(ENT); c.pump(.5); c.close()
+check(re.search(r'(?m)^Port\s*= 40022', read(PI)) and port() == '2323' and read(PI).count('(end of file)') == 1, 'and 40022 is saved, one end mark'); keep.close()
 print('%d failed' % fails); sys.exit(1 if fails else 0)

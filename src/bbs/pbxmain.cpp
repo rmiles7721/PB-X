@@ -17,6 +17,7 @@
 #include <ctype.h>
 #include <new>
 #include <tswin.hpp>
+#include "pbx_reload.hpp"
 #include "proboard.hpp"
 #include "pbx_hooks.hpp"
 #include "pbx_rlogin.hpp"
@@ -167,6 +168,7 @@ node_main(int argc,char *argv[])
    getcwd(mypath,59);
    append_backspace(mypath);
 
+   pbx_reload_start();                  // PB-X: settings saved from here on are taken over in the menus
    readconfig();
 
    if(pbx_debug_on())

@@ -44,7 +44,7 @@ needs 64-bit Windows, so it may run on another computer than the BBS.
 2. In `PBXCLAUDE.INI` set the folders and what Claude may do.  As it comes it can only read.
 3. `BRIDGE.BAT test` must answer.  Then `BRIDGE.BAT`, and leave the window open.  Or let pbxd
    start it: pbxcfg, Events (Shift-F1), "Claude bridge" = Yes (PBX.INI `[AI Bridge] Enabled`,
-   off unless you switch it on), then restart pbxd.  Close your own window first.
+   off unless you switch it on), which starts it at once.  Close your own window first.
 4. The chat: Kind = Claude, Folder = `C:\PB\CLAUDE\CHAT`.  On two computers it is the
    same folder, shared.
 

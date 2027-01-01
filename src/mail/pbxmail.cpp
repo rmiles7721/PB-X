@@ -15,6 +15,9 @@
  * Settings: PBX.INI [Email]; see docs/EMAIL.md.  GPLv3, part of PB-X.
  */
 #include "pbx_dbglog.hpp"
+#include "pbx_reload.hpp"
+#include "pbx_watch.hpp"
+#include "pbx_dbglog.hpp"
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -85,7 +88,19 @@ run(int argc, char **argv)
 #endif
    if(sysDos.back() != '\\') sysDos += '\\';
    pbx_set_data_dir(sysDos.c_str());
+   auto hostOf = [](const std::string& p) {
+      char h[1024];
+      pbx_host_path(p.c_str(), h, sizeof h);
+#ifndef _WIN32
+      pbx_resolve_case(h, sizeof h);
+#endif
+      return std::string(h);
+   };
+   PbxWatch watch;                                    /* before they are read */
+   watch.add(hostOf(sysDos + "CONFIG.PRO"));
    PbxSettings st;
+   st.load(sysDos.c_str());
+   watch.add(st.path);
    st.load(sysDos.c_str());
    pbx_dbg_init(sysDos.c_str(), "PBXMAIL");
    pbx_logf(PBXL_NORMAL, "pbxmail start: system %s, command \"%s\"", sysDir.c_str(), command.c_str());
@@ -93,7 +108,11 @@ run(int argc, char **argv)
    if(data.back() != '/' && data.back() != '\\') data += SEP;
    std::string err;
    strcpy(syspath, sysDos.c_str());
-   if(!g_mail.load(st, data, err)) { fprintf(stderr, "pbxmail: %s\n", err.c_str()); return 2; }
+   {
+      MailCfg *m = new MailCfg;
+      if(!m->load(st, data, err)) { fprintf(stderr, "pbxmail: %s\n", err.c_str()); return 2; }
+      g_mailCfg = m;
+   }
 
    static QuietConsole console;
    pbx_session_console = &console;
@@ -116,7 +135,7 @@ run(int argc, char **argv)
          bool ok = mail_identity(u.name, id, why);
          const bool verified = mail_internet_ok(u.name, why);
          printf("%-36s %s%s%s\n", u.name, ok ? id.addr.c_str() : u.alias[0] ? "(the handle can't be an address, or another caller has it: no Internet mail out)" : "(no handle: no Internet mail out)",
-                u.level < g_mail.minLevel ? "  (level too low: no mail)" : "",
+                u.level < g_mail().minLevel ? "  (level too low: no mail)" : "",
                 verified ? "" : "  (address not verified: no Internet mail)");
       }
       return 0;
@@ -139,22 +158,39 @@ run(int argc, char **argv)
 
    signal(SIGINT, onSignal);
    signal(SIGTERM, onSignal);
-   std::string stop = g_mail.workDir + SEP + "PBXMAIL.STOP";
+   std::string stop = g_mail().workDir + SEP + "PBXMAIL.STOP";
    remove(stop.c_str());
-   mail_log("PB-X pbxmail: %s, mail area %d", g_mail.domain.c_str(), g_mail.mailArea);
+   mail_log("PB-X pbxmail: %s, mail area %d", g_mail().domain.c_str(), g_mail().mailArea);
    time_t lastQueue = 0, lastFetch = 0, lastPurge = 0, lastForward = 0;
    bool ok = mail_serve([&]
    {
       time_t now = time(NULL);
-      std::string sendNow = g_mail.workDir + SEP + "SENDNOW.SEM";       /* the BBS queued something urgent (a validation code) */
+      if(const unsigned w = watch.poll())             /* pbxcfg has saved others (docs/SETTINGS.md) */
+      {
+         std::lock_guard<std::mutex> l(g_pbLock);
+         if(w & 1) pbx_reload_config();
+         PbxSettings fresh;
+         MailCfg *m = new MailCfg;
+         std::string why = "PBX.INI can't be read";
+         if(fresh.load(sysDos.c_str()) && m->load(fresh, data, why) && m->portsOk(why))
+         {
+            pbx_log_reload(sysDos.c_str());
+            g_mailCfg = m;
+            direct_new_settings();
+            mail_log("new settings: %s, mail area %d", m->domain.c_str(), m->mailArea);
+         }
+         else { delete m; mail_log("!the new settings can't be used (%s), the ones from before stay", why.c_str()); }
+         for(int i = 0; i < 2; i++) if(w & (1u << i)) watch.still(i);     /* written again meanwhile: once more */
+      }
+      std::string sendNow = g_mail().workDir + SEP + "SENDNOW.SEM";       /* the BBS queued something urgent (a validation code) */
       if(access(sendNow.c_str(), 0) == 0) { remove(sendNow.c_str()); g_kickQueue = true; }
-      if(g_kickQueue || now - lastQueue >= g_mail.retryMinutes * 60L || lastQueue == 0)
+      if(g_kickQueue || now - lastQueue >= g_mail().retryMinutes * 60L || lastQueue == 0)
       {
          g_kickQueue = false;
          lastQueue = now;
          mail_send_queue();
       }
-      if(!g_mail.imapHost.empty() && now - lastFetch >= g_mail.imapPoll) { lastFetch = now; mail_fetch(); }
+      if(!g_mail().imapHost.empty() && now - lastFetch >= g_mail().imapPoll) { lastFetch = now; mail_fetch(); }
       if(now - lastPurge >= 3600) { lastPurge = now; mail_purge_attachments(); direct_check_ca(); }
       if(now - lastForward >= 10) { lastForward = now; mail_release_held(); forward_scan(); }
       if(access(stop.c_str(), 0) == 0) { remove(stop.c_str()); g_mailStop = true; }

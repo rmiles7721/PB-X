@@ -144,7 +144,7 @@ columns, and one for 40. When the weather can't be fetched, the old files stay.
 3. In `ADDONS\WEATHER\WEATHER.INI`, make one `[Screen N]` for each display file:
    `File` (from the system folder, or a whole path), `Template`, `Language`,
    `Palette`; for a bar also `Row`, `Col` and `Width`.
-4. Restart pbxd. Show the files from a menu as any other (function 5).
+4. Save; pbxd starts the add-on again with it. Show the files from a menu as any other (function 5).
 
 Everything callers see can be edited: layout in the `.TPL` files, words in the
 `.LNG` files (English, Spanish, German), colours in the `[Palette ...]` sections.

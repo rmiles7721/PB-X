@@ -45,7 +45,7 @@ UploadArea     = 0               ; 0 = the upload folder of pbxcfg
 MaxUploadMB    = 50
 ```
 
-Restart pbxd after a change.  The router sends `Port` and `PassivePorts` to this
+A change counts at once; calls that are on stay on.  The router sends `Port` and `PassivePorts` to this
 computer.  Set `PassiveAddress` then (for example `bbs.example.com`): programs
 that use PASV are told that address.  Callers in the local network get the
 computer's own.

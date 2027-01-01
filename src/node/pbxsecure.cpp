@@ -710,7 +710,10 @@ void sec_start_http(intptr_t caller, const std::string& challengeDir, const std:
 /* the web server: https, the web terminal, everything else -> pbxweb  */
 /* ------------------------------------------------------------------ */
 
-static WebCfg     W;
+/* The threads of the callers read it all the time, so new settings are a new
+   object and the old ones stay (a few hundred bytes for each change). */
+static std::atomic<const WebCfg *> g_webCfg{ new WebCfg };
+static const WebCfg& webCfg() { return *g_webCfg; }
 static std::mutex g_webMx;                 /* the tables below */
 struct WebCaller { int cols, rows; std::string peer; std::shared_ptr<std::atomic<bool>> in; };
 static std::map<int, WebCaller>                     g_webCallers;     /* waiting or on */
@@ -722,7 +725,7 @@ static time_t g_webBansRead = 0;
 static std::map<std::string, int> g_webConns;
 static int g_webTotal = 0, g_webThreads = 0;
 
-void web_config(const WebCfg& c) { std::lock_guard<std::mutex> l(g_webMx); W = c; }
+void web_config(const WebCfg& c) { g_webCfg = new WebCfg(c); }
 bool web_caller(int id, int& cols, int& rows)
 {
    std::lock_guard<std::mutex> l(g_webMx);
@@ -752,11 +755,11 @@ static time_t fileTime(const std::string& p)
 }
 static void bansLoad()
 {
-   time_t t = fileTime(W.bansFile);
+   time_t t = fileTime(webCfg().bansFile);
    if(t == g_webBansRead) return;
    g_webBansRead = t;
    g_webBans.clear();
-   FILE *f = fopen(W.bansFile.c_str(), "rb");
+   FILE *f = fopen(webCfg().bansFile.c_str(), "rb");
    if(!f) return;
    char b[400], ip[80];
    long long until;
@@ -768,12 +771,12 @@ static void bansLoad()
 }
 static void bansSave()
 {
-   FILE *f = fopen(W.bansFile.c_str(), "wb");
+   FILE *f = fopen(webCfg().bansFile.c_str(), "wb");
    if(!f) return;
    fprintf(f, "# address  until  reason   (temporary web bans - take a line out to end one)\r\n");
    for(auto& b : g_webBans) if(b.second.first > time(nullptr)) fprintf(f, "%s %lld %s\r\n", b.first.c_str(), (long long)b.second.first, b.second.second.c_str());
    fclose(f);
-   g_webBansRead = fileTime(W.bansFile);
+   g_webBansRead = fileTime(webCfg().bansFile);
 }
 static bool webBanned(const std::string& ip)
 {
@@ -786,14 +789,14 @@ static bool webBanned(const std::string& ip)
 static void webBan(const std::string& ip, bool trusted, const std::string& why)      /* g_webMx held */
 {
    if(trusted) { slog("web: %s would be banned (%s) but is in ALLOWLIST.TXT", ip.c_str(), why.c_str()); return; }
-   if(W.banMinutes < 1) return;
+   if(webCfg().banMinutes < 1) return;
    bansLoad();
    const std::string group = pbx_ip_group(ip);                /* an IPv6 caller: his /64 */
-   g_webBans[group] = { time(nullptr) + W.banMinutes * 60, why };
+   g_webBans[group] = { time(nullptr) + webCfg().banMinutes * 60, why };
    bansSave();
-   slog("web: %s BANNED for %d min: %s", group.c_str(), W.banMinutes, why.c_str());
-   if(W.toDenyList)
-      if(FILE *f = fopen(W.denyFile.c_str(), "ab"))
+   slog("web: %s BANNED for %d min: %s", group.c_str(), webCfg().banMinutes, why.c_str());
+   if(webCfg().toDenyList)
+      if(FILE *f = fopen(webCfg().denyFile.c_str(), "ab"))
       {
          time_t now = time(nullptr); char t[32];
          strftime(t, sizeof t, "%Y-%m-%d %H:%M", localtime(&now));
@@ -804,15 +807,15 @@ static void webBan(const std::string& ip, bool trusted, const std::string& why) 
 void web_failed(const std::string& ip, bool trusted, const char *what)
 {
    std::lock_guard<std::mutex> l(g_webMx);
-   if(W.failedLogins < 1) return;
+   if(webCfg().failedLogins < 1) return;
    std::deque<time_t>& q = g_webFails[pbx_ip_group(ip)];
    time_t now = time(nullptr);
    q.push_back(now);
-   while(!q.empty() && now - q.front() > W.windowMinutes * 60) q.pop_front();
-   if(int(q.size()) >= W.failedLogins)
+   while(!q.empty() && now - q.front() > webCfg().windowMinutes * 60) q.pop_front();
+   if(int(q.size()) >= webCfg().failedLogins)
    {
       q.clear();
-      webBan(ip, trusted, std::to_string(W.failedLogins) + " " + what + " in " + std::to_string(W.windowMinutes) + " min");
+      webBan(ip, trusted, std::to_string(webCfg().failedLogins) + " " + what + " in " + std::to_string(webCfg().windowMinutes) + " min");
    }
    if(g_webFails.size() > 5000) g_webFails.clear();
 }
@@ -846,12 +849,12 @@ static std::string webHeaders(bool tls, const std::string& target = "")
 {
    std::string by;
    const std::string page = target.substr(0, target.find('?'));
-   if(page == "/terminal" || page == "/watch") for(const std::string& x : W.frameSites) by += " " + x;
+   if(page == "/terminal" || page == "/watch") for(const std::string& x : webCfg().frameSites) by += " " + x;
    std::string h = std::string("X-Content-Type-Options: nosniff\r\n") + (by.empty() ? "X-Frame-Options: DENY\r\n" : "") + "Referrer-Policy: same-origin\r\n"
                    "Permissions-Policy: camera=(), microphone=(), geolocation=()\r\n";
-   if(tls && W.hsts) h += "Strict-Transport-Security: max-age=31536000\r\n";
+   if(tls && webCfg().hsts) h += "Strict-Transport-Security: max-age=31536000\r\n";
    h += "Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
-        "script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'" + (W.host.empty() ? std::string() : (tls ? " wss://" : " ws://") + W.host) +
+        "script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'" + (webCfg().host.empty() ? std::string() : (tls ? " wss://" : " ws://") + webCfg().host) +
         "; media-src 'self' data: blob:; frame-ancestors" + (by.empty() ? " 'none'" : by) + "; base-uri 'none'; form-action 'self'\r\n";
    return h;
 }
@@ -902,8 +905,8 @@ static void webTerminal(Stream& st, sock_t caller, const WebReq& q, bool tls, co
 {
    auto get = [&](const char *k) { auto i = q.h.find(k); return i == q.h.end() ? std::string() : i->second; };
    std::string origin = lowerStr(get("origin")), oh = origin.find("://") == std::string::npos ? "" : hostOnly(origin.substr(origin.find("://") + 3));
-   bool good = !oh.empty() && (oh == hostOnly(get("host")) || (!W.host.empty() && oh == W.host));
-   for(const std::string& x : W.extraOrigins) if(!x.empty() && (origin == x || oh == x)) good = true;
+   bool good = !oh.empty() && (oh == hostOnly(get("host")) || (!webCfg().host.empty() && oh == webCfg().host));
+   for(const std::string& x : webCfg().extraOrigins) if(!x.empty() && (origin == x || oh == x)) good = true;
    if(!good) { slog("web: %s refused: origin '%.80s'", peer.c_str(), origin.c_str()); webAnswer(st, tls, "403 Forbidden", "Forbidden\n"); return; }
    std::string key = get("sec-websocket-key");
    if(key.empty() || get("sec-websocket-version") != "13") { webAnswer(st, tls, "400 Bad Request", "Bad request\n"); return; }
@@ -913,9 +916,9 @@ static void webTerminal(Stream& st, sock_t caller, const WebReq& q, bool tls, co
       std::deque<time_t>& c = g_webCalls[pbx_ip_group(peer)];
       time_t now = time(nullptr);
       while(!c.empty() && now - c.front() > 60) c.pop_front();
-      if(g_webTotal >= W.maxSessions) full = true;
-      else if(g_webOpen[pbx_ip_group(peer)] >= W.perAddress) many = true;
-      else if(int(c.size()) >= W.perMinute) { flood = true; if(W.floodBan) webBan(peer, trusted, "connection flood"); }
+      if(g_webTotal >= webCfg().maxSessions) full = true;
+      else if(g_webOpen[pbx_ip_group(peer)] >= webCfg().perAddress) many = true;
+      else if(int(c.size()) >= webCfg().perMinute) { flood = true; if(webCfg().floodBan) webBan(peer, trusted, "connection flood"); }
       else { c.push_back(now); g_webTotal++; g_webOpen[pbx_ip_group(peer)]++; }
       if(g_webCalls.size() > 5000) g_webCalls.clear();
    }
@@ -967,12 +970,12 @@ static void webTerminal(Stream& st, sock_t caller, const WebReq& q, bool tls, co
    if(ok)
    {
       FILE *cap = nullptr;
-      if(W.capture)
+      if(webCfg().capture)
       {
          char t[40]; time_t now = time(nullptr);
          strftime(t, sizeof t, "%Y%m%d-%H%M%S-", localtime(&now));
          std::string n = peer; for(char& c : n) if(c == ':') c = '_';
-         cap = fopen((W.captureDir + t + n + ".bin").c_str(), "wb");
+         cap = fopen((webCfg().captureDir + t + n + ".bin").c_str(), "wb");
       }
       /* B = keys (only after the login: never a password), M = what the board sends */
       auto capture = [&](char tag, const char *p, size_t n) {
@@ -1010,7 +1013,7 @@ static void webTerminal(Stream& st, sock_t caller, const WebReq& q, bool tls, co
             timeval tv = { 5, 0 };
             int k = select(int(std::max(caller, node)) + 1, &fs, NULL, NULL, &tv);
             if(k < 0) break;
-            if(W.idleMinutes > 0 && time(nullptr) - last > W.idleMinutes * 60) { slog("web: %s idle for %d minutes - hung up", peer.c_str(), W.idleMinutes); break; }
+            if(webCfg().idleMinutes > 0 && time(nullptr) - last > webCfg().idleMinutes * 60) { slog("web: %s idle for %d minutes - hung up", peer.c_str(), webCfg().idleMinutes); break; }
             if(!k) continue;
             if(FD_ISSET(node, &fs))
             {
@@ -1042,14 +1045,14 @@ static bool webPass(Stream& st, const WebReq& q, bool tls, const std::string& pe
 {
    sock_t b = socket(AF_INET, SOCK_STREAM, 0);
    sockaddr_in a; memset(&a, 0, sizeof a);
-   a.sin_family = AF_INET; a.sin_addr.s_addr = htonl(0x7F000001); a.sin_port = htons((unsigned short)W.backPort);
+   a.sin_family = AF_INET; a.sin_addr.s_addr = htonl(0x7F000001); a.sin_port = htons((unsigned short)webCfg().backPort);
    sec_no_inherit((intptr_t)b);
-   if(!W.backPort || connect(b, (sockaddr *)&a, sizeof a)) { closeSock(b); webAnswer(st, tls, "503 Service Unavailable", "The web pages are starting. Try again in a few seconds.\n"); return false; }
+   if(!webCfg().backPort || connect(b, (sockaddr *)&a, sizeof a)) { closeSock(b); webAnswer(st, tls, "503 Service Unavailable", "The web pages are starting. Try again in a few seconds.\n"); return false; }
    std::string h = q.method + " " + q.target + " HTTP/1.1\r\n";
    for(auto& x : q.h)
       if(x.first.compare(0, 6, "x-pbx-") != 0 && x.first != "connection" && x.first != "content-length" && x.first != "transfer-encoding" && x.first != "expect")
          h += x.first + ": " + x.second + "\r\n";
-   h += "x-pbx-key: " + W.backKey + "\r\nx-pbx-peer: " + peer + "\r\nx-pbx-tls: " + (tls ? "1" : "0") + "\r\ncontent-length: " + std::to_string((long long)body.size() + more) + "\r\n\r\n";
+   h += "x-pbx-key: " + webCfg().backKey + "\r\nx-pbx-peer: " + peer + "\r\nx-pbx-tls: " + (tls ? "1" : "0") + "\r\ncontent-length: " + std::to_string((long long)body.size() + more) + "\r\n\r\n";
    const bool upload = q.target == "/files/upload";
    std::string r;
    char buf[16384];
@@ -1137,7 +1140,7 @@ static void webConnection(sock_t caller, bool tls, std::string peer, bool truste
             /* scanners hit https all day: once per address every few minutes */
             std::lock_guard<std::mutex> l(g_webMx);
             auto& f = g_webTlsFail[pbx_ip_group(peer)];
-            if(time(nullptr) - f.first >= W.tlsFailMinutes * 60)
+            if(time(nullptr) - f.first >= webCfg().tlsFailMinutes * 60)
             {
                slog("web: %s TLS handshake failed%s", peer.c_str(), f.second ? (" (+" + std::to_string(f.second) + " more since last logged)").c_str() : "");
                f = { time(nullptr), 0 };
@@ -1172,7 +1175,7 @@ static void webConnection(sock_t caller, bool tls, std::string peer, bool truste
                auto& c = g_webReqs[pbx_ip_group(peer)];
                time_t m = time(nullptr) / 60;
                if(c.first != m) c = { m, 0 };
-               if(++c.second > W.requestsPerMinute && W.requestsPerMinute > 0) gone = true;
+               if(++c.second > webCfg().requestsPerMinute && webCfg().requestsPerMinute > 0) gone = true;
                if(g_webReqs.size() > 5000) g_webReqs.clear();
             }
             if(gone) { webAnswer(st, tls, "429 Too Many Requests", "Slow down.\n"); break; }
@@ -1184,19 +1187,19 @@ static void webConnection(sock_t caller, bool tls, std::string peer, bool truste
                std::string tok = q.target.substr(acme.size()), body;
                bool ok = !tok.empty() && tok.size() < 200;
                for(char ch : tok) if(!(isalnum((unsigned char)ch) || ch == '-' || ch == '_')) ok = false;
-               FILE *f = ok ? fopen((W.challengeDir + tok).c_str(), "rb") : nullptr;
+               FILE *f = ok ? fopen((webCfg().challengeDir + tok).c_str(), "rb") : nullptr;
                if(f) { size_t k; while((k = fread(b, 1, sizeof b, f)) > 0) body.append(b, k); fclose(f); slog("certificate: answered Let's Encrypt's check from %s", peer.c_str()); }
                webAnswer(st, false, body.empty() ? "404 Not Found" : "200 OK", body.empty() ? "Not found\n" : body);
                break;
             }
-            bool known = W.host.empty() || host == W.host || host.empty();
-            for(const std::string& x : W.extraOrigins) if(host == x || (x.find("://") != std::string::npos && host == hostOnly(x.substr(x.find("://") + 3)))) known = true;
+            bool known = webCfg().host.empty() || host == webCfg().host || host.empty();
+            for(const std::string& x : webCfg().extraOrigins) if(host == x || (x.find("://") != std::string::npos && host == hostOnly(x.substr(x.find("://") + 3)))) known = true;
             for(char ch : host) if(!(isalnum((unsigned char)ch) || strchr(".-[]:", ch))) { known = true; host.clear(); }
-            bool toTls = !tls && W.tlsPort && W.redirect && sec_tls_ready();
-            if((toTls || !known) && !(host.empty() && W.host.empty()))
+            bool toTls = !tls && webCfg().tlsPort && webCfg().redirect && sec_tls_ready();
+            if((toTls || !known) && !(host.empty() && webCfg().host.empty()))
             {
-               std::string to = (tls || toTls ? "https://" : "http://") + (known && !host.empty() ? host : W.host);
-               if((tls || toTls) && W.tlsPort != 443) to += ":" + std::to_string(W.tlsPort);
+               std::string to = (tls || toTls ? "https://" : "http://") + (known && !host.empty() ? host : webCfg().host);
+               if((tls || toTls) && webCfg().tlsPort != 443) to += ":" + std::to_string(webCfg().tlsPort);
                webAnswer(st, tls, "301 Moved Permanently", "", "Location: " + to + (known ? q.target : "/") + "\r\n");
                break;
             }
@@ -1216,7 +1219,7 @@ static void webConnection(sock_t caller, bool tls, std::string peer, bool truste
             if(!get("transfer-encoding").empty()) { webAnswer(st, tls, "411 Length Required", "Length required\n"); break; }
             size_t len = size_t(strtoul(get("content-length").c_str(), nullptr, 10));
             const bool upload = q.method == "POST" && q.target == "/files/upload" && len > 300000;
-            if(len > 300000 && !(upload && (long long)len <= W.maxUpload + 300000)) { webAnswer(st, tls, "413 Payload Too Large", "Too big\n"); break; }
+            if(len > 300000 && !(upload && (long long)len <= webCfg().maxUpload + 300000)) { webAnswer(st, tls, "413 Payload Too Large", "Too big\n"); break; }
             start = time(nullptr);
             while(!upload && buf.size() < len)
             {

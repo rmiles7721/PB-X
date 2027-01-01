@@ -44,6 +44,9 @@
 #include "pbx_hold.hpp"
 #include "pbx_callerset.hpp"
 #include "bbsdata.hpp"
+#include "pbx_dbglog.hpp"
+#include "pbx_reload.hpp"
+#include "pbx_watch.hpp"
 #include "pbx_badges.hpp"
 #include "pbx_hooks.hpp"
 #include "pbx_public.hpp"
@@ -78,7 +81,7 @@ static std::atomic<bool> g_stop(false);
 /* settings, log                                                       */
 /* ------------------------------------------------------------------ */
 
-static struct
+struct WebSettings
 {
    S name, sysop, host, root, pages, key, logFile, termName;
    bool guestLists = true, loginTls = true, messages = true, files = true, post = true, termFirst = false;
@@ -89,7 +92,10 @@ static struct
    long long uploadMost = 50LL << 20;
    bool wiki = false, watch = false;
    int wikiLevel = 25, wikiPerHour = 30;
-} g;
+};
+/* the ones in use.  New ones are a new object; the old one stays, requests may still be reading it */
+static std::atomic<const WebSettings *> g_settings(new WebSettings);
+static const WebSettings& g() { return *g_settings; }
 
 static bool yes(const S& v, bool d) { return v.empty() ? d : strchr("YyTt1", v[0]) != nullptr; }
 static S lower(S s) { for(char& c : s) c = char(tolower((unsigned char)c)); return s; }
@@ -106,7 +112,7 @@ static void wlog(const char *fmt, ...)
    time_t now = time(nullptr);
    std::lock_guard<std::mutex> l(mx);
    strftime(t, sizeof t, "%Y-%m-%d %H:%M:%S", localtime(&now));
-   if(FILE *f = fopen(g.logFile.c_str(), "ab")) { fprintf(f, "%s  %s\r\n", t, b); fclose(f); }
+   if(FILE *f = fopen(g().logFile.c_str(), "ab")) { fprintf(f, "%s  %s\r\n", t, b); fclose(f); }
 }
 
 /* ------------------------------------------------------------------ */
@@ -188,29 +194,29 @@ static S pageFile(const S& name)
 {
    S d;
    for(char c : name) if(!isalnum((unsigned char)c) && c != '_' && c != '-') return "";
-   bbs_read_file(bbs_host(g.pages + name + ".HTML"), d);
+   bbs_read_file(bbs_host(g().pages + name + ".HTML"), d);
    return d;
 }
 
 static void page(Resp& r, const S& name, Vars& v, Session *se)
 {
-   v["bbs"] = g.name;
-   v["sysop"] = g.sysop;
+   v["bbs"] = g().name;
+   v["sysop"] = g().sysop;
    v["page"] = name;
    {
       static const std::map<S, S> under = { { "areas", "messages" }, { "list", "messages" }, { "read", "messages" }, { "post", "messages" }, { "fileareas", "files" }, { "search", "files" }, { "upload", "files" }, { "signup", "login" }, { "code", "login" }, { "callers", "home" }, { "wikiedit", "wiki" }, { "wikihistory", "wiki" }, { "wikidiff", "wiki" }, { "wikilist", "wiki" } };
       auto u = under.find(name);
       v["at_" + (u == under.end() ? name : u->second)] = "1";              /* the menu shows where the visitor is */
    }
-   v["host"] = g.host;
+   v["host"] = g().host;
    v["year"] = [] { time_t t = time(nullptr); char b[8]; strftime(b, sizeof b, "%Y", localtime(&t)); return S(b); }();
-   if(g.messages) v["has_messages"] = "1";
-   if(g.files) v["has_files"] = "1";
-   if(g.signUp) v["can_sign_up"] = "1";
-   if(g.wiki) v["has_wiki"] = "1";
-   if(g.watch) v["has_watch"] = "1";
+   if(g().messages) v["has_messages"] = "1";
+   if(g().files) v["has_files"] = "1";
+   if(g().signUp) v["can_sign_up"] = "1";
+   if(g().wiki) v["has_wiki"] = "1";
+   if(g().watch) v["has_watch"] = "1";
    if(se && !se->needCode) { v["user"] = U(se->user); v["csrf"] = se->csrf; }
-   if(g.guestLists || (se && !se->needCode)) v["lists"] = "1";
+   if(g().guestLists || (se && !se->needCode)) v["lists"] = "1";
    S t = pageFile(name);
    if(t.empty()) { r.code = 500; r.type = "text/plain; charset=utf-8"; r.body = "The page " + name + ".html is missing in WEB\\PAGES.\n"; return; }
    v["content"] = template_fill(t, v, pageFile);
@@ -239,7 +245,7 @@ static S text(const char *name)
       read = time(nullptr);
       t.clear();
       S d;
-      bbs_read_file(bbs_host(g.pages + "TEXTS.INI"), d);
+      bbs_read_file(bbs_host(g().pages + "TEXTS.INI"), d);
       size_t i = 0;
       while(i < d.size())
       {
@@ -266,7 +272,7 @@ static void redirect(Resp& r, const S& to) { r.code = 303; r.extra += "Location:
 
 
 /* g_bbs held: `user` becomes this visitor (nobody: level 0, no flags) */
-static bool become(Session *se) { return se && !se->needCode ? become(se->record, se->user, se->pwMark, g.level) : become(-1, "", "", 0); }
+static bool become(Session *se) { return se && !se->needCode ? become(se->record, se->user, se->pwMark, g().level) : become(-1, "", "", 0); }
 
 
 /* wrong logins from one address: after 10 in 15 minutes it waits */
@@ -299,7 +305,7 @@ static void startSession(const Req& q, Resp& r, User& u, bool needCode)
    {
       std::lock_guard<std::mutex> l(g_sessMx);
       time_t now = time(nullptr);
-      for(auto i = g_sess.begin(); i != g_sess.end();) if(now - i->second.last > g.sessionMinutes * 60L) i = g_sess.erase(i); else ++i;
+      for(auto i = g_sess.begin(); i != g_sess.end();) if(now - i->second.last > g().sessionMinutes * 60L) i = g_sess.erase(i); else ++i;
       if(g_sess.size() > 2000) g_sess.clear();
       g_sess[id] = s;
    }
@@ -313,7 +319,7 @@ static void login(const Req& q, Resp& r, Session *se)
    if(back.empty() || back[0] != '/' || back.compare(0, 2, "//") == 0 || back.find_first_of("\\\r\n") != S::npos) back = "/";
    v["back"] = back;
    const bool here = q.peer == "127.0.0.1" || q.peer == "::1";          /* on this computer nothing goes over a wire */
-   if(g.loginTls && !q.tls && !here) { message(r, 403, text("LoginNeedsTls"), nullptr); return; }
+   if(g().loginTls && !q.tls && !here) { message(r, 403, text("LoginNeedsTls"), nullptr); return; }
    if(q.method != "POST") { page(r, "login", v, se); return; }
    if(otherSite(q)) { message(r, 403, text("WrongSite"), nullptr); return; }
    if(tooMany(q.peer)) { message(r, 429, text("TooManyLogins"), nullptr); return; }
@@ -329,7 +335,7 @@ static void login(const Req& q, Resp& r, Session *se)
    bool ok = false;
    if(found) ok = u.checkPassword(pw.c_str());         /* slow on purpose: not under the lock */
    else { User x; x.setPassword("nobody"); }            /* the same time when there's no such user */
-   if(ok && !mayLogin(u, g.level)) { wlog("%s: %s may not log in here (level, locked or local only)", q.peer.c_str(), u.name); message(r, 403, text("NoWebAccess"), nullptr); return; }
+   if(ok && !mayLogin(u, g().level)) { wlog("%s: %s may not log in here (level, locked or local only)", q.peer.c_str(), u.name); message(r, 403, text("NoWebAccess"), nullptr); return; }
    if(!ok)
    {
       failed(q.peer, r);
@@ -469,9 +475,9 @@ static bool badName(const S& n)          /* TRASHCAN.CTL, and names that mean so
 static void signUpPage(const Req& q, Resp& r, Session *se)
 {
    const bool here = q.peer == "127.0.0.1" || q.peer == "::1";
-   if(!g.signUp || !cfg.newuserlevel) { message(r, 404, text("NoSignUp"), se); return; }
+   if(!g().signUp || !cfg.newuserlevel) { message(r, 404, text("NoSignUp"), se); return; }
    if(se) { redirect(r, "/account"); return; }
-   if(g.loginTls && !q.tls && !here) { message(r, 403, text("LoginNeedsTls"), nullptr); return; }
+   if(g().loginTls && !q.tls && !here) { message(r, 403, text("LoginNeedsTls"), nullptr); return; }
    if(q.method == "POST" && otherSite(q)) { message(r, 403, text("WrongSite"), nullptr); return; }
 
    PbxSettings st;
@@ -501,7 +507,7 @@ static void signUpPage(const Req& q, Resp& r, Session *se)
          auto& v = g_signed[q.peer];
          time_t now = time(nullptr);
          v.erase(std::remove_if(v.begin(), v.end(), [&](time_t t) { return now - t > 86400; }), v.end());
-         if(g.signUpsPerDay > 0 && int(v.size()) >= g.signUpsPerDay) err = text("TooManySignUps");
+         if(g().signUpsPerDay > 0 && int(v.size()) >= g().signUpsPerDay) err = text("TooManySignUps");
       }
       S name = nameCase(field("name", 35)), alias = cfg.allowalias ? nameCase(field("alias", 30)) : S();
       S pw = utf8_to_cp437_web(q.arg("password")), mail = askMail ? bbs_trim(q.arg("email")) : S();
@@ -571,7 +577,7 @@ static void signUpPage(const Req& q, Resp& r, Session *se)
             { std::lock_guard<std::mutex> l(g_sessMx); g_signed[q.peer].push_back(time(nullptr)); if(g_signed.size() > 5000) g_signed.clear(); }
             wlog("%s: new user %s", q.peer.c_str(), u.name);
             pbx_hook("NewUser", { { "who", pbx_public_name(u.name) } });
-            if(!mayLogin(u, g.level)) { message(r, 200, text("SignedUpWait"), nullptr); return; }
+            if(!mayLogin(u, g().level)) { message(r, 200, text("SignedUpWait"), nullptr); return; }
             startSession(q, r, u, false);
             redirect(r, "/account?done=Welcome");
             return;
@@ -673,14 +679,14 @@ static void listPage(const Req& q, Resp& r, Session *se, int area)
    Vars v;
    v["area"] = std::to_string(area);
    v["name"] = U(bbs_trim(ma.name));
-   if(g.post && pbx_mc_can_write(ma)) v["can_post"] = "1";
+   if(g().post && pbx_mc_can_write(ma)) v["can_post"] = "1";
    long low = ma.lowMsg(), high = ma.highMsg(), from = q.num("from", high), last = ma.lastRead(user_recnr);
    if(from > high) from = high;
    int got = 0, looked = 0;
    long n = from;
    Message m;
    if(m.setArea(area))
-      for(; n >= std::max(1L, low) && got < g.perPage && looked < 3000; n--, looked++)
+      for(; n >= std::max(1L, low) && got < g().perPage && looked < 3000; n--, looked++)
       {
          if(!m.read(n, area) || m.num != n || (m.attr & MSGATTR_DELETED) || !m.readAccess()) continue;
          Vars& x = v.add("messages");
@@ -695,7 +701,7 @@ static void listPage(const Req& q, Resp& r, Session *se, int area)
          got++;
       }
    if(n >= std::max(1L, low)) v["older"] = std::to_string(n);
-   if(from < high) v["newer"] = std::to_string(std::min(high, from + g.perPage));
+   if(from < high) v["newer"] = std::to_string(std::min(high, from + g().perPage));
    page(r, "list", v, se);
 }
 
@@ -764,7 +770,7 @@ static void readPage(Resp& r, Session *se, int area, long num)
    v["from"] = U(bbs_trim(m.from)); v["to"] = U(bbs_trim(m.to)); v["subject"] = U(bbs_trim(m.subj)); v["date"] = msgDate(m);
    if(m.attr & MSGATTR_PRIVATE) v["private"] = "1";
    v["body"] = bodyHtml(pbx_mc_text(m, false, 100000), pbx_mc_codes(ma));
-   if(g.post && pbx_mc_can_write(ma)) v["can_reply"] = "1";
+   if(g().post && pbx_mc_can_write(ma)) v["can_reply"] = "1";
    if(se && user_recnr >= 0)
    {
       if(num > ma.lastRead(user_recnr)) ma.setLastRead(user_recnr, num);
@@ -786,7 +792,7 @@ static void mailPage(const Req& q, Resp& r, Session *se)
    {
       MsgArea ma;
       if(!ma.read(a) || !readable(ma)) continue;
-      bool email = a == g.emailArea, net = ma.msgKind == MSG_NET;
+      bool email = a == g().emailArea, net = ma.msgKind == MSG_NET;
       if(!email && !net && (ma.msgType == MSG_PUB || ma.msgType == MSG_TOALL)) continue;
       long low = std::max(1L, ma.lowMsg());
       Message m;
@@ -810,7 +816,7 @@ static void mailPage(const Req& q, Resp& r, Session *se)
    if(sent) v["sent"] = "1";
    for(size_t i = 0; i < items.size() && i < 200; i++) v.lists["messages"].push_back(items[i].x);
    MsgArea ea;
-   if(g.post && g.emailArea && ea.read(g.emailArea) && pbx_mc_can_write(ea)) v["email_area"] = std::to_string(g.emailArea);
+   if(g().post && g().emailArea && ea.read(g().emailArea) && pbx_mc_can_write(ea)) v["email_area"] = std::to_string(g().emailArea);
    page(r, "mail", v, se);
 }
 
@@ -845,14 +851,14 @@ static std::vector<S> wrap(const S& t)
 static void postPage(const Req& q, Resp& r, Session *se, int area)
 {
    MsgArea ma;
-   if(!g.post || !ma.read(area) || !pbx_mc_can_write(ma) || (!readable(ma))) { message(r, 403, text("NoPosting"), se); return; }
+   if(!g().post || !ma.read(area) || !pbx_mc_can_write(ma) || (!readable(ma))) { message(r, 403, text("NoPosting"), se); return; }
    long re = q.num("reply");
    Message orig;
    bool isReply = re > 0 && orig.read(re, area) && orig.num == re && !(orig.attr & MSGATTR_DELETED) && orig.readAccess();
    int target = isReply && ma.replyBoard ? ma.replyBoard : area;
    MsgArea ta;
    if(!ta.read(target) || !pbx_mc_can_write(ta)) { target = area; ta.read(area); }
-   bool net = ta.msgKind == MSG_NET, email = target == g.emailArea;
+   bool net = ta.msgKind == MSG_NET, email = target == g().emailArea;
    Vars v;
    v["area"] = std::to_string(area); v["name"] = U(bbs_trim(ta.name));
    if(isReply) v["reply"] = std::to_string(re);
@@ -934,7 +940,7 @@ static void postPage(const Req& q, Resp& r, Session *se, int area)
 /* files                                                               */
 /* ------------------------------------------------------------------ */
 
-static bool mayUpload() { return g.uploads && user_recnr >= 0 && user.level >= g.uploadLevel; }
+static bool mayUpload() { return g().uploads && user_recnr >= 0 && user.level >= g().uploadLevel; }
 
 
 
@@ -1025,9 +1031,9 @@ static void filesPage(const Req& q, Resp& r, Session *se, int area)
    v["area"] = std::to_string(area);
    v["name"] = U(bbs_trim(fa.name));
    v["count"] = std::to_string(e.size());
-   long pg = std::max(1L, q.num("page", 1)), pages = std::max(1L, long(e.size() + size_t(g.linesPerPage) - 1) / g.linesPerPage);
+   long pg = std::max(1L, q.num("page", 1)), pages = std::max(1L, long(e.size() + size_t(g().linesPerPage) - 1) / g().linesPerPage);
    if(pg > pages) pg = pages;
-   for(size_t i = size_t((pg - 1) * g.linesPerPage); i < e.size() && i < size_t(pg * g.linesPerPage); i++) fileVars(v.add("files"), fa, area, e[i]);
+   for(size_t i = size_t((pg - 1) * g().linesPerPage); i < e.size() && i < size_t(pg * g().linesPerPage); i++) fileVars(v.add("files"), fa, area, e[i]);
    v["page_number"] = std::to_string(pg); v["pages"] = std::to_string(pages);
    if(pg > 1) v["previous"] = std::to_string(pg - 1);
    if(pg < pages) v["next"] = std::to_string(pg + 1);
@@ -1092,7 +1098,7 @@ static void downloadFile(const Req& q, Resp& r, Session *se, int area, const S& 
 static void uploadPage(const Req& q, Resp& r, Session *se, int scan, const S& virus)
 {
    S dir, list, area, err, done;
-   if(!mayUpload() || !uploadPlace(g.uploadArea, dir, list, area)) { message(r, 403, text("NoUploads"), se); return; }
+   if(!mayUpload() || !uploadPlace(g().uploadArea, dir, list, area)) { message(r, 403, text("NoUploads"), se); return; }
    if(q.method == "POST")
    {
       S name = uploadName(q.upName);
@@ -1140,7 +1146,7 @@ static void uploadPage(const Req& q, Resp& r, Session *se, int scan, const S& vi
    v["held_file"] = q.method == "POST" ? S() : q.arg("held").substr(0, 80);
    v["area_name"] = U(area);
    v["description"] = q.arg("description"); v["tags"] = q.arg("tags");
-   v["most"] = sizeText(g.uploadMost); v["most_bytes"] = std::to_string(g.uploadMost); v["too_big"] = text("UploadTooBig"); v["no_answer"] = text("UploadBroken");
+   v["most"] = sizeText(g().uploadMost); v["most_bytes"] = std::to_string(g().uploadMost); v["too_big"] = text("UploadTooBig"); v["no_answer"] = text("UploadBroken");
    page(r, "upload", v, se);
    if(!err.empty()) r.code = 400;
 }
@@ -1159,7 +1165,7 @@ static bool receiveUpload(NetConn& c, long long& left, Req& q)
    {
       std::lock_guard<std::mutex> l(g_sessMx);
       auto it = g_sess.find(q.cookie.count("pbxweb") ? q.cookie["pbxweb"] : S());
-      if(it != g_sess.end() && !it->second.needCode && time(nullptr) - it->second.last <= g.sessionMinutes * 60L) csrf = it->second.csrf;
+      if(it != g_sess.end() && !it->second.needCode && time(nullptr) - it->second.last <= g().sessionMinutes * 60L) csrf = it->second.csrf;
    }
    if(csrf.empty()) return false;
    const S mark = "\r\n--" + b;
@@ -1206,7 +1212,7 @@ static bool receiveUpload(NetConn& c, long long& left, Req& q)
          {
             if(f)
             {
-               if(q.upSize + (long long)take > g.uploadMost) q.upTooBig = true;
+               if(q.upSize + (long long)take > g().uploadMost) q.upTooBig = true;
                else if(fwrite(buf.data(), 1, take, f) != take) { ok = false; more = false; }
                q.upSize += (long long)take;
             }
@@ -1258,11 +1264,11 @@ static void badgeNews(Vars& v)
    }
 }
 
-static std::vector<S> pictures() { return webos_files(bbs_host(g.root + "PICTURES"), ".png"); }
+static std::vector<S> pictures() { return webos_files(bbs_host(g().root + "PICTURES"), ".png"); }
 
 static void board(Vars& v, Session *se, int callers)
 {
-   if(!g.guestLists && (!se || se->needCode)) return;
+   if(!g().guestLists && (!se || se->needCode)) return;
    addRows(v, "online", bbs_online(), { "node", "name", "city", "doing" });
    addRows(v, "callers", bbs_last_callers(callers), { "name", "city", "time", "date", "node" });
    addRows(v, "doors", bbs_top_doors(10), { "rank", "door", "plays", "last" });
@@ -1274,7 +1280,7 @@ static void board(Vars& v, Session *se, int callers)
    {
       Vars& x = v.add("pictures");
       struct stat st;
-      long long t = stat(bbs_host(g.root + "PICTURES\\" + p).c_str(), &st) ? 0 : (long long)st.st_mtime;
+      long long t = stat(bbs_host(g().root + "PICTURES\\" + p).c_str(), &st) ? 0 : (long long)st.st_mtime;
       x["picture"] = "/pictures/" + urlEncode(p) + "?" + std::to_string(t);     /* a new one is fetched at once */
       x["title"] = p.substr(0, p.size() - 4);
    }
@@ -1285,7 +1291,7 @@ static void board(Vars& v, Session *se, int callers)
 static void linkFile(Vars& v, const char *file, const char *only, const char *list)
 {
    S d, sec;
-   bbs_read_file(bbs_host(g.pages + file), d);
+   bbs_read_file(bbs_host(g().pages + file), d);
    if(d.compare(0, 3, "\xEF\xBB\xBF") == 0) d.erase(0, 3);
    size_t i = 0;
    Vars *cur = nullptr;
@@ -1460,7 +1466,7 @@ static bool staticFile(const Req& q, Resp& r)
 {
    S p = q.path;
    if(p.find_first_of(S("\\:\0", 3)) != S::npos) return false;
-   S full = g.root, part;
+   S full = g().root, part;
    if(p.back() == '/') p += "index.html";
    for(size_t i = 0; i <= p.size(); i++)
    {
@@ -1620,7 +1626,7 @@ static bool wikiTooFast(const S& name, bool count)         /* changes of one cal
    time_t now = time(nullptr);
    d.erase(std::remove_if(d.begin(), d.end(), [&](time_t t) { return now - t > 3600; }), d.end());
    if(count) d.push_back(now);
-   return g.wikiPerHour > 0 && int(d.size()) >= g.wikiPerHour;
+   return g().wikiPerHour > 0 && int(d.size()) >= g().wikiPerHour;
 }
 
 /* g_wiki.mx held */
@@ -1848,7 +1854,7 @@ static void watchPage(const S& p, Resp& r)
          n["count"] = std::to_string(on.size());
          if(!on.empty()) n[on.size() == 1 ? "one" : "more"] = "1";
          n["calls_today"] = std::to_string(bbs_calls_today());
-         if(g.guestLists)                               /* PublicLists = No: only the numbers */
+         if(g().guestLists)                               /* PublicLists = No: only the numbers */
          {
             n["names"] = "1";
             for(BbsRow& row : on) row.erase(row.begin() + 2);      /* not the city, live */
@@ -1861,8 +1867,8 @@ static void watchPage(const S& p, Resp& r)
       }
       v = seen;
    }
-   v["bbs"] = g.name;
-   v["telnet"] = g.termName;
+   v["bbs"] = g().name;
+   v["telnet"] = g().termName;
    time_t t = time(nullptr);
    char b[16]; strftime(b, sizeof b, "%H:%M:%S", localtime(&t));
    v["clock"] = b;
@@ -1873,7 +1879,7 @@ static void watchPage(const S& p, Resp& r)
 
 static void handle(const Req& q, Resp& r)
 {
-   if(g.watch && q.method != "POST" && (q.path == "/watch" || q.path == "/watch/now")) { watchPage(q.path, r); return; }   /* before the login: watching doesn't keep one alive */
+   if(g().watch && q.method != "POST" && (q.path == "/watch" || q.path == "/watch/now")) { watchPage(q.path, r); return; }   /* before the login: watching doesn't keep one alive */
    S id;
    Session copy, *se = nullptr;
    {
@@ -1884,7 +1890,7 @@ static void handle(const Req& q, Resp& r)
          auto it = g_sess.find(c->second);
          if(it != g_sess.end())
          {
-            if(time(nullptr) - it->second.last > g.sessionMinutes * 60L) g_sess.erase(it);
+            if(time(nullptr) - it->second.last > g().sessionMinutes * 60L) g_sess.erase(it);
             else { it->second.last = time(nullptr); copy = it->second; se = &copy; id = c->second; }
          }
       }
@@ -1903,10 +1909,10 @@ static void handle(const Req& q, Resp& r)
       return;
    }
    if(p == "/terminal") { Vars v; v["cols"] = q.arg("cols"); S t = pageFile("terminal"); if(t.empty()) { message(r, 404, text("NoSuchPage"), in ? se : nullptr); return; }
-                          v["bbs"] = g.name; v["host"] = g.host; v["telnet"] = g.termName; r.body = template_fill(t, v, pageFile); return; }
-   if(p == "/" && g.termFirst && q.arg("home").empty() && !in) { redirect(r, "/terminal"); return; }
+                          v["bbs"] = g().name; v["host"] = g().host; v["telnet"] = g().termName; r.body = template_fill(t, v, pageFile); return; }
+   if(p == "/" && g().termFirst && q.arg("home").empty() && !in) { redirect(r, "/terminal"); return; }
 
-   if(g.wiki && (p == "/wiki" || p.compare(0, 6, "/wiki/") == 0))
+   if(g().wiki && (p == "/wiki" || p.compare(0, 6, "/wiki/") == 0))
    {
       WikiGuest w;
       if(in)
@@ -1915,7 +1921,7 @@ static void handle(const Req& q, Resp& r)
          in = become(se);
          w.level = user.level;
          w.sysop = in && pbx_sees_invisible();
-         w.may = in && (w.sysop || user.level >= g.wikiLevel);
+         w.may = in && (w.sysop || user.level >= g().wikiLevel);
          w.handle = user.alias[0] ? U(user.alias) : PBX_NO_HANDLE;
       }
       if(se && !se->needCode && !in) { std::lock_guard<std::mutex> l(g_sessMx); g_sess.erase(id); }
@@ -1933,7 +1939,7 @@ static void handle(const Req& q, Resp& r)
       message(r, 404, text("NoSuchPage"), in ? se : nullptr);
       return;
    }
-   if(((msgs || mail) && !g.messages) || (files && !g.files)) { message(r, 404, text("NoSuchPage"), in ? se : nullptr); return; }
+   if(((msgs || mail) && !g().messages) || (files && !g().files)) { message(r, 404, text("NoSuchPage"), in ? se : nullptr); return; }
 
    int scan = 0;
    S virus;
@@ -1941,7 +1947,7 @@ static void handle(const Req& q, Resp& r)
    {
       S dir, list, area;
       bool noScan;
-      { std::lock_guard<std::mutex> l(g_bbs); noScan = uploadPlace(g.uploadArea, dir, list, area) && pbx_no_scan(dir); FileArea::close(); }
+      { std::lock_guard<std::mutex> l(g_bbs); noScan = uploadPlace(g().uploadArea, dir, list, area) && pbx_no_scan(dir); FileArea::close(); }
       if(!noScan) scan = scanUpload(q.upTemp, bbs_dos + "WEB\\TMP\\" + q.upTemp.substr(q.upTemp.find_last_of("/\\") + 1), virus);
    }
 
@@ -1959,7 +1965,7 @@ static void handle(const Req& q, Resp& r)
    {
       Vars v;
       board(v, se, p == "/" ? 10 : 50);
-      if(p == "/") { linkFile(v, "HOME.INI", "Banners", "banners"); linkFile(v, "HOME.INI", "Games", "games"); v["telnet"] = g.termName; }
+      if(p == "/") { linkFile(v, "HOME.INI", "Banners", "banners"); linkFile(v, "HOME.INI", "Games", "games"); v["telnet"] = g().termName; }
       page(r, p == "/" ? "home" : "callers", v, se);
       return;
    }
@@ -2000,26 +2006,27 @@ static void handle(const Req& q, Resp& r)
 }
 
 /* PB-X on the fediverse (docs/FEDIVERSE.md): for other servers, not for browsers.  true = answered */
-static FediCfg g_fedi;
+static std::atomic<const FediCfg *> g_fediCfg(new FediCfg);
+static const FediCfg& g_fedi() { return *g_fediCfg; }
 static S g_fediDir;
 static bool fedi(Req& q, const S& target, const S& body, Resp& r)
 {
-   if(!g_fedi.on || (q.path.compare(0, 6, "/fedi/") != 0 && q.path != "/.well-known/webfinger")) return false;
+   if(!g_fedi().on || (q.path.compare(0, 6, "/fedi/") != 0 && q.path != "/.well-known/webfinger")) return false;
    const bool post = q.method == "POST";
-   const S list = "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"id\":" + mj::quote(g_fedi.base() + q.path) + ",\"type\":\"OrderedCollection\",\"totalItems\":0,\"orderedItems\":[]}";
+   const S list = "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"id\":" + mj::quote(g_fedi().base() + q.path) + ",\"type\":\"OrderedCollection\",\"totalItems\":0,\"orderedItems\":[]}";
    r.type = "application/activity+json";
    if(q.path == "/fedi/inbox" && post)
    {
       S why;
       r.type = "text/plain";
-      r.code = fedi_inbox(g_fedi, g_fediDir, target, q.h, body, why);
+      r.code = fedi_inbox(g_fedi(), g_fediDir, target, q.h, body, why);
       r.body = r.code == 202 ? "" : "Not accepted\n";
       if(!why.empty()) wlog("%s: fediverse: %d, %s", q.peer.c_str(), r.code, why.c_str());
       return true;
    }
    if(post) r.code = 405;
-   else if(q.path == "/.well-known/webfinger") { r.body = fedi_webfinger(g_fedi, q.arg("resource")); r.type = "application/jrd+json"; }
-   else if(q.path == "/fedi/board") r.body = fedi_actor_json(g_fedi, g_fediDir);
+   else if(q.path == "/.well-known/webfinger") { r.body = fedi_webfinger(g_fedi(), q.arg("resource")); r.type = "application/jrd+json"; }
+   else if(q.path == "/fedi/board") r.body = fedi_actor_json(g_fedi(), g_fediDir);
    else if(q.path.compare(0, 8, "/fedi/p/") == 0)
    {
       S f = fedi_object_file(g_fediDir, q.path.substr(8));
@@ -2057,7 +2064,7 @@ static void serve(long long s)
       size_t k = l.find(':');
       if(k != S::npos) q.h[lower(bbs_trim(l.substr(0, k)))] = bbs_trim(l.substr(k + 1));
    }
-   if(q.h["x-pbx-key"] != g.key || g.key.empty()) return;       /* not pbxd */
+   if(q.h["x-pbx-key"] != g().key || g().key.empty()) return;       /* not pbxd */
    q.peer = q.h["x-pbx-peer"]; q.tls = q.h["x-pbx-tls"] == "1"; q.host = q.h["host"];
    size_t qm = target.find('?');
    q.path = urlDecode(target.substr(0, qm), false);
@@ -2078,7 +2085,7 @@ static void serve(long long s)
    size_t n = size_t(strtoul(q.h["content-length"].c_str(), nullptr, 10));
    struct Temp { S& f; ~Temp() { if(!f.empty()) remove(f.c_str()); } } temp = { q.upTemp };       /* what wasn't moved goes */
    static std::atomic<int> receiving(0);
-   if(q.method == "POST" && q.path == "/files/upload" && g.uploads && g.files)
+   if(q.method == "POST" && q.path == "/files/upload" && g().uploads && g().files)
    {
       long long left = (long long)n;
       bool room = ++receiving <= 8;
@@ -2135,6 +2142,64 @@ static void serve(long long s)
 
 static void onSignal(int) { g_stop = true; }
 
+static S g_key;                          /* only pbxd and pbxweb know it */
+
+/* at the start, and when pbxcfg has saved others (g_bbs held then) */
+static void useSettings(const PbxSettings& st)
+{
+   WebSettings n;
+   auto get = [&](const char *k, const char *d) { return bbs_trim(st.get("Web", k, d)); };
+   n.key = g_key;
+   n.name = get("Title", "");
+   {
+      User s;                                               /* the sysop's handle; the name in pbxcfg when it isn't a user's, or without one */
+      n.sysop = U(s.search(cfg.sysopname) && same(s.name, S(cfg.sysopname)) && s.alias[0] ? s.alias : cfg.sysopname);
+   }
+   if(n.name.empty()) n.name = cfg.bbsname[0] ? U(cfg.bbsname) : "PB-X BBS";
+   n.host = get("HostName", "");
+   n.termName = get("TelnetAddress", "");
+   auto dir = [&](const S& v, const char *d) { S p = v.empty() ? bbs_dos + d : v; if(p.back() != '\\') p += '\\'; return p; };
+   n.root = dir(get("Root", ""), "WEB\\WWW");
+   n.pages = dir(get("Pages", ""), "WEB\\PAGES");
+   n.guestLists = yes(get("PublicLists", ""), true);
+   n.loginTls = yes(get("LoginNeedsTLS", ""), true);
+   n.messages = yes(get("Messages", ""), true);
+   n.files = yes(get("Files", ""), true);
+   n.post = yes(get("Posting", ""), true);
+   n.termFirst = lower(get("FrontPage", "Home")) == "terminal";
+   n.level = atoi(get("LoginLevel", "0").c_str());
+   n.sessionMinutes = std::max(5, atoi(get("SessionMinutes", "60").c_str()));
+   n.uploads = yes(get("Uploads", ""), true);
+   n.uploadLevel = atoi(get("UploadLevel", "0").c_str());
+   n.uploadArea = atoi(get("UploadArea", "0").c_str());
+   n.uploadMost = std::max(1LL, atoll(get("MaxUploadMB", "50").c_str())) << 20;
+   n.signUp = yes(get("SignUp", ""), false);
+   n.signUpsPerDay = atoi(get("SignUpsPerDay", "3").c_str());
+   n.wiki = yes(get("Wiki", ""), false);
+   n.watch = yes(get("Watch", ""), false);
+   n.wikiLevel = atoi(get("WikiLevel", "25").c_str());
+   n.wikiPerHour = atoi(get("WikiChangesPerHour", "30").c_str());
+   n.emailArea = atoi(st.get("Email", "MailArea", "0").c_str());
+   FediCfg fc = fedi_config(st, cfg.bbsname[0] ? U(cfg.bbsname) : n.name);
+   g_fediDir = bbs_data + "FEDI" + bbs_data.back();
+   S logs = bbs_dos + "LOGS\\";
+   pbx_mkdir(logs.c_str());
+   S lf = get("LogFile", "");
+   n.logFile = bbs_host(lf.empty() ? logs + "WEB.LOG" : lf);
+   g_settings = new WebSettings(n);
+   fedi_same_name(fc, g_fediDir);
+   if(fc.on && !fc.wrong.empty()) { wlog("fediverse switched off: PBX.INI [Fediverse]: %s", fc.wrong.c_str()); fc.on = false; }
+   g_fediCfg = new FediCfg(fc);
+   static bool wikiOpen = false;
+   if(n.wiki && !wikiOpen)
+   {
+      wikiOpen = true;
+      S w = bbs_data + "WIKI";
+      pbx_mkdir(w.c_str());
+      g_wiki.open(w + bbs_data.back(), [](const S& s) { wlog("%s", s.c_str()); });
+   }
+}
+
 int main(int argc, char **argv)
 {
    pbx_log_args(argc, argv);
@@ -2152,58 +2217,17 @@ int main(int argc, char **argv)
    if(!port || !key || !*key) { fprintf(stderr, "pbxweb: is started by pbxd ([Web] in PBX.INI)\n"); return 2; }
    S why;
    if(!bbs_start(sysDir, dosDir, "PBXWEB", why)) { fprintf(stderr, "pbxweb: %s\n", why.c_str()); return 2; }
-   PbxSettings st;
-   st.load(bbs_dos.c_str());
-   auto get = [&](const char *k, const char *d) { return bbs_trim(st.get("Web", k, d)); };
-   g.key = key;
-   g.name = get("Title", "");
+   g_key = key;
+   PbxWatch watch;                       /* before they are read */
+   watch.add(bbs_host(bbs_dos + "CONFIG.PRO"));
+   watch.add(bbs_host(bbs_dos + "LIMITS.PRO"));
    {
-      User s;                                               /* the sysop's handle; the name in pbxcfg when it isn't a user's, or without one */
-      g.sysop = U(s.search(cfg.sysopname) && same(s.name, S(cfg.sysopname)) && s.alias[0] ? s.alias : cfg.sysopname);
-   }
-   if(g.name.empty()) g.name = cfg.bbsname[0] ? U(cfg.bbsname) : "PB-X BBS";
-   g.host = get("HostName", "");
-   g.termName = get("TelnetAddress", "");
-   auto dir = [&](const S& v, const char *d) { S p = v.empty() ? bbs_dos + d : v; if(p.back() != '\\') p += '\\'; return p; };
-   g.root = dir(get("Root", ""), "WEB\\WWW");
-   g.pages = dir(get("Pages", ""), "WEB\\PAGES");
-   g.guestLists = yes(get("PublicLists", ""), true);
-   g.loginTls = yes(get("LoginNeedsTLS", ""), true);
-   g.messages = yes(get("Messages", ""), true);
-   g.files = yes(get("Files", ""), true);
-   g.post = yes(get("Posting", ""), true);
-   g.termFirst = lower(get("FrontPage", "Home")) == "terminal";
-   g.level = atoi(get("LoginLevel", "0").c_str());
-   g.sessionMinutes = std::max(5, atoi(get("SessionMinutes", "60").c_str()));
-   g.uploads = yes(get("Uploads", ""), true);
-   g.uploadLevel = atoi(get("UploadLevel", "0").c_str());
-   g.uploadArea = atoi(get("UploadArea", "0").c_str());
-   g.uploadMost = std::max(1LL, atoll(get("MaxUploadMB", "50").c_str())) << 20;
-   g.signUp = yes(get("SignUp", ""), false);
-   g.signUpsPerDay = atoi(get("SignUpsPerDay", "3").c_str());
-   g.wiki = yes(get("Wiki", ""), false);
-   g.watch = yes(get("Watch", ""), false);
-   g.wikiLevel = atoi(get("WikiLevel", "25").c_str());
-   g.wikiPerHour = atoi(get("WikiChangesPerHour", "30").c_str());
-   g.emailArea = atoi(st.get("Email", "MailArea", "0").c_str());
-   g_fedi = fedi_config(st, cfg.bbsname[0] ? U(cfg.bbsname) : g.name);
-   g_fediDir = bbs_data + "FEDI" + bbs_data.back();
-   S logs = bbs_dos + "LOGS\\";
-   pbx_mkdir(logs.c_str());
-   S lf = get("LogFile", "");
-   g.logFile = bbs_host(lf.empty() ? logs + "WEB.LOG" : lf);
-   {
-      File f;
-      if(f.open(FileName(syspath, "LIMITS.PRO"))) { num_limits = f.read(limit, 50 * sizeof(limits)) / int(sizeof(limits)); f.close(); }
+      PbxSettings st;
+      watch.add(st.load(bbs_dos.c_str()) ? st.path : bbs_data + "PBX.INI");
+      st.load(bbs_dos.c_str());
+      pbx_read_limits();
       if(num_limits < 1) num_limits = 1;
-   }
-   fedi_same_name(g_fedi, g_fediDir);
-   if(g_fedi.on && !g_fedi.wrong.empty()) { wlog("fediverse switched off: PBX.INI [Fediverse]: %s", g_fedi.wrong.c_str()); g_fedi.on = false; }
-   if(g.wiki)
-   {
-      S w = bbs_data + "WIKI";
-      pbx_mkdir(w.c_str());
-      g_wiki.open(w + bbs_data.back(), [](const S& s) { wlog("%s", s.c_str()); });
+      useSettings(st);
    }
    /* its own folder for MSGTMP: pbxmail and the nodes write theirs elsewhere */
    S tmp = bbs_dos + "WEB\\TMP";
@@ -2217,10 +2241,24 @@ int main(int argc, char **argv)
    signal(SIGTERM, onSignal);
    long long ls = webos_listen(port);
    if(ls < 0) { wlog("can't use the local port %d", port); return 3; }
-   wlog("pbxweb started: %s", g.name.c_str());
+   wlog("pbxweb started: %s", g().name.c_str());
    static std::atomic<int> busy(0);
    while(!g_stop)
    {
+      if(const unsigned w = watch.poll())
+      {
+         std::lock_guard<std::mutex> l(g_bbs);
+         PbxSettings st;
+         if(w & 1) pbx_reload_config();
+         if(w & 2) pbx_read_limits();
+         if(st.load(bbs_dos.c_str()))
+         {
+            pbx_log_reload(bbs_dos.c_str());
+            useSettings(st);
+            wlog("new settings");
+         }
+         for(int i = 0; i < 3; i++) if(w & (1u << i)) watch.still(i);     /* written again meanwhile: once more */
+      }
       long long s = webos_accept(ls, 1000);
       if(s < 0) continue;
       if(busy >= 100) { webos_close(s); continue; }

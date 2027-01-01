@@ -60,6 +60,8 @@ struct PbxSettings
    /* the section names in file order; take a section (header and lines) out */
    std::vector<std::string> sections() const;
    void removeSection(const char *section);
+   /* the sections with other keys or values than in b, new and gone ones too */
+   std::vector<std::string> differs(const PbxSettings& b) const;
    /* take one key out of a section (every line of it) */
    void remove(const char *section, const char *key);
 

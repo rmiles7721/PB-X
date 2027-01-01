@@ -71,11 +71,11 @@ public:
    }
    bool open()
    {
-      if(!c.open(g_mail.imapHost, g_mail.imapPort, g_mail.imapTls, 60)) { err = c.error(); return false; }
+      if(!c.open(g_mail().imapHost, g_mail().imapPort, g_mail().imapTls, 60)) { err = c.error(); return false; }
       std::string l;
       if(!c.readLine(l) || l.compare(0, 4, "* OK") != 0) { err = "no IMAP greeting: " + l; return false; }
       std::vector<std::string> o;
-      if(!cmd("LOGIN " + q(g_mail.imapUser) + " " + q(g_mail.imapPass), o, true)) return false;
+      if(!cmd("LOGIN " + q(g_mail().imapUser) + " " + q(g_mail().imapPass), o, true)) return false;
       if(cmd("CAPABILITY", o)) for(auto& x : o) if(lower(x).find(" move") != std::string::npos) hasMove = true;
       if(cmd("LIST \"\" \"\"", o) && !o.empty())
       {
@@ -135,7 +135,7 @@ recipients(const Article& a)
 {
    static const char *ENV[] = { "Envelope-To", "X-Envelope-To", "X-Original-To", "Delivered-To", "X-Rcpt-To", nullptr };
    std::vector<std::string> found;
-   std::string mbox = lower(g_mail.imapUser);
+   std::string mbox = lower(g_mail().imapUser);
    auto add = [&](const std::string& v)
    {
       /* "a@x, B <b@x>" */
@@ -146,7 +146,7 @@ recipients(const Article& a)
          std::string n, ad;
          mail_name_addr(s, n, ad);
          ad = lower(trim(ad));
-         std::string tail = "@" + g_mail.domain;
+         std::string tail = "@" + g_mail().domain;
          if(ad.size() <= tail.size() || ad.compare(ad.size() - tail.size(), std::string::npos, tail) != 0 || ad == mbox) return;
          for(auto& f : found) if(f == ad) return;
          found.push_back(ad);
@@ -170,11 +170,11 @@ recipients(const Article& a)
 int
 mail_fetch()
 {
-   if(g_mail.imapHost.empty()) { mail_log("no IMAP mailbox set (PBX.INI [Email] Imap)"); return 0; }
+   if(g_mail().imapHost.empty()) { mail_log("no IMAP mailbox set (PBX.INI [Email] Imap)"); return 0; }
    Imap im;
-   if(!im.open()) { mail_log("!IMAP %s: %s", g_mail.imapHost.c_str(), im.err.c_str()); return -1; }
+   if(!im.open()) { mail_log("!IMAP %s: %s", g_mail().imapHost.c_str(), im.err.c_str()); return -1; }
    std::vector<std::string> o;
-   if(!im.cmd("SELECT " + Imap::q(g_mail.imapFolder), o)) { mail_log("!IMAP: %s", im.err.c_str()); im.close(); return -1; }
+   if(!im.cmd("SELECT " + Imap::q(g_mail().imapFolder), o)) { mail_log("!IMAP: %s", im.err.c_str()); im.close(); return -1; }
    std::vector<std::string> uids;
    if(im.cmd("UID SEARCH ALL", o))
       for(auto& l : o)
@@ -184,8 +184,8 @@ mail_fetch()
             size_t i = 0;
             while(i < r.size()) { size_t e = r.find(' ', i); std::string u = r.substr(i, e - i); if(!u.empty()) uids.push_back(u); if(e == std::string::npos) break; i = e + 1; }
          }
-   std::string done = uids.empty() ? "" : im.folder(g_mail.imapDone);
-   std::string rejected = uids.empty() ? "" : im.folder(g_mail.imapRejected);
+   std::string done = uids.empty() ? "" : im.folder(g_mail().imapDone);
+   std::string rejected = uids.empty() ? "" : im.folder(g_mail().imapRejected);
    int n = 0;
    for(const std::string& uid : uids)
    {
@@ -240,12 +240,12 @@ mail_fetch()
       for(const std::string& u : users)
          if(mail_receive(ls, u, err)) ok = true;
          else mail_log("!fetch: %s: %s", u.c_str(), err.c_str());
-      if(!ok) { mail_log("!fetch: uid %s left in %s (will retry)", uid.c_str(), g_mail.imapFolder.c_str()); continue; }
+      if(!ok) { mail_log("!fetch: uid %s left in %s (will retry)", uid.c_str(), g_mail().imapFolder.c_str()); continue; }
       im.move(uid, done);
       n++;
    }
    im.close();
-   if(n) mail_log("fetched %d message(s) from %s", n, g_mail.imapHost.c_str());
+   if(n) mail_log("fetched %d message(s) from %s", n, g_mail().imapHost.c_str());
    return n;
 }
 
@@ -268,8 +268,8 @@ mail_purge_attachments()
    int gone = 0;
    while(fread(&p, sizeof p, 1, f) == 1)
    {
-      if(p.fname[0] && !strncasecmp(p.fname, g_mail.attachDos.c_str(), g_mail.attachDos.size()) &&
-         today - p.date > g_mail.attachKeepDays)
+      if(p.fname[0] && !strncasecmp(p.fname, g_mail().attachDos.c_str(), g_mail().attachDos.size()) &&
+         today - p.date > g_mail().attachKeepDays)
       {
          char host[1024];
          pbx_host_path(p.fname, host, sizeof host);

@@ -11,8 +11,8 @@ With `-n` behind it, each only says what it would do. Everything goes to the
 screen and to PB-X's log.
 
 pbxd runs `users` every night and `weekly` once a week when they are on:
-pbxcfg, Events, **Nightly** and **Weekly** (PBX.INI `[Maintenance]`; restart
-pbxd after a change of the day or time).
+pbxcfg, Events, **Nightly** and **Weekly** (PBX.INI `[Maintenance]`).
+A change counts at once.
 
 ## Users
 

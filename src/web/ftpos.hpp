@@ -3,7 +3,7 @@
 #include <cstdio>
 #include <string>
 #include <vector>
-std::vector<long long> ftpos_listen_all(int port);                                /* IPv4 and IPv6 */
+std::vector<long long> ftpos_listen_all(int port, int *inUse = nullptr);                                /* IPv4 and IPv6 */
 long long ftpos_accept_any(const std::vector<long long>& ls, int ms, std::string& ip);
 long long ftpos_accept(long long ls, int ms, std::string& ip);
 long long ftpos_listen_range(const std::string& ip, int from, int to, int& port); /* a free port on that address */

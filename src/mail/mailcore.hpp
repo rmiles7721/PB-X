@@ -6,6 +6,7 @@
  * RFC 4954 (SMTP AUTH), RFC 3207 (STARTTLS), RFC 1939 (POP3), RFC 2595 (STLS).
  */
 #pragma once
+#include <atomic>
 #include <functional>
 #include <map>
 #include <mutex>
@@ -69,9 +70,14 @@ struct MailCfg
    std::string workDir;                 // DATA\MAIL (host)
    std::string logFile;
    bool        load(const PbxSettings& st, const std::string& dataDir, std::string& err);
+   bool        portsOk(std::string& err) const;     /* each 0 (off) to 65535 */
 };
 
-extern MailCfg g_mail;
+/* the ones in use.  pbxmail replaces them when pbxcfg has saved others: a new
+   object, the old one stays, sessions may still be reading it */
+extern std::atomic<const MailCfg *> g_mailCfg;
+inline const MailCfg& g_mail() { return *g_mailCfg; }
+void direct_new_settings();              // direct.cpp: the DNS servers again
 extern std::mutex g_pbLock;              // the PB-X message base code is not thread safe
 void mail_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 

@@ -24,6 +24,7 @@
 #include <cstring>
 #include <ctime>
 #include <algorithm>
+#include <atomic>
 #include <deque>
 #include <string>
 #include <random>
@@ -39,6 +40,7 @@
 #include "pbx_netaddr.hpp"
 #include "pbx_access.hpp"
 #include <map>
+#include <set>
 #ifndef _WIN32
 #include <sys/wait.h>
 #endif
@@ -73,6 +75,7 @@
 #include "pbxmsp.hpp"
 #include "pbxwan.hpp"
 #include "pbxhooks.hpp"
+#include "pbx_watch.hpp"
 #define PBXD_VERSION PBX_VERSION
 
 struct Node
@@ -90,6 +93,7 @@ struct Node
    int    web = 0;                /* PB-X: a web terminal's number (pbxsecure), 0 = not one */
    bool   webIn = false, webTrusted = false;
    std::string webAddr;
+   bool   gone = false;           /* no longer in the settings: taken out when the caller leaves */
 };
 static void webNodeEnded(Node& n);
 
@@ -101,6 +105,10 @@ struct Service
    intptr_t    sock6 = -1;         /* IPv6 only */
    long        calls = 0;
    bool        enabled = true;
+   time_t      tried = 0;          /* a port that can't be used: tried last */
+   int         newPort = 0;        /* the settings say this one, but it can't be used yet: port still answers */
+   bool        part = false;       /* in use by another program for IPv4 or IPv6, the other one answers */
+   bool listening() const { return sock >= 0 || sock6 >= 0; }
 };
 
 static std::vector<Node>        nodes;
@@ -256,6 +264,9 @@ reap()
       }
 #endif
    }
+   for(size_t i = 0; i < nodes.size(); )
+      if(nodes[i].gone && !nodes[i].busy) { nodes.erase(nodes.begin() + long(i)); dirty = true; if(selected >= int(nodes.size())) selected = int(nodes.size()) - 1; }
+      else i++;
 }
 
 static std::string
@@ -684,7 +695,7 @@ confirm(const char *question)
 /* PB-X: R = restart pbxd (sysop 2026-12-23) */
 static bool g_restart = false;
 #ifdef _WIN32
-static HANDLE g_serviceJob = NULL;   /* [Services] programs (startServices) */
+static HANDLE g_serviceJob = NULL;   /* pbxweb and pbxftp (helperStart) */
 #endif
 
 /* a key on the monitor; returns false to quit */
@@ -790,7 +801,7 @@ handleKey(KEY k)
    sockets (not IPv4-mapped IPv6 ones): DOSBox's socket inheritance and
    other door tools that hand the socket on only understand IPv4 sockets. */
 static intptr_t
-listenOn(int port, bool v6)
+listenOn(int port, bool v6, bool& inUse)
 {
    intptr_t ls = (intptr_t)socket(v6 ? AF_INET6 : AF_INET, SOCK_STREAM, 0);
    if(ls < 0) return -1;
@@ -806,6 +817,8 @@ listenOn(int port, bool v6)
    if(v6) setsockopt((int)ls, IPPROTO_IPV6, IPV6_V6ONLY, (const char *)&one, sizeof one);
 #ifdef _WIN32
    SetHandleInformation((HANDLE)ls, HANDLE_FLAG_INHERIT, 0);
+#else
+   fcntl((int)ls, F_SETFD, FD_CLOEXEC);          /* a node that has it too would keep the port when pbxd lets it go */
 #endif
    int r;
    if(v6)
@@ -820,15 +833,27 @@ listenOn(int port, bool v6)
       a.sin_family = AF_INET; a.sin_port = htons((unsigned short)port); a.sin_addr.s_addr = INADDR_ANY;
       r = bind((int)ls, (struct sockaddr *)&a, sizeof a);
    }
-   if(r != 0 || listen((int)ls, 16) != 0) { closeSocket(ls); return -1; }
+   if(r != 0 || listen((int)ls, 16) != 0)
+   {
+#ifdef _WIN32
+      const int e = WSAGetLastError();
+      inUse = inUse || e == WSAEADDRINUSE || e == WSAEACCES;       /* (another program's exclusive port: "access denied") */
+#else
+      inUse = inUse || errno == EADDRINUSE || errno == EACCES;
+#endif
+      closeSocket(ls);
+      return -1;
+   }
    return ls;
 }
 
 static void
 listenService(Service& svc)
 {
-   svc.sock  = listenOn(svc.port, false);
-   svc.sock6 = listenOn(svc.port, true);        /* no IPv6 on this machine: IPv4 only */
+   bool inUse = false;
+   svc.sock  = listenOn(svc.port, false, inUse);
+   svc.sock6 = listenOn(svc.port, true, inUse);        /* no IPv6 on this machine: IPv4 only */
+   svc.part  = inUse && svc.listening();
 }
 
 /* ------------------------------------------------------------------ */
@@ -928,7 +953,7 @@ static void certFetched(long rc)
    }
    std::string why;
    if(sec_tls_load(cert, key, why))
-      logLine("certificate: new one in use, %d days left (mail server: restart pbxmail to use it)", sec_cert_days_left());
+      logLine("certificate: new one in use, %d days left", sec_cert_days_left());
    else logLine("certificate: the new one doesn't load: %s", why.c_str());
 }
 
@@ -1024,7 +1049,7 @@ static void checkCertificate()
 #endif
 }
 
-struct Waiting { ptrdiff_t service; std::string host, shown; };
+struct Waiting { std::string service, host, shown; };
 static std::map<int, Waiting> g_waiting;          /* encryption being set up, by sec_start_relay's number */
 
 /* ---- PB-X: the web server ([Web], docs/WEB.md) ---------------------- */
@@ -1171,7 +1196,7 @@ answer(Service& svc, intptr_t ls)
    {
       int id = sec_start_relay(sk, s, hostOnly);
       if(!id) { closeSocket(s); logLine("%s: %s turned away, too many connections being set up", svc.name.c_str(), h.c_str()); return; }
-      g_waiting[id] = { &svc - &services[0], hostOnly, h };
+      g_waiting[id] = { svc.name, hostOnly, h };
       return;
    }
    Node *free = nullptr;
@@ -1217,11 +1242,13 @@ startReady()
       Waiting w;
       if(web)
       {
-         w = { 0, r.second, r.second };
-         for(size_t i = 0; i < services.size(); i++) if(services[i].name == "web" || services[i].name == "web-tls") w.service = ptrdiff_t(i);
+         w = { "web", r.second, r.second };
       }
       else { w = it->second; g_waiting.erase(it); }
-      Service& svc = services[size_t(w.service)];
+      Service off, *found = &off;               /* off: taken out of the settings while this caller was being connected */
+      off.name = w.service;
+      for(Service& x : services) if(x.name == w.service) found = &x;
+      Service& svc = *found;
       Node *free = nullptr;
       for(Node& n : nodes) if(!n.busy) { free = &n; break; }
       intptr_t relayEnd = -1, nodeEnd = -1;
@@ -1260,11 +1287,19 @@ startReady()
    Each is started once, in the system folder, with no window; pbxd
    stops them when it ends. */
 #ifdef _WIN32
-static std::vector<HANDLE> g_services;
+typedef HANDLE Proc;
 #else
-static std::vector<pid_t> g_services;
+typedef pid_t  Proc;
 #endif
-static std::vector<std::string> g_serviceCmds;   /* PB-X 12-23: same order, for the log */
+struct KeptRunning
+{
+   std::string cmd;
+   Proc        proc = 0;
+#ifdef _WIN32
+   HANDLE      job = NULL;          /* the program and all it starts */
+#endif
+};
+static std::vector<KeptRunning> g_services;
 
 /* "--port N" / "-port N" / "--port=N" in a service's command line, else 0 */
 static int
@@ -1303,16 +1338,16 @@ watchServices()
    {
 #ifdef _WIN32
       DWORD code;
-      bool ended = GetExitCodeProcess(g_services[i], &code) && code != STILL_ACTIVE;
-      if(ended) CloseHandle(g_services[i]);
+      bool ended = GetExitCodeProcess(g_services[i].proc, &code) && code != STILL_ACTIVE;
+      if(ended) { CloseHandle(g_services[i].proc); if(g_services[i].job) CloseHandle(g_services[i].job); }
       long rc = ended ? long(code) : 0;
 #else
       int status = 0;
-      bool ended = waitpid(g_services[i], &status, WNOHANG) == g_services[i];
+      bool ended = waitpid(g_services[i].proc, &status, WNOHANG) == g_services[i].proc;
       long rc = ended ? (WIFEXITED(status) ? WEXITSTATUS(status) : -1) : 0;
 #endif
       if(!ended) { i++; continue; }
-      std::string cmd = i < g_serviceCmds.size() ? g_serviceCmds[i] : "?";
+      const std::string cmd = g_services[i].cmd;
       int port = servicePort(cmd);
       if(port && portInUse(port))
          logLine("SERVICE ENDED (exit code %ld): %s - port %d is in use by another program (an old copy still running?)",
@@ -1320,17 +1355,11 @@ watchServices()
       else
          logLine("SERVICE ENDED (exit code %ld): %s", rc, cmd.c_str());
       g_services.erase(g_services.begin() + i);
-      if(i < g_serviceCmds.size()) g_serviceCmds.erase(g_serviceCmds.begin() + i);
    }
 }
 
 /* PB-X: pbxweb makes the web pages, pbxftp is the FTP server: started here,
    started again when they end */
-#ifdef _WIN32
-typedef HANDLE Proc;
-#else
-typedef pid_t  Proc;
-#endif
 struct Helper
 {
    const char *prog;                            /* pbxweb, pbxftp */
@@ -1428,9 +1457,26 @@ helperStop(Helper& h)
 #ifdef _WIN32
    if(h.proc) { TerminateProcess(h.proc, 0); CloseHandle(h.proc); }
 #else
-   if(h.proc) kill(h.proc, SIGTERM);
+   if(h.proc)
+   {
+      kill(h.proc, SIGTERM);
+      std::thread([pid = h.proc] { int st; waitpid(pid, &st, 0); }).detach();      /* no dead process stays behind */
+   }
 #endif
    h.proc = 0;
+}
+
+static void
+stopProgram(KeptRunning& k)
+{
+#ifdef _WIN32
+   if(k.job) { TerminateJobObject(k.job, 0); CloseHandle(k.job); }
+   TerminateProcess(k.proc, 0);
+   CloseHandle(k.proc);
+#else
+   kill(-k.proc, SIGTERM);                         /* PB-X: the whole group (setsid): sh and the program */
+   for(int i = 0; i < 20 && waitpid(k.proc, NULL, WNOHANG) == 0; i++) usleep(50000);
+#endif
 }
 
 static void
@@ -1438,77 +1484,114 @@ stopServices()
 {
    helperStop(g_webHelper);
    helperStop(g_ftpHelper);
-   g_webPort = 0;
-#ifdef _WIN32
-   for(HANDLE h : g_services) { TerminateProcess(h, 0); CloseHandle(h); }   /* the job stops their programs */
-#else
-   for(pid_t p : g_services) kill(-p, SIGTERM);    /* PB-X: the whole group (setsid): sh and the program */
-#endif
+   for(KeptRunning& k : g_services) stopProgram(k);
    g_services.clear();
+}
+
+static void
+startProgram(const std::string& cmd)
+{
+   if(cmd.empty()) return;
+   int port = servicePort(cmd);
+   if(port && portInUse(port))
+      logLine("WARNING: port %d is already in use before starting: %s - an old copy may still be running",
+              port, cmd.c_str());
+   KeptRunning k;
+   k.cmd = cmd;
+#ifdef _WIN32
+   /* PB-X: every service runs in a job that Windows closes when pbxd ends
+      in any way (Q, closing the window, a crash): PPESERVER and the rest
+      stop with it.  (They run through cmd.exe, so stopping cmd.exe alone
+      left the program itself running.)  One job each: a program taken out
+      of the settings is stopped alone. */
+   k.job = CreateJobObjectA(NULL, NULL);
+   if(k.job)
+   {
+      JOBOBJECT_EXTENDED_LIMIT_INFORMATION li;
+      memset(&li, 0, sizeof li);
+      li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+      SetInformationJobObject(k.job, JobObjectExtendedLimitInformation, &li, sizeof li);
+   }
+   std::string line = "cmd.exe /C \"" + cmd + "\"";     /* outer quotes: see schedStart */
+   STARTUPINFOA si; PROCESS_INFORMATION pi;
+   memset(&si, 0, sizeof si); si.cb = sizeof si;
+   if(!CreateProcessA(NULL, &line[0], NULL, NULL, FALSE, CREATE_NO_WINDOW | CREATE_SUSPENDED, NULL,
+                      sysDir.empty() ? NULL : sysDir.c_str(), &si, &pi))
+   {
+      if(k.job) CloseHandle(k.job);
+      logLine("could not start: %s", cmd.c_str());
+      return;
+   }
+   if(k.job && !AssignProcessToJobObject(k.job, pi.hProcess))
+   {
+      logLine("note: %s can't be tied to pbxd (it may keep running after pbxd stops)", cmd.c_str());
+      CloseHandle(k.job);
+      k.job = NULL;
+   }
+   ResumeThread(pi.hThread);
+   CloseHandle(pi.hThread);
+   k.proc = pi.hProcess;
+#else
+   pid_t p = fork();
+   if(p == 0)
+   {
+      if(!sysDir.empty() && chdir(sysDir.c_str())) _exit(127);
+      setsid();
+      execl("/bin/sh", "sh", "-c", cmd.c_str(), (char *)NULL);
+      _exit(127);
+   }
+   if(p < 0) { logLine("could not start: %s", cmd.c_str()); return; }
+   k.proc = p;
+#endif
+   g_services.push_back(k);
+   logLine("started: %s", cmd.c_str());
+}
+
+/* the programs the settings want running */
+static std::vector<std::string>
+programsOf(const PbxSettings& st)
+{
+   std::vector<std::string> run = st.getAll("Services", "Run");
+   std::string on = st.get("AI Bridge", "Enabled", "No");      /* off unless the sysop uses Claude */
+   if(!on.empty() && strchr("YyTt1", on[0])) run.push_back(st.get("AI Bridge", "Program", "python CLAUDE\\pbxclaude.py"));
+   return run;
 }
 
 static void
 startServices(const PbxSettings& st)
 {
-   std::vector<std::string> run = st.getAll("Services", "Run");
-   {
-      std::string on = st.get("AI Bridge", "Enabled", "No");      /* off unless the sysop uses Claude */
-      if(!on.empty() && strchr("YyTt1", on[0])) run.push_back(st.get("AI Bridge", "Program", "python CLAUDE\\pbxclaude.py"));
-   }
-   for(const std::string& cmdIn : run)
-   {
-      std::string cmd = cmdIn;
-      if(cmd.empty()) continue;
-      int port = servicePort(cmd);
-      if(port && portInUse(port))
-         logLine("WARNING: port %d is already in use before starting: %s - an old copy may still be running",
-                 port, cmd.c_str());
-#ifdef _WIN32
-      /* PB-X: every service runs in a job that Windows closes when pbxd ends
-         in any way (Q, closing the window, a crash): PPESERVER and the rest
-         stop with it.  (They run through cmd.exe, so stopping cmd.exe alone
-         left the program itself running.) */
-      HANDLE& job = g_serviceJob;
-      if(!job)
-      {
-         job = CreateJobObjectA(NULL, NULL);
-         if(job)
-         {
-            JOBOBJECT_EXTENDED_LIMIT_INFORMATION li;
-            memset(&li, 0, sizeof li);
-            li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-            SetInformationJobObject(job, JobObjectExtendedLimitInformation, &li, sizeof li);
-         }
-      }
-      std::string line = "cmd.exe /C \"" + cmd + "\"";     /* outer quotes: see schedStart */
-      STARTUPINFOA si; PROCESS_INFORMATION pi;
-      memset(&si, 0, sizeof si); si.cb = sizeof si;
-      if(CreateProcessA(NULL, &line[0], NULL, NULL, FALSE, CREATE_NO_WINDOW | CREATE_SUSPENDED, NULL,
-                        sysDir.empty() ? NULL : sysDir.c_str(), &si, &pi))
-      {
-         if(job && !AssignProcessToJobObject(job, pi.hProcess))
-            logLine("note: %s can't be tied to pbxd (it may keep running after pbxd stops)", cmd.c_str());
-         ResumeThread(pi.hThread);
-         CloseHandle(pi.hThread);
-         g_services.push_back(pi.hProcess);
-         g_serviceCmds.push_back(cmd);
-         logLine("started: %s", cmd.c_str());
-      }
-      else logLine("could not start: %s", cmd.c_str());
-#else
-      pid_t p = fork();
-      if(p == 0)
-      {
-         if(!sysDir.empty() && chdir(sysDir.c_str())) _exit(127);
-         setsid();
-         execl("/bin/sh", "sh", "-c", cmd.c_str(), (char *)NULL);
-         _exit(127);
-      }
-      if(p > 0) { g_services.push_back(p); g_serviceCmds.push_back(cmd); logLine("started: %s", cmd.c_str()); }
-      else logLine("could not start: %s", cmd.c_str());
-#endif
-   }
+   for(const std::string& cmd : programsOf(st)) startProgram(cmd);
    atexit(stopServices);
+}
+
+/* other settings: stop what is no longer in them, start what is new; the rest
+   runs on.  mail: [Email] is new too - pbxmail reads it by itself, but it
+   ends at once without a domain, so it may have to be started */
+static void
+changeServices(const PbxSettings& was, const PbxSettings& now, bool mail)
+{
+   std::vector<std::string> gone = programsOf(was), fresh;
+   for(const std::string& cmd : programsOf(now))
+   {
+      auto it = std::find(gone.begin(), gone.end(), cmd);
+      if(it == gone.end()) { fresh.push_back(cmd); continue; }
+      gone.erase(it);
+      std::string low = cmd;
+      for(char& c : low) c = char(tolower((unsigned char)c));
+      bool runs = false;
+      for(const KeptRunning& k : g_services) runs = runs || k.cmd == cmd;
+      if(mail && !runs && low.find("pbxmail") != std::string::npos) fresh.push_back(cmd);
+   }
+   for(const std::string& cmd : gone)
+      for(size_t i = 0; i < g_services.size(); i++)
+         if(g_services[i].cmd == cmd)
+         {
+            stopProgram(g_services[i]);
+            g_services.erase(g_services.begin() + long(i));
+            logLine("stopped, no longer in the settings: %s", cmd.c_str());
+            break;
+         }
+   for(const std::string& cmd : fresh) startProgram(cmd);
 }
 
 /* PB-X: scheduled programs.  ProBoard's own events (EVENTS.PRO, made in
@@ -1520,7 +1603,7 @@ startServices(const PbxSettings& st)
 struct Scheduled
 {
    std::string cmd;
-   int         every = 0;          /* minutes ([Schedule]); 0 = EVENTS.PRO */
+   int         every = 0;          /* minutes ([Schedule]); 0 = EVENTS.PRO; -1 = no longer in the settings, still running */
    time_t      last  = 0;
    std::string why;                /* "schedule", "event", "mail" - for the log */
    std::string out;                /* PB-X: the program's output, shown in the log when it ends */
@@ -1730,6 +1813,9 @@ checkPrograms()
 static void
 loadSchedule(const PbxSettings& st)
 {
+   g_nightlyAt = g_weeklyAt = -1;
+   std::vector<Scheduled> was;
+   was.swap(g_sched);
    {
       std::string on = st.get("Maintenance", "Nightly", "No"), t = st.get("Maintenance", "Time", "02:05");
       int h = -1, m = -1;
@@ -1771,10 +1857,13 @@ loadSchedule(const PbxSettings& st)
       Scheduled s;
       s.every = mins;
       s.cmd = line.substr(p);
+      auto old = std::find_if(was.begin(), was.end(), [&](const Scheduled& x) { return x.every == mins && x.cmd == s.cmd; });
+      if(old != was.end()) { g_sched.push_back(*old); was.erase(old); continue; }      /* goes on as it was */
       s.last = time(nullptr) - (time_t)mins * 60 + 60;          /* first run a minute after start */
       g_sched.push_back(s);
       logLine("schedule: every %d minutes: %s", mins, s.cmd.c_str());
    }
+   for(Scheduled& s : was) if(schedRunning(s)) { s.every = -1; g_sched.push_back(s); }
 }
 
 #pragma pack(push, 1)
@@ -1798,8 +1887,10 @@ checkSchedule()
 {
    static time_t lastMinute = 0;
    time_t now = time(nullptr);
+   for(size_t i = 0; i < g_sched.size(); )
+      if(g_sched[i].every < 0 && !schedRunning(g_sched[i])) g_sched.erase(g_sched.begin() + long(i)); else i++;
    for(auto& s : g_sched)
-      if(now - s.last >= (time_t)s.every * 60) { s.last = now; schedStart(s, "schedule"); }
+      if(s.every > 0 && now - s.last >= (time_t)s.every * 60) { s.last = now; schedStart(s, "schedule"); }
 
    if(now / 60 == lastMinute) return;
    lastMinute = now / 60;
@@ -1855,6 +1946,8 @@ static PbxSettings              g_addonSettings;
 static std::string              g_addonDataDir;
 static std::mutex               g_addonLogMx;
 static std::vector<std::string> g_addonLog;
+static std::mutex               g_addonSetMx;
+static std::map<std::string, std::set<std::string>> g_addonRead;   /* the sections each add-on reads only when it starts */
 
 static void PBX_ADDON_CALL
 addonLog(const char *text)
@@ -1866,8 +1959,12 @@ addonLog(const char *text)
 static int PBX_ADDON_CALL
 addonSetting(const char *section, const char *key, char *out, int size)
 {
-   std::string none = "\x01";
-   std::string v = g_addonSettings.get(section, key, none.c_str());
+   std::string none = "\x01", v;
+   {
+      std::lock_guard<std::mutex> lk(g_addonSetMx);
+      v = g_addonSettings.get(section, key, none.c_str());
+      if(!PbxAddons::starting().empty()) g_addonRead[PbxAddons::starting()].insert(section);
+   }
    if(v == none) { if(out && size > 0) out[0] = 0; return -1; }
    if(out && size > 0) { strncpy(out, v.c_str(), size - 1); out[size - 1] = 0; }
    return (int)v.size();
@@ -1884,9 +1981,21 @@ flushAddonLog()
    for(auto& l : v) logLine("%s", l.c_str());
 }
 
+static std::thread       g_chore;                 /* what may take seconds: callers don't wait for it */
+static std::atomic<bool> g_choreBusy{ false };
+static std::set<std::string> g_choreAsked;         /* "mrc", "msp", "addons" */
+static std::set<std::string> g_addonAgain;         /* loaded again though their name was there */
+
+static void
+finishChores()
+{
+   if(g_chore.joinable()) g_chore.join();
+}
+
 static void
 stopAddons()
 {
+   finishChores();
    g_addons.unloadAll();
    flushAddonLog();
 }
@@ -1959,6 +2068,533 @@ mqttTick()
    for(const std::string& l : mrc_take_log()) logLine("%s", l.c_str());
 }
 
+/* ------------------------------------------------------------------ */
+/* PB-X: the settings, at the start and when pbxcfg has saved others
+   (docs/SETTINGS.md).  Callers who are on never notice a change of a port or
+   of the number of nodes: a port that closes only takes no new callers. */
+
+static PbxSettings g_settings;                               /* the ones in use */
+static PbxWatch    g_watch;
+enum { W_PBX, W_FTN, W_AKA, W_CONFIG, W_FTN2 };
+static int         g_argPort = -1, g_argCount = -1, g_argFirst = -1;      /* the command line wins over PBX.INI */
+static std::vector<int> g_binkpPorts;
+static bool        g_sshReady = false;                       /* there is a host key */
+static std::string g_userDir;                                /* CONFIG.PRO's message folder */
+
+/* those still readable in the user files, in the background */
+static void
+encryptPasswords()
+{
+   if(g_userDir.empty()) return;
+   std::thread([dir = g_userDir] {
+      static std::mutex mx;
+      std::lock_guard<std::mutex> l(mx);
+      long n = pbx_encrypt_all_passwords(dir.c_str());
+      if(n) pbx_logf(PBXL_NORMAL, "%ld password(s) encrypted in the user files", n);
+   }).detach();
+}
+
+static void
+watchSettings()
+{
+   PbxSettings st;
+   st.load(sysDir.c_str());                                  /* for its path */
+   g_watch.add(st.path);
+   g_watch.add(ftnIniPath());
+   g_watch.add(hostPathOf(sysDir + "AKA.PRO"));               /* these two: addresses and names in BINKD.CFG */
+   g_watch.add(hostPathOf(sysDir + "CONFIG.PRO"));
+   g_watch.add(dataDirOr() + "FTN.INI");                      /* the first one ever is made here (ftnIniPath) */
+}
+
+static bool
+settingOn(const PbxSettings& st, const char *section, const char *key = "Enabled", bool def = false)
+{
+   std::string v = st.get(section, key);
+   return v.empty() ? def : strchr("YyTt1", v[0]) != nullptr;
+}
+
+/* every port pbxd answers with these settings */
+struct Want { std::string name; int port; };
+static std::vector<Want>
+wantedPorts(const PbxSettings& st)
+{
+   std::vector<Want> v;
+   auto num = [&](const char *sec, const char *key, int def) { std::string s = st.get(sec, key); return s.empty() ? def : atoi(s.c_str()); };
+   /* 0 = off, where it can be.  One that is no port: what answers now stays */
+   auto add = [&](const std::string& name, int port, bool canBeOff = false) {
+      if(port > 0 && port < 65536) { v.push_back({ name, port }); return; }
+      if(port == 0 && canBeOff) return;
+      for(const Service& s : services)
+         if(s.name == name && s.enabled)
+         {
+            logLine("%s: %d is not a port (1 to 65535), it stays on port %d", name.c_str(), port, s.port);
+            v.push_back({ name, s.port });
+            return;
+         }
+      logLine("%s: %d is not a port (1 to 65535), not opened", name.c_str(), port);
+   };
+   if(st.telnetEnabled || g_argPort > 0) add("telnet", g_argPort > 0 ? g_argPort : st.telnetPort);
+   if(st.rloginEnabled) add("rlogin", st.rloginPort);                    /* PB-X: rlogin server (PBX.INI [RLogin]) */
+   /* PB-X: PETSCII ports (PBX.INI [PETSCII]): every caller there is a
+      Commodore 64/128 (or a PETSCII terminal) at that width - as
+      Synchronet's and ANetBBS's 40 / 80 column PETSCII ports */
+   if(settingOn(st, "PETSCII", "Enabled40")) add("petscii40", num("PETSCII", "Port40", 6400));
+   if(settingOn(st, "PETSCII", "Enabled80")) add("petscii80", num("PETSCII", "Port80", 6401));
+   /* PB-X (task 18): SSH, telnet over TLS, WebSocket */
+   if(settingOn(st, "TelnetTLS") && sec_tls_ready()) add("telnet-tls", num("TelnetTLS", "Port", 992));
+   if(settingOn(st, "WebSocket"))
+   {
+      add("websocket", num("WebSocket", "Port", 8080));
+      if(sec_tls_ready()) add("websocket-tls", num("WebSocket", "TLSPort", 0), true);
+   }
+   int http = num("Certificate", "HttpPort", 0);
+   if(settingOn(st, "Web"))
+   {
+      const int port = num("Web", "Port", 80);
+      add("web", port, true);
+      if(http == port) http = 0;                                         /* it answers Let's Encrypt too */
+      add("web-tls", num("Web", "TLSPort", 443), true);
+   }
+   add("http", http, true);
+   if(settingOn(st, "SSH") && g_sshReady) add("ssh", num("SSH", "Port", 22));
+   for(int p : g_binkpPorts) add("binkp", p);
+   return v;
+}
+
+/* the certificate: [Certificate] CertFile / KeyFile, the mail server's
+   ([Email]) when those are blank, else the pair in the certificate folder */
+static void
+setupTls(const PbxSettings& st)
+{
+   const bool web = settingOn(st, "Web") && atoi(st.get("Web", "TLSPort", "443").c_str()) > 0;
+   if(!web && !settingOn(st, "TelnetTLS") && !(settingOn(st, "WebSocket") && atoi(st.get("WebSocket", "TLSPort", "0").c_str()) > 0)) return;
+   std::string cert, key, why;
+   certFiles(st, cert, key);
+   if(cert.empty() || key.empty()) logLine("TLS: no certificate (PBX.INI [Certificate] or [Email] CertFile / KeyFile)");
+   else if(!sec_tls_load(cert, key, why)) logLine("TLS: %s", why.c_str());
+   else logLine("TLS: certificate %s, %d days left", cert.c_str(), sec_cert_days_left());
+}
+
+static void
+setupWeb(const PbxSettings& st)
+{
+   if(!settingOn(st, "Web")) { if(g_webHelper.on) { helperStop(g_webHelper); logLine("web: switched off"); } return; }
+   auto num = [&](const char *k, int d) { std::string v = st.get("Web", k); return v.empty() ? d : atoi(v.c_str()); };
+   auto yes = [&](const char *k, bool d) { std::string v = st.get("Web", k); return v.empty() ? d : strchr("YyTt1", v[0]) != nullptr; };
+   auto low = [](std::string v) { for(char& c : v) c = char(tolower((unsigned char)c)); return v; };
+   auto host = [&](const char *k, const std::string& d) {
+      std::string v = st.get("Web", k);
+      if(v.empty()) return d;
+      char h[1024]; pbx_host_path(v.c_str(), h, sizeof h);
+      return std::string(h);
+   };
+   const std::string dd = dataDirOr();
+   WebCfg w;
+   w.host = low(st.get("Web", "HostName"));
+   std::string x = low(st.get("Web", "ExtraOrigins")), one;
+   for(char c : x + " ") if(strchr(" ,;", c)) { if(!one.empty()) w.extraOrigins.push_back(one); one.clear(); } else one += c;
+   std::vector<std::string> bad;
+   w.frameSites = web_frame_sites(st.get("Web", "FrameSites"), bad);
+   for(const std::string& b : bad) logLine("web: FrameSites: '%.60s' is not a site name, left out", b.c_str());
+   w.tlsPort = num("TLSPort", 443);
+   w.redirect = yes("RedirectToTLS", true);
+   w.hsts = yes("HSTS", true);
+   w.challengeDir = certChallengeDir(st);
+   w.maxSessions = num("MaxSessions", 20);
+   w.perAddress = num("SessionsPerAddress", 3);
+   w.perMinute = num("ConnectsPerMinute", 10);
+   w.idleMinutes = num("IdleMinutes", 30);
+   w.requestsPerMinute = num("RequestsPerMinute", 600);
+   w.maxUpload = yes("Uploads", true) ? (long long)num("MaxUploadMB", 50) << 20 : 0;
+   w.tlsFailMinutes = num("TLSFailRepeatMinutes", 10);
+   w.failedLogins = num("FailedLogins", 5);
+   w.windowMinutes = num("WindowMinutes", 30);
+   w.banMinutes = num("BanMinutes", 60);
+   w.floodBan = yes("BanConnectFloods", true);
+   w.toDenyList = yes("AddToDenyList", false);
+   w.bansFile = host("BansFile", dd + "WEBBANS.TXT");
+   w.denyFile = dd + "DENYLIST.TXT";
+   w.capture = yes("Capture", false);
+   auto folder = [](std::string f) {
+#ifdef _WIN32
+      if(!f.empty() && f.back() != '\\' && f.back() != '/') f += '\\';
+#else
+      if(!f.empty() && f.back() != '/') f += '/';
+#endif
+      if(!f.empty()) pbx_mkdir(f.substr(0, f.size() - 1).c_str());
+      return f;
+   };
+   if(w.capture) w.captureDir = folder(host("CaptureFolder", sysDir + "LOGS/WEBCAP"));
+   g_webNodeDir = folder(host("NodeAddressFolder", ""));
+   /* a free local port for pbxweb, and a key only the two know */
+   if(!g_webHelper.on)
+   {
+      g_webKey.clear();
+      int s = (int)socket(AF_INET, SOCK_STREAM, 0);
+      struct sockaddr_in a; memset(&a, 0, sizeof a);
+      a.sin_family = AF_INET; a.sin_addr.s_addr = htonl(0x7F000001);
+      socklen_t al = sizeof a;
+      if(!bind(s, (struct sockaddr *)&a, sizeof a) && !getsockname(s, (struct sockaddr *)&a, &al)) g_webPort = ntohs(a.sin_port);
+      closeSocket(s);
+      std::random_device rd;
+      char b[12];
+      for(int i = 0; i < 8; i++) { snprintf(b, sizeof b, "%08x", unsigned(rd())); g_webKey += b; }
+   }
+   w.backPort = g_webPort; w.backKey = g_webKey;
+   web_config(w);
+   if(w.tlsPort > 0) { if(!sec_tls_ready()) logLine("web: https works as soon as there is a certificate (docs/SECURE.md)"); }
+   else if(yes("LoginNeedsTLS", true)) logLine("web: without https nobody can log in on the web pages (LoginNeedsTLS)");
+   if(g_webHelper.on) return;                 /* pbxweb reads its settings itself */
+   g_webHelper.on = true;
+   helperStart(g_webHelper);
+}
+
+static void
+setupFtp(const PbxSettings& st)
+{
+   const bool on = settingOn(st, "FTP");
+   if(!on) { if(g_ftpHelper.on) { helperStop(g_ftpHelper); logLine("ftp: switched off"); } return; }
+   if(g_ftpHelper.on)                                        /* pbxftp reads its settings itself; one that couldn't start tries again now */
+   {
+      if(!g_ftpHelper.proc) g_ftpHelper.start = g_ftpHelper.tries = 0;
+      return;
+   }
+   g_ftpHelper.on = true;
+   helperStart(g_ftpHelper);
+   logLine("ftp: pbxftp on port %s (docs/FTP.md, LOGS\\FTP.LOG)", st.get("FTP", "Port", "21").c_str());
+}
+
+static void
+setupSsh(const PbxSettings& st)
+{
+   if(!settingOn(st, "SSH")) return;
+   std::string hk = st.get("SSH", "HostKey"), why;
+   g_sshReady = sec_ssh_load(hostPathOf(hk.empty() ? dataDirOr() + "SSHHOST.KEY" : hk), why);
+   if(!g_sshReady) logLine("SSH: %s", why.c_str());
+}
+
+/* PB-X: FTN.INI [Mailer]: sending, and binkp (AnswerCalls = Yes, Port) */
+static void
+setupBinkp()
+{
+   const std::vector<int> was = g_binkpPorts;
+   g_binkpPorts.clear();
+   FtnIni fi;
+   if(!fi.load(ftnIniPath())) return;
+   loadSendMail(fi);
+   std::string on = fi.get("Mailer", "AnswerCalls", "No");
+   if(on.empty() || !strchr("YyTt1", on[0])) return;
+   g_binkpMax = atoi(fi.get("Mailer", "MaxServers", "4").c_str());
+   /* PB-X: after mail comes in: [Mailer] AfterReceive (empty = nothing) */
+   {
+      std::string d = pbxbinkPath();
+      d = d.substr(0, d.find_last_of("/\\") + 1);
+#ifdef _WIN32
+      std::string def = "\"" + d + "pbxtoss.exe\" toss";
+#else
+      std::string def = "'" + d + "pbxtoss' toss";
+#endif
+      bool has = false;
+      for(auto& e : fi.entries) if(e.section == "Mailer" && e.key == "AfterReceive") has = true;
+      g_afterMail.cmd = has ? fi.get("Mailer", "AfterReceive") : def;
+      if(!g_afterMail.cmd.empty()) logLine("binkp: after mail arrives: %s", g_afterMail.cmd.c_str());
+   }
+   if(g_binkpMax < 1) g_binkpMax = 1;
+   /* write BINKD.CFG now: calls only write it if it's missing */
+   std::string cmd = quoteArgs({ pbxbinkPath(), "-D" + sysDirArg(), "config" });
+#ifdef _WIN32
+   cmd = "\"" + cmd + "\"";
+#endif
+#ifdef _WIN32
+   /* run it without a window, and wait for it */
+   int rc = -1;
+   {
+      std::string line = quoteArgs({ pbxbinkPath(), "-D" + sysDirArg(), "config" });
+      STARTUPINFOA si; PROCESS_INFORMATION pi;
+      memset(&si, 0, sizeof si); si.cb = sizeof si;
+      if(CreateProcessA(NULL, &line[0], NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL,
+                        sysDir.empty() ? NULL : sysDir.c_str(), &si, &pi))
+      {
+         WaitForSingleObject(pi.hProcess, 60000);
+         DWORD code = 1;
+         GetExitCodeProcess(pi.hProcess, &code);
+         rc = int(code);
+         CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+      }
+   }
+#else
+   int rc = system(cmd.c_str());
+#endif
+   if(rc != 0) logLine("binkp: \"pbxbink config\" failed (%d) - see PBXDEBUG / FTN.INI", rc);
+   /* one port or several (24554, 24556): links can call on any */
+   std::string ports = fi.get("Mailer", "Port", "24554");
+   for(char& c : ports) if(c == ',' || c == ';') c = ' ';
+   const char *pp = ports.c_str();
+   char *end;
+   for(long n; (n = strtol(pp, &end, 10)), end != pp; pp = end)
+   {
+      if(n <= 0 || n > 65535) { logLine("binkp: %ld is not a port (1 to 65535)", n); continue; }
+      g_binkpPorts.push_back(int(n));
+   }
+   if(g_binkpPorts.empty() && !was.empty()) { g_binkpPorts = was; logLine("binkp: no port in FTN.INI, it stays on port %d", was[0]); }
+}
+
+/* the nodes first ... first + count - 1; one with a caller that isn't among them goes when he leaves */
+static void
+setNodes(int first, int count)
+{
+   std::vector<Node> v;
+   for(int i = first; i < first + count; i++)
+   {
+      Node n;
+      n.number = i;
+      for(const Node& o : nodes) if(o.number == i) { n = o; n.gone = false; }
+      v.push_back(n);
+   }
+   for(const Node& o : nodes)
+      if(o.busy && (o.number < first || o.number >= first + count)) { v.push_back(o); v.back().gone = true; }
+   nodes.swap(v);
+   selected = std::min(selected, int(nodes.size()) - 1);
+   dirty = true;
+}
+
+static void
+closeService(Service& s)
+{
+   if(s.sock >= 0) closeSocket(s.sock);
+   if(s.sock6 >= 0) closeSocket(s.sock6);
+   s.sock = s.sock6 = -1;
+   s.part = false;
+}
+
+static void
+sayPart(const Service& s)
+{
+   if(s.part) logLine("%s: port %d is in use by another program for %s: only %s calls are answered, trying again every 30 seconds",
+                      s.name.c_str(), s.port, s.sock < 0 ? "IPv4" : "IPv6", s.sock < 0 ? "IPv6" : "IPv4");
+}
+
+/* open and close ports until they are what the settings say */
+static void
+changePorts()
+{
+   std::vector<Want> want = wantedPorts(g_settings);
+   std::vector<Service> old;
+   old.swap(services);
+   auto take = [&](const std::string& name, int port, Service& s) {      /* port 0 = any */
+      for(size_t i = 0; i < old.size(); i++)
+         if(old[i].name == name && (!port || (old[i].enabled && old[i].port == port)))
+         { s = old[i]; old.erase(old.begin() + long(i)); return true; }
+      return false;
+   };
+   if(want.empty() || want[0].name != "telnet") want.insert(want.begin(), { "telnet", 0 });
+   std::vector<bool> kept(want.size());
+   std::vector<Service> v(want.size());
+   for(size_t i = 0; i < want.size(); i++) if(want[i].port) kept[i] = take(want[i].name, want[i].port, v[i]);
+   for(size_t i = 0; i < want.size(); i++) if(!kept[i]) { if(!take(want[i].name, 0, v[i])) { v[i].name = want[i].name; v[i].enabled = false; } }
+   for(Service& s : old)
+   {
+      if(s.listening()) logLine("%s: port %d closed", s.name.c_str(), s.port);
+      closeService(s);
+   }
+   /* a port that another of these gives up has to be let go first */
+   for(size_t i = 0; i < want.size(); i++)
+   {
+      Service& s = v[i];
+      if(kept[i]) { s.newPort = 0; continue; }
+      bool needed = !want[i].port || !s.listening();
+      for(size_t k = 0; k < want.size(); k++) needed = needed || (k != i && !kept[k] && want[k].port == s.port);
+      if(needed)
+      {
+         if(!want[i].port && s.listening()) logLine("%s: port %d closed", s.name.c_str(), s.port);
+         closeService(s);
+      }
+   }
+   for(size_t i = 0; i < want.size(); i++)
+   {
+      Service& s = v[i];
+      if(kept[i]) continue;
+      if(!want[i].port) { s.enabled = false; s.newPort = 0; continue; }
+      Service n = s;
+      n.port = want[i].port;
+      n.enabled = true;
+      n.newPort = 0;
+      n.tried = time(nullptr);
+      listenService(n);
+      const bool stay = s.listening() && n.part;            /* all of the new one, or the old one stays */
+      if(stay) closeService(n);
+      if(n.listening())
+      {
+         closeService(s);
+         s = n;
+         logLine("%s: now on port %d", s.name.c_str(), s.port);
+         sayPart(s);
+      }
+      else if(s.listening())
+      {
+         s.newPort = n.port;
+         s.tried = n.tried;
+         logLine("%s: can't use port %d (in use, or not allowed), it stays on port %d until that is free", s.name.c_str(), n.port, s.port);
+      }
+      else
+      {
+         s = n;
+         logLine("%s: can't use port %d (in use, or not allowed), trying again every 30 seconds", s.name.c_str(), s.port);
+      }
+   }
+   services.swap(v);
+   dirty = true;
+}
+
+/* a port that couldn't be used: Windows also keeps one for as long as somebody
+   who came in on it is still on */
+static void
+retryPorts()
+{
+   const time_t now = time(nullptr);
+   for(Service& s : services)
+   {
+      if(!s.enabled || (s.listening() && !s.newPort && !s.part) || now - s.tried < 30) continue;
+      s.tried = now;
+      if(s.part && !s.newPort)                               /* the half that another program had */
+      {
+         bool inUse = false;
+         if(s.sock < 0) s.sock = listenOn(s.port, false, inUse);
+         if(s.sock6 < 0) s.sock6 = listenOn(s.port, true, inUse);
+         if(inUse) continue;
+         s.part = false;
+         logLine("%s: port %d answers on IPv4 and IPv6 now", s.name.c_str(), s.port);
+         continue;
+      }
+      Service n = s;
+      if(s.newPort) n.port = s.newPort;
+      n.newPort = 0;
+      listenService(n);
+      if(s.listening() && n.part) closeService(n);
+      if(!n.listening()) continue;
+      closeService(s);
+      s = n;
+      logLine("%s: now on port %d", s.name.c_str(), s.port);
+      sayPart(s);
+      dirty = true;
+   }
+}
+
+/* one thread at a time for what can take seconds: hanging up at the MRC hub,
+   an add-on that waits for an answer from the Internet */
+static void
+doChores()
+{
+   if(g_choreBusy || g_choreAsked.empty()) return;
+   finishChores();
+   std::set<std::string> what;
+   what.swap(g_choreAsked);
+   std::set<std::string> again;
+   if(what.count("addons"))
+   {
+      bool dialup = false;
+      for(const PbxLoadedAddon& a : g_addons.addons()) dialup = dialup || a.name == "DIALUP";
+      if(dialup) for(const Node& n : nodes) if(n.busy && n.peer.compare(0, 4, "127.") == 0) { what.erase("addons"); g_choreAsked.insert("addons"); break; }   /* maybe on the modem: when he has left */
+      if(what.count("addons")) again.swap(g_addonAgain);
+      if(what.empty()) return;
+   }
+   g_choreBusy = true;
+   g_chore = std::thread([what, again, st = g_settings] {
+      try
+      {
+         if(what.count("mrc")) { mrc_stop(); mrc_start(sysDir); }
+         if(what.count("msp")) { msp_stop(); msp_start(sysDir, dataDirOr()); }
+         if(what.count("addons")) g_addons.change(st, again);
+      }
+      catch(const std::exception& e) { addonLog((std::string("settings: ") + e.what()).c_str()); }
+      g_choreBusy = false;
+   });
+}
+
+/* an add-on's own settings, ADDONS\NAME\NAME.INI */
+static void
+checkAddonFiles()
+{
+   if(g_choreBusy) return;                                   /* the list is being changed */
+   static std::map<std::string, PbxWatch> files;
+   for(const PbxLoadedAddon& a : g_addons.addons())
+   {
+      auto it = files.find(a.name);
+      if(it == files.end())
+      {
+         files[a.name].add(hostPathOf(withSlash(withSlash(sysDir + "ADDONS") + a.name) + a.name + ".INI"));
+         continue;
+      }
+      if(!it->second.poll()) continue;
+      logLine("settings: %s.INI is new, the add-on starts again", a.name.c_str());
+      g_addonAgain.insert(a.name);
+      g_choreAsked.insert("addons");
+   }
+}
+
+static void
+changeSettings(const PbxSettings& st)
+{
+   const std::vector<std::string> d = st.differs(g_settings);
+   if(d.empty()) return;
+   std::string names;
+   for(const std::string& x : d) names += (names.empty() ? "[" : " [") + x + "]";
+   logLine("settings: PBX.INI is new: %.200s", names.c_str());
+   auto has = [&](std::initializer_list<const char *> l) {
+      for(const char *n : l) for(const std::string& x : d) if(!strcasecmp(x.c_str(), n)) return true;
+      return false;
+   };
+   const PbxSettings was = g_settings;
+   g_settings = st;
+   if(has({ "Logging", "Debug" })) pbx_log_reload(sysDir.c_str());
+   if(has({ "Paths" })) pbx_use_python(sysDir.c_str());
+   if(has({ "Nodes" })) setNodes(g_argFirst > 0 ? g_argFirst : st.firstNode, g_argCount > 0 ? g_argCount : st.numNodes);
+   if(has({ "Certificate", "Email", "TelnetTLS", "WebSocket", "Web" })) setupTls(st);
+   if(has({ "Certificate", "Web" })) setupWeb(st);
+   if(has({ "Certificate", "Email", "FTP" })) setupFtp(st);
+   if(has({ "SSH" })) setupSsh(st);
+   changePorts();
+   if(has({ "Services", "AI Bridge", "Email" })) changeServices(was, st, has({ "Email" }));
+   if(has({ "Schedule", "Maintenance" })) loadSchedule(st);
+   if(has({ "Login" }) && pbx_encrypt_passwords) encryptPasswords();
+   if(has({ "Network" })) wan_check_now();
+   if(has({ "MRC" })) g_choreAsked.insert("mrc");
+   if(has({ "MSP" })) g_choreAsked.insert("msp");
+   for(const std::string& x : d) if(!strncasecmp(x.c_str(), "MQTT", 4) || !strcasecmp(x.c_str(), "Nodes")) { mqtt_change(); break; }
+   {
+      std::lock_guard<std::mutex> lk(g_addonSetMx);
+      g_addonSettings = st;
+      for(const auto& a : g_addonRead)
+         for(const std::string& sec : a.second)
+            if(has({ sec.c_str() })) { g_addonAgain.insert(a.first); g_choreAsked.insert("addons"); }
+   }
+   if(has({ "Addons" })) g_choreAsked.insert("addons");
+}
+
+static void
+checkSettings()
+{
+   checkAddonFiles();
+   static bool tls = sec_tls_ready();
+   if(tls != sec_tls_ready()) { tls = !tls; changePorts(); }                /* the first certificate came: the ports that waited for it */
+   const unsigned w = g_watch.poll();
+   const std::string d = g_watch.doubt();
+   if(!d.empty()) logLine("settings: %s", d.c_str());
+   if(w & (1u << W_PBX))
+   {
+      PbxSettings st;
+      if(st.load(sysDir.c_str())) { if(g_watch.still(W_PBX)) changeSettings(st); }
+      else logLine("settings: PBX.INI can't be read, the ones from before stay");
+   }
+   if(w & (1u << W_FTN | 1u << W_FTN2 | 1u << W_AKA | 1u << W_CONFIG))
+   {
+      logLine("settings: %s is new", w & (1u << W_FTN | 1u << W_FTN2) ? "FTN.INI" : w & (1u << W_AKA) ? "AKA.PRO" : "CONFIG.PRO");
+      setupBinkp();
+      for(int i : { W_FTN, W_FTN2, W_AKA, W_CONFIG }) if(w & (1u << i)) g_watch.still(i);     /* written again meanwhile: once more */
+      changePorts();
+   }
+}
+
 #ifndef _WIN32
 static volatile sig_atomic_t g_term = 0;
 static void onTerm(int) { g_term = 1; }
@@ -2013,8 +2649,9 @@ main(int argc, char **argv)
 
    /* PB-X: PBX.INI (in DATA\ when there is one) - command line wins */
    PbxSettings settings;
-   if(!sysDir.empty()) { pbx_set_data_dir(sysDir.c_str()); movePbxdLog(); pbx_move_logs(); settings.load(sysDir.c_str()); pbx_use_python(sysDir.c_str()); }
+   if(!sysDir.empty()) { pbx_set_data_dir(sysDir.c_str()); movePbxdLog(); pbx_move_logs(); watchSettings(); settings.load(sysDir.c_str()); pbx_use_python(sysDir.c_str()); }
    if(!sysDir.empty()) pbx_dbg_init(sysDir.c_str(), "PBXD");
+   g_argPort = port; g_argCount = count; g_argFirst = first;
    bool telnetOn = settings.telnetEnabled || port > 0;
    if(port  < 0) port  = settings.telnetPort;
    if(count < 0) count = settings.numNodes;
@@ -2067,250 +2704,36 @@ main(int argc, char **argv)
          if(mv < 0) logLine("!the user files can't be moved from %s to DATA: they stay there", c.msgpath);
          pbx_set_old_user_dir(c.msgpath);
          _User::setDir(c.msgpath);                          /* for pbx_public_name */
-         if(pbx_encrypt_passwords) std::thread([]{
-            long n = pbx_encrypt_all_passwords(c.msgpath);
-            if(n) pbx_logf(PBXL_NORMAL, "%ld password(s) encrypted in the user files", n);
-         }).detach();
+         g_userDir = c.msgpath;
+         if(pbx_encrypt_passwords) encryptPasswords();
       }
    }
 
    for(int i = 0; i < count; i++) { Node n; n.number = first + i; nodes.push_back(n); }
 
    pbx_sockets_init();
-   Service telnet;
-   telnet.name = "telnet";
-   telnet.port = port;
-   telnet.port = port;
-   if(telnetOn) listenService(telnet);
-   telnet.enabled = telnetOn;
-   services.push_back(telnet);
-
-   /* PB-X: rlogin server (PBX.INI [RLogin]) */
-   if(settings.rloginEnabled)
    {
-      Service rl;
-      rl.name = "rlogin";
-      rl.port = settings.rloginPort;
-      listenService(rl);
-      rl.enabled = rl.sock >= 0 || rl.sock6 >= 0;
-      services.push_back(rl);
+      Service telnet;                          /* always the first one, also when it is off */
+      telnet.name = "telnet";
+      telnet.enabled = false;
+      services.push_back(telnet);
    }
-
-   /* PB-X: PETSCII ports (PBX.INI [PETSCII]): every caller there is a
-      Commodore 64/128 (or a PETSCII terminal) at that width - as
-      Synchronet's and ANetBBS's 40 / 80 column PETSCII ports */
-   for(int w : { 40, 80 })
+   setupTls(settings);
+   setupWeb(settings);
+   setupFtp(settings);
+   setupSsh(settings);
+   setupBinkp();
+   g_settings = settings;
+   for(const Want& w : wantedPorts(settings))
    {
-      std::string on = settings.get("PETSCII", ("Enabled" + std::to_string(w)).c_str(), "No");
-      if(on.empty() || !strchr("YyTt1", on[0])) continue;
-      Service ps;
-      ps.name = "petscii" + std::to_string(w);
-      ps.port = atoi(settings.get("PETSCII", ("Port" + std::to_string(w)).c_str(), w == 40 ? "6400" : "6401").c_str());
-      listenService(ps);
-      ps.enabled = ps.sock >= 0 || ps.sock6 >= 0;
-      services.push_back(ps);
-   }
-
-   /* PB-X (task 18): SSH, telnet over TLS, WebSocket.  PBX.INI [SSH],
-      [TelnetTLS], [WebSocket]; the certificate is [Certificate] CertFile /
-      KeyFile, or the mail server's ([Email]) when those are blank. */
-   {
-      auto on = [&](const char *sec) { std::string v = settings.get(sec, "Enabled", "No"); return !v.empty() && strchr("YyTt1", v[0]); };
-      std::string cert = settings.get("Certificate", "CertFile"), key = settings.get("Certificate", "KeyFile");
-      if(cert.empty()) cert = settings.get("Email", "CertFile");
-      if(key.empty())  key  = settings.get("Email", "KeyFile");
-      const bool webOn = on("Web");
-      const int  webTls = webOn ? atoi(settings.get("Web", "TLSPort", "443").c_str()) : 0;
-      bool wantTls = on("TelnetTLS") || (on("WebSocket") && atoi(settings.get("WebSocket", "TLSPort", "0").c_str()) > 0) || webTls > 0;
-      if(cert.empty() && key.empty()) certFiles(settings, cert, key);        /* the pair in the certificate folder */
-      std::string why;
-      if(wantTls)
-      {
-         char hc[1024], hk[1024];
-         pbx_host_path(cert.c_str(), hc, sizeof hc);
-         pbx_host_path(key.c_str(), hk, sizeof hk);
-         if(cert.empty() || key.empty()) logLine("TLS: no certificate (PBX.INI [Certificate] or [Email] CertFile / KeyFile)");
-         else if(!sec_tls_load(hc, hk, why)) logLine("TLS: %s", why.c_str());
-         else logLine("TLS: certificate %s, %d days left", hc, sec_cert_days_left());
-      }
-      auto add = [&](const char *name, int port) {
-         Service sv;
-         sv.name = name;
-         sv.port = port;
-         listenService(sv);
-         sv.enabled = sv.sock >= 0 || sv.sock6 >= 0;
-         services.push_back(sv);
-      };
-      if(on("TelnetTLS") && sec_tls_ready()) add("telnet-tls", atoi(settings.get("TelnetTLS", "Port", "992").c_str()));
-      if(on("WebSocket"))
-      {
-         int p = atoi(settings.get("WebSocket", "Port", "8080").c_str());
-         int tp = atoi(settings.get("WebSocket", "TLSPort", "0").c_str());
-         if(p > 0) add("websocket", p);
-         if(tp > 0 && sec_tls_ready()) add("websocket-tls", tp);
-      }
-      int hp = atoi(settings.get("Certificate", "HttpPort", "0").c_str());
-      if(webOn)
-      {
-         auto num = [&](const char *k, int d) { std::string v = settings.get("Web", k); return v.empty() ? d : atoi(v.c_str()); };
-         auto yes = [&](const char *k, bool d) { std::string v = settings.get("Web", k); return v.empty() ? d : strchr("YyTt1", v[0]) != nullptr; };
-         auto low = [](std::string v) { for(char& c : v) c = char(tolower((unsigned char)c)); return v; };
-         auto host = [&](const char *k, const std::string& d) {
-            std::string v = settings.get("Web", k);
-            if(v.empty()) return d;
-            char h[1024]; pbx_host_path(v.c_str(), h, sizeof h);
-            return std::string(h);
-         };
-         const int webPort = num("Port", 80);
-         const std::string dd = dataDirOr();
-         WebCfg w;
-         w.host = low(settings.get("Web", "HostName"));
-         std::string x = low(settings.get("Web", "ExtraOrigins")), one;
-         for(char c : x + " ") if(strchr(" ,;", c)) { if(!one.empty()) w.extraOrigins.push_back(one); one.clear(); } else one += c;
-         std::vector<std::string> bad;
-         w.frameSites = web_frame_sites(settings.get("Web", "FrameSites"), bad);
-         for(const std::string& b : bad) logLine("web: FrameSites: '%.60s' is not a site name, left out", b.c_str());
-         w.tlsPort = webTls;
-         w.redirect = yes("RedirectToTLS", true);
-         w.hsts = yes("HSTS", true);
-         w.challengeDir = certChallengeDir(settings);
-         w.maxSessions = num("MaxSessions", 20);
-         w.perAddress = num("SessionsPerAddress", 3);
-         w.perMinute = num("ConnectsPerMinute", 10);
-         w.idleMinutes = num("IdleMinutes", 30);
-         w.requestsPerMinute = num("RequestsPerMinute", 600);
-         w.maxUpload = yes("Uploads", true) ? (long long)num("MaxUploadMB", 50) << 20 : 0;
-         w.tlsFailMinutes = num("TLSFailRepeatMinutes", 10);
-         w.failedLogins = num("FailedLogins", 5);
-         w.windowMinutes = num("WindowMinutes", 30);
-         w.banMinutes = num("BanMinutes", 60);
-         w.floodBan = yes("BanConnectFloods", true);
-         w.toDenyList = yes("AddToDenyList", false);
-         w.bansFile = host("BansFile", dd + "WEBBANS.TXT");
-         w.denyFile = dd + "DENYLIST.TXT";
-         w.capture = yes("Capture", false);
-         auto folder = [](std::string f) {
-#ifdef _WIN32
-            if(!f.empty() && f.back() != '\\' && f.back() != '/') f += '\\';
-#else
-            if(!f.empty() && f.back() != '/') f += '/';
-#endif
-            if(!f.empty()) pbx_mkdir(f.substr(0, f.size() - 1).c_str());
-            return f;
-         };
-         if(w.capture) w.captureDir = folder(host("CaptureFolder", sysDir + "LOGS/WEBCAP"));
-         g_webNodeDir = folder(host("NodeAddressFolder", ""));
-         /* a free local port for pbxweb, and a key only the two know */
-         {
-            int s = (int)socket(AF_INET, SOCK_STREAM, 0);
-            struct sockaddr_in a; memset(&a, 0, sizeof a);
-            a.sin_family = AF_INET; a.sin_addr.s_addr = htonl(0x7F000001);
-            socklen_t al = sizeof a;
-            if(!bind(s, (struct sockaddr *)&a, sizeof a) && !getsockname(s, (struct sockaddr *)&a, &al)) g_webPort = ntohs(a.sin_port);
-            closeSocket(s);
-            std::random_device rd;
-            char b[12];
-            for(int i = 0; i < 8; i++) { snprintf(b, sizeof b, "%08x", unsigned(rd())); g_webKey += b; }
-         }
-         w.backPort = g_webPort; w.backKey = g_webKey;
-         web_config(w);
-         if(webPort > 0) { add("web", webPort); if(hp == webPort) hp = 0; }        /* it answers Let's Encrypt too */
-         if(webTls > 0)
-         {
-            add("web-tls", webTls);
-            if(!sec_tls_ready()) logLine("web: https works as soon as there is a certificate (docs/SECURE.md)");
-         }
-         else if(yes("LoginNeedsTLS", true)) logLine("web: without https nobody can log in on the web pages (LoginNeedsTLS)");
-         g_webHelper.on = true;
-         helperStart(g_webHelper);
-      }
-      if(hp > 0) add("http", hp);
-      if(on("FTP"))
-      {
-         g_ftpHelper.on = true;
-         helperStart(g_ftpHelper);
-         logLine("ftp: pbxftp on port %s (docs/FTP.md, LOGS\\FTP.LOG)", settings.get("FTP", "Port", "21").c_str());
-      }
-      if(on("SSH"))
-      {
-         std::string hk = settings.get("SSH", "HostKey");
-         const char *dd = pbx_data_dir();
-         if(hk.empty()) hk = (dd ? std::string(dd) : sysDir) + "SSHHOST.KEY";
-         char hh[1024];
-         pbx_host_path(hk.c_str(), hh, sizeof hh);
-         if(!sec_ssh_load(hh, why)) logLine("SSH: %s", why.c_str());
-         else add("ssh", atoi(settings.get("SSH", "Port", "22").c_str()));
-      }
-   }
-
-   /* PB-X: binkp (FTN.INI [Mailer] AnswerCalls = Yes, Port) */
-   {
-      FtnIni fi;
-      if(fi.load(ftnIniPath()))
-      {
-         loadSendMail(fi);
-         std::string on = fi.get("Mailer", "AnswerCalls", "No");
-         if(!on.empty() && strchr("YyTt1", on[0]))
-         {
-            g_binkpMax = atoi(fi.get("Mailer", "MaxServers", "4").c_str());
-            /* PB-X: after mail comes in: [Mailer] AfterReceive (empty = nothing) */
-            {
-               std::string d = pbxbinkPath();
-               d = d.substr(0, d.find_last_of("/\\") + 1);
-#ifdef _WIN32
-               std::string def = "\"" + d + "pbxtoss.exe\" toss";
-#else
-               std::string def = "'" + d + "pbxtoss' toss";
-#endif
-               bool has = false;
-               for(auto& e : fi.entries) if(e.section == "Mailer" && e.key == "AfterReceive") has = true;
-               g_afterMail.cmd = has ? fi.get("Mailer", "AfterReceive") : def;
-               if(!g_afterMail.cmd.empty()) logLine("binkp: after mail arrives: %s", g_afterMail.cmd.c_str());
-            }
-            if(g_binkpMax < 1) g_binkpMax = 1;
-            /* write BINKD.CFG now: calls only write it if it's missing */
-            std::string cmd = quoteArgs({ pbxbinkPath(), "-D" + sysDirArg(), "config" });
-#ifdef _WIN32
-            cmd = "\"" + cmd + "\"";
-#endif
-#ifdef _WIN32
-            /* run it without a window, and wait for it */
-            int rc = -1;
-            {
-               std::string line = quoteArgs({ pbxbinkPath(), "-D" + sysDirArg(), "config" });
-               STARTUPINFOA si; PROCESS_INFORMATION pi;
-               memset(&si, 0, sizeof si); si.cb = sizeof si;
-               if(CreateProcessA(NULL, &line[0], NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL,
-                                 sysDir.empty() ? NULL : sysDir.c_str(), &si, &pi))
-               {
-                  WaitForSingleObject(pi.hProcess, 60000);
-                  DWORD code = 1;
-                  GetExitCodeProcess(pi.hProcess, &code);
-                  rc = int(code);
-                  CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
-               }
-            }
-#else
-            int rc = system(cmd.c_str());
-#endif
-            if(rc != 0) logLine("binkp: \"pbxbink config\" failed (%d) - see PBXDEBUG / FTN.INI", rc);
-            /* one port or several (24554, 24556): links can call on any */
-            std::string ports = fi.get("Mailer", "Port", "24554");
-            for(char& c : ports) if(c == ',' || c == ';') c = ' ';
-            const char *pp = ports.c_str();
-            char *end;
-            for(long n; (n = strtol(pp, &end, 10)), end != pp; pp = end)
-            {
-               if(n <= 0 || n > 65535) continue;
-               Service bp;
-               bp.name = "binkp";
-               bp.port = int(n);
-               listenService(bp);
-               bp.enabled = bp.sock >= 0 || bp.sock6 >= 0;
-               services.push_back(bp);
-            }
-         }
-      }
+      Service sv;
+      Service& x = w.name == "telnet" ? services[0] : sv;
+      x.name = w.name;
+      x.port = w.port;
+      x.enabled = true;
+      x.tried = time(nullptr);
+      listenService(x);
+      if(w.name != "telnet") services.push_back(sv);
    }
 
    tsw_console_resizable = true;            /* PB-X: a bigger window shows more */
@@ -2352,6 +2775,7 @@ main(int argc, char **argv)
    for(size_t i = 1; i < services.size(); i++)
       if(services[i].sock < 0 && services[i].sock6 < 0) logLine("pbxd: can't listen for %s on port %d", services[i].name.c_str(), services[i].port);
       else logLine("PB-X %s: %s on port %d", PBXD_VERSION, services[i].name.c_str(), services[i].port);
+   for(const Service& s : services) sayPart(s);
    if(telnetOn)
       logLine("PB-X %s: telnet on port %d, nodes %d-%d, node program %s", PBXD_VERSION, port, first,
               first + count - 1, pbxPath.c_str());
@@ -2366,7 +2790,7 @@ main(int argc, char **argv)
    mrc_start(sysDir);
    wan_start(sysDir);
    hooks_start(sysDir);
-   msp_start(sysDir, pbx_data_dir() ? std::string(pbx_data_dir()) : sysDir);
+   msp_start(sysDir, dataDirOr());
 
    time_t lastDraw = 0;
    for(;;)
@@ -2396,6 +2820,7 @@ main(int argc, char **argv)
             usleep(100000);
          }
          for(Node& n : nodes) if(n.busy && n.pid > 0) kill(n.pid, SIGKILL);
+         finishChores();
          mqtt_shutdown();
          mrc_stop();
          msp_stop();
@@ -2412,6 +2837,9 @@ main(int argc, char **argv)
       for(const std::string& l : sec_take_log()) logLine("%s", l.c_str());
       checkCertificate();
       flushAddonLog();
+      checkSettings();
+      retryPorts();
+      doChores();
       checkSchedule();
       checkPrograms();
       mqttTick();
@@ -2428,6 +2856,7 @@ main(int argc, char **argv)
             if(!handleKey(KB.get()))
             {
                tsw_console_close();
+               finishChores();
                mqtt_shutdown();
                mrc_stop();
                msp_stop();

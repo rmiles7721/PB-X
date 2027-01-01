@@ -161,7 +161,7 @@ LCL void sysPathHelp(IntT field)
       "Drive+Directory for RIP sequences",
       "Drive+Directory for RIP icons used in RIP screens",
       "Drive+Directory for menu-files (*.MNU)",
-      "Drive+Directory for messagebase",
+      "Drive+Directory for messagebase (a change needs a restart of pbxd)",
       "Drive+Directory where uploads should be placed",
       "Drive+Directory where private uploads (user-to-user) should be placed",
       "Drive+Directory where raw nodelist is located",
@@ -1008,7 +1008,7 @@ LCL void sysDisplayHelp(IntT i)
       "Commodore callers, 40 columns: a port of their own",
       "The port for 40 columns",
       "Commodore callers, 80 columns: a port of their own",
-      "The port for 80 columns.  Restart pbxd after a change"
+      "The port for 80 columns.  Changes count at once"
    };
 
    tsw_showfooter(txt[i], BAR_COLOR);

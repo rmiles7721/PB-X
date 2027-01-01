@@ -18,11 +18,11 @@ edit_pbx_settings()
    s.load(syspath);
 
    bool    telnet  = s.telnetEnabled;
-   int16_t tport   = int16_t(s.telnetPort);
+   int32_t tport   = s.telnetPort;                /* (16 bits: a port above 32767 was negative) */
    byte    cset    = byte(s.charset == 0 ? 1 : s.charset == 1 ? 2 : 0);
    static const char *csets[] = { "Auto", "CP437", "UTF-8", NULL };
    bool    rlogin  = s.rloginEnabled;
-   int16_t rport   = int16_t(s.rloginPort);
+   int32_t rport   = s.rloginPort;
    int16_t first   = int16_t(s.firstNode);
    int16_t count   = int16_t(s.numNodes);
    bool    ask     = s.themeAsk;
@@ -66,10 +66,10 @@ edit_pbx_settings()
    Field frm[]=
    {
       { FRM_YESNO  , &telnet , 0,0 , 0 , 3  , 3  , 24,2  },
-      { FRM_INT    , &tport  , 0,0 , 0 , 5  , 5  , 24,3  },
+      { FRM_LONG   , &tport  , 0,0 , 0 , 5  , 6  , 24,3  },
       { FRM_CHOICE , &cset   , (void *)csets,0 , 0 , 5 , 5 , 47,3 },
       { FRM_YESNO  , &rlogin , 0,0 , 0 , 3  , 3  , 24,5  },
-      { FRM_INT    , &rport  , 0,0 , 0 , 5  , 5  , 24,6  },
+      { FRM_LONG   , &rport  , 0,0 , 0 , 5  , 6  , 24,6  },
       { FRM_INT    , &first  , 0,0 , 0 , 3  , 3  , 24,8  },
       { FRM_YESNO  , &ask    , 0,0 , 0 , 3  , 3  , 26,11 },
       { FRM_STRING , header  , 0,0 , 0 , 8  , 8  , 26,13 },
@@ -115,9 +115,17 @@ edit_pbx_settings()
         "   Pre-login PEX      :           Skip for:";
 
    tsw_showfooter("Themes folder blank: LANG.   Pre-login PEX: not for these connection types", BAR_NORM, BAR_HIGH);
-   tsw_cursoron();
-   w.process();
-   tsw_cursoroff();
+   for(;;)
+   {
+      tsw_cursoron();
+      w.process();
+      tsw_cursoroff();
+      const bool bad1 = tport != s.telnetPort && (tport < 1 || tport > 65535), bad2 = rport != s.rloginPort && (rport < 1 || rport > 65535);
+      if(!bad1 && !bad2) break;
+      tsw_showfooter("\x1" "A port is a number from 1 to 65535" "\x1" "   - press a key", BAR_NORM, BAR_HIGH);
+      KB.get();
+      w.setField(bad1 ? 1 : 4);
+   }
 
    /* Esc: if something changed, Save or Cancel */
    {
@@ -135,9 +143,9 @@ edit_pbx_settings()
       byte omf = 3;
       for(int i = 0; i < 4; i++) if(!strcasecmp(of.c_str(), mkeys[i]) || !strcasecmp(of.c_str(), mfmts[i])) omf = byte(i);
       bool changed =
-            telnet != s.telnetEnabled || tport != int16_t(s.telnetPort)
+            telnet != s.telnetEnabled || tport != s.telnetPort
          || cset != byte(s.charset == 0 ? 1 : s.charset == 1 ? 2 : 0)
-         || rlogin != s.rloginEnabled || rport != int16_t(s.rloginPort)
+         || rlogin != s.rloginEnabled || rport != s.rloginPort
          || first != int16_t(s.firstNode) || count != int16_t(s.numNodes)
          || ask != s.themeAsk || th != th2
          || s.themeHeader != header || s.themePrompt != prompt || s.themesFolder != tfolder

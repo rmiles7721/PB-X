@@ -30,6 +30,7 @@ static const char SEP = '/';
 static FILE       *g_old = nullptr;               /* [Debug] Log */
 static FILE       *g_file = nullptr;              /* [Logging] */
 static std::string g_path, g_program;
+static std::string g_name, g_suffix;               /* what pbx_dbg_init was called with */
 static int         g_level = PBXL_OFF, g_arg = -1;
 static bool        g_json = true, g_ready = false;
 static long        g_max = 5120 * 1024L;
@@ -135,6 +136,10 @@ pbx_dbg_init(const char *sysDir, const char *program, const char *oldSuffix)
 {
    if(g_ready) return;
    g_ready = true;
+   g_name = program;
+   g_suffix = oldSuffix ? oldSuffix : program;
+   g_max = 5120 * 1024L;
+   g_keep = 5;
    PbxSettings st;
    st.load(sysDir);
    std::string base = sysDir;
@@ -173,6 +178,19 @@ pbx_dbg_init(const char *sysDir, const char *program, const char *oldSuffix)
    if(dir.empty()) dir = "LOGS";
    bool full = dir[0] == '/' || dir[0] == '\\' || (dir.size() > 1 && dir[1] == ':');
    start(hostOf(full ? dir : base + dir), program);
+}
+
+void
+pbx_log_reload(const char *sysDir)
+{
+   std::lock_guard<std::mutex> l(g_lock);
+   if(g_name.empty()) return;
+   if(g_old) fclose(g_old);
+   if(g_file) fclose(g_file);
+   g_old = g_file = nullptr;
+   g_ready = false;
+   const std::string name = g_name, suffix = g_suffix;
+   pbx_dbg_init(sysDir, name.c_str(), suffix.c_str());
 }
 
 void
@@ -267,6 +285,7 @@ emit(int level, const char *line)
    std::string tx = clean(line);
    while(!tx.empty() && (tx.back() == '\n' || tx.back() == '\r')) tx.pop_back();
    std::lock_guard<std::mutex> g(g_lock);
+   toNew = pbx_log_on(level); toOld = g_old != nullptr;      /* pbx_log_reload may have closed them meanwhile */
    time_t t = time(nullptr);
    struct tm lt = *localtime(&t), gt = *gmtime(&t);
    char ts[40];

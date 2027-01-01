@@ -240,8 +240,8 @@ telnet, SSH and the rest, so one program owns all the ports (as Mystic's MIS
 and Synchronet do; no two programs fight over a port).  Each call runs
 `pbxbink answer <ip>`, which runs binkd on that caller's socket (binkd's
 inetd mode); pbxd's allow/deny lists and country blocks apply to binkp
-callers too.  pbxd writes `DATA\BINKD.CFG` when it starts, so restart pbxd
-after changing FTN.INI.  Tossing stays separate: run `pbxtoss toss` from an
+callers too.  pbxd writes `DATA\BINKD.CFG` when it starts and whenever FTN.INI
+or the addresses change; no restart is needed.  Tossing stays separate: run `pbxtoss toss` from an
 event as now.  `pbxbink server` refuses to start while AnswerCalls = Yes.
 pbxd listens on all addresses (`Listen` is only used by `pbxbink server`).
 With `AnswerCalls = No` (the default) nothing changes: run `pbxbink server`

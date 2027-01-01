@@ -43,7 +43,7 @@ static S strip(const S& s) { size_t a = s.find_first_not_of(" \t\r\n"), b = s.fi
 static S
 allowed(const S& addr)
 {
-   for(const S& l : g_mail.netmailFrom)
+   for(const S& l : g_mail().netmailFrom)
    {
       size_t p = l.find_first_of(";,");
       if(low(strip(l.substr(0, p))) != low(addr) || addr.empty()) continue;
@@ -56,9 +56,9 @@ allowed(const S& addr)
 bool
 netmail_gate_address(const S& address, S& name, FtnAddr& to)
 {
-   if(g_mail.netmailFrom.empty()) return false;
+   if(g_mail().netmailFrom.empty()) return false;
    size_t at = address.rfind('@');
-   if(at == S::npos || low(address.substr(at + 1)) != g_mail.domain) return false;
+   if(at == S::npos || low(address.substr(at + 1)) != g_mail().domain) return false;
    S l = address.substr(0, at);
    size_t dot = l.rfind('.');
    if(dot == S::npos || dot == 0) return false;
@@ -167,7 +167,7 @@ dkim_verify(const std::vector<S>& lines, const S& domain, S& err)
       }
       data += dkim_header(me);
       mbedtls_sha256((const unsigned char *)data.data(), data.size(), hh, 0);
-      dns_set_servers(g_mail.dnsServers);
+      dns_set_servers(g_mail().dnsServers);
       DnsAnswer a;
       S de;
       if(!dns_query(s + "._domainkey." + d, DNS_TXT, a, de)) { err = "\1" + S("the key of ") + d + " can't be looked up: " + de; return false; }
@@ -193,7 +193,7 @@ dkim_verify(const std::vector<S>& lines, const S& domain, S& err)
 static bool
 seenBefore(const S& id)
 {
-   const S fn = g_mail.workDir + "/NETGATE.TXT";
+   const S fn = g_mail().workDir + "/NETGATE.TXT";
    const long now = long(time(nullptr));
    std::vector<S> keep;
    bool seen = false;
@@ -218,10 +218,10 @@ seenBefore(const S& id)
 static void
 tellSender(const S& to, const S& subj, const S& why)
 {
-   S err, from = "mailer-daemon@" + g_mail.domain;
+   S err, from = "mailer-daemon@" + g_mail().domain;
    bool perm;
-   S head = "From: " + g_mail.domain + " <" + from + ">\r\nTo: <" + to + ">\r\nSubject: Netmail not sent: " + encode_words(subj) + "\r\nDate: " + format_date(time(nullptr)) +
-            "\r\nMessage-ID: <gate." + std::to_string((long long)time(nullptr)) + "." + std::to_string(rand()) + "@" + g_mail.domain + ">\r\nAuto-Submitted: auto-replied\r\n";
+   S head = "From: " + g_mail().domain + " <" + from + ">\r\nTo: <" + to + ">\r\nSubject: Netmail not sent: " + encode_words(subj) + "\r\nDate: " + format_date(time(nullptr)) +
+            "\r\nMessage-ID: <gate." + std::to_string((long long)time(nullptr)) + "." + std::to_string(rand()) + "@" + g_mail().domain + ">\r\nAuto-Submitted: auto-replied\r\n";
    if(!smtp_send(from, { to }, mail_mime(head, { "Your netmail was not sent:", "", why }, {}), err, perm)) mail_log("!netmail gate: can't tell %s: %s", to.c_str(), err.c_str());
 }
 

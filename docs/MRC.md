@@ -7,7 +7,7 @@ to start in, empty = the caller's own room, else `[MRC] Room`).
 ## Settings: pbxcfg, PB-X Settings, Networks, MRC (PBX.INI `[MRC]`)
 | | |
 |---|---|
-| Enabled | Yes / No (default No).  Restart pbxd after a change |
+| Enabled | Yes / No (default No).  A change counts at once: pbxd calls the hub again, callers stay in the chat |
 | BBSName | this board's name on MRC, 5 to 40 characters; needed.  Two programs must not use the same name at once: give PB-X its own while another board program is on MRC too |
 | Host, Port, TLS | mrc.bottomlessabyss.net, 5001, Yes.  5000 without TLS |
 | CAFile | certificate list (PEM) to check the hub's certificate with; empty = encrypted but not checked |
@@ -63,7 +63,7 @@ connection that lasted 10 minutes brings the wait back to 5 seconds, because
 the hub may be refusing us and other programs can share our Internet address.
 
 If the hub answers that the version is **too old**, pbxd logs `MRC: STOPPED` and
-does not call again until it is restarted; callers read that the chat isn't
+does not call again until it is restarted or `[MRC]` changes; callers read that the chat isn't
 running.  PB-X needs an update then.
 
 ## Protocol
