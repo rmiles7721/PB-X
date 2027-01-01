@@ -930,7 +930,7 @@ Browser::run()
          bool shownHelp = false;
          if(!h.empty() && !theme_text(h).empty())
          {
-            if(gallery) pbx_mc_screen(h.c_str()); else { pbx_as_80 = as80; showansasc((char *)h.c_str()); pbx_as_80 = false; }   /* gfhelp is a box over the list */
+            if(!gallery || !pbx_mc_screen(h.c_str())) { pbx_as_80 = as80; showansasc((char *)h.c_str()); pbx_as_80 = false; }   /* gfhelp is a box over the list */
             shownHelp = true;
          }
          if(!shownHelp) { pbx_mc_cls(); io << (gallery ? S_FB_GALLERY_HELP : S_FB_TEXT_HELP); }

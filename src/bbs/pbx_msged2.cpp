@@ -44,6 +44,7 @@
 #include "pbx_callerset.hpp"
 #include "pbx_prompt.hpp"
 #include "pbx_msgc_ini.hpp"
+#include "pbx_fit.hpp"
 #include "hunspell.hxx"
 
 /* ------------------------------------------------------- spell check
@@ -189,7 +190,7 @@ struct Editor
    bool quoteHead = false;                   /* quote[0] is the "On ..., ... said the following" line */
    int qsel = 0, qtop = 0;
    std::string to, subj;
-   bool tmpl = false;
+   bool tmpl = false, small = false;
    bool spellOn = false;
    int spellAttr = 12;
    bool autoSuggest = true, suggestDelay = true, suggestShown = false;
@@ -202,6 +203,13 @@ struct Editor
    void setup()
    {
       ini.load("MSG_EDITOR.INI");
+      if(!pbx_petscii && (!pbx_mc_screen_fits("MSG_EDITOR") || !pbx_mc_screen_fits("MSG_EDITOR_QUOTE")))
+      {
+         /* the theme's are taller than this screen: its texts are used, its places aren't */
+         small = true;
+         for(auto i = ini.data.begin(); i != ini.data.end();) i = i->first.compare(0, 7, "coords.") ? std::next(i) : ini.data.erase(i);
+         for(const char *s : { "str1", "str2", "str3", "str4", "str14", "str15", "str16", "str17" }) ini.data.erase(std::string("prompts.") + s);
+      }
       int a;
       ini.coord("Coord1", x1, y1, a);
       ini.coord("Coord2", x2, y2, a);
@@ -238,12 +246,13 @@ struct Editor
 
    void drawScreen()
    {
-      tmpl = pbx_mc_screen("MSG_EDITOR");
+      tmpl = !small && pbx_mc_screen("MSG_EDITOR");
       if(!tmpl)
       {
          pbx_mc_cls();
          pbx_say((char *)S_MC_EDIT_HEAD, { to, subj });
-         x1 = 1; y1 = 4; x2 = 79; y2 = pbx_mc_rows() - 1;
+         x1 = 1; y1 = 4; x2 = std::min(79, pbx_mc_cols() - 1); y2 = pbx_mc_rows() - 1;
+         if(small) sy = pbx_mc_rows();
          if(qTopText > y2) qTopText = y2 - 9;
       }
       else fields();
@@ -330,10 +339,11 @@ struct Editor
    {
       if(frame)
       {
-         if(!pbx_mc_screen("MSG_EDITOR_QUOTE"))
+         if(small) pbx_mc_cls();
+         if(small || !pbx_mc_screen("MSG_EDITOR_QUOTE"))
          {
             pbx_mc_goto(1, qy1 - 1);
-            io << S_QUOTE_LINE;
+            pbx_fit_line((char *)S_QUOTE_LINE);
          }
          drawText(top);
       }

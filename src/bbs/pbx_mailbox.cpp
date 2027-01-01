@@ -344,6 +344,7 @@ void pbx_mailbox(const std::string& data)
       {
          noticeShown = true;
          bool screen = pbx_mc_screen("MAILMON");
+         if(!screen && ansi_mode && !pbx_petscii && !pbx_mc_screen_fits("MAILMON")) screen = showansasc((char *)"MAILMON", NULL) != ANS_NOFILE;   /* a notice may be longer than the screen */
          std::string text = S_MAILMON_NOTICE;
          if(text.size() > 1 && text[0] == '\x1A') text.erase(0, 2);     /* its colour comes first */
          if(!screen && !text.empty()) io << S_MAILMON_NOTICE;

@@ -15,7 +15,8 @@ void pbx_mc_raw(const std::string& s);               /* caller text: no codes re
 void pbx_mc_goto(int x, int y);
 void pbx_mc_cls();
 void pbx_mc_info(std::initializer_list<std::string> v);   /* |&1 |&2 ... (10th = |&0) */
-bool pbx_mc_screen(const char *name);                /* a template; false = none */
+bool pbx_mc_screen(const char *name);                /* a template; false = none that fits */
+bool pbx_mc_screen_fits(const char *name);           /* false: the theme's is too tall for this caller */
 int  pbx_mc_cols();
 int  pbx_mc_rows();
 std::string pbx_mc_ask(const char *prompt, int max, const char *def);
