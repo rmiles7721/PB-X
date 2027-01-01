@@ -4,10 +4,12 @@
  *
  *   103           the sysop: what waits, or a new post when nothing does; others: a new post
  *   103 write     a new post
+ *   103 read      the newest posts on the account, as pbxsky saw them last
  *   103 check     tells the sysop how many wait, and nothing when none do
  *
  * Copyright (C) 2026 PB-X contributors.  GPL 3.
  */
+#include <tswin.hpp>
 #include "proboard.hpp"
 #include "pbx_social.hpp"
 #include "pbx_callerset.hpp"
@@ -256,6 +258,48 @@ compose(bool sysop)
    io << S_PRESS_ENTER_TO_CONTINUE;
 }
 
+static S
+when(long long t)
+{
+   time_t w = time_t(t);
+   char b[32];
+   strftime(b, sizeof b, "%Y-%m-%d %H:%M", localtime(&w));
+   return b;
+}
+
+static void
+feed()
+{
+   S handle;
+   long long seen = 0;
+   std::vector<std::pair<long long, S>> posts;
+   if(FILE *f = fopen((pbx_social_folder() + PBX_SOCIAL_FEED).c_str(), "rb"))
+   {
+      char b[4096];
+      while(fgets(b, sizeof b, f))
+      {
+         S l = b;
+         while(!l.empty() && (l.back() == '\n' || l.back() == '\r')) l.pop_back();
+         if(l.compare(0, 5, "Time=") == 0) seen = atoll(l.c_str() + 5);
+         else if(l.compare(0, 7, "Handle=") == 0) handle = l.substr(7);
+         else if(l.compare(0, 5, "Post=") == 0) posts.push_back({ atoll(l.c_str() + 5), S() });
+         else if(l.compare(0, 5, "Text=") == 0 && !posts.empty()) posts.back().second += l.substr(5) + "\n";
+      }
+      fclose(f);
+   }
+   if(!pbx_mc_screen("SKY_FEED")) pbx_say((char *)S_SKY_FEED_HEAD, { handle });
+   if(posts.empty()) { io << S_SKY_FEED_NONE; io << S_PRESS_ENTER_TO_CONTINUE; return; }
+   if(time(nullptr) - seen > 3600) pbx_say((char *)S_SKY_FEED_OLD, { when(seen) });      /* Bluesky or pbxsky didn't answer since */
+   linecounter(ansi_mode ? std::min(int(SCREEN.getY()), pbx_mc_rows() / 2) : 4);         /* without ANSI nobody knows where the cursor is */
+   for(const auto& p : posts)
+   {
+      pbx_say((char *)S_SKY_FEED_POST, { when(p.first) });
+      if(linecounter() || linecounter()) return;
+      for(const S& l : pbx_wrapped(p.second, pbx_mc_cols() - 1)) { pbx_mc_raw(l); io << "\r\n"; if(linecounter()) return; }
+   }
+   io << S_PRESS_ENTER_TO_CONTINUE;
+}
+
 static std::vector<PbxSocial>
 waiting()
 {
@@ -275,6 +319,7 @@ pbx_social(char *data)
    if(user_recnr < 0 || (user.uFlags & UFLAG_GUEST)) return;
    if(on.empty() || !strchr("YyTt1", on[0])) { if(!check) { io << S_SKY_OFF; io << S_PRESS_ENTER_TO_CONTINUE; } return; }
    if(!sysop && !pbx_social_allowed(st, user.aFlags)) { if(!check) { io << S_SOCIAL_NEEDED; io << S_PRESS_ENTER_TO_CONTINUE; } return; }
+   if(d.find("read") != S::npos) { feed(); return; }
    std::vector<PbxSocial> v;
    if(sysop) v = waiting();
    if(check) { if(!v.empty()) pbx_say((char *)S_SKY_COUNT, { std::to_string(v.size()) }); return; }

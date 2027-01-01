@@ -1328,5 +1328,9 @@
 #define S_SOCIAL_NAME pb_lang[ 868 ].s
 #define S_SOCIAL_NEEDED pb_lang[ 869 ].s
 #define S_SOCIAL_VERIFY pb_lang[ 870 ].s
+#define S_SKY_FEED_HEAD pb_lang[ 871 ].s
+#define S_SKY_FEED_POST pb_lang[ 872 ].s
+#define S_SKY_FEED_NONE pb_lang[ 873 ].s
+#define S_SKY_FEED_OLD pb_lang[ 874 ].s
 #define S_QUOTE_LINE                                         pb_lang[ 630 ].s
 #define K_QUOTE_LINE                                         pb_lang[ 630 ].hotkeys

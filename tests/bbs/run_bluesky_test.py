@@ -9,12 +9,13 @@ for k in list(os.environ):
 def check(ok, what):
     global fails
     if not ok: fails += 1; print('FAIL ' + what, flush=True)
-PW = 'abcd-efgh-SECRET'; DID = 'did:plc:abc123'; posts = {}; calls = []; mode = {'put': 200, 'lost': False}
+PW = 'abcd-efgh-SECRET'; DID = 'did:plc:abc123'; posts = {}; calls = []; mode = {'put': 200, 'lost': False, 'feed': 200}; feeds = []; records = []
 profile = {'cid': 'cid1', 'value': {'$type': 'app.bsky.actor.profile', 'displayName': 'Mine', 'avatar': {'$type': 'blob', 'size': 12345678}}}
 class Mock(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def say(self, c, v): b = json.dumps(v).encode(); self.send_response(c); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_GET(self):
+        if 'listRecords' in self.path: feeds.append((self.path, self.headers.get('Authorization'))); return self.say(mode['feed'], {'records': records, 'cursor': 'x'} if mode['feed'] == 200 else {'error': 'Down'})
         calls.append(('GET', self.path)); ok = self.headers.get('Authorization') == 'Bearer tok'
         self.say(200 if ok else 401, dict(profile, uri='x') if ok else {'error': 'AuthMissing'})
     def do_POST(self):
@@ -32,17 +33,17 @@ srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Mock); threading.Thread(
 B = D + '/PB'; L = B + '/LANG/ENGLISH'; shutil.rmtree(D, ignore_errors=True); os.makedirs(D); SO = B + '/DATA/SOCIAL/'
 subprocess.check_call([SN, 'setup', B], **q); subprocess.check_call([SI, 'board', B]); os.makedirs(B + '/DATA', exist_ok=True); os.makedirs(L)
 shutil.copytree(TH + '/TXTFILES', L + '/TXTFILES'); os.makedirs(L + '/MENUS'); shutil.copy(TH + '/ENGLISH.TXT', L); subprocess.check_call([TXT, 'txt2lang', L + '/ENGLISH.TXT', L + '/ENGLISH.PBL'], **q)
-open(L + '/MENUS/TOP.MNU', 'w', newline='').write('[Menu]\r\nPrompt = "PICK-ONE:"\r\nColor = 7\r\nHighlight = 3\r\nAttr = 0\r\nRIP = ""\r\n\r\n[Items]\r\n1 103 7 "sky" "" terminals=255\r\n2 103 7 "check" "check" terminals=255\r\n3 94 7 "bluesky on" "mine" terminals=255\r\n9 9 7 "bye" "" terminals=255\r\n')
+open(L + '/MENUS/TOP.MNU', 'w', newline='').write('[Menu]\r\nPrompt = "PICK-ONE:"\r\nColor = 7\r\nHighlight = 3\r\nAttr = 0\r\nRIP = ""\r\n\r\n[Items]\r\n1 103 7 "sky" "" terminals=255\r\n2 103 7 "check" "check" terminals=255\r\n4 103 7 "read" "feed" terminals=255\r\n3 94 7 "bluesky on" "mine" terminals=255\r\n9 9 7 "bye" "" terminals=255\r\n')
 open(B + '/LIMITS.PRO', 'wb').write(b''.join(struct.pack('<Hhhh6sHBHHhh3x', l, 60, 1000, 0, b'TEST', 0, 0, 1000, 0, 0, 60) for l in (20, 255)))
-subprocess.check_call([SN, 'adduser', B, 'Mia Mixed', 'secret99', '20', 'Night_Owl'], **q); subprocess.check_call([SN, 'adduser', B, 'Real Sysop', 'secret99', '255', 'Boss'], **q)
+subprocess.check_call([SN, 'adduser', B, 'Mia Mixed', 'secret99', '20', 'Night_Owl'], **q); subprocess.check_call([SN, 'adduser', B, 'Real Sysop', 'secret99', '255', 'Boss'], **q); subprocess.check_call([SN, 'adduser', B, 'Ann Ansi', 'secret99', '20', 'Annie', 'ansi'], **q)
 base = open(B + '/PBX.INI').read() if os.path.exists(B + '/PBX.INI') else ''
 def ini(t='', on='Yes', pw=PW): open(B + '/PBX.INI', 'w').write(base + '\n[Bluesky]\nEnabled = %s\nHandle = @bbs.bsky.social\nAppPassword = %s\nServer = http://127.0.0.1:%d\nTime = 00:00\nLink = https://bbs.test/\nLinkText = Telnet too\n%s' % (on, pw, srv.server_port, t))
 def sky(*a): calls.clear(); posts.clear(); r = subprocess.run([SKY, '-D' + B, *a], capture_output=True, text=True, encoding='cp437', env=dict(os.environ, PBXSKY_TEST='1'), timeout=60); check(r.returncode in (0, 1), 'pbxsky ended with %d %s' % (r.returncode, r.stderr)); return r.stdout
 waiting = lambda: glob.glob(SO + 'Q/*')
-def call(name, steps, secs=8, pw=b'secret99', unseen=False):
+def call(name, steps, secs=8, pw=b'secret99', unseen=False, size='80:25'):
     """steps: (what to wait for, keys)"""
     a, b = socket.socketpair(); a.settimeout(.1)
-    p = subprocess.Popen([PBX, '-D' + B, '-N1', '-H%d' % b.fileno(), '-B38400', '-RAWraw:80:25'], pass_fds=[b.fileno()], cwd=B, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **q); b.close(); out = ''
+    p = subprocess.Popen([PBX, '-D' + B, '-N1', '-H%d' % b.fileno(), '-B38400', '-RAWraw:' + size], pass_fds=[b.fileno()], cwd=B, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **q); b.close(); out = ''
     def until(t, enter=False):
         g, n, end = b'', 0, time.time() + secs; plain = ''
         while not re.search(t, plain) and time.time() < end:
@@ -143,6 +144,26 @@ try:
     n = ev('Cid'); keep = open(n).read(); sky(); check(text() == ['Cid logged on to Test BBS'], 'Cid'); open(n, 'w').write(keep); ini(both + 'CallGap = 0\n'); sky(); check(not posts and not came(), 'the same one again, after a crash'); ev('Cid'); sky(); check(len(posts) == 1, 'no gap')
     ini(both + 'CallsPerDay = 3\n'); ev('Dan'); t = sky(); check(not posts and not came() and '3 posts today already' in t, 'enough for a day ' + t); ini(both); os.makedirs(SO + 'CALLS.TXT.new'); ev('Eve'); sky(); check(not posts and came() == ['onEve'], 'a write error'); os.rmdir(SO + 'CALLS.TXT.new'); sky(); check(len(posts) == 1, 'then it goes')
     open(SO + 'Q/%s.POST' % tid(time.time() - 4000), 'w').write('State=ok\nKind=calls\nText=late\nEnd=\n'); sky(); check(not posts and not waiting(), 'an hour old: thrown away')
+    # ---- what is on the account, for callers to read
+    rows = lambda t: [x.rstrip() for x in re.split('[\r\n]+', t)]
+    def rec_(i, text, ago, **k): return {'uri': 'at://%s/app.bsky.feed.post/%s' % (DID, tid(time.time() - ago)), 'value': dict(k, text=text)}
+    link = lambda t, seen, uri: {'index': {'byteStart': len(t[:t.index(seen)].encode()), 'byteEnd': len(t[:t.index(seen)].encode()) + len(seen.encode())}, 'features': [{'$type': 'app.bsky.richtext.facet#link', 'uri': uri}]}
+    ini(); mode['feed'] = 502; os.path.exists(SO + 'FEED.TXT') and os.remove(SO + 'FEED.TXT'); t = sky(); check("Can't read the account's posts" in t and not os.path.exists(SO + 'FEED.TXT'), 'no answer ' + t)
+    t = call('Mia Mixed', [('no posts to show', b'4\r')]); check('no posts to show' in t, 'nothing yet ' + t)
+    a = 'Party \U0001f389\U0001f3fb now \u2764\ufe0f caf\u00e9 \x1b[2J|12x bbs.test/a/lo... and here'
+    mode['feed'] = 200; feeds.clear(); records[:] = [rec_(1, a, 60, facets=[link(a, 'bbs.test/a/lo...', 'https://bbs.test/a/long/one'), link(a, 'here', 'https://b.test/'), {'index': {'byteStart': 5, 'byteEnd': 9999}, 'features': [{'$type': 'app.bsky.richtext.facet#link', 'uri': 'https://bad.test/'}]}]),
+        rec_(2, 'Oldest', 7200, embed={'$type': 'app.bsky.embed.external', 'external': {'uri': 'https://bbs.test/'}}), rec_(3, '\U0001f600', 3600, embed={'$type': 'app.bsky.embed.images', 'images': [{'alt': 'A cat'}, {'alt': ''}]}),
+        rec_(4, 'to somebody', 30, reply={'parent': {'uri': 'at://did:plc:other/app.bsky.feed.post/3aaaaaaaaaaaa'}}), rec_(5, 'to ourselves', 40, reply={'parent': {'uri': 'at://%s/app.bsky.feed.post/3aaaaaaaaaaaa' % DID}}), {'uri': 'x'}, {}]
+    t = sky(); check(len(feeds) == 1 and 'repo=bbs.bsky.social&collection=app.bsky.feed.post' in feeds[0][0] and feeds[0][1] is None and not calls, 'read without a login %s' % feeds)
+    t = call('Mia Mixed', [('Oldest[^$]*?nter', b'4\r')]); i = [t.find(x) for x in ('Our posts on Bluesky', 'bbs.bsky.social', 'to ourselves', 'Party now caf\u00e9 [2J|12x https://bbs.test/a/long/one and here', '(https://b.test/)', '[Picture: A cat]', '[Picture]', 'Oldest')]
+    check(-1 not in i and i == sorted(i) and time.strftime('%Y-%m-%d %H:', time.localtime(time.time() - 7200)) in t and 'somebody' not in t and '?' not in t[i[0]:i[-1]] and 'bad.test' not in t and 'As of' not in t and t.count('https://bbs.test/') == 1, 'the posts %s %s' % (i, t))
+    n = len(feeds); mode['feed'] = 200; records.pop(0); old = records[:]; sky(); check('Party' not in call('Mia Mixed', [('Oldest', b'4\r')]), 'deleted over there'); check(len(feeds) == n + 1, 'callers never ask Bluesky')
+    mode['feed'] = 502; sky(); records[:] = []; check('Oldest' in open(SO + 'FEED.TXT').read(), 'no answer: the last known stay'); x = open(SO + 'FEED.TXT').read(); open(SO + 'FEED.TXT', 'w').write(re.sub('Time=\\d+', 'Time=%d' % (time.time() - 9000), x)); t = call('Mia Mixed', [('Oldest', b'4\r')]); check(time.strftime('As of %Y-%m-%d', time.localtime(time.time() - 9000)) in t, 'old ones say so ' + t)
+    mode['feed'] = 200; records[:] = [rec_(i, 'P%02d ' % i + 'word ' * 50, 100 + i) for i in range(30)]; check('Callers can see 20 posts' in sky('check') and 'Oldest' in open(SO + 'FEED.TXT').read(), 'check keeps nothing'); sky(); t = open(SO + 'FEED.TXT').read(); check(t.count('Post=') == 20 and 'P19' in t and 'P20' not in t, 'the newest 20')
+    for who, size, w in (('Ann Ansi', '80:25', 80), ('Ann Ansi', '40:25', 40), ('Mia Mixed', '80:25', 80)):
+        t = call(who, [('More|ore', b'4\r'), ('More|ore', b'\r'), ('PICK-ONE:', b'n')], size=size); r_ = rows(t); check(max(map(len, r_)) <= w and 'P00' in t and 'P19' not in t and 15 <= len(r_[:[i for i, x in enumerate(r_) if 'ore' in x][0]]) <= 25, '%s %s: page by page, %d wide %s' % (who, size, max(map(len, r_)), t[-900:]))
+    os.makedirs(L + '/TXTFILES', exist_ok=True); open(L + '/TXTFILES/SKY_FEED.ANS', 'w').write('Our own heading\r\n'); t = call('Ann Ansi', [('P00', b'4\r'), ('PICK-ONE:', b'n')]); check('Our own heading' in t and 'Our posts on' not in t, "the theme's heading " + t); os.remove(L + '/TXTFILES/SKY_FEED.ANS')
+    ini(on='No'); check('no Bluesky account' in call('Mia Mixed', [('no Bluesky', b'4\r')]), 'reading while it is off'); ini('[Login]\nAskSocial = Yes\n'); t = call('Mia Mixed', [('off for you', b'4\r')]); check('P00' not in t and 'off for you' in t, 'without the flag ' + t); records[:] = []; ini(); sky()
     # ---- a name of its own: Bluesky asks the web server whose it is
     with socket.socket() as k: k.bind(('127.0.0.1', 0)); port = k.getsockname()[1]
     shutil.copytree(SRC + '/web', B + '/WEB'); open(B + '/PBX.INI', 'a').write('[Web]\nPages = %s/WEB/PAGES\n' % B)

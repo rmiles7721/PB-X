@@ -37,6 +37,7 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - The board can have its own Bluesky account: new program `pbxsky`. It announces new files, badges, new games and texts at set times,
   logons and logoffs of callers who want that, each with its own switch, and posts what callers write with menu function 103 once the sysop approves it. Off until you switch it on
   ([docs/BLUESKY.md](docs/BLUESKY.md))
+- Callers can read the newest posts of the board's Bluesky account: menu function 103 with data `read`
 - Callers can be asked once, after their email address is verified, whether they want access to social media. A yes sets an access flag (S)
   for menus; without it nothing is posted by or about them. The sign-up says what verifying the address is good for. Off until you switch
   it on ([docs/EMAILVAL.md](docs/EMAILVAL.md#two-flags-verified-and-social-media))

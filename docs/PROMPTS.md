@@ -427,3 +427,7 @@ screen, month names, and what add-ons print (they have their own settings).
 | 868 | SOCIAL_NAME | the setting's name in 739 (function 94 `social`) |
 | 869 | SOCIAL_NEEDED | function 103 without the flag |
 | 870 | SOCIAL_VERIFY | function 94 `social` without a verified address; 831 follows |
+| 871 | SKY_FEED_HEAD | function 103 `read`, the heading without a screen `SKY_FEED`: &1 the account |
+| 872 | SKY_FEED_POST | above each post: &1 date and time |
+| 873 | SKY_FEED_NONE | nothing there, or `pbxsky` hasn't run yet |
+| 874 | SKY_FEED_OLD | Bluesky couldn't be reached for an hour or more: &1 when it could |
