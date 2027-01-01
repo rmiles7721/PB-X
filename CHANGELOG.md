@@ -8,6 +8,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - Callers earn badges for calls, messages, files, hours and years; a new one is shown like a node message,
   and menu function 102 lists them. Off until you switch it on ([docs/BADGES.md](docs/BADGES.md))
 - The list of message groups can have a heading of the theme, `MG_HEAD`, and a group's own screen comes on an empty screen
+- SSH and rlogin callers get the screens for the size of their window, as telnet callers do, also when they change it while they are on
+- The "OO" at the end of a Zmodem upload no longer gets into the file's description
 - Lists of groups start with the group that has everything, "All Message Bases" or "All File Bases"; the rest stay in order of name
 
 **Mail and messages**

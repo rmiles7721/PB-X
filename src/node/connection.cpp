@@ -299,7 +299,34 @@ TelnetConnection::rloginHandshake()
    rTerm = fields[3];
    const char zero = 0;
    send(&zero, 1);
+   /* RFC 1282: 0x80 as urgent data asks for the window size.  A client that
+      doesn't know it drops it, and keeps 80 x 25 */
+   const char ask = char(0x80);
+   ::send((int)sock, &ask, 1, MSG_OOB);
+   start = pbx_ticks();
+   while(!gotSize && !closed && pbx_ticks() - start < 500) fill(50);
    return true;
+}
+
+void
+TelnetConnection::setSize(int c, int r)
+{
+   if(c < 1 || c > 1000 || r < 1 || r > 1000) return;    /* 0 x 0: the client doesn't know */
+   cols = c; rows = r;
+}
+
+/* looked at twice a second at most; no file = nothing new */
+void
+TelnetConnection::readSizeFile()
+{
+   if(pbx_ticks() - sizeTicks < 500) return;
+   sizeTicks = pbx_ticks();
+   FILE *f = fopen(sizeFile.c_str(), "rb");
+   if(!f) return;
+   int c = 0, r = 0;
+   char end = 0;
+   if(fscanf(f, "%d %d%c", &c, &r, &end) == 3 && end == '\n') setSize(c, r);      /* whole, not half written */
+   fclose(f);
 }
 
 void
@@ -416,6 +443,7 @@ TelnetConnection::fill(int timeoutMs)
 {
    if(closed) return false;
    flush();
+   if(!sizeFile.empty()) readSizeFile();
 #ifdef _WIN32
    fd_set rs; FD_ZERO(&rs); FD_SET((SOCKET)sock, &rs);
    struct timeval tv = { timeoutMs / 1000, (timeoutMs % 1000) * 1000 };
@@ -440,6 +468,26 @@ TelnetConnection::feed(unsigned char c)
    {
       case T_DATA:
          if(c == IAC && !rlogin) { tstate = T_IAC; return; }
+         /* an rlogin client's window size: FF FF 's' 's', then rows, columns
+            and the size in pixels, two bytes each */
+         if(rlogin && proto.empty() && !pet && (c == 0xFF || !winMsg.empty()))
+         {
+            static const unsigned char head[] = { 0xFF, 0xFF, 's', 's' };
+            winMsg += char(c);
+            if(winMsg.size() <= 4 && c != head[winMsg.size() - 1])      /* something else: typed after all */
+            {
+               std::string t;
+               t.swap(winMsg);
+               for(char x : t) { lastCR = false; key((unsigned char)x); }
+               return;
+            }
+            if(winMsg.size() < 12) return;
+            auto n = [&](int i) { return ((unsigned char)winMsg[i] << 8) | (unsigned char)winMsg[i + 1]; };
+            setSize(n(6), n(4));
+            gotSize = true;
+            winMsg.clear();
+            return;
+         }
          /* CR LF and CR NUL are one Enter */
          if(lastCR && (c == '\n' || c == 0)) { lastCR = false; return; }
          lastCR = (c == '\r');

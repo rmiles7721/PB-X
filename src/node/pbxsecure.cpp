@@ -428,7 +428,7 @@ static bool wsParse(Stream& st, std::string& buf, std::string& out)
    done, and has 30 seconds for that: a silent connection can't hold a node.
    pbxd's main loop takes the finished ones (sec_take_ready), starts a node
    and gives the thread the node's socket (sec_give_node). */
-struct Setup { sock_t caller; std::string peer; time_t start; bool done = false, given = false; sock_t node = (sock_t)-1; };
+struct Setup { sock_t caller; std::string peer; time_t start; bool done = false, given = false; sock_t node = (sock_t)-1; int cols = 0, rows = 0; std::string sizeFile; };
 static std::mutex              g_setMx;
 static std::condition_variable g_setCv;
 static std::map<int, Setup>    g_set;
@@ -449,22 +449,32 @@ std::vector<std::pair<int, std::string>> sec_take_ready()
       }
    return v;
 }
-void sec_give_node(int id, intptr_t relayEnd)
+void sec_size(int id, int& cols, int& rows)
+{
+   std::lock_guard<std::mutex> l(g_setMx);
+   auto it = g_set.find(id);
+   cols = it == g_set.end() ? 0 : it->second.cols;
+   rows = it == g_set.end() ? 0 : it->second.rows;
+}
+void sec_give_node(int id, intptr_t relayEnd, const std::string& sizeFile)
 {
    std::lock_guard<std::mutex> l(g_setMx);
    auto it = g_set.find(id);
    if(it == g_set.end()) { if(relayEnd >= 0) closeSock((sock_t)relayEnd); return; }
-   it->second.node = (sock_t)relayEnd; it->second.given = true;
+   it->second.node = (sock_t)relayEnd; it->second.given = true; it->second.sizeFile = sizeFile;
    g_setCv.notify_all();
 }
 static void setupFailed(int id) { std::lock_guard<std::mutex> l(g_setMx); g_set.erase(id); }
-static bool waitNode(int id, sock_t& node)
+struct TermSize { int cols = 0, rows = 0; std::string file; };
+static bool waitNode(int id, sock_t& node, TermSize *size = nullptr)
 {
    std::unique_lock<std::mutex> l(g_setMx);
+   if(size) { g_set[id].cols = size->cols; g_set[id].rows = size->rows; }
    g_set[id].done = true;
    g_setCv.wait_for(l, std::chrono::seconds(20), [&] { return g_set[id].given; });
    bool ok = g_set[id].given && (intptr_t)g_set[id].node >= 0;
    node = g_set[id].node;
+   if(size) size->file = g_set[id].sizeFile;
    g_set.erase(id);
    return ok;
 }
@@ -549,8 +559,39 @@ bool sec_ssh_load(const std::string& hostKeyFile, std::string& why)
    return true;
 }
 
+/* a window of 0 x 0 (no terminal) or nonsense: as if nothing was said */
+static bool setSize(TermSize& t, int cols, int rows)
+{
+   if(cols < 1 || cols > 1000 || rows < 1 || rows > 1000) return false;
+   t.cols = cols; t.rows = rows;
+   return true;
+}
+static void requestSize(ssh_message m, TermSize& t)
+{
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+   int st = ssh_message_subtype(m);
+   if(st == SSH_CHANNEL_REQUEST_PTY || st == SSH_CHANNEL_REQUEST_WINDOW_CHANGE) setSize(t, ssh_message_channel_request_pty_width(m), ssh_message_channel_request_pty_height(m));
+#pragma GCC diagnostic pop
+}
+/* what an SSH caller asks for while he is on: a new window size is taken, the rest refused (1) */
+static int sshRequest(ssh_session, ssh_message m, void *t)
+{
+   if(ssh_message_type(m) != SSH_REQUEST_CHANNEL || ssh_message_subtype(m) != SSH_CHANNEL_REQUEST_WINDOW_CHANGE) return 1;
+   requestSize(m, *(TermSize *)t);
+   return 0;
+}
+static bool writeSize(const TermSize& t)
+{
+   FILE *f = fopen(t.file.c_str(), "wb");
+   if(!f) return false;
+   bool ok = fprintf(f, "%d %d\n", t.cols, t.rows) > 0;
+   return fclose(f) == 0 && ok;
+}
+
 static void relaySsh(sock_t caller, int id, std::string peer)
 {
+   TermSize size;
    sock_t node = (sock_t)-1;
    ssh_bind b = ssh_bind_new();
    ssh_session s = ssh_new();
@@ -600,23 +641,33 @@ static void relaySsh(sock_t caller, int id, std::string peer)
             int st = ssh_message_subtype(m);
             if(st == SSH_CHANNEL_REQUEST_SHELL) { ssh_message_channel_request_reply_success(m); shell = true; }
             else if(st == SSH_CHANNEL_REQUEST_PTY || st == SSH_CHANNEL_REQUEST_ENV || st == SSH_CHANNEL_REQUEST_WINDOW_CHANGE)
+            {
+               requestSize(m, size);
                ssh_message_channel_request_reply_success(m);
+            }
             else ssh_message_reply_default(m);
          }
          else ssh_message_reply_default(m);
          ssh_message_free(m);
       }
       ok = shell;
+      if(ok)
+      {
+         ssh_set_message_callback(s, sshRequest, &size);
+         ssh_execute_message_callbacks(s);                      /* those that came with the shell request */
+      }
    } while(false);
 
    if(!ok) setupFailed(id);
-   else if(!waitNode(id, node)) { ok = false; ssh_channel_write(chan, BUSY, sizeof BUSY - 1); }
+   else if(!waitNode(id, node, &size)) { ok = false; ssh_channel_write(chan, BUSY, sizeof BUSY - 1); }
    if(ok)
    {
       slog("ssh: %s connected (SSH user \"%s\")", peer.c_str(), user.c_str());
       char buf[8192];
+      int cols = size.cols, rows = size.rows;                   /* what the node knows */
       for(;;)
       {
+         if((size.cols != cols || size.rows != rows) && writeSize(size)) { cols = size.cols; rows = size.rows; }
          int n = ssh_channel_read_nonblocking(chan, buf, sizeof buf, 0);
          if(n == SSH_ERROR || (n == 0 && (ssh_channel_is_eof(chan) || ssh_channel_is_closed(chan)))) break;
          if(n > 0 && !sendAll(node, buf, size_t(n))) break;

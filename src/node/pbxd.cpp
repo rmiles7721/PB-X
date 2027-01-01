@@ -1255,12 +1255,21 @@ startReady()
       if(!free) { sec_give_node(r.first, -1); logLine("%s: %s turned away, all nodes busy", svc.name.c_str(), w.shown.c_str()); continue; }
       if(!sec_make_pair(relayEnd, nodeEnd)) { sec_give_node(r.first, -1); logLine("%s: can't make a local connection for %s", svc.name.c_str(), w.host.c_str()); continue; }
       std::vector<std::string> more = { std::string("-PEER") + w.host };
+      std::string sizeFile;
       if(web) more.push_back("-RAWweb:" + std::to_string(webCols) + ":" + std::to_string(webRows));
-      else if(svc.name == "ssh") more.push_back("-RAWssh"); else more.push_back("-VIA" + svc.name);
+      else if(svc.name == "ssh")
+      {
+         int c = 0, l = 0;
+         sec_size(r.first, c, l);
+         more.push_back("-RAWssh:" + std::to_string(c) + ":" + std::to_string(l));
+         sizeFile = sysDir + "NODE" + std::to_string(free->number) + "/" PBX_WINDOW_FILE;
+         remove(sizeFile.c_str());                                /* the last caller's */
+      }
+      else more.push_back("-VIA" + svc.name);
       bool ok = startNode(*free, nodeEnd, false, NULL, more);
       closeSocket(nodeEnd);                  /* the node has its own copy */
       if(!ok) { closeSocket(relayEnd); sec_give_node(r.first, -1); logLine("node %d: can't start %s", free->number, pbxPath.c_str()); continue; }
-      sec_give_node(r.first, relayEnd);
+      sec_give_node(r.first, relayEnd, sizeFile);
       free->busy = true;
       free->local = false;
       free->peer = w.shown;

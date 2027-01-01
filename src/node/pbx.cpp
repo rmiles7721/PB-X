@@ -196,13 +196,17 @@ main(int argc, char **argv)
 
    /* the caller's connection */
    std::unique_ptr<PbxConsole> conn;
+   TelnetConnection *ssh = nullptr;              /* PB-X: told of a new window size by a file */
    if(sock >= 0)
    {
       auto *t = new TelnetConnection(sock);
       t->setPeer(peerAddr);
       if(!viaProto.empty()) t->setProtocol(viaProto);
       if(!rawProto.empty())
+      {
          t->setRaw(rawProto, rawCols, rawRows);
+         if(rawProto == "ssh") ssh = t;
+      }
       else if(rloginCall)
       {
          if(!t->rloginHandshake()) { delete t; return 1; }
@@ -258,6 +262,7 @@ main(int argc, char **argv)
          pbx_host_sysdir += '/';
 #endif
       }
+      if(node > 0 && ssh) ssh->setSizeFile(pbx_host_sysdir + "NODE" + std::to_string(node) + "/" PBX_WINDOW_FILE);
       if(node > 0)
       {
          std::string nd = pbx_host_sysdir + "NODE" + std::to_string(node);
