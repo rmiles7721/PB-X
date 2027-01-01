@@ -78,7 +78,7 @@ void
 pbx_view_tagged(TagFile& t)
 {
    FileArea fa;
-   if(!fa.read(t.area) || !check_access(fa.level, fa.flags, fa.flagsNot)) return;
+   if(!fa.read(t.area) || !fa.allowed()) return;
 
    int (*more)() = io.more_func;                            /* pages here ask the normal "more" */
    bool shown = false;

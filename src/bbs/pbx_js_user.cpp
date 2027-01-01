@@ -148,7 +148,7 @@ static JSValue userGet(JSContext *ctx, JSValueConst this_val, int, JSValueConst 
       case P_BYEAR:  return N(u.birthDate.day() ? u.birthDate.year() : 0);
       case P_BMONTH: return N(u.birthDate.month());
       case P_BDAY:   return N(u.birthDate.day());
-      case P_AGE:    { Date today(TODAY); return N(u.birthDate.day() ? today.age(u.birthDate) : 0); }
+      case P_AGE:    { Date today(TODAY); return N(u.birthDate.ok() ? today.age(u.birthDate) : 0); }
       case P_CONNECTION: return S(live ? "Telnet" : "");
       case P_MODEM:  return S(live ? "Telnet" : "");
       case P_ROWS:   return N(u.screenLength ? u.screenLength : 24);
@@ -299,7 +299,7 @@ struct Ars
       bool eq = false;
       if(peek() == "=") { next(); eq = true; }
       if(w == "LEVEL" || w == "$L") { long n = numArg(); return eq ? u->level == n : u->level >= n; }
-      if(w == "AGE" || w == "$A") { long n = numArg(); Date t(TODAY); int a = u->birthDate.day() ? t.age(u->birthDate) : 0; return eq ? a == n : a >= n; }
+      if(w == "AGE" || w == "$A") { long n = numArg(); Date t(TODAY); int a = u->birthDate.ok() ? t.age(u->birthDate) : 0; return eq ? a == n : a >= n; }
       if(w == "FLAG" || w == "FLAG1" || w == "$F" || w == "$F1")
       {
          std::string f = next();

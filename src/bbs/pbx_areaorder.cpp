@@ -83,7 +83,7 @@ pbx_area_next(bool files, int from, int step)
       int a = v[size_t(((at + i * step) % n + n) % n)];
       MsgArea ma;
       FileArea fa;
-      if(files ? fa.read(a) && check_access(fa.level, fa.flags, fa.flagsNot) : ma.read(a) && check_access(ma.readLevel, ma.readFlags, ma.readFlagsNot)) return a;
+      if(files ? fa.read(a) && fa.allowed() : ma.read(a) && check_access(ma.readLevel, ma.readFlags, ma.readFlagsNot)) return a;
    }
    return 0;
 }
@@ -123,7 +123,7 @@ pbx_fileareas_shown(int group)
    Rows v;
    FileArea fa;
    for(int i = 1; i <= FileArea::highAreaNum(); i++)
-      if(fa.read(i) && fa.name[0] && check_access(fa.level, fa.flags, fa.flagsNot) && in_group(fa, group)) v.push_back({ fa.name, i });
+      if(fa.read(i) && fa.name[0] && fa.allowed() && in_group(fa, group)) v.push_back({ fa.name, i });
    return by_name(v);
 }
 

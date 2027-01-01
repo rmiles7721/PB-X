@@ -231,6 +231,7 @@ static JSValue dirObject(JSContext *ctx, const DirInfo& di, int index, int libIn
    str(ctx, o, "area_tag", "");
    str(ctx, o, "path", filePath(fa));
    std::string ars = arsOf(fa.level, fa.flags);
+   if(fa.minAge) ars += (ars.empty() ? "AGE " : " AGE ") + std::to_string(fa.minAge);
    str(ctx, o, "ars", ars);
    str(ctx, o, "upload_ars", ars);
    str(ctx, o, "download_ars", ars);
@@ -256,7 +257,7 @@ static JSValue dirObject(JSContext *ctx, const DirInfo& di, int index, int libIn
    num(ctx, o, "files", (double)es.size());
    struct stat st;
    num(ctx, o, "update_time", stat(listPath(fa).c_str(), &st) == 0 ? double(st.st_mtime) : 0);
-   bool acc = check_access(fa.level, fa.flags, fa.flagsNot);
+   bool acc = fa.allowed();
    JS_SetPropertyStr(ctx, o, "can_access", JS_NewBool(ctx, acc));
    JS_SetPropertyStr(ctx, o, "can_upload", JS_NewBool(ctx, acc && !fa.cdrom));
    JS_SetPropertyStr(ctx, o, "can_download", JS_NewBool(ctx, acc));
@@ -768,6 +769,6 @@ bool pbx_js_can_access_dir(const std::string& code)
 {
    int a = dirByCode(code);
    FileArea fa;
-   return a && fa.read(a) && check_access(fa.level, fa.flags, fa.flagsNot);
+   return a && fa.read(a) && fa.allowed();
 }
 

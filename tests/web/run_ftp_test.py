@@ -61,6 +61,12 @@ try:
     n = f.nlst(); check(n == ['DOS stuff', 'General', 'Uploads', 'TESTBBS.QWK'], 'the root ' + repr(n))
     check(f.nlst('DOS stuff') == ['Games - Fun'], 'areas of a group ' + repr(f.nlst('DOS stuff')))
     check(f.nlst('General') == ['Caf\u00e9'], 'UTF-8')
+    def minage(a): g = open(B + '/FILECFG.PRO', 'r+b'); g.seek(2 * 266 + 258); g.write(bytes([a])); g.close()      # the third area
+    minage(18)                                                       # from 18: no birth date, one that can't be, one that is old enough
+    for born, seen in ((None, False), ((30, 2, 1980), False), ((1, 1, 1970), True)):
+        if born: subprocess.check_call([SN, 'birth', B, 'Joe Caller', *map(str, born)])
+        g = connect(); check(('General' in g.nlst('/')) == seen, 'minimum age, born %r: %r' % (born, g.nlst('/'))); g.quit()
+    minage(0)
     f.cwd('/dos STUFF/games - fun'); check(f.pwd() == '/DOS stuff/Games - Fun', 'its name as it is written')
     check(f.nlst() == ['GAME.ZIP'], 'only what is in the list ' + repr(f.nlst()))
     l = []; f.retrlines('LIST -al', l.append); check(len(l) == 1 and re.match(r'-rw-r--r-- 1 pbx pbx +300000 \w{3} [ \d]\d [\d: ]{5} GAME\.ZIP$', l[0]), 'LIST ' + repr(l))

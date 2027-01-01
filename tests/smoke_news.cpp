@@ -110,6 +110,15 @@ main(int argc, char **argv)
       printf("user %s %s\n", u.name, ok ? "added" : "NOT added");
       return ok ? 0 : 1;
    }
+   if(cmd == "birth" && argc > 6)        /* birth DIR NAME DAY MONTH YEAR, as they are, also a date that can't be */
+   {
+      User u;
+      if(!u.search(argv[3])) return 1;
+      const unsigned char d[3] = { (unsigned char)atoi(argv[4]), (unsigned char)atoi(argv[5]), (unsigned char)(atoi(argv[6]) - 1900) };
+      static_assert(sizeof u.birthDate == 3, "a date is three bytes");
+      memcpy((void *)&u.birthDate, d, 3);
+      return u.write(FALSE) ? 0 : 1;
+   }
    if(cmd == "reserve" && argc > 3)      /* reserve DIR RECORD: a number that nobody gets again */
    {
       return pbx_user_reserve(atol(argv[3])) ? 0 : 1;

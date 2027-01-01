@@ -72,7 +72,7 @@ list_archive(char *data)
    for(int i : pbx_fileareas_by_name())
    {
       FileArea fa;
-      if(!fa.read(i) || !fa.name[0] || !check_access(fa.level, fa.flags, fa.flagsNot)) continue;
+      if(!fa.read(i) || !fa.name[0] || !fa.allowed()) continue;
       if(i == start) sel = int(v.size());
       v.push_back({ i, (char *)fa.name });
    }
