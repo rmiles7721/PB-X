@@ -88,6 +88,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - pbxcfg's text fields no longer cut off a setting that is longer in PBX.INI or FTN.INI than the field was made for
 - The web file pages and scripts (`FileBase`) no longer show a file's date, size and counter from the list as part of its description.
   A script that changes a description keeps them in the list
+- A file's description that starts with a number keeps it in the callers' lists: "10 games" was shown as a file of 10 bytes,
+  "3.11 for Workgroups" lost its 3.11, and "Pack [1994] of games" everything up to the bracket
 
 **Add-ons**
 - FSCAN 1.1: areas with "New files" = No are off until the caller switches them on; more than 1000 areas; fits 40 columns

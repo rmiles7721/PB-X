@@ -1030,65 +1030,98 @@ getfname(char *s,char *fn)
    fn[255] = '\0';
 }
 
+// PB-X: "12-31-94", "1/2/1994", "31.12.94", "1994-12-31": not "3.11", "1.2.3" or "-"
+static bool
+looks_like_date(const char *t)
+{
+   int len[3] = { 0, 0, 0 }, n = 0;
+   char sep = 0;
+
+   for( ; *t ; t++)
+   {
+      if(*t >= '0' && *t <= '9') { len[n]++; continue; }
+      if(!strchr("/-.",*t) || (sep && *t != sep) || ++n > 2) return false;
+      sep = *t;
+   }
+
+   if(n != 2 || !len[0] || !len[1] || len[1] > 2) return false;
+
+   return (len[0] <= 2 && (len[2] == 2 || len[2] == 4)) || (len[0] == 4 && len[2] >= 1 && len[2] <= 2);
+}
+
+// PB-X: rewritten.  Before the description there can be a date, a size or both, in any order, and then the
+// counter "[n]".  A description can start with a number too ("10 games", "1999 was a good year", "3.11 for
+// Workgroups"): a number alone is the size only before a counter or when the file has that size.
 void
 split_line( char *s , String& fname , Date& date , long& size , int& counter , String& desc , FileArea& fa)
 {
-   char *prev_s;
-   String token;
-
    size = -1;
+   counter = 0;
    date.set(0,0,0);
 
    s = (char *)take_fname(s, fname);   // PB-X: quoted long names
 
-   prev_s = s;
+   while(is_whitespace(*s) && *s) s++;
+
+   char *text = s;
+   String datestr, sizestr;
 
    while(*s)
    {
-      token.clear();
+      String token;
+      char *e = s;
 
-      prev_s = s;
+      while(!is_whitespace(*e) && *e) token << (*e++);
 
-      while(is_whitespace(*s) && *s) s++;                   // Skip whitespace
-      while(!is_whitespace(*s) && *s) token << (*s++);
-
-      bool date_del_found = FALSE;
-      bool non_num_found  = FALSE;
-
-      for(int j=0;token[j];j++)
-      {
-         char c = token[j];
-
-         if(strchr("/-.",c))
-            date_del_found = TRUE;
-         else
-            if(!isdigit(c))
-               non_num_found = TRUE;
-      }
-
-      if(non_num_found)
+      if(!datestr.len() && looks_like_date(token))
+         datestr = token;
+      else if(!sizestr.len() && strspn(token,"0123456789") == strlen(token))
+         sizestr = token;
+      else
          break;
 
-      if(date_del_found)
-         parse_date(date,token,fa.dateFormat);
-      else
-         size = atol(token);
-
-      if(!*s)
-         prev_s = s;
+      for(s = e ; is_whitespace(*s) && *s ; s++) {}
    }
 
-   s = prev_s;
+   char *e = s;
+   bool counted = false;
 
-   while(is_whitespace(*s) && *s) s++;                   // Skip whitespace
+   if(*s == '[')
+   {
+      for(e++ ; *e >= '0' && *e <= '9' ; e++) {}
+      counted = (e > s + 1 && *e == ']');
+   }
 
-   desc = s;
+   DirScan *f = NULL;
+   auto disk = [&]() -> DirScan& { if(!f) f = new DirScan(FileName(fa.filepath,fname)); return *f; };
+
+   if(datestr.len()) parse_date(date,datestr,fa.dateFormat);
+
+   bool front = counted || (datestr.len() && sizestr.len());
+
+   if(!front && datestr.len()) front = date.ok();
+   if(!front && sizestr.len()) front = int(disk()) && long(disk().size()) == atol(sizestr);
+
+   if(front)
+   {
+      if(sizestr.len()) size = atol(sizestr);
+
+      if(counted)
+      {
+         counter = atoi(s + 1);
+         for(s = e + 1 ; is_whitespace(*s) && *s ; s++) {}
+      }
+
+      text = s;
+   }
+   else
+      date.set(0,0,0);
+
+   desc = text;
 
    if(size<0 || !date.ok())
    {
-      DirScan f(FileName(fa.filepath,fname));
-
-      if(!int(f))
+      if(!int(disk()))
       {
          size = 0;
          date(0,0,0);
@@ -1096,44 +1129,14 @@ split_line( char *s , String& fname , Date& date , long& size , int& counter , S
       else
       {
          if(!date.ok())
-            date = f.date();
+            date = disk().date();
 
          if(size < 0)
-            size = f.size();
+            size = disk().size();
       }
    }
 
-   counter = 0;
-
-   bool in_counter = FALSE;
-   String counter_string;
-
-   for(int i=0 ; desc[i] ; i++)
-   {
-      if(desc[i] == ']')
-      {
-         i++;
-         while(is_whitespace(desc[i]) && desc[i]) i++;
-
-         if(!desc[i]) i--;
-
-         desc.del(0,i);
-
-         counter = atoi(counter_string);
-         break;
-      }
-
-      if(in_counter)
-      {
-         if(isdigit(desc[i]))
-            counter_string << desc[i];
-         else
-            break;
-      }
-
-      if(desc[i] == '[')
-         in_counter = TRUE;
-   }
+   delete f;
 }
 
 static void
