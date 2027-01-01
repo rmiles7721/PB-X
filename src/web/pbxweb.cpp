@@ -1408,7 +1408,9 @@ static void accountPage(const Req& q, Resp& r, Session *se, const S& id)
       }
       else if(what == "settings")
       {
-         for(int i = 0; pbx_caller_set_name(i); i++) if(pbx_caller_set(i) != !q.arg(S("set_") + pbx_caller_set_name(i)).empty()) pbx_caller_set_to(i, !pbx_caller_set(i));
+         for(int i = 0; pbx_caller_set_name(i); i++)
+            if(i == PBX_SET_BLUESKY && q.arg("has_bluesky").empty()) continue;       /* not on the page: stays */
+            else if(pbx_caller_set(i) != !q.arg(S("set_") + pbx_caller_set_name(i)).empty()) pbx_caller_set_to(i, !pbx_caller_set(i));
          done = text("Saved");
       }
       else if(what == "signature")
@@ -1447,6 +1449,12 @@ static void accountPage(const Req& q, Resp& r, Session *se, const S& id)
    v["password_min"] = std::to_string(std::max<int>(1, cfg.min_passlength));
    v["two_factor"] = pbx_2fa_state() == 1 ? "1" : "";
    for(int i = 0; pbx_caller_set_name(i); i++) if(pbx_caller_set(i)) v[S("set_") + pbx_caller_set_name(i)] = "1";
+   {
+      PbxSettings st;
+      st.load(syspath);
+      auto on = [&](const char *k) { S x = st.get("Bluesky", k, "No"); return !x.empty() && strchr("YyTt1", x[0]); };
+      if(on("Enabled") && (on("Logon") || on("Logoff"))) v["bluesky_calls"] = "1";
+   }
    size_t most = 0;
    S sig;
    for(const S& l : pbx_signature(&most)) sig += U(l) + "\n";

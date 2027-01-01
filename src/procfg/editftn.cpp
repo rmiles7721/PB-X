@@ -202,7 +202,7 @@ struct Ini
 
 /* ------------------------------------------------ a generic settings form */
 
-enum { K_STR, K_YES, K_CHOICE, K_PASS, K_MGROUPS, K_FGROUPS };   /* K_PASS: a K_STR shown as ***; K_MGROUPS, K_FGROUPS: a K_STR with area groups */
+enum { K_STR, K_YES, K_CHOICE, K_PASS, K_MGROUPS, K_FGROUPS, K_NUM };   /* K_PASS: a K_STR shown as ***; K_MGROUPS, K_FGROUPS: a K_STR with area groups; K_NUM: a number, blank only when that is the default */
 bool isText(int kind) { return kind != K_YES && kind != K_CHOICE; }
 
 struct Item
@@ -256,6 +256,15 @@ checkPort(const std::string& v)
 {
    const bool digits = v.find_first_not_of("0123456789") == std::string::npos;
    return v.empty() || (digits && atol(v.c_str()) <= 65535) ? "" : "A port is a number from 1 to 65535";
+}
+
+std::string
+checkNumber(const std::string& s, const Item& it)
+{
+   const bool level = strcmp(it.key, "ApproveLevel") == 0;             /* 0 would let everybody approve */
+   if(s.empty() && !it.def[0]) return "";
+   if(!s.empty() && s.find_first_not_of("0123456789") == std::string::npos && atoi(s.c_str()) <= 65535 && !(level && atoi(s.c_str()) == 0)) return "";
+   return std::string(level ? "A level from 1 up, please" : "A number, please") + (it.def[0] ? std::string("; the default is ") + it.def : ", or nothing");
 }
 
 bool
@@ -322,8 +331,8 @@ editItems(Ini& ini, const std::string& sec, const char *title, const Item *it, i
       for(int i = 0; i < n && ok; i++)
       {
          const bool port = it[i].kind == K_STR && it[i].len == 5 && isPort(it[i].key);
-         if((it[i].kind != K_MGROUPS && it[i].kind != K_FGROUPS && !port) || trimS(v[i].s) == ini.get(sec, it[i].key, it[i].def)) continue;
-         std::string bad = port ? checkPort(trimS(v[i].s)) : checkGroups(v[i].s, it[i].kind == K_FGROUPS);
+         if(it[i].kind != K_NUM && ((it[i].kind != K_MGROUPS && it[i].kind != K_FGROUPS && !port) || trimS(v[i].s) == ini.get(sec, it[i].key, it[i].def))) continue;
+         std::string bad = it[i].kind == K_NUM ? checkNumber(trimS(v[i].s), it[i]) : port ? checkPort(trimS(v[i].s)) : checkGroups(v[i].s, it[i].kind == K_FGROUPS);
          if(bad.empty()) { w.showField(i); continue; }
          tsw_showfooter(("\x1" + bad + "\x1   - press a key").c_str(), BAR_NORM, BAR_HIGH);
          KB.get();
@@ -2129,13 +2138,18 @@ edit_pbx_menu()
       { "Account (bbs.bsky.social)"  , "Handle"      , K_STR, 80, "", NULL },
       { "App password (not its own!)", "AppPassword" , K_PASS, 60, "", NULL },
       { "Ask me first, always"       , "AskFirst"    , K_YES, 0 , "No", NULL },
-      { "Level that approves posts"  , "ApproveLevel", K_STR, 5 , "255", NULL },
+      { "Level that approves posts"  , "ApproveLevel", K_NUM, 5 , "255", NULL },
       { "New files, once a day"      , "NewFiles"    , K_YES, 0 , "No", NULL },
-      { "... of areas up to level"   , "AreaLevel"   , K_STR, 5 , "", NULL },
+      { "... of areas up to level"   , "AreaLevel"   , K_NUM, 5 , "", NULL },
       { "... not of areas named"     , "SkipAreas"   , K_STR, 120, "*crack*;*adult*;*xxx*", NULL },
       { "Callers' badges, once a day", "Badges"      , K_YES, 0 , "No", NULL },
       { "New games in the door list" , "NewDoors"    , K_YES, 0 , "No", NULL },
       { "Time of day for these"      , "Time"        , K_STR, 5 , "18:00", NULL },
+      { "Logons of who wants it"     , "Logon"       , K_YES, 0 , "No", NULL },
+      { "Logoffs of who wants it"    , "Logoff"      , K_YES, 0 , "No", NULL },
+      { "... from level"             , "CallLevel"   , K_NUM, 5 , "0", NULL },
+      { "... one a caller in minutes", "CallGap"     , K_NUM, 4 , "60", NULL },
+      { "... posts a day at most"    , "CallsPerDay" , K_NUM, 3 , "20", NULL },
       { "Link under each post"       , "Link"        , K_STR, 120, "", NULL },
       { "... and its description"    , "LinkText"    , K_STR, 120, "", NULL },
       { "Board's name (blank = same)", "Title"       , K_STR, 60, "", NULL },
@@ -2234,6 +2248,7 @@ edit_pbx_menu()
       { "Available for chat"         , "Available"     , K_CHOICE, 0, "On", onOff },
       { "Auto-signature"             , "AutoSignature" , K_CHOICE, 0, "Off", onOff },
       { "QWKE mail packets"          , "QWKE"          , K_CHOICE, 0, "Off", onOff },
+      { "Their logons on Bluesky"    , "Bluesky"       , K_CHOICE, 0, "Off", onOff },
       { "Lines in a signature"       , "SignatureLines", K_STR, 2, "5", NULL },
    };
    static const char *areaStyles[] = { "Index", "List", NULL };

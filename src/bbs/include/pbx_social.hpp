@@ -8,6 +8,10 @@
 
 static const size_t PBX_SOCIAL_MAX = 300;                   /* characters of a post at Bluesky */
 
+class PbxSettings;
+/* a number of [Bluesky]; def when it is blank, no number or out of range (a level mustn't become 0 by a slip) */
+int pbx_social_number(const PbxSettings& st, const char *key, int def, int from, int to);
+
 struct PbxSocial
 {
    std::string id;                                          /* 13 characters, in the order they were made */
@@ -23,7 +27,10 @@ bool pbx_social_add(PbxSocial& p, bool hold = false);       /* sets id and date;
 bool pbx_social_release(const PbxSocial& p);
 bool pbx_social_drop(const PbxSocial& p);                   /* a held one */
 bool pbx_social_save(const PbxSocial& p);
-bool pbx_social_load(PbxSocial& p, const std::string& id);
+bool pbx_social_load(PbxSocial& p, const std::string& id, const char *ext = ".POST");
 bool pbx_social_remove(const PbxSocial& p);
-std::vector<PbxSocial> pbx_social_all();                    /* oldest first */
+std::vector<PbxSocial> pbx_social_all(const char *ext = ".POST");   /* oldest first */
+/* a logon or logoff, for pbxsky to make a post of: kind "on" or "off", who = handle.  Only of callers who want it */
+void pbx_social_call(bool on);
+bool pbx_social_call_done(const std::string& id);
 void pbx_social(char *data);                                /* menu function 103 */

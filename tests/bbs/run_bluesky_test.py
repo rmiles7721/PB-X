@@ -32,14 +32,14 @@ srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Mock); threading.Thread(
 B = D + '/PB'; L = B + '/LANG/ENGLISH'; shutil.rmtree(D, ignore_errors=True); os.makedirs(D); SO = B + '/DATA/SOCIAL/'
 subprocess.check_call([SN, 'setup', B], **q); subprocess.check_call([SI, 'board', B]); os.makedirs(B + '/DATA', exist_ok=True); os.makedirs(L)
 shutil.copytree(TH + '/TXTFILES', L + '/TXTFILES'); os.makedirs(L + '/MENUS'); shutil.copy(TH + '/ENGLISH.TXT', L); subprocess.check_call([TXT, 'txt2lang', L + '/ENGLISH.TXT', L + '/ENGLISH.PBL'], **q)
-open(L + '/MENUS/TOP.MNU', 'w', newline='').write('[Menu]\r\nPrompt = "PICK-ONE:"\r\nColor = 7\r\nHighlight = 3\r\nAttr = 0\r\nRIP = ""\r\n\r\n[Items]\r\n1 103 7 "sky" "" terminals=255\r\n2 103 7 "check" "check" terminals=255\r\n9 9 7 "bye" "" terminals=255\r\n')
+open(L + '/MENUS/TOP.MNU', 'w', newline='').write('[Menu]\r\nPrompt = "PICK-ONE:"\r\nColor = 7\r\nHighlight = 3\r\nAttr = 0\r\nRIP = ""\r\n\r\n[Items]\r\n1 103 7 "sky" "" terminals=255\r\n2 103 7 "check" "check" terminals=255\r\n3 94 7 "bluesky on" "mine" terminals=255\r\n9 9 7 "bye" "" terminals=255\r\n')
 open(B + '/LIMITS.PRO', 'wb').write(b''.join(struct.pack('<Hhhh6sHBHHhh3x', l, 60, 1000, 0, b'TEST', 0, 0, 1000, 0, 0, 60) for l in (20, 255)))
 subprocess.check_call([SN, 'adduser', B, 'Mia Mixed', 'secret99', '20', 'Night_Owl'], **q); subprocess.check_call([SN, 'adduser', B, 'Real Sysop', 'secret99', '255', 'Boss'], **q)
 base = open(B + '/PBX.INI').read() if os.path.exists(B + '/PBX.INI') else ''
 def ini(t='', on='Yes', pw=PW): open(B + '/PBX.INI', 'w').write(base + '\n[Bluesky]\nEnabled = %s\nHandle = @bbs.bsky.social\nAppPassword = %s\nServer = http://127.0.0.1:%d\nTime = 00:00\nLink = https://bbs.test/\nLinkText = Telnet too\n%s' % (on, pw, srv.server_port, t))
 def sky(*a): calls.clear(); posts.clear(); r = subprocess.run([SKY, '-D' + B, *a], capture_output=True, text=True, encoding='cp437', env=dict(os.environ, PBXSKY_TEST='1'), timeout=60); check(r.returncode in (0, 1), 'pbxsky ended with %d %s' % (r.returncode, r.stderr)); return r.stdout
 waiting = lambda: glob.glob(SO + 'Q/*')
-def call(name, steps, secs=8):
+def call(name, steps, secs=8, pw=b'secret99', unseen=False):
     """steps: (what to wait for, keys)"""
     a, b = socket.socketpair(); a.settimeout(.1)
     p = subprocess.Popen([PBX, '-D' + B, '-N1', '-H%d' % b.fileno(), '-B38400', '-RAWraw:80:25'], pass_fds=[b.fileno()], cwd=B, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **q); b.close(); out = ''
@@ -57,11 +57,16 @@ def call(name, steps, secs=8):
             if b'\x1b[6n' in x: a.sendall(b'\x1b[25;80R')
         return plain
     try:
-        until('last name:'); time.sleep(.2); a.sendall(name.encode() + b'\r'); until('assword'); time.sleep(.2); a.sendall(b'secret99\r'); until('PICK-ONE:', True)
+        until('last name:'); time.sleep(.2); a.sendall(name.encode() + b'\r'); until('assword'); time.sleep(.2); a.sendall(pw + b'\r')
+        if pw != b'secret99': until('assword'); return ''
+        if unseen: until('nvisibl'); time.sleep(.2); a.sendall(b'y')
+        until('PICK-ONE:', True)
         for w, k in steps:
             time.sleep(.2); a.sendall(k); g = until(w); out += g
             if not re.search(w, g): print('   (waited in vain for %r: %r)' % (w, g[-300:])); break
-        a.sendall(b'\r'); out += until('PICK-ONE:', True) if not out.rstrip().endswith('PICK-ONE:') else ''; a.sendall(b'9\r'); time.sleep(.3)
+        a.sendall(b'\r'); out += until('PICK-ONE:', True) if not out.rstrip().endswith('PICK-ONE:') else ''; a.sendall(b'9\r')
+        try: p.wait(5)
+        except subprocess.TimeoutExpired: pass
         return out
     finally: a.close(); p.kill(); p.wait()
 try:
@@ -86,6 +91,11 @@ try:
     for i in (2, 3, 4): put(i, 'n%d' % i)
     check('waiting already' in call('Mia Mixed', [('waiting already', b'1\r')]), 'not more than three')
     t = call('Real Sysop', [('uit: ', b'1\r'), ('uit: ', b'N'), ('Delete it', b'D'), ('uit: ', b'y'), ('uit: ', b'P')]); check([os.path.basename(x)[3] for x in sorted(waiting())] == ['2', '4'] and 'Post 2 of 3' in t, 'next, delete ' + t)
+    # ---- a slip in the level that approves: callers still can't approve, and their posts wait
+    for x in waiting(): os.remove(x)
+    for bad in ('', 'abc', '0'):
+        ini('ApproveLevel = %s\n' % bad); t = call('Mia Mixed', [('done\\.\\s+\\d+ $', b'1\r'), ('slip\\s+\\d+ $', b'slip\r'), ('sysop\\?', b'\r'), ('Thank', b'y')]); check('Thank you' in t and len(waiting()) == 1 and 'State=wait' in open(waiting()[0]).read(), 'ApproveLevel = "%s": %s' % (bad, t))
+        t = call('Mia Mixed', [('done\\.\\s+\\d+ $', b'1\r')]); check('Approve' not in t, 'no list for a caller'); os.remove(waiting()[0])
     # ---- refused and errors
     for x in waiting(): os.remove(x)
     put(5, 'x', 'ok'); ini(pw='wrong'); sky(); n = len(calls); t = sky(); check(n == 1 and not calls and '1 posts wait' in t, 'a wrong password is tried once'); ini(); mode['put'] = 502; sky(); check(len(waiting()) == 1, 'their server is down'); mode['put'] = 400; check('Thrown away' in sky() and not waiting(), 'a post they refuse'); mode['put'] = 200
@@ -116,6 +126,23 @@ try:
     day(); sky(); check(not posts, 'not twice'); os.rename(B + '/F1/NEW.ZIP', B + '/F3/NEW.ZIP'); files('F3', 'NEW.ZIP moved'); day(); sky(); check(not posts, 'moved is not new')
     files('F1', *['F%03d.ZIP      Number %d %s' % (i, i, 'long ' * 9) for i in range(30)]); day(); sky(); t = [p['text'] for p in posts.values()]; check(len(t) == 1 and t[0].startswith('30 new files') and re.search(r'\n\.\.\. and \d+ more$', t[0]) and len(t[0]) <= 300, 'a lot %s' % t)
     ini(all_ + 'AskFirst = Yes\n'); files('F1', 'ASK.ZIP x'); day(); sky(); check(not posts and len(waiting()) == 1, 'asked first'); os.remove(waiting()[0])
+    # ---- logons and logoffs: only of who wants it
+    came = lambda: sorted(re.search('Kind=(.*)', open(x).read())[1] + re.search('Who=(.*)', open(x).read())[1] for x in glob.glob(SO + 'Q/*.CALL')); both = 'Logon = Yes\nLogoff = Yes\n'; text = lambda: [p['text'] for p in posts.values()]
+    ini(both); call('Mia Mixed', []); check(not came(), 'not asked for: nothing'); t = call('Mia Mixed', [('Bluesky: On', b'3\r')]); check('My logons and logoffs on Bluesky' in t and came() == ['offNight_Owl'], 'switched on %s %s' % (came(), t))
+    sky(); check(text() == ['Night_Owl logged off from Test BBS'] and not came(), 'a logoff %s' % text())
+    call('Mia Mixed', []); check(came() == ['offNight_Owl', 'onNight_Owl'], 'both %s' % came()); sky('preview'); check(len(came()) == 2, 'preview keeps them'); sky(); check(text() == ['Night_Owl logged on to Test BBS'] and not came(), 'a logon; the second logoff within the hour is left out %s' % text())
+    call('Mia Mixed', []); sky(); check(not posts and not came(), 'again within the hour')
+    call('Mia Mixed', [], pw=b'wrong'); check(not came(), 'a wrong password'); ini(both + 'CallLevel = 25\n'); call('Mia Mixed', []); check(not came(), 'the level'); ini(both + 'CallLevel = x\n'); call('Mia Mixed', []); check(not came(), 'a level that is none')
+    ini('Logon = Yes\n'); call('Mia Mixed', []); check(came() == ['onNight_Owl'], 'logons only'); sky(); ini(both + '[Login]\nInvisibleLevel = 20\n'); call('Mia Mixed', [], unseen=True); check(not came(), 'an invisible caller'); ini(); call('Mia Mixed', []); check(not came(), 'off')
+    def tid(t):
+        v, o = int(t * 1e6) << 10, ''
+        for i in range(13): o = '234567abcdefghijklmnopqrstuvwxyz'[v & 31] + o; v >>= 5
+        return o
+    def ev(who, kind='on', ago=5): time.sleep(.002); n = SO + 'Q/%s.CALL' % tid(time.time() - ago); open(n, 'w').write('State=ok\nKind=%s\nWho=%s\nText=-\nEnd=\n' % (kind, who)); return n
+    ini(both); os.remove(SO + 'CALLS.TXT'); ev('Ann'); ev('Bob', ago=4); ev('Ann', 'off', 3); ev('Ann', ago=2); ev('Old', ago=2400); sky(); check(text() == ['Callers of Test BBS:\nAnn logged on\nBob logged on\nAnn logged off'] and not came(), 'one post for all %s' % text())
+    n = ev('Cid'); keep = open(n).read(); sky(); check(text() == ['Cid logged on to Test BBS'], 'Cid'); open(n, 'w').write(keep); ini(both + 'CallGap = 0\n'); sky(); check(not posts and not came(), 'the same one again, after a crash'); ev('Cid'); sky(); check(len(posts) == 1, 'no gap')
+    ini(both + 'CallsPerDay = 3\n'); ev('Dan'); t = sky(); check(not posts and not came() and '3 posts today already' in t, 'enough for a day ' + t); ini(both); os.makedirs(SO + 'CALLS.TXT.new'); ev('Eve'); sky(); check(not posts and came() == ['onEve'], 'a write error'); os.rmdir(SO + 'CALLS.TXT.new'); sky(); check(len(posts) == 1, 'then it goes')
+    open(SO + 'Q/%s.POST' % tid(time.time() - 4000), 'w').write('State=ok\nKind=calls\nText=late\nEnd=\n'); sky(); check(not posts and not waiting(), 'an hour old: thrown away')
     # ---- a name of its own: Bluesky asks the web server whose it is
     with socket.socket() as k: k.bind(('127.0.0.1', 0)); port = k.getsockname()[1]
     shutil.copytree(SRC + '/web', B + '/WEB'); open(B + '/PBX.INI', 'a').write('[Web]\nPages = %s/WEB/PAGES\n' % B)

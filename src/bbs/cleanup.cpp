@@ -7,6 +7,7 @@
 #include <tswin.hpp>
 #include "proboard.hpp"
 #include "pbx_hooks.hpp"
+#include "pbx_social.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_codes.hpp"
 #include "session.hpp"
@@ -69,7 +70,7 @@ cleanup()
    // PB-X: add-ons (e.g. Telegram logoff post)
    if(!fatal && logged_in)
    {
-      if(!pbx_invisible) try { { pbx_logout_alert(); pbx_hook("Logoff", { { "who", pbx_public_name(user.name) }, { "node", std::to_string(node_number) } }); pbx_addon_event("logoff", user.name); } } catch(...) {}
+      if(!pbx_invisible) try { { pbx_logout_alert(); pbx_hook("Logoff", { { "who", pbx_public_name(user.name) }, { "node", std::to_string(node_number) } }); pbx_social_call(false); pbx_addon_event("logoff", user.name); } } catch(...) {}
    }
 
    if(!fatal)

@@ -15,6 +15,7 @@
  *   available  others may chat and send node messages
  *   autosig    the signature goes under new messages
  *   qwke       QWKE packets (function 98)
+ *   bluesky    logon and logoff may be posted by the board's Bluesky account
  *
  * Kept in DATA\USERX\<n>.INI; callers who never changed one get [Callers] in
  * PBX.INI (pbxcfg, PB-X Settings, Login).  Signatures: DATA\USERX\<n>.SIG.
@@ -45,6 +46,7 @@ static const struct { const char *arg, *key, *def; } sets[] = {
    { "available", "Available",      "On"  },
    { "autosig",   "AutoSignature",  "Off" },
    { "qwke",      "QWKE",           "Off" },
+   { "bluesky",   "Bluesky",        "Off" },
 };
 static const int NSETS = int(sizeof sets / sizeof sets[0]);
 
@@ -210,6 +212,8 @@ pbx_caller_setting(char *data)
    if(i == PBX_SET_AUTOSIG && !stricmp(arg.c_str(), "view")) { sig_view(); return; }
    bool on = arg.empty() ? !pbx_caller_set(i) : is_on(arg) || arg == "1";
    pbx_userx_set(sets[i].key, on ? "On" : "Off");
-   pbx_say((char *)S_SETTING_CHANGED, { word_of(S_SETTING_NAMES, i), on_off(on) });
+   std::string word = word_of(S_SETTING_NAMES, i);
+   if(word.empty()) word = sets[i].key;                     /* a language file from before this setting */
+   pbx_say((char *)S_SETTING_CHANGED, { word, on_off(on) });
    LOG(2, "%s: %s", sets[i].key, on ? "On" : "Off");
 }

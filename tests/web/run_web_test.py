@@ -115,6 +115,9 @@ try:
     check(acc(what='city', city='Paris <b>')[0] == 303 and 'Paris &lt;b&gt;' in req('GET', '/account')[1], 'city')
     check(acc(what='settings', set_autosig='1')[0] == 303, 'settings'); t = req('GET', '/account')[1]
     check('name="set_autosig" value="1" checked' in t and 'name="set_reader" value="1">' in t, 'settings kept')
+    sky = lambda: 'set_bluesky" value="1" checked' in req('GET', '/account')[1]
+    check('set_bluesky' not in t, 'no Bluesky: not asked'); was = open(B + '/PBX.INI').read(); open(B + '/PBX.INI', 'a').write('\n[Bluesky]\nEnabled = Yes\nLogon = Yes\n'); check('set_bluesky' in req('GET', '/account')[1] and not sky(), 'asked, off at first')
+    acc(what='settings', set_autosig='1', set_bluesky='1', has_bluesky='1'); check(sky(), 'on'); acc(what='settings', set_autosig='1'); check(sky(), 'a page without it leaves it'); acc(what='settings', set_autosig='1', has_bluesky='1'); check(not sky(), 'off'); open(B + '/PBX.INI', 'w').write(was)
     check(acc(what='signature', signature='Joe\n\x1b[2Jhere')[0] == 303 and '>Joe\n' in req('GET', '/account')[1], 'signature')
     check(acc(what='signature', signature='a\n' * 30)[0] == 400, 'a long signature')
     check(acc(what='email', email='joe@a.test', password='bad')[0] == 400, 'email with a wrong password')

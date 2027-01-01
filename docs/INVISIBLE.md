@@ -6,7 +6,7 @@ invisibly?" after their password (prompt 534).  rlogin callers aren't asked.
 
 An invisible caller doesn't show in who's online, last callers, node
 messages, the JavaScript node list, callers today, the "doing" lines
-(DOES.PEX is skipped) or the Telegram logon / logoff posts, and doors and
+(DOES.PEX is skipped) or the Telegram and Bluesky logon / logoff posts, and doors and
 PEX files that read ONLINE.PRO or BINLOG.PB don't see them either: those
 files don't get the caller at all.  The real records are in
 `DATA\ONLINEX.PRO` and `DATA\INVISLOG.PB`.

@@ -2,7 +2,7 @@
 #pragma once
 #include <string>
 #include <vector>
-enum { PBX_SET_QUOTE, PBX_SET_READER, PBX_SET_MSGLIST, PBX_SET_MAILLIST, PBX_SET_FILELIST, PBX_SET_FULLCHAT, PBX_SET_AVAILABLE, PBX_SET_AUTOSIG, PBX_SET_QWKE };
+enum { PBX_SET_QUOTE, PBX_SET_READER, PBX_SET_MSGLIST, PBX_SET_MAILLIST, PBX_SET_FILELIST, PBX_SET_FULLCHAT, PBX_SET_AVAILABLE, PBX_SET_AUTOSIG, PBX_SET_QWKE, PBX_SET_BLUESKY };
 bool pbx_caller_set(int which);
 const char *pbx_caller_set_name(int which);            /* as function 94 calls it; nullptr after the last */
 void pbx_caller_set_to(int which, bool on);
