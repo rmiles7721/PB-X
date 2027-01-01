@@ -434,6 +434,10 @@ int login()
      }
 
 
+     // PB-X: so far only the name is known.  Until the login is complete nothing
+     //       of this call goes into the user's record (cleanup.cpp, shell.cpp)
+     password_ok = FALSE;
+
      read_taglist();
 
      login_date.today();
@@ -550,9 +554,17 @@ int login()
 
                     if ( ! user.pwRounds )               // PB-X: from before passwords were encrypted
                     {
+                         User u;                         // only the password: two-factor may still say no
+                         bool on_disk = u.read( user_recnr );
+
                          user.setPassword( password, user.myRounds != 0 );   // from Mystic: encrypted in any case
-                         pbx_debug_where = "login (password encrypted)";
-                         user.write( FALSE );
+
+                         if ( on_disk )
+                         {
+                              u.setPassword( password, u.myRounds != 0 );
+                              pbx_debug_where = "login (password encrypted)";
+                              u.write( FALSE );
+                         }
                     }
 
                     pbx_right_password();                 // PB-X: tries counted from 0 again
@@ -647,10 +659,6 @@ int login()
      }
 
 
-     if ( new_theme )                        // PB-X: saved at once
-          pbx_save_theme();
-
-
      io << '\n';
 
 
@@ -695,6 +703,10 @@ int login()
      pbx_2fa_login();        // PB-X: two-factor login (PBX.INI [Login] TwoFactor)
 
      password_ok = TRUE;
+
+
+     if ( new_theme )                        // PB-X: saved at once
+          pbx_save_theme();
 
 
      if ( ! cfg.allowansi ) 

@@ -188,7 +188,7 @@ shell(char *data)
  uo.setstatus(UO_SHELLING);
 
  pbx_debug_where = "before a DOS shell/door";
- if(user_recnr >= 0) user.write(FALSE);
+ if(password_ok && user_recnr >= 0) user.write(FALSE);      // PB-X: not before the password (login.cpp)
 
  write_taglist();
 
