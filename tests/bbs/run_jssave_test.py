@@ -24,10 +24,12 @@ for code in AREAS:
     js += 'if(mb.save_msg_from_file({to: "All", from: "Robot", subject: "file"}, js.exec_dir + "body.txt")) ok++; else console.write(mb.error);\nmb.close();\n'
 os.makedirs(B + '/F1'); FB = B + '/F1/FILES.BBS'
 open(FB, 'wb').write(b'GEMS.ZIP 01-01-2027  29767196 [7] Gems\r\n+more\r\nOLD.ZIP      [3] Old\r\nTEN.ZIP 10 games\r\n')
+for n, when in (('GEMS.ZIP', 0), ('OLD.ZIP', 400 * 86400), ('TEN.ZIP', -3600)): open(B + '/F1/' + n, 'w').write('x'); os.utime(B + '/F1/' + n, (time.time() + when,) * 2)
 open(B + '/FILECFG.PRO', 'wb').write(struct.pack('<80s80s80sH24x', b'Games', b'', b'C:\\PB\\F1\\', 0))
 js += '''var fb = new FileBase("games"); if(!fb.open()) console.write("NO-FILES " + fb.error);
 var l = ["GEMS.ZIP", "OLD.ZIP", "TEN.ZIP"].map(function(n) { var f = fb.get(n); return f.desc + "/" + f.times_downloaded; });
 console.write("FILES=" + l.join(";") + "=\\r\\n");
+console.write("NEW=" + fb.get_list("*", 0, 1000).map(function(f) { return f.name; }).join(";") + "=\\r\\n");
 fb.update("GEMS.ZIP", {desc: "New gems"}); fb.update("OLD.ZIP", {desc: "Older"}); fb.update("TEN.ZIP", {desc: "Eleven"}); fb.close();
 '''
 open(B + '/JS/mods/save.js', 'w').write(js + 'console.write("SAVED=" + ok + " ALL-DONE");\n')
@@ -58,6 +60,7 @@ try:
     check(until(b'PICK-ONE:', True, 30) != b'', 'logged in'); a.sendall(b'1\r')
     t = until(b'ALL-DONE'); check(b'SAVED=8 ' in t, 'all messages saved: %r' % t[-200:])
     check(b'FILES=Gems/7;Old/3;10 games/0=' in t, 'descriptions and counters of files: %r' % t[-300:])
+    check(b'NEW=GEMS.ZIP;TEN.ZIP=' in t, 'a file dated in the future is not new: %r' % t[-300:])
     l = open(FB, 'rb').read(); check(l == b'GEMS.ZIP     01-01-2027  29767196 [7] New gems\r\n+more\r\nOLD.ZIP      [3] Older\r\nTEN.ZIP      Eleven\r\n', 'the list keeps date, size and counter: %r' % l)
 finally:
     a.close()
