@@ -49,6 +49,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - Descriptions from a README are ten lines at most, start with a real title, and have no addresses or phone numbers.
   A text with the archive's name (`TOP40.DOC` in `TOP40.ZIP`) is used when there is nothing else
 - Descriptions are read from ZIP files of before 1993 too (PKZIP 1: Shrink, Reduce and Implode)
+- Nothing of a call goes into a user's record before the login is complete. Somebody who only typed the name and hung up changed
+  the theme, the last call, the number of calls and the time used of that user, and was in the last callers under that name
 - A `[MQTT Sub]` action no longer runs again and again for a message that the broker keeps
 - `MASSUPLD.PY -c` finds descriptions that lost their beginning or their other lines in an import, and shows the whole text
   from the archive's `FILE_ID.DIZ`; `-c -w` puts it in ([docs/UPLOADS.md](docs/UPLOADS.md))
