@@ -76,6 +76,24 @@ with tempfile.TemporaryDirectory() as t:
     k = [f for f in os.listdir(t) if f.startswith('before-descriptions-')]
     check(len(k) == 1 and open(t + '/' + k[0] + '/AREA2.BBS', 'rb').read() == new and 'AREA2.BBS' in open(t + '/' + k[0] + '/RESTORE.BAT').read(), 'the old list is kept')
     o = run('-u', '-w'); check('0 descriptions put in' in o and raw() == want, 'a second -w changes nothing')
+    # -c: one line that is the end of the FILE_ID.DIZ's first line, or that line alone; nothing else
+    diz = 'Easy step by step setup\r\nfor Allfix.\r\n'
+    for n in ('CUT', 'FIRST', 'HAND', 'WHOLE', 'TWO', 'COLOUR', 'CHANGED'):
+        with zipfile.ZipFile(g + n + '.ZIP', 'w') as z: z.writestr('FILE_ID.DIZ', {'WHOLE': 'A tool\r\n', 'COLOUR': '|12One\r\n'}.get(n, diz))
+    tar('CUT.TXZ', 'FILE_ID.DIZ', b'[1995] A box tool\nGood.\n'); tar('READ.TXZ', 'README', b'A reader\nGood.\n')
+    e = b'  01-02-1995  9 [3] '; m = b' ' * 31 + b'| '
+    before = (b'CUT.ZIP' + e + b'p by step setup\r\nFIRST.ZIP' + e + b'Easy step by step setup\r\nHAND.ZIP' + e + b'My step setup\r\nWHOLE.ZIP' + e + b'A tool\r\n'
+              b'TWO.ZIP' + e + b'p by step setup\r\n' + m + b'by hand\r\nCOLOUR.ZIP' + e + b'One\r\nCHANGED.ZIP' + e + b'by step setup\r\n'
+              b'CUT.TXZ' + e + b'box tool\r\nREAD.TXZ' + e + b'reader\r\nGONE.ZIP' + e + b'x y z\r\n')
+    open(t + '/games.bbs', 'wb').write(before)
+    o = run('-c', '-w'); check('run it with -c alone first' in o and raw() == before, '-c -w before -c: nothing done')
+    o = run('-c'); rep = open(t + '/CUTDESC.TXT').read()
+    check('4 cut off descriptions found' in o and raw() == before and 'CUT.ZIP\n  now\n    p by step setup\n  then\n    Easy step by step setup\n    for Allfix.' in rep, '-c shows, changes nothing ' + o[-400:])
+    new = before.replace(b'by step setup\r\nCUT.TXZ', b'Typed since\r\nCUT.TXZ'); open(t + '/games.bbs', 'wb').write(new)
+    o = run('-c', '-w'); full = b'Easy step by step setup\r\n' + m + b'for Allfix.\r\n'
+    want = new.replace(b'CUT.ZIP' + e + b'p by step setup\r\n', b'CUT.ZIP' + e + full).replace(b'FIRST.ZIP' + e + b'Easy step by step setup\r\n', b'FIRST.ZIP' + e + full)\
+              .replace(b'box tool\r\n', b'[1995] A box tool\r\n' + m + b'Good.\r\n')
+    check(raw() == want and '3 descriptions put in' in o, '-c -w repairs them, all else stays as it was ' + repr(raw()))
     left = [f for r, _, fs in os.walk(t) for f in fs if f.endswith('.COM')]
     check(len(left) == 3, 'no file was touched')
 sys.exit(1 if fails else 0)
