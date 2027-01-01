@@ -27,6 +27,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
   The words are prompt 427 of each theme's language
 - Taglines are picked from a list with a random one under the bar: Up and Down move, Enter takes it, Esc is none. Before,
   a theme without `TAGLINES.INI` had only one line with keys. It fits 40 columns too ([docs/MSGCENTER.md](docs/MSGCENTER.md))
+- On 40 columns with 24 or 25 rows, the editor, its quote window, the message list, the reader and the mailbox stay on the screen:
+  a theme's `.C40` screen made for more rows than the caller has is not used, PB-X draws its own
 
 **For the sysop**
 - What is saved in pbxcfg counts at once: ports, nodes, web, FTP, mail, MQTT, MRC, programs, add-ons, limits.
