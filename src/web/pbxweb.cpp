@@ -922,7 +922,7 @@ static void postPage(const Req& q, Resp& r, Session *se, int area)
    if(!f) { form(text("SaveFailed")); return; }
    for(const S& l : lines) fprintf(f, "%s\r\n", l.c_str());
    fclose(f);
-   pbx_add_signature("MSGTMP");
+   pbx_add_signature("MSGTMP", target);
    if(to.find('@') != S::npos && to.size() > sizeof msg.to - 1) pbx_msg_add_kludges.push_back("TO-ADDR: " + to);
    else if(isReply) pbx_mail_reply_to(msg, orig);
    msg.postDate.today();

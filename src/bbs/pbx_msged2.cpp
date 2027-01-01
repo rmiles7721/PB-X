@@ -868,7 +868,7 @@ static long postWith(int area, Message *orig, const std::string& presetTo, bool 
    bool resumed = !pbx_g_resume_text.empty();
    pbx_g_resume_text.clear();
    if(!pbx_mystic_editor(to, subj, q, orig ? orig->from : "", qd, resumed)) { if(pbx_editor_draft) return 0; io << S_MC_POST_ABORTED; LOG(1, "Msg aborted (Area %d)", target); pbx_mc_key(); return 0; }
-   pbx_add_signature("MSGTMP");                             /* PB-X: the caller's own signature (function 94 autosig) */
+   pbx_add_signature("MSGTMP", target);                     /* PB-X: the caller's own signature (function 94 autosig) */
    pbx_add_tagline("MSGTMP");                               /* PB-X: Mystic's taglines (pbx_taglines.cpp) */
    /* PB-X: an Internet address longer than the 35 characters of the To field
       is kept whole in a TO-ADDR kludge (pbxmail sends to that) */
@@ -909,7 +909,7 @@ bool pbx_edit_new_message(int area, bool netmail, const char *to, char *subj, si
    snprintf(subj, size, "%s", s.c_str());
    if(!pbx_not_logged_in)
    {
-      pbx_add_signature("MSGTMP");
+      pbx_add_signature("MSGTMP", area);
       pbx_add_tagline("MSGTMP");
    }
    return true;

@@ -85,8 +85,10 @@ goes out.
 * **Tell your callers.** What they write in that area is public on the internet and
   can't be called back for certain. The area's name or the menu is a good place.
 * The post comes from the board's account and begins with "Zapper wrote on My
-  Board:". Callers without a handle are "A caller". Check what callers put in their
-  signatures: that goes out as they wrote it.
+  Board:". Callers without a handle are "A caller". PB-X leaves
+  their automatic signature out in these areas (also in the copy on the board), as it
+  may have a real name in it. What they type themselves goes out as they wrote it, and
+  so does a signature in an offline mail packet or from another board of an echo.
 * Only public messages of callers of this board go out. Feeds, ads and other
   programs that post under another name stay here, and so do private messages.
 * An answer goes under the message it answers. PB-X takes the nearest one in the
