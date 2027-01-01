@@ -87,6 +87,11 @@ switch(k)
                  break;
   case KEY_ALTL: LOG("User locked out by sysop");
                  user.level=0;
+                 if(!password_ok && user_recnr >= 0)       // PB-X: before the password only this is saved
+                 {
+                    User u;
+                    if(u.read(user_recnr)) { u.level = 0; u.write(FALSE); }
+                 }
                  exit_proboard();
   case KEY_ALTH: LOG("Sysop hung up");
                  exit_proboard();

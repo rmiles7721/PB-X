@@ -53,7 +53,12 @@ nomemory()
 extern "C" void
 cleanup()
 {
-   if(!fatal && user_recnr >= 0)                 // PB-X: TAP+ stopall at logoff
+   // PB-X: user_recnr is set as soon as the name is found.  A caller who never
+   //       gave the right password is not that user: no logoff, no call counted,
+   //       nothing in the record (theme, last call, time, lists of callers)
+   const bool logged_in = password_ok && user_recnr >= 0;
+
+   if(!fatal && logged_in)                       // PB-X: TAP+ stopall at logoff
    {
       try { pbx_tapplus_event(PBX_TAP_LOGOFF); } catch(...) {}
    }
@@ -61,7 +66,7 @@ cleanup()
    io.hangup();
 
    // PB-X: add-ons (e.g. Telegram logoff post)
-   if(!fatal && user_recnr >= 0)
+   if(!fatal && logged_in)
    {
       if(!pbx_invisible) try { { pbx_logout_alert(); pbx_hook("Logoff", { { "who", pbx_public_name(user.name) }, { "node", std::to_string(node_number) } }); pbx_addon_event("logoff", user.name); } } catch(...) {}
    }
@@ -83,7 +88,7 @@ cleanup()
 
    tsw_centerline(tsw_vsize/2,"UPDATING DATA FILES",0x70);
 
-   if(!fatal && user_recnr>=0)
+   if(!fatal && logged_in)
    {
       timelog tl;
       tl.update();
