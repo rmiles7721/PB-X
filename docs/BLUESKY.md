@@ -97,6 +97,8 @@ caller can wait; guests can't write. Give the item a level to say who may use it
 * **Wrong name or app password:** PB-X tries once and then waits six hours, or until you
   change the account or the app password.
 * At most five posts go out in one run.
+* **A file can't be written** (a full disk): the announcement isn't noted as made and comes again
+  with the next run.
 
 To take a post back, delete it at bsky.app. PB-X doesn't post it again.
 

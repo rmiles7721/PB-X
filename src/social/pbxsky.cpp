@@ -21,6 +21,7 @@
 #include <set>
 #include <string>
 #include <vector>
+#include <dirent.h>
 #include <sys/stat.h>
 #include "proboard.hpp"
 #include "session.hpp"
@@ -36,6 +37,9 @@
 #include "http.hpp"
 #include "minijson.hpp"
 #ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOUSER                                              /* its MSG isn't ours */
+#include <windows.h>
 #  include <direct.h>
 #  define getcwd _getcwd
 #  define chdir _chdir
@@ -102,9 +106,12 @@ static bool writeAll(const S& path, const S& t)
    ok = fclose(f) == 0 && ok;
    if(!ok) { remove((path + ".new").c_str()); return false; }
 #ifdef _WIN32
-   remove(path.c_str());
+   if(MoveFileExA((path + ".new").c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) return true;
+#else
+   if(rename((path + ".new").c_str(), path.c_str()) == 0) return true;
 #endif
-   return rename((path + ".new").c_str(), path.c_str()) == 0;
+   remove((path + ".new").c_str());
+   return false;
 }
 static std::vector<S> lines(const S& t)
 {
@@ -124,14 +131,33 @@ static std::vector<S> lines(const S& t)
 /* announcements                                                       */
 /* ------------------------------------------------------------------ */
 
-static bool make(const char *kind, const S& text)
+/* Makes a post and notes in the file `name` that it was announced.  The post is held back until that is noted:
+   when either can't be written, nothing goes out and it comes again with the next run, so it isn't lost and isn't sent twice. */
+static bool make(const char *kind, const S& text, const char *name, const S& state)
 {
    PbxSocial p;
    p.kind = kind; p.ok = !yes("AskFirst"); p.text = text;
    if(g_dry) { printf("---- %s, %d characters%s\n%s\n", kind, int(text.size()), p.ok ? "" : ", you are asked first", cp437_to_utf8(text).c_str()); return true; }
-   if(!pbx_social_add(p)) { say("!can't write in DATA\\SOCIAL"); return false; }
+   const S path = g_dir + name;
+   S old;
+   const bool had = readAll(path, old);
+   if(!pbx_social_add(p, true)) { say("!can't write in DATA\\SOCIAL\\Q; again with the next run"); return false; }
+   if(!writeAll(path, state)) { pbx_social_drop(p); say("!can't write %s; again with the next run", name); return false; }
+   if(!pbx_social_release(p))
+   {
+      pbx_social_drop(p);
+      const bool back = had ? writeAll(path, old) : remove(path.c_str()) == 0;
+      say("!can't write in DATA\\SOCIAL\\Q; %s", back ? "again with the next run" : "this post is lost");
+      return false;
+   }
    say("A post about %s %s", kind, p.ok ? "goes out" : "waits for the sysop (menu function 103)");
    return true;
+}
+static bool note(const char *name, const S& state)
+{
+   if(writeAll(g_dir + name, state)) return true;
+   say("!can't write %s", name);
+   return false;
 }
 
 /* as many of the lines as fit, and how many there are more */
@@ -228,13 +254,12 @@ static bool newFiles(long long now)
          show.push_back(name + (desc.empty() ? "" : ": " + desc));
       }
    }
-   /* noted first: a stop between the two loses a post, never makes it twice */
    S all = std::to_string(now) + "\n";
    for(const S& k : seen) all += k + "\n";
-   if(!writeAll(path, all)) { say("!can't write FILES.TXT"); return false; }
+   if((learn || show.empty()) && !note("FILES.TXT", all)) return false;
    if(learn) { say("New files: %d files are known now; the next new ones are announced", int(seen.size())); return true; }
    if(show.empty()) return true;
-   return make("files", list(std::to_string(show.size()) + (show.size() == 1 ? " new file on " : " new files on ") + g_board + ":", show));
+   return make("files", list(std::to_string(show.size()) + (show.size() == 1 ? " new file on " : " new files on ") + g_board + ":", show), "FILES.TXT", all);
 }
 
 static bool badges()
@@ -251,15 +276,15 @@ static bool badges()
    if(from > t.size()) from = t.size();             /* the file is a new one */
    const size_t end = t.rfind('\n') == S::npos ? 0 : t.rfind('\n') + 1;
    if(end == from && !learn) return true;
-   if(!writeAll(path, std::to_string(end) + "\n")) { say("!can't write BADGES.POS"); return false; }
-   if(learn) return true;
+   const S pos = std::to_string(end) + "\n";
+   if(learn) return note("BADGES.POS", pos);
    std::vector<S> v;
    for(const S& l : lines(t.substr(from, end > from ? end - from : 0)))
    {
       size_t a = l.find('\t'), e = a == S::npos ? a : l.find('\t', a + 1);
       if(e != S::npos) v.push_back(pbx_public_name(l.substr(a + 1, e - a - 1).c_str()) + ": " + l.substr(e + 1));
    }
-   return v.empty() || make("badges", list("New badges for callers of " + g_board + ":", v));
+   return v.empty() ? note("BADGES.POS", pos) : make("badges", list("New badges for callers of " + g_board + ":", v), "BADGES.POS", pos);
 }
 
 /* games that are new in the door list (docs/DOORLIST.md) */
@@ -291,8 +316,8 @@ static bool newDoors()
    }
    S all;
    for(const S& s : seen) all += s + "\n";
-   if((more || learn) && !writeAll(path, all)) { say("!can't write DOORS.TXT"); return false; }
-   return learn || v.empty() || make("doors", list("New to play on " + g_board + ":", v));
+   if(learn || v.empty()) return !(more || learn) || note("DOORS.TXT", all);
+   return make("doors", list("New to play on " + g_board + ":", v), "DOORS.TXT", all);
 }
 
 /* Say = <days> <hh:mm> <text> */
@@ -315,14 +340,13 @@ static bool sayIt(const S& l, const struct tm& t, const S& today)
    }
    if(!good) { say("!PBX.INI [Bluesky] Say = %s: it is <days> <hh:mm> <text>, days like Daily or Mon,Fri", l.substr(0, 60).c_str()); return false; }
    const int late = t.tm_hour * 60 + t.tm_min - h * 60 - m;
-   if(g_dry) return make("a text", text.substr(0, PBX_SOCIAL_MAX));
+   if(g_dry) return make("a text", text.substr(0, PBX_SOCIAL_MAX), "", "");
    if(!due || late < 0 || late > 180) return true;            /* the board was off: not in the middle of the night */
    S old, all;
    const S path = g_dir + "SAID.TXT", mark = today + " " + key(l);
    if(!readAll(path, old) && ftn_exists(path)) { say("!can't read SAID.TXT"); return false; }
    for(const S& x : lines(old)) { if(x == mark) return true; if(x.compare(0, 10, today) == 0) all += x + "\n"; }
-   if(!writeAll(path, all + mark + "\n")) { say("!can't write SAID.TXT"); return false; }
-   return make("a text", text.substr(0, PBX_SOCIAL_MAX));
+   return make("a text", text.substr(0, PBX_SOCIAL_MAX), "SAID.TXT", all + mark + "\n");
 }
 
 static bool announce()
@@ -340,10 +364,12 @@ static bool announce()
    readAll(g_dir + "DAILY.TXT", last);
    const bool due = g_dry || (strip(last) != today && t.tm_hour * 60 + t.tm_min >= h * 60 + m);
    auto first = [&](const char *f) { return !g_dry && !ftn_exists(g_dir + f); };
-   if(due && !writeAll(g_dir + "DAILY.TXT", S(today) + "\n")) { say("!can't write DAILY.TXT"); return false; }
-   if(yes("NewFiles") && (due || first("FILES.TXT"))) ok = newFiles(now) && ok;
-   if(yes("Badges") && (due || first("BADGES.POS"))) ok = badges() && ok;
-   if(yes("NewDoors") && (due || first("DOORS.TXT"))) ok = newDoors() && ok;
+   bool day = true;
+   if(yes("NewFiles") && (due || first("FILES.TXT"))) day = newFiles(now) && day;
+   if(yes("Badges") && (due || first("BADGES.POS"))) day = badges() && day;
+   if(yes("NewDoors") && (due || first("DOORS.TXT"))) day = newDoors() && day;
+   if(due && day) day = note("DAILY.TXT", S(today) + "\n");          /* not when something failed: each has its own list, so nothing comes twice */
+   ok = day && ok;
    /* off: what happens now isn't news when it is switched on again */
    if(!yes("NewFiles") && !g_dry) remove((g_dir + "FILES.TXT").c_str());
    if(!yes("Badges") && !g_dry) remove((g_dir + "BADGES.POS").c_str());
@@ -522,6 +548,14 @@ static bool sendAll()
    return true;
 }
 
+/* a run that was stopped in the middle of make() */
+static void dropHeld()
+{
+   std::vector<S> v;
+   if(DIR *d = opendir((g_dir + "Q").c_str())) { while(struct dirent *e = readdir(d)) { S n = e->d_name; if(n.size() == 18 && n.compare(13, 5, ".HOLD") == 0) v.push_back(n); } closedir(d); }
+   for(const S& n : v) { say("!the last run was stopped while it made an announcement; %s removed", n.c_str()); remove((g_dir + "Q" + SEP + n).c_str()); }
+}
+
 static int run(int argc, char **argv)
 {
    pbx_log_args(argc, argv);
@@ -587,6 +621,7 @@ static int run(int argc, char **argv)
    if(g_dry) return announce() ? 0 : 1;
    FtnLock locked(g_dir + "PBXSKY.RUN");
    if(!locked.ok) { say("!another pbxsky is running"); return 3; }
+   dropHeld();
    for(const PbxSocial& p : pbx_social_all())
       if(p.ok && time(nullptr) - made(p.id) > KEEP_DAYS * 86400LL && p.kind != "caller") { say("!Thrown away, it couldn't be sent for %d days: %s", KEEP_DAYS, p.kind.c_str()); pbx_social_remove(p); }
    bool ok = announce();

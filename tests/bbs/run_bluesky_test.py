@@ -108,7 +108,11 @@ try:
     files('F1', 'NEW.ZIP      [0] |12A new \x1b[1mtool', '+second line'); files('F2', 'CRK.ZIP      crack'); files('F3', 'SECRET.ZIP   x'); open(B + '/F1/FILES.BBS', 'a').write('GONE.ZIP  not there\n')
     open(B + '/DATA/BADGES.TXT', 'a').write('20270101\tMia Mixed\tRegular\n'); open(dl, 'a').write('G\tNew Game\tRPG\tBo\t-\t-\t-\t-\nG\tHigh\tRPG\tBo\ts200\t-\t-\t-\nC\tHid\t-\t1\tH\nG\tHidden\tRPG\tBo\t-\t-\t-\t-\n')
     check(not sky() or not posts, 'once a day'); t = sky('preview'); check('NEW.ZIP: A new tool' in t and not posts and not waiting(), 'preview ' + t)
-    day(); sky(); t = sorted(p['text'] for p in posts.values()); check(t == ['1 new file on Test BBS:\nNEW.ZIP: A new tool', 'New badges for callers of Test BBS:\nNight_Owl: Regular', 'New to play on Test BBS:\nNew Game by Bo'], 'the three %s' % t)
+    # a write error: nothing is lost, nothing comes twice
+    day(); os.rename(SO + 'Q', D + '/aside'); open(SO + 'Q', 'w').close(); t = sky(); check(t.count('again with the next run') == 3 and not posts and not os.path.exists(SO + 'DAILY.TXT'), 'no queue: ' + t); os.remove(SO + 'Q'); os.rename(D + '/aside', SO + 'Q')
+    os.makedirs(SO + 'FILES.TXT.new'); t = sky(); got_ = [p['text'] for p in posts.values()]; check("can't write FILES.TXT; again" in t and len(got_) == 2 and not glob.glob(SO + 'Q/*') and not os.path.exists(SO + 'DAILY.TXT'), 'no list of files: ' + t); os.rmdir(SO + 'FILES.TXT.new')
+    open(SO + 'Q/3lb7777777777.HOLD', 'w').write('State=ok\nText=half\nEnd=\n'); day(); sky(); check(not glob.glob(SO + 'Q/*'), 'a held one is cleaned up'); posts.update({str(i): {'text': x} for i, x in enumerate(got_)})
+    t = sorted(p['text'] for p in posts.values()); check(t == ['1 new file on Test BBS:\nNEW.ZIP: A new tool', 'New badges for callers of Test BBS:\nNight_Owl: Regular', 'New to play on Test BBS:\nNew Game by Bo'], 'the three %s' % t)
     day(); sky(); check(not posts, 'not twice'); os.rename(B + '/F1/NEW.ZIP', B + '/F3/NEW.ZIP'); files('F3', 'NEW.ZIP moved'); day(); sky(); check(not posts, 'moved is not new')
     files('F1', *['F%03d.ZIP      Number %d %s' % (i, i, 'long ' * 9) for i in range(30)]); day(); sky(); t = [p['text'] for p in posts.values()]; check(len(t) == 1 and t[0].startswith('30 new files') and re.search(r'\n\.\.\. and \d+ more$', t[0]) and len(t[0]) <= 300, 'a lot %s' % t)
     ini(all_ + 'AskFirst = Yes\n'); files('F1', 'ASK.ZIP x'); day(); sky(); check(not posts and len(waiting()) == 1, 'asked first'); os.remove(waiting()[0])

@@ -22,8 +22,14 @@
 #include <cstring>
 #include <ctime>
 #include <dirent.h>
+#include <fcntl.h>
+#include <sys/stat.h>
 #ifdef _WIN32
+#include <io.h>
 #include <process.h>
+#define WIN32_LEAN_AND_MEAN
+#define NOUSER                                              /* its MSG isn't ours */
+#include <windows.h>
 #define GETPID _getpid
 #define SEP "\\"
 #else
@@ -44,7 +50,33 @@ pbx_social_folder()
    pbx_host_path(FileName(syspath, "SOCIAL"), host, sizeof host);
    return S(host) + SEP;
 }
-static S file(const S& id) { return pbx_social_folder() + "Q" SEP + id + ".POST"; }
+static S file(const S& id, const char *ext = ".POST") { return pbx_social_folder() + "Q" SEP + id + ext; }
+
+/* only when it isn't there yet.  Not fopen "wx": Windows' msvcrt.dll refuses the x */
+static FILE *
+createNew(const S& path)
+{
+#ifdef _WIN32
+   int fd = _open(path.c_str(), _O_WRONLY | _O_CREAT | _O_EXCL | _O_BINARY, _S_IREAD | _S_IWRITE);
+   FILE *f = fd < 0 ? nullptr : _fdopen(fd, "wb");
+   if(fd >= 0 && !f) _close(fd);
+#else
+   int fd = open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0666);
+   FILE *f = fd < 0 ? nullptr : fdopen(fd, "wb");
+   if(fd >= 0 && !f) close(fd);
+#endif
+   return f;
+}
+
+static bool
+putOver(const S& from, const S& to)
+{
+#ifdef _WIN32
+   return MoveFileExA(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+#else
+   return rename(from.c_str(), to.c_str()) == 0;
+#endif
+}
 
 static bool
 good(const S& id) { return id.size() == 13 && id.find_first_not_of("234567abcdefghijklmnopqrstuvwxyz") == S::npos; }
@@ -64,10 +96,10 @@ newId()
 static S one(S s) { for(char& c : s) if((unsigned char)c < 32) c = ' '; return s; }
 
 static bool
-write(const PbxSocial& p, const char *mode)
+write(const PbxSocial& p, bool fresh, bool hold = false)
 {
-   const S to = file(p.id), t = mode[1] == 'x' ? to : to + ".tmp";
-   FILE *f = fopen(t.c_str(), mode);
+   const S to = file(p.id, hold ? ".HOLD" : ".POST"), t = fresh ? to : to + ".tmp";
+   FILE *f = fresh ? createNew(t) : fopen(t.c_str(), "wb");
    if(!f) return false;
    fprintf(f, "State=%s\nKind=%s\nWho=%s\nOwner=%s\nDate=%s\n", p.ok ? "ok" : "wait", p.kind.c_str(), one(p.who).c_str(), one(p.owner).c_str(), p.date.c_str());
    for(size_t a = 0; a <= p.text.size();)
@@ -81,15 +113,11 @@ write(const PbxSocial& p, const char *mode)
    bool ok = !ferror(f);
    if(fclose(f)) ok = false;
    if(!ok) { remove(t.c_str()); return false; }
-   if(t == to) return true;
-#ifdef _WIN32
-   remove(to.c_str());
-#endif
-   return rename(t.c_str(), to.c_str()) == 0;
+   return fresh || putOver(t, to);
 }
 
 bool
-pbx_social_add(PbxSocial& p)
+pbx_social_add(PbxSocial& p, bool hold)
 {
    S d = pbx_social_folder();
    pbx_mkdir(d.substr(0, d.size() - 1).c_str());
@@ -98,12 +126,14 @@ pbx_social_add(PbxSocial& p)
    char b[32];
    strftime(b, sizeof b, "%Y-%m-%d %H:%M", localtime(&t));
    p.date = b;
-   for(int i = 0; i < 50; i++) { p.id = newId(); if(write(p, "wx")) return true; }
+   for(int i = 0; i < 50; i++) { p.id = newId(); if(write(p, true, hold)) return true; }
    LOG(1, "Bluesky: can't write in %s", d.c_str());
    return false;
 }
 
-bool pbx_social_save(const PbxSocial& p) { return good(p.id) && write(p, "wb"); }
+bool pbx_social_save(const PbxSocial& p) { return good(p.id) && write(p, false); }
+bool pbx_social_release(const PbxSocial& p) { return good(p.id) && putOver(file(p.id, ".HOLD"), file(p.id)); }
+bool pbx_social_drop(const PbxSocial& p) { return good(p.id) && remove(file(p.id, ".HOLD").c_str()) == 0; }
 bool pbx_social_remove(const PbxSocial& p) { return good(p.id) && remove(file(p.id).c_str()) == 0; }
 
 bool

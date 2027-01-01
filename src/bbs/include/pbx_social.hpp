@@ -19,7 +19,9 @@ struct PbxSocial
    std::string text;                                        /* code page 437, lines end with \n, as it goes out */
 };
 std::string pbx_social_folder();                            /* DATA\SOCIAL, host path, ended with a separator */
-bool pbx_social_add(PbxSocial& p);                          /* sets id and date */
+bool pbx_social_add(PbxSocial& p, bool hold = false);       /* sets id and date; hold: nobody sees it before release */
+bool pbx_social_release(const PbxSocial& p);
+bool pbx_social_drop(const PbxSocial& p);                   /* a held one */
 bool pbx_social_save(const PbxSocial& p);
 bool pbx_social_load(PbxSocial& p, const std::string& id);
 bool pbx_social_remove(const PbxSocial& p);
