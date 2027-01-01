@@ -125,6 +125,9 @@ try:
     open(SO + 'Q/3lb7777777777.HOLD', 'w').write('State=ok\nText=half\nEnd=\n'); day(); sky(); check(not glob.glob(SO + 'Q/*'), 'a held one is cleaned up'); posts.update({str(i): {'text': x} for i, x in enumerate(got_)})
     t = sorted(p['text'] for p in posts.values()); check(t == ['1 new file on Test BBS:\nNEW.ZIP: A new tool', 'New badges for callers of Test BBS:\nNight_Owl: Regular', 'New to play on Test BBS:\nNew Game by Bo'], 'the three %s' % t)
     day(); sky(); check(not posts, 'not twice'); os.rename(B + '/F1/NEW.ZIP', B + '/F3/NEW.ZIP'); files('F3', 'NEW.ZIP moved'); day(); sky(); check(not posts, 'moved is not new')
+    # the date, size and counter a list can have before the text don't go out; other numbers and brackets are text
+    files('F1', 'GEMS.ZIP 01-01-2027  29767196 [0] Gems v1.1.1', 'SIZE.ZIP 2048 [12] With a size', 'TEN.ZIP 10 games', 'DAY.ZIP 12-24-1994 Christmas disk', 'TAG.ZIP [2b] tagged', 'BARE.ZIP 01-01-2027  5 [3]')
+    day(); sky(); t = [p['text'] for p in posts.values()]; check(t == ['6 new files on Test BBS:\nGEMS.ZIP: Gems v1.1.1\nSIZE.ZIP: With a size\nTEN.ZIP: 10 games\nDAY.ZIP: 12-24-1994 Christmas disk\nTAG.ZIP: [2b] tagged\nBARE.ZIP'], 'only the description %s' % t)
     files('F1', *['F%03d.ZIP      Number %d %s' % (i, i, 'long ' * 9) for i in range(30)]); day(); sky(); t = [p['text'] for p in posts.values()]; check(len(t) == 1 and t[0].startswith('30 new files') and re.search(r'\n\.\.\. and \d+ more$', t[0]) and len(t[0]) <= 300, 'a lot %s' % t)
     ini(all_ + 'AskFirst = Yes\n'); files('F1', 'ASK.ZIP x'); day(); sky(); check(not posts and len(waiting()) == 1, 'asked first'); os.remove(waiting()[0])
     # ---- logons and logoffs: only of who wants it
