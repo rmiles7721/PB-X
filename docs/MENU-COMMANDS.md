@@ -85,7 +85,7 @@ You set these in pbxcfg (Menus), or in the menu's text file (`MENUS\NAME.MNU`,
 | 66 | RIP font: `ON` small, `OFF` large | [on/off words](#turning-something-on-or-off) |
 | 67 | RIP graphics on/off | [on/off words](#turning-something-on-or-off) |
 | 68 | edits the list of tagged files | |
-| 69 | picks a language (theme) | empty = a list; `/<name>` = that one at once; `/<name> /ASK` = asks first |
+| 69 | picks a language (theme) | empty = a list, in the order of PBX.INI `[Themes]` as before the login; `/<name>` = that one at once; `/<name> /ASK` = asks first |
 | 70 | date format | |
 | 71 | mailing address | |
 | 72 | fax number | |

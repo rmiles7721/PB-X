@@ -9,6 +9,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
   and menu function 102 lists them. Off until you switch it on ([docs/BADGES.md](docs/BADGES.md))
 - The list of message groups can have a heading of the theme, `MG_HEAD`, and a group's own screen comes on an empty screen
 - SSH and rlogin callers get the screens for the size of their window, as telnet callers do, also when they change it while they are on
+- The list of themes in the settings (menu function 69) has the order of PBX.INI `[Themes]`, as the one before the login,
+  and its question says that Enter keeps the theme (new prompt 843)
 - The "OO" at the end of a Zmodem upload no longer gets into the file's description
 - Lists of groups start with the group that has everything, "All Message Bases" or "All File Bases"; the rest stay in order of name
 

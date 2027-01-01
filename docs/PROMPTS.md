@@ -399,3 +399,4 @@ screen, month names, and what add-ons print (they have their own settings).
 | 840 | BD_NEXT_ROW | a next one: &1 name, &2 of &3, &4 calls, messages ... |
 | 841 | BD_FOOT | under the list |
 | 842 | BD_NONE | function 102 while badges are off |
+| 843 | SELECT_THEME | under the list of menu function 69: Enter keeps the theme the caller has (&1 its name). At sign-up it is 331, where Enter takes the default |
