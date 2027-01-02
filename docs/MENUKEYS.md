@@ -31,7 +31,7 @@ How the keys are typed is set for each menu (`[Menu] Keys`, pbxcfg Alt-P
 
 ## A light bar
 
-(A menu's picture can also have an HD one over it: [HD-MENUS.md](HD-MENUS.md).)
+(A menu's picture can also have an HD one over it, and the light bar can be a picture then: [HD-MENUS.md](HD-MENUS.md).)
 
 A menu with a picture (function 40, `NAME`) gets a light bar when the theme has
 `NAME.INI` in its TXTFILES with a `[Lightbar]` part.  Without that file a menu works

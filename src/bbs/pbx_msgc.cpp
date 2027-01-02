@@ -834,7 +834,9 @@ struct Center
          PbxHdMenu hd;                           /* an HD picture over the heading */
          if(bar && pbx_hd_beside("ANSIMRD")) pbx_hd_ask();
          hd.begin();
+         PbxHdFile::off = true;
          bool tmpl = bar && pbx_mc_screen("ANSIMRD");
+         PbxHdFile::off = false;
          if(tmpl) hd.shown();
          int y1 = 7, y2 = pbx_mc_rows() - 1;
          if(tmpl && pbx_screen_info[1].set) y1 = pbx_screen_info[1].y;

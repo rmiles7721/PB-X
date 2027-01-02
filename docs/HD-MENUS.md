@@ -40,10 +40,32 @@ best pictures have nothing but quiet background where the words are. A light bar
 keys in front of it a place in `[HD]`.
 
 An animation in the prompt (`|AN`, [DISPLAY-CODES.md](DISPLAY-CODES.md)) that plays once, its frames ending in a `:wait` of a
-minute or more, is shown as it is at its end. One that goes round and round plays on; keep it within the prompt.
+minute or more, is shown as it is at its end. One that goes round and round plays on where the text is seen; one that would
+move on top of the picture (blinking eyes in the ANSI screen) stands still.
 
 The last row of the window is black where the picture is a Sixel one, or the terminal would move the screen up (not in PB-X's
 web terminal).
+
+## The light bar
+
+`LIGHTBAR.PNG` in the theme, beside the menus' pictures, is one light bar for all of them: 16 pixels high, 48 wide or more. Its
+first and its last 16 pixels are the two ends; what is between them is made as long as the item's text. It should be dark at
+the corners, as it lies on black. PB-X writes the item's letters on it in the text colour of the `Color` in `[Lightbar]`. A key
+in front of the item, in a box of its own colour and with no more than one blank before the item, gets the bar too, in yellow.
+
+It is a Sixel picture of a few kilobytes that moves with the selection. While an arrow key is held down the text bar is
+shown, and the picture when it is let go. Menus without an HD picture, IcyTerm, and a menu's item on the last row (but in
+PB-X's web terminal) keep the text bar.
+
+## Other screens
+
+Every screen of the theme that is shown by itself can have a picture beside it in the same way: last callers, new users, who's
+online, oneliners, goodbye, the list of text files, the background of an add-on. It is drawn when the whole ANSI screen is
+there; what PB-X or the add-on writes afterwards stands on it. So where lists and answers come, the picture has to be black.
+Places for text that is in the ANSI screen itself: as above, `[HD]` in `NAME.INI`.
+
+The screen has to start at the top of the window, so it should clear it first. Screens before the login, and those that
+another screen shows (`|DF`), have none. IcyTerm doesn't get these, as text can't be written over a picture there.
 
 ## The message reader
 
@@ -59,6 +81,17 @@ A moving prompt `|ANname|` can be an HD picture instead: `NAME.PNG` and `NAME.JX
 key. It doesn't move. One row (16 pixels high) fits everywhere; where more rows than one don't fit above the lower edge of
 the window or something is written under the prompt, the animation is shown as before. That also happens on the very last
 row of the window on all terminals but SyncTERM with JPEG XL and PB-X's web terminal, and always in IcyTerm, where no text takes a picture away.
+
+A moving prompt that belongs to one screen can have a picture with a place of its own: `NAME.ANM.PNG` (and `NAME.ANM.JXL`)
+beside `NAME.ANM`, and in `NAME.INI`
+
+```
+[HD]
+Prompt = 29,21          ; column and row of its upper left corner
+```
+
+The prompt is then shown as it is at its end, with the picture over it, and it stays when a key is pressed. It can be over an HD
+picture, that of a menu too. Not in IcyTerm.
 
 ## Who sees it
 

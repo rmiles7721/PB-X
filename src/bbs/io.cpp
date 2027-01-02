@@ -59,6 +59,7 @@ static uint32_t baud_start = 0;
 #include "pbx_areaorder.hpp"
 #include "pbx_lightbar.hpp"
 #include "pbx_fit.hpp"
+#include "pbx_hd.hpp"
 
 static String align_string(char *s , int width , int alignment);
 
@@ -667,6 +668,8 @@ if(!f.opened())
 if(pbx_debug_on()) pbx_debug("display %s: showing %s", fn, dbg_used.c_str());
 pbx_file_shown = dbg_used;
 struct Shown { std::string file; ~Shown() { pbx_file_shown = file; } } shown_file { dbg_used };      // PB-X: also when it showed others by itself (|DF)
+PbxHdFile hd(showing.size() == 1);      // PB-X: an HD picture beside it (pbx_hd.cpp)
+hd.opened(dbg_used);
 
 // PB-X: ANSI/ASCII screens end at Ctrl-Z; what follows is the SAUCE record
 //       (title, author ...), which DOS terminals never showed
@@ -1179,6 +1182,8 @@ for(;;)
    }
 
    flush();
+   pbx_file_shown = dbg_used;
+   hd.shown();
 
    return 0;
 }

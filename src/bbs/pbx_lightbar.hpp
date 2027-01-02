@@ -1,5 +1,6 @@
 /* pbx_lightbar.hpp - PB-X: a light bar for menus with a picture (pbx_lightbar.cpp, docs/MENUKEYS.md) */
 #pragma once
+#include <chrono>
 #include <functional>
 #include <string>
 #include <vector>
@@ -36,6 +37,8 @@ public:
    bool hasBars() const { return sel >= 0; }
    bool mayHave() const;                                 /* before it is shown: bars fit this screen */
    std::string key() const { return sel >= 0 ? bars[size_t(sel)].key : ""; }
+   /* draws the bar as a picture (PbxHdMenu::bar) over these characters, the first <box> of them with the item's key; false = it can't */
+   std::function<bool(int x, int y, const std::vector<unsigned short>& cells, int box, byte color)> picture_bar;
    int  wait(const char *hotkeys, long seconds);         /* hotkeys: only these end it, NULL = every key */
 
 private:
@@ -47,8 +50,13 @@ private:
    std::string menu, at;
    bool present = false;
    int sel = -1, cols = 80, rows = 25;
+   bool tried = false, drawn = false;                    /* the bar as a picture: for this item; it is there now */
+   std::chrono::steady_clock::time_point moved;
+   int box = 0;                                          /* characters before the item with its key, drawn with such a bar */
 
    bool fits(const Picture& p) const;
    void paint(bool on);
+   void cover();
+   bool draw();
    void move(int arrow);
 };

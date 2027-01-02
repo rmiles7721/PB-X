@@ -1123,6 +1123,7 @@ menu_processor()
     if(!pbx_matrix_on) pbx_badge_check();                       // PB-X: a new badge (pbx_badges.cpp)
     if(!pbx_matrix_on) pbx_node_message_check();                // PB-X: node messages (pbx_nodemsg.cpp)
     hd.begin();
+    bar.picture_bar = [&hd](int x, int y, const std::vector<unsigned short>& cells, int box, byte color) { return hd.bar(x, y, cells, box, color); };
     bar.begin();                             // PB-X: the pictures with a light bar
     for(i=0;i<numitems;i++)
        if(items[i]->function==40 && items[i]->checkAccess() && menu_show_at_all(items[i],menufile)) bar.picture(replace_stringvars(items[i]->data));
@@ -1165,7 +1166,9 @@ menu_processor()
 
                String picture = replace_stringvars(items[i]->data);
                pbx_file_shown.clear();
+               PbxHdFile::off = true;
                k=showansasc(picture,early);
+               PbxHdFile::off = false;
                if(!k) { bar.shown(picture); hd.shown(); }
 
                io.show_local  = TRUE;

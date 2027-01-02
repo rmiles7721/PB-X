@@ -25,6 +25,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <string>
 #include <vector>
 #include <tswin.hpp>
@@ -147,21 +148,84 @@ void pbx_anim_key()
 /* the terminal is asked something: its answer isn't a key, and nothing moves meanwhile */
 void pbx_anim_hold(bool on) { g_held = on; }
 
+/* the text without what it writes at places that are covered.  hit: there was some */
+static std::string outside(const std::string& s, const std::function<bool(int, int)>& covered, bool& hit)
+{
+   std::string o;
+   int x = SCREEN.getX(), y = SCREEN.getY();
+   bool there = true;
+   for(size_t i = 0; i < s.size(); i++)
+   {
+      if(s[i] == 27 && i + 1 < s.size() && s[i + 1] == '[')
+      {
+         size_t e = i + 2;
+         while(e < s.size() && !(s[e] >= '@' && s[e] <= '~')) e++;
+         if(e >= s.size()) break;
+         int a = 0, b = 0;
+         sscanf(s.c_str() + i + 2, "%d;%d", &a, &b);
+         switch(s[e])
+         {
+            case 'H': case 'f': y = std::max(1, a); x = std::max(1, b); there = false; break;
+            case 'A': y -= std::max(1, a); there = false; break;
+            case 'B': y += std::max(1, a); there = false; break;
+            case 'C': x += std::max(1, a); there = false; break;
+            case 'D': x -= std::max(1, a); there = false; break;
+            default: o += s.substr(i, e + 1 - i);
+         }
+         i = e;
+         continue;
+      }
+      if(covered(x, y)) { hit = true; there = false; }
+      else
+      {
+         if(!there) o += form("\x1b[%d;%dH", y, x);
+         there = true;
+         o += s[i];
+      }
+      x++;
+   }
+   return o;
+}
+
 /* a picture is drawn over the screen now (pbx_hd.cpp): an animation that plays once (its frames end in a :wait of a
    minute or more) is shown as it is at its end, so that it doesn't play over the picture */
 void pbx_anim_finish()
 {
    if(g_state == OFF || g_state == PICTURE || g_drawing) return;
+   const auto art = pbx_hd_covers(true);                               /* there is one already: a prompt goes on it, moving eyes don't */
+   bool hit = false;
    for(size_t i = 0; i < g_tracks.size();)
    {
       size_t n = 0;
       while(n < g_tracks[i].frames.size() && g_tracks[i].frames[n].wait < 60000) n++;
       if(n == g_tracks[i].frames.size()) { i++; continue; }           /* goes round and round */
-      for(size_t k = 0; k < n; k++) if(!g_tracks[i].frames[k].wait) draw(g_tracks[i].frames[k].text);
+      for(size_t k = 0; k < n; k++) if(!g_tracks[i].frames[k].wait) draw(art ? outside(g_tracks[i].frames[k].text, art, hit) : g_tracks[i].frames[k].text);
       g_tracks.erase(g_tracks.begin() + long(i));
    }
    if(!g_tracks.empty()) return;
    if(g_end.empty()) g_state = OFF; else { g_state = RUNS; g_started = Clock::now(); }
+}
+
+/* a picture is over the screen, except at some places: what would move on top of it stands still */
+void pbx_anim_under(const std::function<bool(int, int)>& covered)
+{
+   if(g_state == OFF || g_state == PICTURE) return;
+   if(pbx_hd_prompt_has(g_base))                                       /* the prompt has an HD picture, too: over its end */
+   {
+      pbx_anim_finish();
+      io.flush();
+      if(pbx_hd_prompt_over(g_base)) { g_state = OFF; return; }
+   }
+   if(!covered) return;
+   for(size_t i = 0; i < g_tracks.size();)
+   {
+      bool hit = false;
+      for(const Track::Frame& f : g_tracks[i].frames) if(!f.wait) outside(f.text, covered, hit);
+      if(hit) g_tracks.erase(g_tracks.begin() + long(i)); else i++;
+   }
+   bool hit = false;
+   g_end = outside(g_end, covered, hit);
+   if(g_tracks.empty() && g_end.empty()) g_state = OFF;
 }
 
 /* nothing typed: time for a frame? */
@@ -176,6 +240,13 @@ void pbx_anim_tick()
       g_rows = pbx_hd_prompt(g_base, g_x, g_cols);
       g_held = false;
       if(g_rows) { g_state = PICTURE; return; }
+      if(pbx_hd_covers())                                              /* under it there is an HD picture: only what moves elsewhere goes on */
+      {
+         pbx_anim_finish();
+         io.flush();
+         pbx_anim_under(pbx_hd_covers());
+         if(g_state != ARMED) return;
+      }
       g_state = RUNS;
       g_started = now;
       for(Track& t : g_tracks) { t.at = 0; t.next = now; }
