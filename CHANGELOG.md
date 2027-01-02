@@ -33,6 +33,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - A caller who logs off with tagged files or sounds is asked: download now, clear the list, or keep it for the next call
 - Saved web sites (new add-on WEBSITES 1.0): callers read copies of web sites on your disk, made with HTTrack or wget, as pages of
   text, and follow the links in them with a light bar or numbers ([docs/ADDONS.md](docs/ADDONS.md#websites---saved-web-sites))
+- Home Assistant screens (new add-on HAVIEW 1.0): callers look at what your Home Assistant says, such as 3D printers, climate and
+  media players, and see a print preview or a camera as a Sixel picture ([docs/ADDONS.md](docs/ADDONS.md#haview---home-assistant-for-callers))
 - New file scans can leave file areas out: **New files** = No in pbxcfg, for collections, CD-ROMs, backups and the like.
   The areas stay in the lists, and a caller can still scan one by its number or switch it on in FSCAN
 - New files are the ones that came into the lists since then, whatever date they have: PB-X keeps the day each file was first
@@ -119,6 +121,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
   caller logged off: Social Media asked to verify again, Internet email was refused, and switching social media off erased the address
 - A caller who left with two or more tagged files with short names could not log in again: PB-X crashed when it read the saved tags.
   The same happened after a door
+- MQTT subscriptions: one with `+` in its topic can keep a file for each topic (`{topic}` in `File`), and messages can be 64 KB long.
+  A value with `{value}` in it no longer stops `pbxd` ([docs/MQTT.md](docs/MQTT.md#subscriptions-mqtt-sub-1--mqtt-sub-8))
 
 **Add-ons**
 - FSCAN 1.1: areas with "New files" = No are off until the caller switches them on; more than 1000 areas; fits 40 columns

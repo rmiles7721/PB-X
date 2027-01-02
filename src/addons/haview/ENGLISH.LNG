@@ -1,0 +1,27 @@
+; The words and colours of the Home Assistant screens.  Copy this file as <THEME>.LNG
+; (OZ.LNG, MOON.LNG ...) for another theme; what that one hasn't got comes from ENGLISH.LNG.
+; |00-|23 colours, |&1 .. |&9 fields.  "..." keeps spaces at the ends.
+AsOf = as of |&1
+Old = |14Home Assistant hasn't sent anything since |&1.
+NoData = |12There is nothing from Home Assistant at the moment.
+KeyPic = |15|&1|07 = |&2
+KeyMore = |15Space|07 = more (|&1/|&2)
+KeyQuit = |15Q|07 = quit
+Fetching = |07Fetching the picture...
+NoPicture = |12There is no picture at the moment.
+PicKeys = |07Taken at |&1   |15R|07 = new picture   |15Q|07 = back
+NoSixel = |07Your terminal doesn't say that it can show pictures (Sixel).
+TryIt = |07Try it all the same? |15Y|07/|15N
+Yes = Y
+Clock = %I:%M:%S %p
+NoAnsi = |CR|07Your terminal needs ANSI for this.|CR
+; in the list of who is online, 26 characters at most
+Status = Looking around the house
+; colours 0-15
+ColorTitle = 15
+ColorLine = 8
+ColorHead = 11
+ColorLabel = 3
+ColorValue = 15
+ColorBar = 10
+ColorDim = 8

@@ -26,6 +26,7 @@ make; the last screen of the install says which.
 | FONTVIEW | [SSFONT10.ZIP](SSFONT10.ZIP) | DLL | TheDraw font gallery |  |
 | FSCAN | [SSFSCN11.ZIP](SSFSCN11.ZIP) | PEX | New file scan settings |  |
 | GATEKEEP | [SSGATE11.ZIP](SSGATE11.ZIP) | PEX | Bot check with random letters | `BotCheck = GATEKEEP` under `[Login]` in PBX.INI |
+| HAVIEW | [SSHAVW10.ZIP](SSHAVW10.ZIP) | DLL | Home Assistant: printers, climate, media, a camera | Home Assistant with MQTT |
 | ILC | [SSILC10.ZIP](SSILC10.ZIP) | JavaScript | InterBBS last callers | an InterBBS last callers echo |
 | LASTCALL | [SSLCPB14.ZIP](SSLCPB14.ZIP) | PEX | Last callers |  |
 | LOGINMSG | [SSLOGM10.ZIP](SSLOGM10.ZIP) | DLL | Tells who logged on, not for invisible callers |  |

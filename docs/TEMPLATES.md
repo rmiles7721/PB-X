@@ -375,7 +375,7 @@ These are settings files in the theme, unless the table says something else.  Th
 | ILC | `ILC\ilc.ini` | screens `ILC\*.ans` |
 | NEWFANN | `newfann\header.txt` `area_header.txt` `entry.txt` `area_footer.txt` `footer.txt` | `{bbsName}` `{fromDate}` `{toDate}` `{areaName}` `{areaFiles}` `{areaBytes}` `{areaMore}` `{fileName}` `{fileSize}` `{fileDesc}` `{uploaderLine}` `{totalFiles}` `{totalAreas}` `{totalBytes}`; `{fileName:<62}` = 62 wide |
 | TGRELAY | `TELEGRAM.CFG` | `logon_text` `logoff_text` with `{user}` `{bbs}` `{time}` |
-| TIMEBANK, VOTE, WEBSITES | `<THEME>.LNG` | all their texts; WEBSITES: also its colours |
+| HAVIEW, TIMEBANK, VOTE, WEBSITES | `<THEME>.LNG` | all their texts; HAVIEW: also words of what Home Assistant sends; WEBSITES: also its colours |
 
 ## Web pages
 

@@ -1,0 +1,8 @@
+; Settings screen in pbxcfg, Add-ons (HAVIEW)
+File=ADDONS\HAVIEW\HAVIEW.INI
+Section=HAView
+Item = Server;Home Assistant's address, for pictures;text;http://192.168.1.10:8123
+Item = Folder;Folder with what it sent;text;DATA\HA
+Item = OldMinutes;Say so when it is older than (minutes);number;10
+Item = Width;Widest picture (pixels);number;640
+Item = Colors;Colours in a picture (2-256);number;128

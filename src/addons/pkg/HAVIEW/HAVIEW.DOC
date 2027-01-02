@@ -1,0 +1,98 @@
+  HAVIEW 1.0  -  screens from Home Assistant for PB-X (add-on DLL)
+  ----------------------------------------------------------------
+  by Captain Obvious, Shadowscope BBS  (bbs.shadowscope.com)   Jan 2027
+
+  An automation in Home Assistant sends a screen as JSON over MQTT.  PB-X keeps the
+  newest in a file, and HAVIEW draws it for callers.  A new screen needs an
+  automation and a menu item, nothing else.  The screen changes by itself while a
+  caller looks at it.
+
+  NEEDS
+  PB-X 0.4.0 or later (the ProBoard 2.22 fork), 32 or 64 bit, with MQTT working
+  (docs/MQTT.md).  Home Assistant with the same MQTT broker.
+
+  A.  INSTALL
+  C:\PB stands for your PB-X folder.
+  1. Copy HAVIEW.DLL into C:\PB\ADDONS: the one in WIN32 for a 32-bit PB-X, the one
+     in WIN64 for a 64-bit PB-X.
+  2. Copy HAVIEW.SET into C:\PB\ADDONS.
+  3. Copy the folder HAVIEW, with its four files, into C:\PB\ADDONS.
+  4. Make the folder C:\PB\DATA\HA.
+
+  B.  LET PB-X KEEP WHAT HOME ASSISTANT SENDS
+  In C:\PB\DATA\PBX.INI, with a number that isn't used yet:
+        [MQTT Sub 1]
+        Topic  = pbx/bbs/ha/+
+        Action = file
+        File   = C:\PB\DATA\HA\{topic}.JSN
+  The + stands for any name, and {topic} is that name: pbx/bbs/ha/climate goes to
+  CLIMATE.JSN.  One such part is enough for all your screens.
+
+  C.  SEND A SCREEN
+  In Home Assistant make an automation (Edit in YAML), for example:
+        triggers:
+          - trigger: time_pattern
+            minutes: "/1"
+          - trigger: state
+            entity_id: climate.living_room
+        actions:
+          - action: mqtt.publish
+            data:
+              topic: pbx/bbs/ha/climate
+              retain: true
+              payload: >-
+                {{ {'title': 'Climate', 'time': now().strftime('%H:%M'),
+                'rows': [
+                {'h': 'Thermostat'},
+                {'l': 'Now', 'v': state_attr('climate.living_room',
+                'current_temperature') ~ 'øF'},
+                {'l': 'Mode', 'v': states('climate.living_room')}
+                ]} | to_json }}
+
+  D.  PUT IT ON A MENU
+  In pbxcfg add a menu item with a free key, function 60, and this data:
+        HAVIEW climate         shows the screen
+        HAVIEW doorbell /PIC   shows its picture at once
+  Give the item a level or a flag: everybody who can press the key sees what is on
+  the screen.
+
+  E.  PICTURES
+  In pbxcfg, Add-ons, HAVIEW, "Its settings", type Home Assistant's address, for
+  example http://192.168.1.10:8123.  Then add this to the JSON:
+        'pics': [{'k': 'P', 'l': 'Front door',
+                  'u': state_attr('camera.front_door', 'entity_picture')}]
+  The address has a key that Home Assistant changes every few minutes, so the
+  automation must run at least once a minute.  PB-X needs no token of yours.
+  The caller's terminal must show Sixel: SyncTERM, Windows Terminal, xterm,
+  mlterm, foot and others do.  PNG and JPEG pictures work.
+
+  WHAT CAN BE IN THE JSON
+  title       the name at the top
+  time        when it was made, as callers should read it
+  empty       the text when there are no rows
+  rows        a list, from top to bottom:
+     h        starts a part with this heading;  w: 1 makes it as wide as the screen
+     l, v     a label and its value
+     l, p     a label and a bar, 0 to 100
+     c        with l: a colour such as #ff1e1e, shown as a block and its name
+  pics        a list: k the key (not Q or R), l the label, u the address, which
+              must start with /api/
+  On 80 columns and more the parts go in two columns.
+
+  WORDS AND COLOURS
+  ADDONS\HAVIEW\ENGLISH.LNG.  For another theme copy it as <THEME>.LNG, for example
+  OZ.LNG, and change what you like.  Words that come from Home Assistant can be
+  changed too: T_TimeLeft = Restzeit replaces "Time left".
+
+  IF SOMETHING IS WRONG
+  "There is nothing from Home Assistant at the moment."
+                      C:\PB\DATA\HA has no file with that name.  Look in PB-X's log
+                      for MQTT, and run the automation by hand.
+  "Home Assistant hasn't sent anything since ..."
+                      The file is older than 10 minutes ("Its settings").
+  "There is no picture at the moment."
+                      PB-X's log says why, on a line with HAVIEW.
+
+  LICENCE
+  GPL 3.  Source in SRC and at github.com/rmiles7721/PB-X.  Pictures are read with
+  stb_image by Sean Barrett (public domain).

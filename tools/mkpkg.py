@@ -38,7 +38,7 @@ def addon(n, z, files=(), more=()):
     for x in [d + y for y in os.listdir(d) if y.endswith(('.cpp', '.hpp'))] + [R + '/src/addon/pbx_addon.h', A + 'common/addontext.hpp'] + [R + '/src/' + y for y in more]: f['SRC/' + os.path.basename(x)] = rd(x)
     f['SRC/BUILD.TXT'] = b'The files as in github.com/rmiles7721/PB-X, where the build files are.\r\n'; pack(z, f)
 W3 = ('ENGLISH.LNG', 'DEUTSCH.LNG', 'SPANISH.LNG')
-addon('VOTE', 'SSVOTE', ('VOTE.INI',) + W3); addon('TIMEBANK', 'SSTBNK', ('TIMEBANK.INI',) + W3); addon('WEBSITES', 'SSSITE', ('WEBSITES.INI',) + W3); addon('QWKMENU', 'SSQWKM', (), ('qwk/qwkpack.hpp',))
+addon('VOTE', 'SSVOTE', ('VOTE.INI',) + W3); addon('TIMEBANK', 'SSTBNK', ('TIMEBANK.INI',) + W3); addon('WEBSITES', 'SSSITE', ('WEBSITES.INI',) + W3); addon('HAVIEW', 'SSHAVW', ('HAVIEW.INI',) + W3, ('addons/tgrelay/http.cpp', 'addons/tgrelay/http.hpp', 'addons/tgrelay/minijson.hpp', 'addons/websites/webpage.hpp', 'addons/websites/webpage.cpp', 'addons/websites/webtables.hpp', 'ext/stb/stb_image.h')); addon('QWKMENU', 'SSQWKM', (), ('qwk/qwkpack.hpp',))
 addon('BBSLINK', 'SSBLNK', (), ('bbs/pbx_net.cpp', 'bbs/pbx_net.hpp', 'compat/pbx_dial.hpp')); addon('DOORPARTY', 'SSDPTY')
 def has(*n): return ext and all(os.path.exists(ext + '/' + x) for x in n)
 if has('DOORLIST.PEX'):

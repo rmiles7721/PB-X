@@ -197,6 +197,27 @@ save a site: `src/addons/pkg/WEBSITES/WEBSITES.DOC`.
 
 Test: `tests/addon/run_websites_test.py` (ctest `websites`).
 
+## HAVIEW - Home Assistant for callers
+
+Menu function 60, data `HAVIEW <name>`. Shows callers a screen that Home Assistant made:
+3D printers, thermostat, media players, anything it knows. An automation there sends the
+screen over MQTT as a few lines of JSON, `pbxd` keeps it in `DATA\HA\<name>.JSN`
+([MQTT.md](MQTT.md#subscriptions-mqtt-sub-1--mqtt-sub-8)), and the add-on draws it, in one
+or two columns for 40, 80 and 132 columns, in the theme's language. A new screen needs no
+change in PB-X: another page in the automation and another menu item.
+
+A screen can name pictures (a print preview, a camera): the add-on fetches them from Home
+Assistant when a caller asks and shows them as Sixel, `HAVIEW <name> /PIC` at once. It
+fetches only from the address in its settings, and the message itself has the short-lived
+key for the picture, so no Home Assistant password or token is stored on the board.
+Settings, in pbxcfg or `ADDONS\HAVIEW\HAVIEW.INI`: Home Assistant's address, the folder,
+after how many minutes a screen is called old, the pictures' width and colours. What a
+message looks like, with an automation to start from: `src/addons/pkg/HAVIEW/HAVIEW.DOC`.
+Who may see it is up to the menu item (level, flags).
+
+Tests: `tests/addon/run_haview_test.py`, `tests/node/run_mqtt_files_test.py` (ctest
+`haview`, `mqtt_files`).
+
 ## New host functions (26 December 2026)
 
 `prompt`, `ask`, `config`, `user_text`, `user_get`, `user_set`, `link_write`,
