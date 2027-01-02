@@ -35,6 +35,7 @@ start at the left, numbers end at the right (as in LASTCALL.INI).
 | `{dd}` `{mm}` `{yy}` `{mon}` | the last call's day, month, year and month name |
 | `{first}` | first call, as `{date}` |
 | `{calls}` `{posts}` `{uploads}` `{downloads}` | |
+| `{badges}` | how many badges the caller has; empty for none ([BADGES.md](BADGES.md)) |
 | `{level}` `{id}` | the access level's number and name |
 | `{count}` | the number in the list; in Foot and Pause how many are in it |
 
@@ -51,7 +52,7 @@ about it.  So has a screen that isn't there.
 
 `[List40]` has the same keys, for callers with fewer than 80 columns.  Without a
 `Row` in it PB-X makes `[List]` fit: name and city stay, the other columns go.
-`USERLIST.C40.INI` and `USERLIST.C132.INI` work as for any theme file.
+`[List132]` is for 132 columns and more.  `USERLIST.C40.INI` and `USERLIST.C132.INI` work as for any theme file.
 
 ## Without the file
 

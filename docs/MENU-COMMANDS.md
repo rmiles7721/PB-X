@@ -118,7 +118,7 @@ You set these in pbxcfg (Menus), or in the menu's text file (`MENUS\NAME.MNU`,
 | 99 | news feeds ([RSS.md](RSS.md)) | `[number]` or `[name]` of one feed |
 | 100 | AI chat ([AI.md](AI.md)) | empty = the first one the caller may use; `<name> [text]` |
 | 101 | the sysop looks at held uploads ([UPLOADS.md](UPLOADS.md)) | `check` = only says when there are any |
-| 102 | the caller's badges ([BADGES.md](BADGES.md)) | |
+| 102 | badges ([BADGES.md](BADGES.md#what-callers-see)) | nothing = the caller's own; `newest` or `newest 8` the last badges anybody earned; `leaders` the leaderboard; `counts` writes a file for other programs |
 | 103 | posts for the board's Bluesky account ([BLUESKY.md](BLUESKY.md)) | empty = the sysop looks at what waits, others write; `write`; `read` = the newest posts on the account; `check` = only says how many wait |
 | 104 | library of sounds ([SOUNDS.md](SOUNDS.md)) | `<folder>[;title[;seconds played]]` |
 | 105 | posts for the board's Facebook Page ([FACEBOOK.md](FACEBOOK.md)) | empty = the sysop looks at what waits, others write; `write`; `read` = the newest posts on the Page; `answers` = the sysop reads and answers comments and messages; `check` = only tells the sysop what waits |

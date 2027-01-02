@@ -11,14 +11,14 @@ SSFSCN11.ZIP  FSCAN - new file scan settings (PEX)
 SSGATE11.ZIP  GATEKEEP - bot check with random letters (PEX)
 SSHAVW10.ZIP  HAVIEW - Home Assistant: printers, climate, media, a camera
 SSILC10.ZIP   ILC - InterBBS last callers (JavaScript)
-SSLCPB14.ZIP  LASTCALL - last callers (PEX)
+SSLCPB15.ZIP  LASTCALL - last callers (PEX)
 SSLOGM10.ZIP  LOGINMSG - tells who logged on, not for invisible callers
 SS8BAL10.ZIP  MAGIC8 - Magic 8 Ball
 SSNFAN22.ZIP  NEWFANN - new files announcer (Python)
 SSNWPB14.ZIP  NEWS - news board (PEX)
 SSNEWU12.ZIP  NEWUSERS - new users list
 SSNDLS10.ZIP  NODELIST - node list browser
-SSNDPB11.ZIP  NODES - who's online (PEX)
+SSNDPB12.ZIP  NODES - who's online (PEX)
 SSLIPB12.ZIP  ONELINER - one-liner wall (PEX)
 SSZMPB10.ZIP  PBXZ - Z-machine games, with Zork I
 SSQWKM10.ZIP  QWKMENU - QWK mail packets for callers (menu function 98)

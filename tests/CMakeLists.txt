@@ -267,7 +267,7 @@ set_tests_properties(socialflag PROPERTIES TIMEOUT 300)
 add_test(NAME dooruser COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_dooruser_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/dooruser)
 set_tests_properties(dooruser PROPERTIES TIMEOUT 300)
 add_test(NAME badges COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_badges_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxd> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/badges)
-set_tests_properties(badges PROPERTIES TIMEOUT 180)
+set_tests_properties(badges PROPERTIES TIMEOUT 400)
 add_test(NAME arealist COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_arealist_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/arealist)
 add_test(NAME fileage COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_fileage_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/fileage)
 set_tests_properties(fileage PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)   # six calls at once

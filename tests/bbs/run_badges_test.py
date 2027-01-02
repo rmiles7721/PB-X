@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Badges (docs/BADGES.md) in the real pbx, and web hooks (docs/WEBHOOKS.md): what pbx saw is sent by the real pbxd to a mock service.
 run_badges_test.py pbx pbxd pbxtext smoke_import smoke_news theme-folder scratch"""
-import http.server, json, os, re, shutil, socket, struct, subprocess, sys, threading, time
+import glob, http.server, json, os, re, shutil, socket, struct, subprocess, sys, threading, time, zipfile
 PBX, PBXD, TXT, SI, SN, TH, D = [os.path.abspath(a) for a in sys.argv[1:8]]
 q = dict(stdout=subprocess.DEVNULL); fails = 0
 for k in list(os.environ):
@@ -21,7 +21,7 @@ at = 'http://127.0.0.1:%d/' % srv.server_address[1]
 B = D + '/PB'; L = B + '/LANG/ENGLISH'; shutil.rmtree(D, ignore_errors=True); os.makedirs(D)
 subprocess.check_call([SN, 'setup', B], **q); subprocess.check_call([SI, 'board', B]); os.makedirs(B + '/DATA', exist_ok=True); os.makedirs(L)
 shutil.copytree(TH + '/TXTFILES', L + '/TXTFILES'); os.makedirs(L + '/MENUS'); shutil.copy(TH + '/ENGLISH.TXT', L); subprocess.check_call([TXT, 'txt2lang', L + '/ENGLISH.TXT', L + '/ENGLISH.PBL'], **q)
-open(L + '/MENUS/TOP.MNU', 'w', newline='').write('[Menu]\r\nPrompt = "PICK-ONE:"\r\nColor = 7\r\nHighlight = 3\r\nAttr = 0\r\nRIP = ""\r\n\r\n[Items]\r\n1 102 7 "badges" "" terminals=255\r\n9 9 7 "bye" "" terminals=255\r\n')
+open(L + '/MENUS/TOP.MNU', 'w', newline='').write('[Menu]\r\nPrompt = "PICK-ONE:"\r\nColor = 7\r\nHighlight = 3\r\nAttr = 0\r\nRIP = ""\r\n\r\n[Items]\r\n1 102 7 "" "mine" terminals=255\r\n2 102 7 "newest" "" terminals=255\r\n3 102 7 "leaders" "" terminals=255\r\n4 13 7 "/H" "" terminals=255\r\n5 50 7 "/H" "" terminals=255\r\n6 102 7 "counts" "" terminals=255\r\n7 60 7 "NODES 0" "" terminals=255\r\n8 51 7 "10 /H" "" terminals=255\r\n9 9 7 "bye" "" terminals=255\r\n')
 open(B + '/LIMITS.PRO', 'wb').write(struct.pack('<Hhhh6sHBHHhh3x', 20, 60, 1000, 0, b'TEST', 0, 0, 1000, 0, 0, 60))
 subprocess.check_call([SN, 'adduser', B, 'Mia Mixed', 'secret99', '20', 'Night_Owl'], **q)
 base = open(B + '/PBX.INI').read() if os.path.exists(B + '/PBX.INI') else ''
@@ -97,4 +97,30 @@ one = call('Mia Mixed')[0]; check('You have 3 of them already' in one and 'earne
 check(n == open(B + '/DATA/BADGES.TXT').read() and not any('kind=Badge' in open(B + '/DATA/HOOKS/' + x).read() for x in os.listdir(B + '/DATA/HOOKS')), '... and no news for the others')
 ini('[Badges]\nEnabled = Yes\n'); two = call('Mia Mixed', b'1', cols=40)[1].split('Your badges')[-1]; lines = re.split(r'[\r\n]+', two)
 check(re.search(r'Regular +5 of 10', two) and max(map(len, lines)) <= 40, '40 columns: ' + ' / '.join(lines))
+# the lists for everybody
+def add(name, level, alias, badges, *flags):
+    subprocess.check_call([SN, 'adduser', B, name, 'secret99', str(level), alias, *flags], **q); n = add.n = add.n + 1
+    open(B + '/DATA/USERX/%d.INI' % n, 'w').write(''.join('Badge %s = 20261230\n' % b for b in badges) + 'Other = x\n')
+add.n = 1
+os.makedirs(B + '/PEX', exist_ok=True)
+for z, p in (('SSLCPB', '_LC.PEX'), ('SSNDPB', 'NODES.PEX')):
+    with zipfile.ZipFile(glob.glob(os.path.dirname(os.path.abspath(__file__)) + '/../../addons/' + z + '*.ZIP')[0]) as x: open(B + '/PEX/' + p, 'wb').write(x.read(p))
+p = (B + '/DATA' if os.path.exists(B + '/DATA/CONFIG.PRO') else B) + '/CONFIG.PRO'; d = bytearray(open(p, 'rb').read()); d[1287:1348] = b'C:\\PB\\PEX\\'.ljust(61, b'\0'); open(p, 'wb').write(d)
+add('Al Archer', 20, 'Arrow', ['calls10', 'posts1', 'years1', 'gone77']); add('Bo Boss', 200, 'Cosysop', ['calls10', 'posts1', 'hours10', 'uploads1']); add('Cy Clone', 20, 'A Very Long Handle For A User X', ['calls10']); add('Di Dull', 20, 'Dull', [])
+for i, x in enumerate(('guest', 'hidden', 'notops')): add('Un Seen%d' % i, 20, 'Unseen_' + x, ['calls10', 'posts1', 'years1', 'hours10'], x)
+open(B + '/DATA/DOORSTAT.CSV', 'w').write('Key,Name,Menu,Plays,First,Last\noz,"Oz, the Land",M,12,2026-01-01,2027-01-01\ntw,Trade Wars,M,40,2026-01-01,2027-01-02\nno,Never,M,0,,\n')
+open(B + '/DATA/BADGES.TXT', 'a').write('20261229\tCy Clone\tOlder\r\n20261230\tAl Archer\tFirst Post\r\n20261230\tGone User\tGhost\r\n20270101\tUn Seen0\tGhost\r\n20270101\tUn Seen1\tGhost\r\n20270101\tBo Boss\tGrand Upload of Things\r\n')
+for cols in (80, 40, 132):
+    new, top, users = [call('Mia Mixed', k, cols=cols)[1] for k in (b'2', b'3', b'4')]
+    if '-v' in sys.argv: print(new, top, users, sep='\n=====\n')
+    for what, t in (('newest', new), ('leaders', top), ('user list', users)): check(max(map(len, re.split(r'[\r\n]+', t))) < cols + 1, '%s fits %d columns' % (what, cols))
+    check(re.search(r'Cosysop +Grand Upload of Thi?.*Arrow +First Post.*A Very Long.* Older', new, re.S) and 'Ghost' not in new and 'Archer' not in new, 'newest badges, %d columns' % cols)
+    check(re.search(r'Most badges', top) and re.search(r'1 Arrow +3\b', top) and 'Cosysop' not in top and 'Unseen' not in top and re.search(r'1 Trade Wars +40', top) and 'Never' not in top and 'Most uploads' not in top, 'leaderboard, %d columns' % cols)
+    check(re.search(r'Arrow +3 ', users) and re.search(r'Cosysop +4 ', users) and re.search(r'Dull {6,}\D', users), 'user list with badges, %d columns' % cols)
+    if cols == 132: continue
+    who, last = [call('Mia Mixed', k, cols=cols)[1] for k in (b'7', b'8')]
+    if '-v' in sys.argv: print(who, last, sep='\n=====\n')
+    for what, t in (('who is online', who), ('last callers', last)): check(re.search(r'Night_Owl \*[1-9]\b', t) and max(map(len, re.split(r'[\r\n]+', t))) < cols + 1, '%s with badges, %d columns' % (what, cols))
+call('Mia Mixed', b'6'); t = open(B + '/DATA/BADGECNT.1').read().split('\n'); check('3 Al Archer' in t and '4 Bo Boss' in t and re.search(r'^[1-9] Mia Mixed$', '\n'.join(t), re.M) and not re.search('Dull|Seen[01]', ' '.join(t)), 'counts for other programs: ' + ', '.join(t))
+ini(''); who, last, users, new = [call('Mia Mixed', k)[1] for k in (b'7', b'8', b'4', b'2')]; check('Night_Owl' in who + last and not re.search(r'Owl \*', who + last) and not re.search(r'Arrow +3 ', users) and 'Newest' not in new, 'badges off: nothing shows')
 print('%d failed' % fails); sys.exit(fails != 0)

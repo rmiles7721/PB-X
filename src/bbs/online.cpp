@@ -3,6 +3,7 @@
 #include <dos.h>
 #include "proboard.hpp"
 #include "pbx_msgc.hpp"
+#include "pbx_badges.hpp"
 #include "pbx_fit.hpp"
 #include "pbx_prompt.hpp"
 #include "pbx_settings.hpp"
@@ -189,6 +190,7 @@ show_users_online(char *data)
 
    if(!mchat) io << "\n\n\f";
 
+   const bool with_badges = strstr((char *)S_ONLINE_ROW, "|&4") != NULL;
    const PbxFitTable fit(S_ONLINE_ROW, { 1, 2 }, 11);          // PB-X: a narrow screen: node, name, status
    { PbxFitTable::Row r(fit); io << S_SHOW_USERS_ONLINE_HEADER; }
    io << '\n';
@@ -207,12 +209,14 @@ show_users_online(char *data)
       f.read(&uo,sizeof(uo));
       bool invis = !uo.name[0] && uo.readAny(i+1);          // PB-X: only for the sysop
       bool hide = cfg.discrete && !strcmpl(uo.name,cfg.sysopname);      // PB-X: by the real name with /H too
-      if(uo.name[0] && handles)
+      std::string badges;                                   // PB-X: |&4
+      if(uo.name[0] && (handles || with_badges))
       {
          User x;
          if(x.search(uo.name))
          {
-            if(x.alias[0])
+            if(with_badges) badges = pbx_badge_number(x.record);
+            if(handles && x.alias[0])
                strcpy(uo.name,x.alias);
          }
       }
@@ -220,7 +224,7 @@ show_users_online(char *data)
       if(uo.name[0] && !hide && (strcmpl(uo.name,cfg.sysopname) || !cfg.discrete))
          {
             PbxFitTable::Row r(fit);
-            pbx_say((char *)S_ONLINE_ROW, { std::to_string(i+1), uo.name, uo.city }), io << (invis ? S_INVISIBLE_STATUS : status[(uo.status<=0)?(-uo.status):1]);
+            pbx_say((char *)S_ONLINE_ROW, { std::to_string(i+1), uo.name, uo.city, badges }), io << (invis ? S_INVISIBLE_STATUS : status[(uo.status<=0)?(-uo.status):1]);
             io << '\n';
          }
          else pbx_say((char *)S_ONLINE_ROW_FREE, { std::to_string(i+1) }), io << S_USER_ONLINE_NO_USER_ONLINE << '\n';

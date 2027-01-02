@@ -2009,11 +2009,13 @@ editBadges()
    static const Item it[] = {
       { "Callers earn badges"         , "Enabled"     , K_YES, 0, "No", NULL },
       { "The others on are told"      , "TellOthers"  , K_YES, 0, "No", NULL },
+      { "Leaderboard: levels below"   , "ExcludeLevel", K_STR, 5, "", NULL },
+      { "Leaderboard: names left out" , "ExcludeNames", K_STR, 80, "", NULL },
    };
    for(;;)
    {
       menu_item m[] = {
-         { 'O', 6, 6, "     On or off" },
+         { 'O', 6, 6, "     On or off, leaderboard" },
          { 'L', 6, 6, "     The list of badges" },
          { 0, 0, 0, NULL }
       };
@@ -2022,7 +2024,7 @@ editBadges()
       Ini ini;
       ini.load("PBX.INI");
       if(k == 1) saved(ini, editItems(ini, "Badges", "Badges (PBX.INI [Badges])", it, sizeof it / sizeof *it,
-                              "For calls, messages, files, hours, years.  Menu function 102 shows a caller's"));
+                              "For calls, messages, files, hours, years (menu function 102).  Blank: as TOPCALL, level 200"));
       if(k == 2)
       {
          std::vector<std::string> was = ini.getAll("Badges", "Badge");
