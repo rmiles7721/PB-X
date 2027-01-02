@@ -3,6 +3,7 @@
  * as HTML (web messages) or as a picture (pbxpng).  Code page 437.
  */
 #pragma once
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -11,6 +12,7 @@ class AnsiScreen
 {
 public:
    bool colorsOnly = false;                           /* of the | codes only the colours, not |CL and |CR (what strangers wrote) */
+   int height = 0;                             /* rows of the caller's screen: places count from its top, and it scrolls; 0: one long page */
    struct Cell { uint8_t ch = ' '; uint32_t fg = 0xAAAAAA, bg = 0; };
 
    explicit AnsiScreen(int columns = 80, bool pipeCodes = true, int maxRows = 1000);
@@ -19,6 +21,10 @@ public:
    int  columns() const { return cols; }
    int  rows() const { return int(page.size()); }   /* up to the last line used */
    int  cursorRow() const { return y; }
+   int  cursorCol() const { return x < cols ? x : cols - 1; }
+   int  topRow() const { return top; }         /* with a height: the first row still on the screen */
+   bool iceOn() const { return iceMode; }
+   int  attrib() const;                        /* the colour now, as on a PC: background * 16 + text, 128 = blinking */
    int  lastRow() const;                       /* the last line with something on it, + 1 */
    const Cell& at(int row, int col) const { return page[size_t(row)][size_t(col)]; }
 
@@ -40,6 +46,8 @@ private:
 
    void put(uint8_t c);
    void need(int row);
+   void newRow();
+   int  low() const { return height ? std::min(top + height, maxr) - 1 : maxr - 1; }
    void csi(char cmd, const std::string& a);
    uint32_t color(bool back) const;
 };

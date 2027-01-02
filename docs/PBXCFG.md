@@ -14,6 +14,24 @@ writes the text file when you save. Starting and ending pbxcfg touches none of t
 `pbxtext sync C:\PB` brings every theme in step. Mistakes in a text file are in
 `PBXTEXT.ERR`. Deleting a menu deletes its `.MNU` too.
 
+## See a prompt as a caller does (V in the language editor)
+
+**V** in the list of prompts shows the selected one on a black screen of 80 x 25: its colors, its
+display files (`|DFname|`, `@aNAME@`), the box of `|IW##` and the cursor where the caller types.
+Any key goes back. While you edit a prompt it is **Alt-V**, and you see what is typed at
+that moment, saved or not. Looking never changes anything.
+
+* The screens are those of this theme, then of the themes it falls back to, then the
+  board's own. One that isn't there is named in grey below the prompt.
+* Codes about a caller show an example (`|UN` is John Doe). `|BN`, `|BL`, `|SN` and `|NT` are your
+  board's own.
+* `%a`, `%b` and `|&1`, `|&2` ... stay as they are, as wide as their value will be.
+* An animation (`|ANname|`) shows its first frame. Programs, sounds, Sixel pictures and pop-up
+  boxes (`|#`) aren't run or drawn; they are named below the prompt.
+* 256 and 24 bit colors show as the nearest of the 16.
+* A screen longer than 25 lines shows its end, as the caller is left with. Up, Page Up
+  and Home go back.
+
 ## Lists of message and file areas
 
 | Key | Does |
