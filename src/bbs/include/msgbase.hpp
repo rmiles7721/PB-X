@@ -61,7 +61,9 @@ class MsgBase
    /* PB-X: from the base's name index alone, the messages after number 'after'
       that may be to the caller (name or handle); the header still has to be
       checked.  false: this base type has no such index */
-   virtual bool maybeToUser(MsgArea&, long /*after*/, std::vector<long>&)      { return false; }
+   bool maybeToUser(MsgArea&, long after, std::vector<long>&);
+   /* the same for any names */
+   virtual bool maybeTo(MsgArea&, long /*after*/, const std::vector<std::string>& /*names*/, std::vector<long>&)   { return false; }
   };
 
 /* PB-X: kludge lines ("TO-ADDR: x") the next Message::add() puts in front of the text */
@@ -209,7 +211,7 @@ class JamMsgBase : public MsgBase
    long msgNum(MsgArea&,long id);
    long msgId (MsgArea&,long num);
    bool readKludges(Message&, std::vector<std::string>&);
-   bool maybeToUser(MsgArea&, long after, std::vector<long>&);
+   bool maybeTo(MsgArea&, long after, const std::vector<std::string>& names, std::vector<long>&);
   };
 
 

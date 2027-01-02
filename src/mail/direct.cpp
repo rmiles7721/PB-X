@@ -269,7 +269,7 @@ enum TlsNeed { TLS_TRY, TLS_DANE, TLS_PKIX };
 /* 1 = sent, 0 = try the next server / later, -1 = refused for good (5xx) */
 static int
 try_server(const std::string& mx, TlsNeed need, const std::vector<Tlsa>& tlsa,
-           const std::string& from, const std::string& to, const std::string& data, std::string& err)
+           const std::string& from, const std::string& to, const std::string& data, std::string& err, bool& unsure)
 {
    NetConn c;
    if(!c.open(mx, port_of("PBX_TEST_SMTP_PORT", 25), false, 60)) { err = mx + ": " + c.error(); return 0; }
@@ -277,8 +277,9 @@ try_server(const std::string& mx, TlsNeed need, const std::vector<Tlsa>& tlsa,
    int perm = 0;
    auto cmd = [&](const std::string& s, int want) -> bool
    {
-      if(!s.empty() && !c.writeLine(s)) { err = mx + ": " + c.error(); return false; }
+      if(!s.empty() && !c.writeLine(s)) { err = mx + ": " + c.error(); if(s == ".") unsure = true; return false; }
       int r = smtp_reply(c, t);
+      if(s == "." && r < 200) unsure = true;
       if(r / 100 != want / 100)
       {
          err = mx + ": " + (s.empty() ? std::string("greeting") : s.substr(0, 40)) + ": " + (r < 0 ? c.error() : trim(t));
@@ -350,7 +351,7 @@ void direct_new_settings() { g_dnsSet = false; }
 
 bool
 direct_send(const std::string& from, const std::string& to, const std::string& data,
-            std::string& err, bool& permanent)
+            std::string& err, bool& permanent, bool *unsure)
 {
    permanent = false;
    if(!g_dnsSet) { dns_set_servers(g_mail().dnsServers); g_dnsSet = true; }
@@ -387,11 +388,13 @@ direct_send(const std::string& from, const std::string& to, const std::string& d
       }
       anyTried = true;
       std::string e;
-      int r = try_server(m.host, need, tlsa, from, to, data, e);
+      bool maybe = false;
+      int r = try_server(m.host, need, tlsa, from, to, data, e, maybe);
       const char *how = need == TLS_DANE ? "DANE" : need == TLS_PKIX ? "MTA-STS" : "opportunistic TLS";
       if(r == 1) { mail_log("direct: %s via %s (%s)", to.c_str(), m.host.c_str(), how); return true; }
       lastErr = e;
       if(r < 0) { permanent = true; err = e; return false; }
+      if(maybe && unsure) { *unsure = true; err = e; return false; }
       mail_log("direct: %s via %s (%s): %s", to.c_str(), m.host.c_str(), how, e.c_str());
    }
    err = lastErr.empty() ? "no mail server for " + domain : lastErr;

@@ -316,6 +316,11 @@ add_test(NAME smoke_order COMMAND smoke_order ${CMAKE_CURRENT_BINARY_DIR})
 # Internet email only with a verified address
 add_test(NAME verified COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_verified_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxweb> $<TARGET_FILE:pbxmail> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${CMAKE_SOURCE_DIR}/web ${PBX_TEST_DIR}/verified)
 set_tests_properties(verified PROPERTIES TIMEOUT 120)
+# email to callers about echomail for them, and which domain to whitelist
+foreach(part rules server callers)
+add_test(NAME echonotice_${part} COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_echonotice_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxmail> $<TARGET_FILE:pbxweb> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR} ${PBX_TEST_DIR}/echonotice_${part} ${part})
+set_tests_properties(echonotice_${part} PROPERTIES DEPENDS prepare TIMEOUT 400)
+endforeach()
 # "You've got mail" at a menu, and the mail list after reading
 add_test(NAME gotmail COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_gotmail_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxmail> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/gotmail)
 set_tests_properties(gotmail PROPERTIES DEPENDS prepare TIMEOUT 150)

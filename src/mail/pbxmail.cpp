@@ -8,6 +8,7 @@
  *   pbxmail [-D<dir>] server     SMTP + POP3, the send queue (run from pbxd [Services])
  *   pbxmail [-D<dir>] send       send the queue once
  *   pbxmail [-D<dir>] users      list the users' addresses
+ *   pbxmail [-D<dir>] notices    email callers about echomail for them, once (echonotice.cpp)
  *   pbxmail [-D<dir>] held       mail kept for users without a verified address
  *   pbxmail [-D<dir>] checkmx <domain>   what direct delivery would do (MX, DANE, MTA-STS)
  *   pbxmail [-D<dir>] dkimkey | dkimcheck   the DKIM key and its DNS record (dkim.cpp)
@@ -37,6 +38,7 @@ bool mail_serve(const std::function<void()>& tick);
 int  mail_fetch();                        /* imap.cpp */
 void mail_purge_attachments();            /* imap.cpp */
 int  forward_scan();                      /* forward.cpp */
+int  echo_notices(bool now);               /* echonotice.cpp */
 bool forward_is_reply_address(const std::string& addr);
 bool forward_handle_reply(const std::vector<std::string>& lines, const std::string& rcpt);
 
@@ -71,7 +73,7 @@ run(int argc, char **argv)
       else if(a.size() > 2 && a[0] == '-' && a[1] == 'S') sysDos = a.substr(2);
       else if(a == "-h" || a == "-?" || a == "/?")
       {
-         printf("pbxmail - PB-X mail server\nusage: pbxmail [-D<dir>] server | send | fetch | forward | purge | users | held | checkmx <domain> | dkimkey | dkimcheck\n"
+         printf("pbxmail - PB-X mail server\nusage: pbxmail [-D<dir>] server | send | fetch | forward | notices | purge | users | held | checkmx <domain> | dkimkey | dkimcheck\n"
                 "settings: PBX.INI [Email]; see docs/EMAIL.md\n");
          return 0;
       }
@@ -153,6 +155,7 @@ run(int argc, char **argv)
    if(command == "held") { int n = mail_release_held(true); mail_log("%d kept message(s) delivered", n); return 0; }
    if(command == "purge") { mail_purge_attachments(); return 0; }
    if(command == "forward") { int n = forward_scan(); mail_log("%d message(s) forwarded", n); return 0; }
+   if(command == "notices") { int n = echo_notices(true); mail_log("%d notice(s) sent", n); return 0; }
    if(command == "fetch") { int n = mail_fetch(); mail_log("%d message(s) fetched", n); return n < 0 ? 1 : 0; }
    if(command != "server") { fprintf(stderr, "pbxmail: unknown command %s\n", command.c_str()); return 2; }
 
@@ -161,7 +164,7 @@ run(int argc, char **argv)
    std::string stop = g_mail().workDir + SEP + "PBXMAIL.STOP";
    remove(stop.c_str());
    mail_log("PB-X pbxmail: %s, mail area %d", g_mail().domain.c_str(), g_mail().mailArea);
-   time_t lastQueue = 0, lastFetch = 0, lastPurge = 0, lastForward = 0;
+   time_t lastQueue = 0, lastFetch = 0, lastPurge = 0, lastForward = 0, lastNotice = 0;
    bool ok = mail_serve([&]
    {
       time_t now = time(NULL);
@@ -193,6 +196,7 @@ run(int argc, char **argv)
       if(!g_mail().imapHost.empty() && now - lastFetch >= g_mail().imapPoll) { lastFetch = now; mail_fetch(); }
       if(now - lastPurge >= 3600) { lastPurge = now; mail_purge_attachments(); direct_check_ca(); }
       if(now - lastForward >= 10) { lastForward = now; mail_release_held(); forward_scan(); }
+      if(now - lastNotice >= 60 || now < lastNotice) { lastNotice = now; echo_notices(false); }
       if(access(stop.c_str(), 0) == 0) { remove(stop.c_str()); g_mailStop = true; }
    });
    mail_log("pbxmail stopped");

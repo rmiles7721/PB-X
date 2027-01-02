@@ -1398,5 +1398,12 @@
 #define S_SOCIAL_PUBLIC pb_lang[ 933 ].s
 #define S_FL_BACK pb_lang[ 934 ].s
 #define K_FL_BACK pb_lang[ 934 ].hotkeys
+#define S_EN_NAME pb_lang[ 975 ].s
+#define S_EN_STATES pb_lang[ 976 ].s
+#define S_EN_ASK pb_lang[ 977 ].s
+#define K_EN_ASK pb_lang[ 977 ].hotkeys
+#define S_EN_VERIFY pb_lang[ 978 ].s
+#define S_EV_WHITELIST pb_lang[ 979 ].s
+#define S_EN_BOARD_OFF pb_lang[ 980 ].s
 #define S_QUOTE_LINE                                         pb_lang[ 630 ].s
 #define K_QUOTE_LINE                                         pb_lang[ 630 ].hotkeys

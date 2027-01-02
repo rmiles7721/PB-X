@@ -591,7 +591,7 @@ static void signUpPage(const Req& q, Resp& r, Session *se)
    for(const char *n : { "name", "alias", "email", "city", "state", "country", "phone", "birthdate" }) v[n] = q.arg(n).substr(0, 80);
    if(cfg.allowalias) v["ask_alias"] = "1";
    if(askMail) v["ask_email"] = "1";
-   if(askMail && atoi(st.get("Email", "MailArea", "0").c_str()) > 0 && !st.get("Email", "Domain").empty()) v["email_why"] = "1";
+   if(askMail && atoi(st.get("Email", "MailArea", "0").c_str()) > 0 && !st.get("Email", "Domain").empty()) { v["email_why"] = "1"; v["mail_domain"] = U(bbs_trim(st.get("Email", "Domain"))); }
    if(cfg.askstate) v["ask_state"] = "1";
    if(cfg.askcountry) v["ask_country"] = "1";
    if(cfg.askvoicephone) v["ask_phone"] = "1";
@@ -1417,6 +1417,11 @@ static void accountPage(const Req& q, Resp& r, Session *se, const S& id)
          done = text("Saved");
          PbxSettings st;
          st.load(syspath);
+         if(const S how = q.arg("echo_notice"); !how.empty() && pbx_echo_notices_on(st))      /* not on the page: stays */
+         {
+            const int n = how == "off" ? PBX_ECHO_OFF : how == "now" ? PBX_ECHO_NOW : how == "daily" ? PBX_ECHO_DAILY : -1;
+            if(n == PBX_ECHO_OFF || (n > 0 && u.email[0] && (u.pbxFlags & PBXU_VERIFIED))) pbx_echo_notice_set(n);
+         }
          const bool social = !q.arg("set_social").empty();
          if(!q.arg("has_social").empty() && pbx_social_asks(st) && pbx_social_flag(st) && u.email[0] && (u.pbxFlags & PBXU_VERIFIED) && social != pbx_has_social(st, u.aFlags))
          {
@@ -1467,6 +1472,13 @@ static void accountPage(const Req& q, Resp& r, Session *se, const S& id)
       if(on("Enabled") && (on("Logon") || on("Logoff")) && pbx_social_allowed(st, user.aFlags)) v["bluesky_calls"] = "1";
       if(pbx_social_asks(st) && pbx_social_flag(st) && user.email[0] && (user.pbxFlags & PBXU_VERIFIED)) v["social"] = "1";
       if(pbx_has_social(st, user.aFlags)) v["set_social"] = "1";
+      if(pbx_echo_notices_on(st) && user.email[0] && (user.pbxFlags & PBXU_VERIFIED))
+      {
+         v["echo_notices"] = "1";
+         static const char *HOW[] = { "echo_off", "echo_now", "echo_daily" };
+         v[HOW[pbx_echo_notice_of(user_recnr)]] = "1";
+      }
+      if(atoi(st.get("Email", "MailArea", "0").c_str()) > 0) v["mail_domain"] = U(bbs_trim(st.get("Email", "Domain")));
    }
    size_t most = 0;
    S sig;

@@ -126,6 +126,16 @@ MailCfg::load(const PbxSettings& st, const std::string& dataDir, std::string& er
    virusFilter = st.get(E, "VirusFilter", "None");
    virusHost = st.get(E, "VirusHost");
    forwardNetmailArea = atoi(st.get(E, "ForwardNetmailArea", "0").c_str());
+   echoNotices = yes(st.get(E, "EchoNotices"), false);
+   {
+      int h = -1, m = -1;
+      echoNoticeTime = sscanf(st.get(E, "EchoNoticeTime", "08:00").c_str(), "%d:%d", &h, &m) == 2 && h >= 0 && h < 24 && m >= 0 && m < 60 ? h * 60 + m : 8 * 60;
+   }
+   {
+      const std::string m = trim(st.get(E, "EchoNoticeMax", "10"));
+      echoNoticeMax = m.empty() || !isdigit((unsigned char)m[0]) ? 10 : atoi(m.c_str());
+   }
+   webSite = yes(st.get("Web", "Enabled"), false);
    workDir = dataDir + "MAIL";
    pbx_mkdir(workDir.c_str());
    logFile = workDir + "/PBXMAIL.LOG";
@@ -1088,9 +1098,10 @@ reply(NetConn& c, std::string& text)
 
 bool
 smtp_send(const std::string& from, const std::vector<std::string>& to, const std::string& unsignedData,
-          std::string& err, bool& permanent)
+          std::string& err, bool& permanent, bool *unsure)
 {
    permanent = false;
+   if(unsure) *unsure = false;
    const std::string data = dkim_outgoing(unsignedData, g_mail().direct);
    if(g_mail().direct)                                     /* PB-X: no relay, straight to their MX */
    {
@@ -1099,7 +1110,7 @@ smtp_send(const std::string& from, const std::vector<std::string>& to, const std
       {
          bool perm = false;
          std::string e;
-         if(!direct_send(from, r, data, e, perm)) { all = false; err = e; permanent = permanent || perm; }
+         if(!direct_send(from, r, data, e, perm, unsure)) { all = false; err = e; permanent = permanent || perm; }
       }
       return all;
    }
@@ -1110,8 +1121,9 @@ smtp_send(const std::string& from, const std::vector<std::string>& to, const std
    std::string t;
    auto cmd = [&](const std::string& s, int want) -> bool
    {
-      if(!s.empty() && !c.writeLine(s)) { err = c.error(); return false; }
+      if(!s.empty() && !c.writeLine(s)) { err = c.error(); if(unsure && s == ".") *unsure = true; return false; }
       int r = reply(c, t);
+      if(unsure && s == "." && r < 200) *unsure = true;
       if(r / 100 != want / 100)
       {
          err = (s.compare(0, 4, "AUTH") == 0 ? std::string("AUTH") : s) + ": " + (r < 0 ? c.error() : trim(t));

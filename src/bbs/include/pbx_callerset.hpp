@@ -9,6 +9,13 @@ void pbx_caller_set_to(int which, bool on);
 std::vector<std::string> pbx_signature(size_t *most = nullptr);
 bool pbx_set_signature(const std::vector<std::string>& lines);
 std::string pbx_caller_set_text(int which);            /* "On" / "Off" */
+/* email about echomail to the caller (pbxmail sends it, echonotice.cpp): 94 "echomail", USERX EchoNotice, EchoNoticeSince */
+enum { PBX_ECHO_OFF, PBX_ECHO_NOW, PBX_ECHO_DAILY };
+struct PbxSettings;
+bool pbx_echo_notices_on(const PbxSettings& st);       /* the board does it: [Email] EchoNotices */
+unsigned long pbx_arrived_now();                       /* now, as Message::arrived counts: seconds of the board's own time */
+int  pbx_echo_notice_of(long record, unsigned long *since = nullptr);      /* since: when it was switched on, as Message::arrived counts */
+void pbx_echo_notice_set(int how);
 bool pbx_user_available(const char *name);
 void pbx_add_signature(const char *msgtmp, int area);   /* not in an area that goes to the fediverse */
 void pbx_caller_setting(char *data);                   /* function 94 */

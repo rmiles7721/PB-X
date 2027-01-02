@@ -16,6 +16,7 @@
  *   autosig    the signature goes under new messages
  *   qwke       QWKE packets (function 98)
  *   social     may use social media: the access flag of pbx_socialflag.hpp, not kept in USERX
+ *   echomail   email about echomail to the caller: off, now (immediately) or daily
  *   bluesky    logon and logoff may be posted by the board's Bluesky account
  *
  * Kept in DATA\USERX\<n>.INI; callers who never changed one get [Callers] in
@@ -26,6 +27,7 @@
 #include <vector>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include "proboard.hpp"
 #include "pbx_prompt.hpp"
 #include "pbx_platform.h"
@@ -208,6 +210,82 @@ sig_edit()
    unlink("MSGTMP");
 }
 
+/* ------------------------------------------- email about echomail to the caller */
+static const char *ECHO_WORDS[] = { "Off", "Now", "Daily" };
+
+bool
+pbx_echo_notices_on(const PbxSettings& st)
+{
+   const std::string v = st.get("Email", "EchoNotices", "No");
+   return !v.empty() && strchr("YyTt1", v[0]) && atoi(st.get("Email", "MailArea", "0").c_str()) > 0 && !st.get("Email", "Domain").empty();
+}
+
+unsigned long
+pbx_arrived_now()
+{
+   const time_t t = time(NULL);
+   struct tm l = *localtime(&t);
+   l.tm_isdst = 0;
+#ifdef _WIN32
+   return (unsigned long)_mkgmtime(&l);
+#else
+   return (unsigned long)timegm(&l);
+#endif
+}
+
+int
+pbx_echo_notice_of(long record, unsigned long *since)
+{
+   if(since) *since = strtoul(pbx_userx_get_of(record, "EchoNoticeSince", "0").c_str(), nullptr, 10);
+   const std::string v = pbx_userx_get_of(record, "EchoNotice", "");
+   for(int i = PBX_ECHO_NOW; i <= PBX_ECHO_DAILY; i++) if(!stricmp(v.c_str(), ECHO_WORDS[i])) return i;
+   return PBX_ECHO_OFF;
+}
+
+void
+pbx_echo_notice_set(int how)
+{
+   if(user_recnr < 0 || how < PBX_ECHO_OFF || how > PBX_ECHO_DAILY) return;
+   const int was = pbx_echo_notice_of(user_recnr);
+   if(how == was) return;
+   if(was == PBX_ECHO_OFF)                                  /* nothing that came before */
+      pbx_userx_set("EchoNoticeSince", std::to_string(pbx_arrived_now()));
+   pbx_userx_set("EchoNotice", ECHO_WORDS[how]);
+   LOG(2, "Email about echomail: %s", ECHO_WORDS[how]);
+}
+
+/* 94 echomail [off | now | daily]: asks when it isn't said */
+static void
+echo_setting(const std::string& arg)
+{
+   PbxSettings st;
+   st.load(syspath);
+   if(user.uFlags & UFLAG_GUEST) return;
+   if(!pbx_echo_notices_on(st)) { io << S_EN_BOARD_OFF; LOG(1, "Email about echomail is off: PBX.INI [Email] EchoNotices, Domain, MailArea"); return; }
+   int how = -1;
+   if(!arg.empty())
+   {
+      for(int i = 0; i <= PBX_ECHO_DAILY; i++) if(!stricmp(arg.c_str(), ECHO_WORDS[i])) how = i;
+      if(how < 0) { LOG("Function 94: echomail \"%.40s\" is not off, now or daily", arg.c_str()); return; }
+   }
+   else
+   {
+      pbx_mc_info({ word_of(S_EN_STATES, pbx_echo_notice_of(user_recnr)), user.email });
+      io << S_EN_ASK;
+      how = wait_language_hotkeys(K_EN_ASK);                /* Enter: as it is */
+      if(how < 0 || how > PBX_ECHO_DAILY) return;
+   }
+   if(how != PBX_ECHO_OFF && !pbx_email_validated())
+   {
+      io << S_EN_VERIFY << S_MB_VERIFY_ASK;
+      if(!io.ask(1)) return;
+      pbx_validate_email(nullptr);
+      if(!pbx_email_validated()) return;
+   }
+   pbx_echo_notice_set(how);
+   pbx_say((char *)S_SETTING_CHANGED, { (char *)S_EN_NAME, word_of(S_EN_STATES, how) });
+}
+
 void
 pbx_caller_setting(char *data)
 {
@@ -223,6 +301,7 @@ pbx_caller_setting(char *data)
    }
    if(user_recnr < 0) return;
    if(!stricmp(name.c_str(), "social")) { pbx_social_setting(arg); return; }
+   if(!stricmp(name.c_str(), "echomail")) { echo_setting(arg); return; }
    int i = 0;
    while(i < NSETS && stricmp(name.c_str(), sets[i].arg)) i++;
    if(i == NSETS) { LOG("Function 94: \"%.40s\" is not a setting (docs/CALLERSET.md)", d.c_str()); return; }

@@ -20,6 +20,10 @@ A menu item with function 94 changes one of the caller's settings. Data:
 | `qwke` | mail packets (function 98) in QWKE format | plain QWK | off |
 | `bluesky` | the board may post on Bluesky when the caller logs on and off ([BLUESKY.md](BLUESKY.md#logons-and-logoffs)) | never | off |
 | `social` | access to the board's social media, by the access flag `[Login] SocialFlag` ([EMAILVAL.md](EMAILVAL.md#two-flags-verified-and-social-media)) | no access | asked |
+| `echomail` | email when somebody writes to the caller in the echomail areas ([EMAIL.md](EMAIL.md#email-to-callers-about-echomail)) | never | off |
+
+`echomail` has three states: `94 echomail` asks for one, `94 echomail off`, `now` or `daily` sets it. It needs a verified email address; without
+one the caller can verify it there.
 
 `social` needs a verified email address; without one the caller can verify it there. Switching it on shows the explanation and asks.
 

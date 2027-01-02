@@ -103,6 +103,19 @@ pbx_set_email(const std::string& a)
    save_address();
 }
 
+/* before a question for the address: whose mail to let through.  All our mail comes from that domain
+   (the codes from postmaster@, callers' mail from their own address) */
+void
+pbx_whitelist_hint()
+{
+   PbxSettings st;
+   st.load(syspath);
+   const std::string domain = trimS(st.get("Email", "Domain"));
+   if(domain.empty() || atoi(st.get("Email", "MailArea", "0").c_str()) <= 0) return;
+   pbx_mc_info({ domain });
+   io << S_EV_WHITELIST;
+}
+
 /* the code goes out as a private message in the email area (pbxmail sends it) */
 static bool
 queue_code(const std::string& to, const std::string& code, const char *subject, const char *body)
@@ -252,6 +265,7 @@ pbx_validate_email(char *data)
       io << S_EV_ALREADY;
       return;
    }
+   pbx_whitelist_hint();
    std::string addr = trimS(pbx_mc_ask(S_EV_ASK_EMAIL, 60, cur.c_str()));
    if(addr.empty()) return;
    if(!pbx_good_address(addr)) { io << S_MB_BAD_ADDRESS; return; }
