@@ -87,13 +87,32 @@ try:
     t = mia.key(b'6'); check(b'Long One' in t and b'Lou Longpass' not in t, "who's online /H")
     t = mia.key(b'7'); check(b'Lou Longpass' in t, "who's online")
     mia.key(b'5'); lou.a.sendall(b'\r'); t = lou.until(b'Hello from Mixer.'); check(b'Mixer' in t and b'Mia' not in t, 'node message: from the handle')
-    lou.until(b'eply'); lou.a.sendall(b'R'); time.sleep(1); lou.a.sendall(b'Back to you\r'); lou.until(MENU, True)
+    t = lou.until(b'go on'); check(b'eply' in t and b'hat' not in t, 'no ChatKey: only Reply'); lou.a.sendall(b'R'); time.sleep(1); lou.a.sendall(b'Back to you\r'); lou.until(MENU, True)
     mia.a.sendall(b'\r'); t = mia.until(b'Back to you'); check(b'Long One' in t and b'Lou' not in t, 'the reply arrives, from the handle'); mia.until(MENU, True)
+    # C under a node message: [NodeMsg] ChatKey
+    PI = B + '/DATA/PBX.INI'; base = open(PI).read(); SENT = D + '/mock/sent.txt'; GROUP = b'our Telegram group.'
+    def told(key, more='', load='TGRELAY'):
+        open(PI, 'w').write(base.replace('Load = TGRELAY', 'Load = ' + load) + '\n[NodeMsg]\nChatKey = %s\n%s\n' % (key, more)); mia.key(b'5'); lou.a.sendall(b'\r')
+        lou.until(b'Hello from Mixer.'); return lou.until(b'Enter')
+    def c_is_nothing(what):
+        lou.a.sendall(b'C'); time.sleep(.7); lou.a.sendall(b'\r'); r = lou.until(MENU, True); check(GROUP not in r and b'aging' not in r and b'reason' not in r, what)
+    for key, more, load, what in (('Nothing', '', 'TGRELAY', 'Nothing'), ('Rubbish', '', 'TGRELAY', 'an unknown word'), ('Telegram', '', 'WEATHER', 'Telegram without the add-on'),
+                                  ('Telegram', 'TelegramLevel = 26', 'TGRELAY', 'Telegram below the level')):
+        check(b'hat' not in told(key, more, load), what + ': no C'); c_is_nothing(what + ': C does nothing')
+    check(b'hat on Telegram' in re.sub(rb'\x1b\[[0-9;]*m', b'', told('telegram')), 'Telegram: C is there'); lou.a.sendall(b'C'); check(lou.until(GROUP) != b'', 'Telegram: where it goes'); time.sleep(.5)
+    lou.a.sendall(b'Anybody there?\r'); check(lou.until(b'It is on Telegram') != b'', 'Telegram: sent'); lou.until(MENU, True)
+    check('-1|[BBS] Long One: Anybody there?' in open(SENT).read(), 'Telegram: the group gets the handle and the line')
+    told('Telegram'); n = len(open(SENT).read()); lou.a.sendall(b'C'); lou.until(GROUP); time.sleep(.5); lou.a.sendall(b'\r'); lou.until(MENU, True); check(len(open(SENT).read()) == n, 'Telegram: an empty line sends nothing')
+    told('Telegram', 'TelegramDoor = *Q*N/bin/sh -c "echo DOOR {theme} *$ >%s/door.txt"' % D); lou.a.sendall(b'C'); lou.until(MENU, True)
+    check(os.path.exists(D + '/door.txt') and open(D + '/door.txt').read() == 'DOOR english Long_One\n', 'Telegram: the chat door instead, with theme and handle')
+    t = re.sub(rb'\x1b\[[0-9;]*m', b'', told('Page')); check(b'hat with sysop' in t, 'Page: C is there'); lou.a.sendall(b'C'); t = lou.until(MENU, True); check(len(t) > 20 and GROUP not in t, 'Page: the sysop is paged')
+    mock.terminate(); mock.wait(); told('Telegram'); lou.a.sendall(b'C'); lou.until(GROUP); time.sleep(.5); lou.a.sendall(b'Lost\r'); check(lou.until(b'take it') != b'', 'Telegram is down: the caller is told'); lou.until(MENU, True)
+    mock = subprocess.Popen([sys.executable, MOCK, str(port), D + '/mock']); time.sleep(1); open(PI, 'w').write(base)
     mia.bye(); lou.a.sendall(b'\r'); t = lou.until(MENU, True) + lou.key(b''); check(b'Mixer' in t and b'Mia' not in t, 'logout alert: the handle')
 finally:
     for c in (mia, lou):
         if c: c.bye()
     mock.terminate()
 sent = open(D + '/mock/sent.txt', encoding='utf-8').read() if os.path.exists(D + '/mock/sent.txt') else ''
-check(sent.split() == '-1|Mixer on -1|Long One on -1|Mixer off -1|Long One off'.split(), 'Telegram: the handle at logon and logoff'); check('Mia' not in sent and 'Lou' not in sent, 'Telegram: no real name')
+sent = sent.replace('-1|[BBS] Long One: Anybody there?\n', ''); check(sent.split() == '-1|Mixer on -1|Long One on -1|Mixer off -1|Long One off'.split(), 'Telegram: the handle at logon and logoff'); check('Mia' not in sent and 'Lou' not in sent, 'Telegram: no real name')
 print('%d failures' % fails); sys.exit(fails != 0)

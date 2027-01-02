@@ -45,7 +45,7 @@ make; the last screen of the install says which.
 | SSJSONDB | [SSJSDB10.ZIP](SSJSDB10.ZIP) | Python | Score database for Synchronet JavaScript doors |  |
 | SYSTOOLS | [SSSYST10.ZIP](SSSYST10.ZIP) | Python | Sysop shell, file editor, bridge control | level 255 menu items |
 | TDIH | [SSTDIH12.ZIP](SSTDIH12.ZIP) | DLL | This day in history |  |
-| TGRELAY | [SSTGPB11.ZIP](SSTGPB11.ZIP) | DLL | Telegram relay and logon posts | a Telegram bot |
+| TGRELAY | [SSTGPB12.ZIP](SSTGPB12.ZIP) | DLL | Telegram relay and logon posts | a Telegram bot |
 | TIMEBANK | [SSTBNK10.ZIP](SSTBNK10.ZIP) | DLL | Time bank: save minutes for another day |  |
 | TIMEZONE | [SSTZON10.ZIP](SSTZON10.ZIP) | DLL | World times |  |
 | TOPCALL | [SSTOPC12.ZIP](SSTOPC12.ZIP) | DLL | Top users screen |  |

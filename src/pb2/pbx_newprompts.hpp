@@ -441,7 +441,7 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 811, "MA_ASK", 7, 15, 15, 1, "", "|08|$D77Ä|CR|07Message area |08[|15?|08/|15List|08]|07: |15" },
    { 812, "ASK_YES_BAR", 7, 15, 0, 2, "", "" },   /* Yes / No as a bar (Mystic 316): Yes picked.  Empty: prompts 010 / 011 */
    { 813, "ASK_NO_BAR", 7, 15, 0, 2, "", "" },    /* ... No picked (Mystic 317) */
-   { 808, "NS_KEYS", 7, 15, 15, 1, "RC", "|CR|07[|15R|07]eply, [|15C|07]hat or [|15Enter|07] to go on: |15" },   /* under 472; Enter always goes on */
+   { 808, "NS_KEYS", 7, 15, 15, 1, "RC", "|CR|07[|15R|07]eply, [|15C|07]hat with sysop, [|15Enter|07]: |15" },   /* under 472 while C pages the sysop; Enter always goes on */
    { 814, "AV_HEAD", 7, 15, 0, 0, "", "|15View what is in a file|08 - |07pick a file area|CR|08|$D77Ä" },   /* 814-820: menu function 34 */
    { 815, "AV_AREA", 7, 15, 0, 0, "", " |14|$L04|&1  |07|&2" },
    { 816, "AV_AREA_BAR", 7, 15, 0, 0, "", "|17 |14|$L04|&1  |15|&2 |16" },
@@ -569,9 +569,16 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 978, "EN_VERIFY", 7, 15, 0, 0, "", "|CR|12This needs a verified email address.|CR" },       /* 831 follows */
    { 979, "EV_WHITELIST", 7, 15, 0, 0, "", "|CR|07Whitelist |15|&1|07 in your|CR|07email, so our mail doesn't go to spam." },   /* before 480 and 694 */
    { 980, "EN_BOARD_OFF", 7, 15, 0, 0, "", "|CR|12Not available on this board.|CR|PA" },
+   { 981, "NS_KEYS_R", 7, 15, 15, 1, "R", "|CR|07[|15R|07]eply or [|15Enter|07] to go on: |15" },                 /* 981-987: under 472, [NodeMsg] ChatKey (pbx_nodemsg.cpp); C does nothing */
+   { 982, "NS_KEYS_TG", 7, 15, 15, 1, "RC", "|CR|07[|15R|07]eply, [|15C|07]hat on Telegram, [|15Enter|07]: |15" },
+   { 983, "TG_ASK", 7, 15, 0, 0, "", "|CR|07This goes to our Telegram group.|CR|15" },       /* one line; empty = nothing */
+   { 984, "TG_SENDING", 7, 15, 0, 0, "", "|CR|07Sending...|CR" },
+   { 985, "TG_SENT", 7, 15, 0, 0, "", "|10It is on Telegram.|CR|PA" },
+   { 986, "TG_FAILED", 7, 15, 0, 0, "", "|12Telegram didn't take it. Try later.|CR|PA" },
+   { 987, "NS_PAGING", 7, 15, 0, 0, "", "|07Paging the sysop..." },                                /* C = page the sysop */
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 981;                  /* 0 .. 980: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 988;                  /* 0 .. 987: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

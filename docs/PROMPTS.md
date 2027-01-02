@@ -364,7 +364,7 @@ screen, month names, and what add-ons print (they have their own settings).
 | 805 | APP_CANT | function 101: the same |
 | 806 | APP_GONE | function 101: \|&1 = the file |
 | 807 | APP_NO_VIEW | function 101 |
-| 808 | NS_KEYS | under a node message (472) from a caller: keys, in this order: reply, chat. Enter always goes on |
+| 808 | NS_KEYS | under a node message (472) from a caller while C pages the sysop ([NODEMSG.md](NODEMSG.md#what-c-does)): keys, in this order: reply, page. Enter always goes on |
 | 809 | MA_HEAD | the message areas with numbers (`areas list`): over the list; a theme's screen SA_HEAD goes first |
 | 810 | MA_ROW | one area: \|&1 number, \|&2 name, \|&3 the mark for new mail |
 | 812 | ASK_YES_BAR | Yes/No questions as a lightbar: the text while Yes is picked (Mystic's 316). Both 812 and 813 empty (the default): prompts 010 / 011. Both have to be the same width; `\|ANname\|` in it makes it move |
@@ -497,3 +497,10 @@ screen, month names, and what add-ons print (they have their own settings).
 | 978 | EN_VERIFY | the address isn't verified; 831 follows |
 | 979 | EV_WHITELIST | before 480 and 694: \|&1 = `[Email] Domain`, which all mail of the board comes from |
 | 980 | EN_BOARD_OFF | function 94 `echomail` while `[Email] EchoNotices` is No |
+| 981 | NS_KEYS_R | as 808, when C does nothing: only the key for reply |
+| 982 | NS_KEYS_TG | as 808, when C goes to Telegram: reply, Telegram |
+| 983 | TG_ASK | C to Telegram: over the line the caller types |
+| 984 | TG_SENDING | while Telegram is asked |
+| 985 | TG_SENT | Telegram has it |
+| 986 | TG_FAILED | Telegram didn't take it |
+| 987 | NS_PAGING | C pages the sysop: what the caller reads while the bell rings |

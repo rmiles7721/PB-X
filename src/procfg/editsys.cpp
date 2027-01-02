@@ -31,6 +31,7 @@
 #include <vector>
 #include "thprocfg.hpp"
 #include "pbx_settings.hpp"
+#include "pbx_chatkey.hpp"
 #include "pbx_python.hpp"
 
 bool
@@ -653,7 +654,10 @@ LCL void sysYellHelp(IntT i)
       "Maximum number of times the sysop may be paged per call",
       "Duration of the 'page-bell' when paging the sysop (in seconds)",
       "Paging Hours (Press [Enter] to edit)",
-      "Message area # where messages should be posted when the sysop is unavailable"
+      "Message area # where messages should be posted when the sysop is unavailable",
+      "A caller gets a message from another node: what C does there",
+      "A chat program to start, as in menu function 7.  Empty: one line to the group",
+      "Callers below this level don't get C"
    };
 
    tsw_showfooter(txt[i], BAR_COLOR);
@@ -670,20 +674,37 @@ LCL void sysYellHelp(IntT i)
 
 LCL void editYell()
 {
-   LCL Field frm[]=
+   /* C under a node message (docs/NODEMSG.md); Telegram is there only with the add-on TGRELAY */
+   static char *without[] = { (char *)"Nothing", (char *)"Page", NULL }, *with[] = { (char *)"Nothing", (char *)"Page", (char *)"Telegram", NULL };
+   static byte chatKey;
+   static char tgDoor[201];
+   static int16_t tgLevel;
+   Extra ex;
+   const bool tg = pbx_telegram_addon(ex.st);
+   ex.choice("NodeMsg", "ChatKey", tg ? with : without, chatKey, "Nothing");
+   if(tg)
+   {
+      ex.text("NodeMsg", "TelegramDoor", tgDoor, sizeof tgDoor, "");
+      ex.num("NodeMsg", "TelegramLevel", tgLevel, 25);
+   }
+
+   Field frm[]=
    {
       /* TYPE           dataPtr                 choices     hookFunc          flags       len      width    x     y     */
       /* -------------------------------------------------------------------------------------------------------------  */
       { FRM_INT         ,&cfg.max_sysop_pages   ,0          ,0                ,0          ,2       ,3       ,26   ,2    },
       { FRM_INT         ,&cfg.pagebell_length   ,0          ,0                ,0          ,4       ,5       ,26   ,3    },
       { FRM_FUNCTION    ,&cfg.pagingHours       ,0          ,edit_timeframe   ,0          ,20      ,20      ,26   ,4    },
-      { FRM_INT         ,&cfg.pageArea          ,0          ,0                ,0          ,5       ,6       ,26   ,5    }
+      { FRM_INT         ,&cfg.pageArea          ,0          ,0                ,0          ,5       ,6       ,26   ,5    },
+      { FRM_CHOICE      ,&chatKey               ,tg ? with : without ,0     ,0          ,8       ,8       ,26   ,7    },
+      { FRM_STRING      ,tgDoor                 ,0          ,0                ,0          ,200     ,40      ,26   ,8    },
+      { FRM_INT         ,&tgLevel               ,0          ,0                ,0          ,5       ,6       ,26   ,9    }
    };
 
-   FormWindow w( 18, 
-                 11, 
-                 70, 
-                 18, 
+   FormWindow w( 5, 
+                 9, 
+                 75, 
+                 tg ? 20 : 18, 
                  0x3F,
                  SHADOW | BRACKETS,
                  CHISEL_BORDER,
@@ -699,10 +720,16 @@ LCL void editYell()
         "       Max. sysop pages:\n"
         "  Pagebell length (sec):\n"
         "           Paging Hours:\n"
-        "         Message area #:";
+        "         Message area #:\n"
+        "\n"
+        " C under a node message:";
+   if(tg)
+      w << "\n"
+           "       Telegram program:\n"
+           "    Telegram from level:";
 
    w.define( frm, 
-             4, 
+             tg ? 7 : 5, 
              0x31, 
              0x4E, 
              NULL, 
@@ -711,6 +738,7 @@ LCL void editYell()
    tsw_cursoron();
    w.process();
    tsw_cursoroff();
+   ex.save();
 }
 
 /*--] Code [-------------------------------------] transfer editor [-------*/

@@ -67,6 +67,9 @@ files, so the "Chat on Telegram" door (`tgchat.py`) works unchanged:
   `max_per_day`; counter `DATA\TGPOST.CNT`).  Posts run on a thread and give
   up after 15 seconds, so the node never waits for the network.
 * **Menu**: function 60, data `TGRELAY TEXT <message>` posts a message.
+  `TGRELAY SAY <message>` (1.2) is the caller talking: `[BBS] <handle>: <message>`,
+  also into the chat log, without `tags` and `max_per_day`; it waits for Telegram's
+  answer. C under a node message uses it ([NODEMSG.md](NODEMSG.md#what-c-does)).
 
 ```
 [Telegram]
