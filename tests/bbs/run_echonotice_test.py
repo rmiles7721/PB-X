@@ -2,8 +2,9 @@
 """Email to callers about echomail for them (pbxmail), how they switch it on (pbx function 94 "echomail", the web site), and the line that
 says which domain to whitelist.   run_echonotice_test.py pbx pbxmail pbxweb pbxtext smoke_import smoke_news source-folder scratch part
 part: rules (who is told what, once) or server (at once and once a day by the clock; waits a minute or two), callers (the settings, the web site)"""
-import email, glob, http.cookiejar, os, re, shutil, socket, struct, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import email, fcntl, glob, http.cookiejar, os, re, shutil, socket, struct, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 from email import policy
+if len(sys.argv) != 10 or os.path.exists(sys.argv[8] + '/CMakeLists.txt') or not os.path.exists(sys.argv[7] + '/CMakeLists.txt'): sys.exit(__doc__)      # the scratch folder is emptied
 PBX, MAIL, WEB, TXT, SI, SN, SRC, D = [os.path.abspath(a) for a in sys.argv[1:9]]; PART = sys.argv[9]; TH = SRC + '/themes/ENGLISH'
 q = dict(stdout=subprocess.DEVNULL); fails = 0
 for k in list(os.environ):
@@ -88,6 +89,10 @@ try:
         a = open(ST, encoding='latin-1').read(); open(ST, 'w', encoding='latin-1').write(re.sub(r'(A\t[^\t]*ECHO\t)\d+', r'\g<1>9999', a)); echo('Night Owl', 'After packing'); r = notices(); check(len(r) == 1 and 'After packing' in r[0][2] and r[0][1].startswith('A message'), 'numbers changed: only the new one %s' % r)
         # ---- not verified any more
         echo('Night Owl', 'Gone address'); verify('Mia Mixed', '-'); check(notices() == [], 'not verified any more: nothing'); verify('Mia Mixed', 'mia2@home.example'); check(notices() == [], 'nor later'); echo('Night Owl', 'New address'); r = notices(); check([x[0] for x in r] == ['mia2@home.example'], 'the new address: %s' % r)
+        # ---- the relay takes it, and its answer is lost: never a second one
+        verify('Mia Mixed', 'silent@home.example'); echo('Night Owl', 'No answer'); r = notices(); check(len(r) == 1 and 'not sent again' in log, 'no answer after the email: ' + log); check(notices() == [], 'not sent again'); verify('Mia Mixed', 'mia2@home.example')
+        # ---- a second pbxmail at the same moment
+        echo('Night Owl', 'Two at once'); lk = open(ST + '.lck'); fcntl.flock(lk, fcntl.LOCK_EX); check(notices() == [] and 'another pbxmail' in log, 'another one is busy: ' + log); lk.close(); check(len(notices()) == 1, 'then sent')
         # ---- switched on after a message came
         userx('Mia Mixed', EchoNotice='Now', EchoNoticeSince='4000000000'); echo('Night Owl', 'Too early'); check(notices() == [], 'not what came before it was switched on'); userx('Mia Mixed', **NOW)
         # ---- the area's level

@@ -1098,9 +1098,10 @@ reply(NetConn& c, std::string& text)
 
 bool
 smtp_send(const std::string& from, const std::vector<std::string>& to, const std::string& unsignedData,
-          std::string& err, bool& permanent)
+          std::string& err, bool& permanent, bool *unsure)
 {
    permanent = false;
+   if(unsure) *unsure = false;
    const std::string data = dkim_outgoing(unsignedData, g_mail().direct);
    if(g_mail().direct)                                     /* PB-X: no relay, straight to their MX */
    {
@@ -1109,7 +1110,7 @@ smtp_send(const std::string& from, const std::vector<std::string>& to, const std
       {
          bool perm = false;
          std::string e;
-         if(!direct_send(from, r, data, e, perm)) { all = false; err = e; permanent = permanent || perm; }
+         if(!direct_send(from, r, data, e, perm, unsure)) { all = false; err = e; permanent = permanent || perm; }
       }
       return all;
    }
@@ -1120,8 +1121,9 @@ smtp_send(const std::string& from, const std::vector<std::string>& to, const std
    std::string t;
    auto cmd = [&](const std::string& s, int want) -> bool
    {
-      if(!s.empty() && !c.writeLine(s)) { err = c.error(); return false; }
+      if(!s.empty() && !c.writeLine(s)) { err = c.error(); if(unsure && s == ".") *unsure = true; return false; }
       int r = reply(c, t);
+      if(unsure && s == "." && r < 200) *unsure = true;
       if(r / 100 != want / 100)
       {
          err = (s.compare(0, 4, "AUTH") == 0 ? std::string("AUTH") : s) + ": " + (r < 0 ? c.error() : trim(t));

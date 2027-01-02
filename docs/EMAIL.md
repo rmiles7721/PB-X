@@ -245,7 +245,9 @@ writes to them, or answers them, in an echomail area. Each caller picks **Off**,
 - **Immediately** means within two or three minutes: messages that come together are in one email. After `EchoNoticeMax` emails in
   24 hours the rest waits, and comes in one.
 - **Once a day** is one email after `EchoNoticeTime` with everything since the last one, and none when there is nothing.
-- **Each message once.** pbxmail remembers for 60 days whom it told about which message (by MSGID). Messages written more than 7 days ago
+- **Each message once.** pbxmail remembers for 60 days whom it told about which message (by MSGID). It writes that
+  down before the email goes out, so a crash or a lost answer from the mail server can cost a caller one notice, but never sends it twice.
+  Messages written more than 7 days ago
   are left out, so an import or a rescan sends nothing. When you switch it on, it begins with what comes in after that.
 
 pbxmail's server does it, once a minute, and only reads the message areas: nothing is posted, and nothing goes to a network.

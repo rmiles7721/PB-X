@@ -39,6 +39,11 @@
 #define NOUSER                                       /* its MSG isn't ours */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <io.h>
+#else
+#include <fcntl.h>
+#include <sys/file.h>
+#include <unistd.h>
 #endif
 
 void mail_load_bbs(Message&, BbsMail&);              /* mailcore.cpp */
@@ -102,6 +107,22 @@ loadState()
    return s;
 }
 
+/* "pbxmail notices" while the server runs: one at a time, or both would send */
+struct OneAtATime
+{
+#ifdef _WIN32
+   HANDLE h;
+   OneAtATime() { h = CreateFileA((stateFile() + ".lck").c_str(), GENERIC_WRITE, 0, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL); }
+   ~OneAtATime() { if(mine()) CloseHandle(h); }
+   bool mine() const { return h != INVALID_HANDLE_VALUE; }
+#else
+   int h;
+   OneAtATime() { h = open((stateFile() + ".lck").c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0600); if(h >= 0 && flock(h, LOCK_EX | LOCK_NB)) { close(h); h = -1; } }
+   ~OneAtATime() { if(h >= 0) close(h); }
+   bool mine() const { return h >= 0; }
+#endif
+};
+
 static bool
 saveState(const State& s)
 {
@@ -114,11 +135,16 @@ saveState(const State& s)
          fprintf(f, "P\t%s\t%ld\t%s\t%s\t%ld\t%s\t%s\t%s\t%s\n", w.user.c_str(), w.found, w.id.c_str(), w.base.c_str(), w.num, w.from.c_str(), w.area.c_str(), w.subj.c_str(), w.date.c_str());
       for(auto& t : s.told) fprintf(f, "T\t%s\t%ld\n", t.first.c_str(), t.second);
       for(auto& m : s.mails) fprintf(f, "M\t%s\t%ld\n", m.first.c_str(), m.second);
-      const bool ok = !ferror(f);
+      bool ok = fflush(f) == 0 && !ferror(f);
+#ifdef _WIN32
+      ok = ok && _commit(_fileno(f)) == 0;           /* on the disk, also when the power goes */
+#else
+      ok = ok && fsync(fileno(f)) == 0;
+#endif
       if(fclose(f) == 0 && ok)
       {
 #ifdef _WIN32
-         if(MoveFileExA(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) return true;
+         if(MoveFileExA(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
 #else
          if(rename(tmp.c_str(), path.c_str()) == 0) return true;
 #endif
@@ -342,7 +368,7 @@ lastDailyTime(long now)
 }
 
 static bool
-sendNotice(const Reader& r, const std::vector<Waiting>& w, std::string& err, bool& permanent)
+sendNotice(const Reader& r, const std::vector<Waiting>& w, std::string& err, bool& permanent, bool& unsure)
 {
    MailIdentity board;
    if(!mail_identity("Mail system", board, err)) { permanent = false; return false; }
@@ -375,7 +401,7 @@ sendNotice(const Reader& r, const std::vector<Waiting>& w, std::string& err, boo
    t.push_back("--");
    t.push_back("You get this because you switched on email about echomail for you, " + std::string(r.how == PBX_ECHO_NOW ? "immediately" : "once a day") + ".");
    t.push_back("To stop it, switch it off in your settings on the BBS" + std::string(g_mail().webSite ? ", or on your account page of its web site." : "."));
-   return smtp_send(board.addr, { r.u.email }, mail_mime(head, t, {}), err, permanent);
+   return smtp_send(board.addr, { r.u.email }, mail_mime(head, t, {}), err, permanent, &unsure);
 }
 
 /* once a minute from pbxmail's server.  now: don't wait for more that comes with it, or for the daily time ("pbxmail notices") */
@@ -394,6 +420,12 @@ echo_notices(bool atOnce)
       return 0;
    }
    wasOn = true;
+   OneAtATime lock;
+   if(!lock.mine())
+   {
+      if(atOnce) mail_log("!notices: another pbxmail is busy with them, or %s.lck can't be written", stateFile().c_str());
+      return 0;
+   }
    State s = loadState();
    bool changed = false;
    const long start = long(time(NULL));
@@ -467,12 +499,17 @@ echo_notices(bool atOnce)
       if(!saveState(s)) return sent;
       if(tell.empty()) continue;
       std::string err;
-      bool permanent = false;
-      if(sendNotice(*r, tell, err, permanent))
+      bool permanent = false, unsure = false;
+      if(sendNotice(*r, tell, err, permanent, unsure))
       {
          later.erase(user);
          sent++;
          mail_log("notice to %s about %d message(s)", user.c_str(), int(tell.size()));
+         continue;
+      }
+      if(unsure)                                     /* it may have arrived: never a second one */
+      {
+         mail_log("!notice to %s: %s - no answer after the whole email, not sent again", user.c_str(), err.c_str());
          continue;
       }
       mail_log("!notice to %s: %s%s", user.c_str(), err.c_str(), permanent ? " - given up" : " - will retry");

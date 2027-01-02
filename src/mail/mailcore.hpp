@@ -88,7 +88,7 @@ void mail_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
 /* ---- direct delivery (direct.cpp) ----------------------------------- */
 bool direct_send(const std::string& from, const std::string& to, const std::string& data,
-                 std::string& err, bool& permanent);
+                 std::string& err, bool& permanent, bool *unsure = nullptr);
 /* ---- DKIM (dkim.cpp) ------------------------------------------------- */
 std::string dkim_sign(const std::string& msg, const std::string& domain, const std::string& selector, const std::string& keyFile, std::string& err);
 std::string dkim_outgoing(const std::string& msg, bool direct);
@@ -172,8 +172,9 @@ FilterResult mail_filter(const std::vector<std::string>& lines, const std::strin
 void mail_tag_spam(std::vector<std::string>& lines, const FilterResult& r);
 
 /* ---- sending -------------------------------------------------------- */
-/* send through the relay; false + err (permanent: a 5xx answer) */
+/* send through the relay; false + err (permanent: a 5xx answer).  unsure: the whole mail went out, but no answer
+   came, so it may have arrived; a caller that asks for this gets no second try at another server either */
 bool smtp_send(const std::string& from, const std::vector<std::string>& to, const std::string& data,
-               std::string& err, bool& permanent);
+               std::string& err, bool& permanent, bool *unsure = nullptr);
 /* every unsent message written on the BBS to an Internet address: send it */
 int  mail_send_queue();

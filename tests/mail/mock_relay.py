@@ -31,6 +31,7 @@ def session(c):
                 data.append(x[1:] if x.startswith('.') else x)
             n[0] += 1
             open(os.path.join(d, 'relay-%d.eml' % n[0]), 'w').write('X-Env-From: %s\nX-Env-To: %s\n' % (mfrom, ' '.join(rcpt)) + '\n'.join(data) + '\n')
+            if 'silent' in ' '.join(rcpt): c.shutdown(socket.SHUT_RDWR); c.close(); return      # taken, but the answer is lost
             say('250 queued')
         elif u == 'QUIT': say('221 bye'); c.close(); return
         else: say('250 ok')
