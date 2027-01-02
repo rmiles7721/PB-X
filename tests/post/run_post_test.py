@@ -87,6 +87,7 @@ since('2021-01-01'); t = nf('--dry-run'); m = open(B + '/LOGS/newfann_local.txt'
 since('2098-01-01'); check('0 new file(s)' in nf('--dry-run'), 'NotBefore: nothing is from then')
 # files that were listed before this looked first have the date in the list; an area that is new to it with old files
 import glob
+check(glob.glob((B + '/DATA' if os.path.isdir(B + '/DATA') else B) + '/LISTED/*.TXT') and not (os.path.isdir(B + '/DATA') and os.path.exists(B + '/LISTED')), 'pbxpost: the records are in the right place')
 idx = S + '/NEWFANN.IDX'; kept = open(idx, 'rb').read(); os.remove(idx); [os.remove(f) for f in glob.glob(B + '/LISTED/*') + glob.glob(B + '/DATA/LISTED/*')]
 since('2021-01-01'); t = nf('--dry-run'); m = open(B + '/LOGS/newfann_local.txt').read(); check('NEW.ZIP' in m and 'OLD.ZIP' not in m and 'B.ZIP ' not in m and 'WRONG.ZIP' not in m, 'the first time: %s %s' % (t, m))
 os.utime(B + '/F1/NEW.ZIP', (1e9, 1e9)); t = nf('--dry-run'); check('NEW.ZIP' in open(B + '/LOGS/newfann_local.txt').read(), 'an area it never saw, old file listed today: ' + t)

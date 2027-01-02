@@ -135,6 +135,7 @@ try:
     t = new_today(); check('aged.zip' in t and '2001' in t, 'an old file that came into the list today is new, and keeps its own date')
     is_([n for n in ('noline.zip', 'nothere.zip', 'past.zip') if n in t], [], "not one without a line, not one that isn't there, not a listed one with a new date on the disk")
 finally: c.end()
+check(glob.glob(B + '/DATA/LISTED/*.TXT') and not os.path.exists(B + '/LISTED'), 'the records are in DATA, not beside it')
 rec = glob.glob(B + '/**/LISTED/*.TXT', recursive=True); d = [open(r, 'rb').read() for r in rec if b'A1200.BBS' in open(r, 'rb').read()]
 check(len(d) == 1 and d[0][:13] == b'PBX-LISTED 1 ' and d[0][62:64] == b'\r\n' and d[0].count(b'AGED.ZIP') == 1 and (time.strftime('%Y%m%d') + ' AGED.ZIP').encode() in d[0], 'the record: %r' % [x[:90] for x in d])
 # three at once

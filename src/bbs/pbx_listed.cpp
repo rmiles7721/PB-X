@@ -34,13 +34,16 @@ S host(const S& dos)
    return b;
 }
 
+/* the DATA directory when the board has one (pbx_set_data_dir), the system directory of an old board that hasn't */
+S recordDir() { return S((char *)syspath) + (pbx_data_dir() ? "DATA\\LISTED" : "LISTED"); }
+
 S recordPath(FileArea& fa)
 {
    unsigned long long h = 14695981039346656037ULL;
    for(const char *p = fa.listpath; *p; p++) { h ^= (unsigned char)toupper((unsigned char)(*p == '/' ? '\\' : *p)); h *= 1099511628211ULL; }
    char n[40];
-   snprintf(n, sizeof n, "LISTED\\%016llX.TXT", h);
-   return S((char *)syspath) + n;
+   snprintf(n, sizeof n, "\\%016llX.TXT", h);
+   return recordDir() + n;
 }
 
 bool readAll(FILE *f, S& t)
@@ -72,7 +75,7 @@ struct Record
 
    bool open(FileArea& fa, S& why)
    {
-      pbx_mkdir((S((char *)syspath) + "LISTED").c_str());
+      pbx_mkdir(recordDir().c_str());
       const S p = host(recordPath(fa));
       FILE *c = fopen(p.c_str(), "ab");     /* makes it */
       if(c) fclose(c);
