@@ -39,6 +39,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
   listed beside the file's own date (`DATA\LISTED`, [docs/UPLOADS.md](docs/UPLOADS.md#two-dates-the-files-own-and-the-day-it-was-listed)).
   An old file you add shows as new; mass upload writes the file's own date in the list, today's only for a date in the
   future or before 1980. The new files announcer (NEWFANN 2.2) goes by that day too. New: `pbxpost listed`
+- The new files announcer no longer leaves out files of a new area when it runs in the afternoon or evening: a file that was
+  listed that day counted as 12 noon, and a run after that took it for one it had seen
 - Downloads of files with spaces in the name or folder are counted; they were taken as not sent, and stayed tagged
 
 **Mail and messages**

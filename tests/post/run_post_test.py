@@ -95,6 +95,13 @@ check(glob.glob((B + '/DATA' if os.path.isdir(B + '/DATA') else B) + '/LISTED/*.
 idx = S + '/NEWFANN.IDX'; kept = open(idx, 'rb').read(); os.remove(idx); [os.remove(f) for f in glob.glob(B + '/LISTED/*') + glob.glob(B + '/DATA/LISTED/*')]
 since('2021-01-01'); t = nf('--dry-run'); m = open(B + '/LOGS/newfann_local.txt').read(); check('NEW.ZIP' in m and 'OLD.ZIP' not in m and 'B.ZIP ' not in m and 'WRONG.ZIP' not in m, 'the first time: %s %s' % (t, m))
 os.utime(B + '/F1/NEW.ZIP', (1e9, 1e9)); t = nf('--dry-run'); check('NEW.ZIP' in open(B + '/LOGS/newfann_local.txt').read(), 'an area it never saw, old file listed today: ' + t)
+# an area it never saw: only the day is known, so the hour of the last run that day must not matter
+import importlib.util
+spec = importlib.util.spec_from_file_location('newfann', NF); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+at = lambda s: time.mktime(time.strptime(s, '%Y%m%d %H:%M')); b = {'num': 1, 'list': B + '/F1/FILES.BBS', 'path': B + '/F1'}; m.LISTED = {(1, 'old.zip'): '20260104', (1, 'new.zip'): '20260105'}
+for last, now in (('20260105 02:05', '20260105 09:00'), ('20260105 14:00', '20260105 14:05'), ('20260105 14:00', '20260106 14:00'), ('20260105 23:58', '20260105 23:59')):
+    index = {}; m.look({'notbefore': '20260101'}, [b], index, at(now)); got = [f['name'] for f in m.new_files(b, index, at(last), at(now))]
+    check('NEW.ZIP' in got and 'OLD.ZIP' not in got, 'an area it never saw, last run %s, now %s: %s' % (last, now, got))
 # a pbxpost that doesn't know "listed" yet: said, and the date in the list counts as before
 open(idx, 'wb').write(kept); old = B + '/oldpost'; open(old, 'w').write('#!/bin/sh\n[ "$2" = listed ] && exit 2\nexec %s "$@"\n' % POST); os.chmod(old, 0o755)
 since('2021-01-01'); open(i, 'a').close(); x = open(i).read(); open(i, 'w').write(x.replace('PBXPOST = ' + POST, 'PBXPOST = ' + old))
