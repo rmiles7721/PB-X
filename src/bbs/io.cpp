@@ -666,6 +666,7 @@ if(!f.opened())
 }
 if(pbx_debug_on()) pbx_debug("display %s: showing %s", fn, dbg_used.c_str());
 pbx_file_shown = dbg_used;
+struct Shown { std::string file; ~Shown() { pbx_file_shown = file; } } shown_file { dbg_used };      // PB-X: also when it showed others by itself (|DF)
 
 // PB-X: ANSI/ASCII screens end at Ctrl-Z; what follows is the SAUCE record
 //       (title, author ...), which DOS terminals never showed

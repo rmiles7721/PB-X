@@ -104,9 +104,9 @@ def t_sizes(B, check):
     files(B); open(B + '/LANG/ENGLISH/TXTFILES/ODD.ANS', 'w').write('odd one'); open(B + '/LANG/ENGLISH/TXTFILES/ODD.PNG', 'wb').write(png(100, 50)); c = HD(B, 'sync', 40, 25); check(not c.drawn and c.bar(moved(-1, 1))[1], '40 columns: the 80 column picture is not for it'); c.end()
     files(B, '.C132', 132, 37); c = HD(B, 'sync', 132, 37); check(c.drawn and len(c.drawn[-1][1]) > 3000 and max(c.drawn[-1][1]) == (131, 36), 'its own for 132 x 37'); c.end()
     c = HD(B, 'sync', 132, 25); check(c.drawn and max(c.drawn[-1][1]) == (79, 24), '132 x 25: the one for 80, as the screen'); c.end(); c = HD(B, 'sync', 80, 24); check(not c.drawn, 'a picture of more rows than the window'); c.drawn.clear(); c.key(b'8', wait=.5); check(not c.drawn and b'odd one' in c.got, 'a picture of a wrong size: the text only'); c.end()
-HEADTEXT = '\x1b[2JHEADER\x1b[2;3HFrom |$L20|&1\x1b[3;3HSubj |$L30|&3\x1b[4;3HWith text\x1b[6;1H|!1\x1b[22;1H|!2\x1b[23;1Hfooter'
+HEADTEXT = '\x1b[2JHEADER\x1b[2;3HFrom |$L20|&1\x1b[3;3HSubj |$L30|&3\x1b[4;3HWith text\x1b[6;1H|!1\x1b[22;1H|!2\x1b[23;1H|DFFOOTER|'
 def t_header(B, check):
-    X = B + '/LANG/ENGLISH/TXTFILES/ANSIMRD'; open(X + '.ANS', 'w', newline='').write(HEADTEXT); rec = open(B + '/MESSAGES.PB', 'rb').read(); q = bytearray(rec[:len(rec) // 2]); struct.pack_into('<HH', q, 0, 1, 1); os.makedirs(B + '/JAM', exist_ok=True)
+    X = B + '/LANG/ENGLISH/TXTFILES/ANSIMRD'; open(X + '.ANS', 'w', newline='').write(HEADTEXT); open(X[:-7] + 'FOOTER.ANS', 'w').write('footer'); rec = open(B + '/MESSAGES.PB', 'rb').read(); q = bytearray(rec[:len(rec) // 2]); struct.pack_into('<HH', q, 0, 1, 1); os.makedirs(B + '/JAM', exist_ok=True)
     q[4:85] = b'Pictures'.ljust(81, b'\0'); q[88:169] = b'C:\\PB\\JAM\\A1'.ljust(81, b'\0'); struct.pack_into('<H', q, 170, 0); struct.pack_into('<H', q, 190, 255); open(B + '/MESSAGES.PB', 'wb').write(bytes(q))
     def text(kind):
         base(B + '/JAM/A1', [(b'Writer %d' % n, b'All', b'Number %d' % n, b'\r'.join(b'Line %d of %d' % (i, n) for i in range(40)) + b'\r') for n in range(1, 4)]); c = HD(B, kind); c.key(b'w', wait=.8); c.key(b'\x1b[H', wait=.4); c.key(b'\r', wait=.8); return c
