@@ -534,7 +534,7 @@ This page is made by `tools/docs/promptlist.py`.
 |---|---|---|---|
 | 482 | TFA_ASK_CODE |  | `\|CR\|09Authenticator code: \|11` |
 | 483 | TFA_WRONG |  | `\|CR\|12That code isn't right.\|CR` |
-| 484 | TFA_SETUP |  | `\|15Two-factor login\|07: add this account to your authenticator app (Google Authenticator, Authy, ...):\|CR\|07scan the code below, or type the key \|15\|&1\|07 (acco ...` |
+| 484 | TFA_SETUP |  | `\|15Two-factor login\|07: scan this with your authenticator app, or type the key\|CR\|15\|&1\|07  (\|15\|&3\|07 at \|15\|&2\|07)\|CR` |
 | 485 | TFA_NOT_ON |  | `\|CR\|12Two-factor login was not turned on.\|CR\|CR\|PA` |
 | 486 | TFA_ON |  | `\|CR\|14Two-factor login is on.  You'll be asked for a code each time you log in.\|CR\|CR\|PA` |
 | 487 | TFA_DISABLED |  | `\|CR\|07Two-factor login isn't used on this BBS.\|CR\|CR\|PA` |
