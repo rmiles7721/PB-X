@@ -197,6 +197,7 @@ static char more_or_number()
 // PB-X: how full the screen is, and "Continuous" at a More prompt
 static int  linecount  = 0;
 static bool continuous = FALSE;
+int ( *pbx_more_rows )() = nullptr;      // the lines io.more_func's prompt takes; none = 1
 
 
 
@@ -292,7 +293,7 @@ int linecounter( int reset )
                                /* rip_mode 
                                  ? rip_screenlines: */ 
                                user.screenLength 
-                             )  -  1 
+                             )  -  ( io.more_func && pbx_more_rows ? pbx_more_rows() : 1 )      // PB-X: the prompt's own lines
                            )
                            &&  !continuous  
                            &&  pause_mode )
