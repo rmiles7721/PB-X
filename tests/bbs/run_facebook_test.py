@@ -59,7 +59,7 @@ srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Mock); threading.Thread(
 B = D + '/PB'; L = B + '/LANG/ENGLISH'; shutil.rmtree(D, ignore_errors=True); os.makedirs(D); SO = B + '/DATA/FACEBOOK/'
 subprocess.check_call([SN, 'setup', B], **q); subprocess.check_call([SI, 'board', B]); os.makedirs(B + '/DATA', exist_ok=True); os.makedirs(L)
 shutil.copytree(TH + '/TXTFILES', L + '/TXTFILES'); os.makedirs(L + '/MENUS'); shutil.copy(TH + '/ENGLISH.TXT', L); subprocess.check_call([TXT, 'txt2lang', L + '/ENGLISH.TXT', L + '/ENGLISH.PBL'], **q)
-open(L + '/MENUS/TOP.MNU', 'w', newline='').write('[Menu]\r\nPrompt = "PICK-ONE:"\r\nColor = 7\r\nHighlight = 3\r\nAttr = 0\r\nRIP = ""\r\n\r\n[Items]\r\n1 105 7 "face" "" terminals=255\r\n2 105 7 "check" "check" terminals=255\r\n4 105 7 "read" "feed" terminals=255\r\n3 105 7 "answers" "in" terminals=255\r\n9 9 7 "bye" "" terminals=255\r\n')
+open(L + '/MENUS/TOP.MNU', 'w', newline='').write('[Menu]\r\nPrompt = "PICK-ONE:"\r\nColor = 7\r\nHighlight = 3\r\nAttr = 0\r\nRIP = ""\r\n\r\n[Items]\r\n1 105 7 "face" "" terminals=255\r\n2 105 7 "check" "check" terminals=255\r\n4 105 7 "read" "feed" terminals=255\r\n5 105 7 "write" "write" terminals=255\r\n3 105 7 "answers" "in" terminals=255\r\n9 9 7 "bye" "" terminals=255\r\n')
 open(B + '/LIMITS.PRO', 'wb').write(b''.join(struct.pack('<Hhhh6sHBHHhh3x', l, 60, 1000, 0, b'TEST', 0, 0, 1000, 0, 0, 60) for l in (20, 255)))
 subprocess.check_call([SN, 'adduser', B, 'Mia Mixed', 'secret99', '20', 'Night_Owl'], **q); subprocess.check_call([SN, 'adduser', B, 'Real Sysop', 'secret99', '255', 'Boss'], **q); subprocess.check_call([SN, 'adduser', B, 'Ann Ansi', 'secret99', '20', 'Annie', 'ansi'], **q)
 base = open(B + '/PBX.INI').read() if os.path.exists(B + '/PBX.INI') else ''
@@ -114,6 +114,8 @@ try:
     check('Done.' in t and 'Shadow ! BBS' in t and 'pages_read_user_content    NO' in t and 'no end date' in t, 'setup ' + t); check(y == x.replace('[Facebook]\n', '[Facebook]\nToken = %s\n' % PT).replace('Token = %s\n' % UT, '').replace('AppSecret = %s\n' % AS, ''), 'only the token and the secret change in PBX.INI %r' % y)
     m['fail'] = {'debug_token': err(190)}; ini(full, tok=UT); check("doesn't know this App" in face('setup') and UT in open(B + '/PBX.INI').read(), 'a wrong secret'); reset(); pages.pop()
     ini(); t = face('check'); check('Connected to the Page "Shadow ! BBS"' in t and not posts and not [c for c in calls if c[0] == 'POST'], 'check posts nothing ' + t)
+    t = call('Real Sysop', [('No posts', b'1\r')]); check('No posts are waiting' in t and 'Up to' not in t, 'nothing waits: the sysop is told, no write screen ' + t)
+    t = call('Real Sysop', [('done\\.\\s+\\d+ $', b'5\r')]); check('Up to' in t, 'write is the write screen for the sysop too ' + t)
     # ---- a caller's post waits for the sysop
     t = call('Mia Mixed', [('done\\.\\s+\\d+ $', b'1\r'), ('x\\.\\s+\\d+ $', b'Hello & <me> 100% \x82 +1.\r'.replace(b'+1.', b'x.')), ('second\\s+\\d+ $', b'second\r'), ('sysop\\?', b'\r'), ('Thank', b'y')]); check('Thank you' in t and 'Facebook Page' in t and len(waiting()) == 1, 'a caller writes ' + t)
     n = re.search(r'Up to\s+(\d+)', t); check(n and int(n[1]) > 999 and re.search(r'done\.\s+%s ' % n[1], t), 'the counter beside the line has all its digits ' + t)

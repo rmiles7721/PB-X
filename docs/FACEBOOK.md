@@ -111,7 +111,7 @@ PBX.INI, or pbxcfg as above:
 
 | Data | |
 |---|---|
-| empty | the sysop looks at the posts that wait; everybody else writes one |
+| empty | the sysop looks at the posts that wait, or is told that there are none; everybody else writes one |
 | `write` | writes one, the sysop too |
 | `read` | the Page's newest posts, for everybody who may use the item |
 | `answers` | the sysop: comments and private messages |

@@ -103,7 +103,7 @@ chose (pbxcfg: Login, matrix, callers' settings).
 
 | Data | |
 |---|---|
-| empty | the sysop looks at the posts that wait; everybody else writes one |
+| empty | the sysop looks at the posts that wait, or is told that there are none; everybody else writes one |
 | `write` | writes one, the sysop too |
 | `read` | the account's newest posts, for everybody who may use the item |
 | `check` | only says how many wait for you. For an automatic item in the sysop's menu |

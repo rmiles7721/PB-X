@@ -414,7 +414,7 @@ screen, month names, and what add-ons print (they have their own settings).
 | 855 | SKY_OKAY | after the sysop's yes |
 | 856 | SKY_CANT | a file can't be written |
 | 857 | SKY_COUNT | function 103 `check` |
-| 858 | SKY_NONE | nothing waits any more |
+| 858 | SKY_NONE | no posts are waiting |
 | 859 | SKY_SHOW | over a waiting post: &1 of &2, &3 from, &4 when, &5 characters |
 | 860 | SKY_KEYS | keys, in this order: approve, delete, other words, next, previous, quit |
 | 861 | SKY_ASK_DELETE | delete a waiting post? |

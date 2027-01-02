@@ -419,7 +419,7 @@ menuFunction(char *data)
       return;
    }
    if(face() && sysop && d.find("answers") != S::npos) { answers(); return; }
-   if(v.empty() || d.find("write") != S::npos) { compose(sysop); return; }
+   if(!sysop || d.find("write") != S::npos) { compose(sysop); return; }
    size_t at = 0;
    for(;;)
    {
