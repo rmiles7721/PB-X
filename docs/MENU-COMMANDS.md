@@ -90,7 +90,7 @@ You set these in pbxcfg (Menus), or in the menu's text file (`MENUS\NAME.MNU`,
 | 71 | mailing address | |
 | 72 | fax number | |
 | 73 | country | |
-| 74 | the protocol for up- and downloads | |
+| 74 | the protocol for up- and downloads: `-` is no default, Q or Esc leaves it as it is | |
 | 75 | picks a message group | |
 | 76 | picks a file group | |
 | 77 | telnet to another system | `<host>[:port]`, or `/addr=<host> [/port=n] [/mud]`; `/mud` = line by line, for MUDs |

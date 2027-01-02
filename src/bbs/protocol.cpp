@@ -2,10 +2,14 @@
 #include <string.h>
 #include "proboard.hpp"
 #include "pbx_fit.hpp"
+#include "pbx_msgc.hpp"
 
+/* seldef: for the setting: '-' is "No default protocol" there, and *quit says that the caller left without a choice */
 bool
-select_protocol(protocol& p , char protocol_key , bool seldef)
+select_protocol(protocol& p , char protocol_key , bool seldef , bool *quit)
 {
+   if(quit) *quit = false;
+
    String hotkeys;
    String s;
 
@@ -37,14 +41,40 @@ select_protocol(protocol& p , char protocol_key , bool seldef)
 
       hotkeys << '-';
 
+      // PB-X: Q goes back too, as the themes' prompts say, unless it is a protocol's own key; so does Esc
+      bool q_back = true;
+      for(i=0;i<hotkeys.len();i++) if(toupper(hotkeys[i]) == 'Q') q_back = false;
+      if(q_back) hotkeys << 'Q';
+
       char k;
       { PbxFitFields fit; k=io.send(s,hotkeys); }      // PB-X: put together here, but a prompt all the same
 
       io.show_remote = TRUE;
 
-      if(k==1) return FALSE;
+      if(k==1)
+      {
+         if(quit) *quit = true;
+         return FALSE;
+      }
 
-      if(!k) k=io.wait(hotkeys);
+      if(!k)
+      {
+         String keys;
+         keys << hotkeys << '\x1b';
+         for(;;)
+         {
+            k = io.wait(keys);
+            if(k != 27) break;
+            int behind, key = pbx_mc_after_esc(behind);      // an arrow key begins with Esc as well
+            if(key == MK_ESC) break;
+         }
+      }
+
+      if(k==27 || (q_back && k=='Q'))
+      {
+         if(quit) *quit = true;
+         return FALSE;
+      }
 
       if(k=='-')
          return FALSE;
@@ -83,9 +113,10 @@ change_default_protocol(char *)
 
    io << "\n\f\n" << S_CHANGE_PROTOCOL_TITLE(p.name) << "\n\n";
 
-   if(select_protocol(p,0,TRUE))
+   bool quit;
+   if(select_protocol(p,0,TRUE,&quit))
       user.defaultProtocol = p.key;
-   else
+   else if(!quit)                          // PB-X: Q and Esc leave the setting as it is
       user.defaultProtocol = 0;
 }
 

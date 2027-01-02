@@ -578,7 +578,7 @@ inline String shell_vars(char *s) { pbx_vars_for_shell = true; String r = replac
 void  show_intro();
 int   fuzzy_search(char *,char *,int);
 char *dos_error_message(int err);
-bool select_protocol(protocol& p , char protocol_key = '\0' , bool seldef =  FALSE);
+bool select_protocol(protocol& p , char protocol_key = '\0' , bool seldef =  FALSE , bool *quit = nullptr);
 String fullcolor_string(byte color);
 void remove_tag(char *name , int area);
 bool is_tagged(char *name , int area);

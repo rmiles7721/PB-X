@@ -295,6 +295,9 @@ set_tests_properties(hdmenu PROPERTIES TIMEOUT 120)
 # the new file scan, and areas with "New files" = No
 add_test(NAME newfiles COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_newfiles_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/newfiles $<TARGET_FILE:pbxpost>)
 set_tests_properties(newfiles PROPERTIES TIMEOUT 180)
+# the list of protocols: Q, Esc and - go back
+add_test(NAME protocol COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_protocol_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> $<TARGET_FILE:sexyz> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/protocol)
+set_tests_properties(protocol PROPERTIES TIMEOUT 120)
 # the library of sounds, menu function 104
 add_test(NAME sounds COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_sounds_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> $<TARGET_FILE:sexyz> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/sounds)
 set_tests_properties(sounds PROPERTIES TIMEOUT 180)

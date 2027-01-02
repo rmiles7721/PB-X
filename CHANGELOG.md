@@ -140,6 +140,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - The list of tagged files shows long file names in full, as far as the line has room for them, and not only their first 12 characters
 - File lists on 40 columns keep room for a More prompt of two or three lines, as in the German and Spanish themes; the top line went out
   of sight. A long question for the letters to tag no longer leaves a piece of itself behind
+- Q and Esc go back from the list of protocols, as the prompt says, and not only the minus key. In the settings (menu function 74)
+  they leave the default protocol as it is. A protocol with the key Q keeps it
 
 **Add-ons**
 - FSCAN 1.1: areas with "New files" = No are off until the caller switches them on; more than 1000 areas; fits 40 columns
