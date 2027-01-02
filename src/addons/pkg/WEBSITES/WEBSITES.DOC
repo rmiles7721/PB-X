@@ -39,6 +39,11 @@
   Any other folder with .htm, .html or .txt files works too.  One without a first
   page (index.html and the like) is shown as a list of its files.
 
+  A site on another drive: a junction made by you in the sites' folder is on the
+  list and opens like any site.  Callers can then read every page and text file in
+  the folder it points to, so point it at a site and nothing else:
+        mklink /J C:\BBS\websites\mysite D:\sites\mysite
+
   Sites whose pages are made by JavaScript in the browser can't be saved this way:
   their pages are empty.
 

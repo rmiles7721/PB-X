@@ -191,7 +191,8 @@ pages of text with a light bar on the links; nothing is fetched. Settings, in pb
 or `ADDONS\WEBSITES\WEBSITES.INI`: the folder with the sites (a folder for each,
 `SITES.TXT` there gives them names) and whether links have numbers. Words and
 colours: `<THEME>.LNG`. Nothing outside a site's folder can be read: every name is
-worked out from that folder, and links and junctions in it are passed over. How to
+worked out from that folder, and links and junctions in it are passed over. A junction
+in the sites' folder itself is a site, for one on another drive. How to
 save a site: `src/addons/pkg/WEBSITES/WEBSITES.DOC`.
 
 Test: `tests/addon/run_websites_test.py` (ctest `websites`).
