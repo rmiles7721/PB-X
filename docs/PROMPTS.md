@@ -504,3 +504,4 @@ screen, month names, and what add-ons print (they have their own settings).
 | 985 | TG_SENT | Telegram has it |
 | 986 | TG_FAILED | Telegram didn't take it |
 | 987 | NS_PAGING | C pages the sysop: what the caller reads while the bell rings |
+| 988 | TFA_SETUP_KEY | two-factor setup where no QR code is shown (no ANSI, or the screen is too small for it): the key `|&1` to type, board `|&2`, caller `|&3`. 484 is the one over the QR code: two lines at most |

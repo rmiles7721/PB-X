@@ -145,6 +145,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
   of sight. A long question for the letters to tag no longer leaves a piece of itself behind
 - Q and Esc go back from the list of protocols, as the prompt says, and not only the minus key. In the settings (menu function 74)
   they leave the default protocol as it is. A protocol with the key Q keeps it
+- Setting up two-factor login no longer says "scan the code below" where no QR code fits, such as 40 columns (new prompt 988), and
+  on 80x25 the text above the code stays on the screen (prompt 484 is shorter; a theme with its own needs two lines at most)
 
 **Add-ons**
 - FSCAN 1.1: areas with "New files" = No are off until the caller switches them on; more than 1000 areas; fits 40 columns
