@@ -130,9 +130,21 @@ uint32_t AnsiScreen::color(bool back) const
    return back != rev ? B : F;
 }
 
+int AnsiScreen::attrib() const
+{
+   int f = (fg & 15) | (bold ? 8 : 0), b = (bg & 7) | (blink || (bg & 8) ? 8 : 0);
+   return rev ? (f & 7) << 4 | (b & 7) | (f & 8) | (b & 8) << 4 : b << 4 | f;
+}
+
+void AnsiScreen::newRow()
+{
+   y++;
+   if(height && y >= top + height) top = y - height + 1;
+}
+
 void AnsiScreen::put(uint8_t c)
 {
-   if(x >= cols) { x = 0; y++; }
+   if(x >= cols) { x = 0; newRow(); }
    if(y >= maxr) { ended = true; return; }
    need(y);
    Cell& k = page[size_t(y)][size_t(x)];
@@ -161,13 +173,13 @@ void AnsiScreen::csi(char cmd, const std::string& a)
    }
    switch(cmd)
    {
-      case 'H': case 'f': y = std::min(top + arg(0, 1) - 1, maxr - 1); x = std::min(arg(1, 1), cols) - 1; break;
+      case 'H': case 'f': y = std::min(top + arg(0, 1) - 1, low()); x = std::min(arg(1, 1), cols) - 1; break;
       case 'A': y = std::max(top, y - arg(0, 1)); break;
-      case 'B': y = std::min(y + arg(0, 1), maxr - 1); break;
+      case 'B': y = std::min(y + arg(0, 1), low()); break;
       case 'C': x = std::min(x + arg(0, 1), cols - 1); break;
       case 'D': x = std::max(0, std::min(x, cols - 1) - arg(0, 1)); break;
       case 'G': x = std::min(arg(0, 1), cols) - 1; break;
-      case 'd': y = std::min(top + arg(0, 1) - 1, maxr - 1); break;
+      case 'd': y = std::min(top + arg(0, 1) - 1, low()); break;
       case 's': sx = x; sy = y; break;
       case 'u': x = sx; y = sy; break;
       case 'J':
@@ -266,7 +278,7 @@ void AnsiScreen::feed(const std::string& s0)
          case 27: state = 1; continue;
          case 26: ended = true; continue;
          case '\r': x = 0; continue;
-         case '\n': y++; if(y < maxr) need(y); else ended = true; continue;
+         case '\n': newRow(); if(y < maxr) need(y); else ended = true; continue;
          case '\t': x = std::min((x / 8 + 1) * 8, cols - 1); continue;
          case '\b': if(x) x--; continue;
          case 7: case 0: continue;

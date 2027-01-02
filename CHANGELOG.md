@@ -88,6 +88,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
   a theme's `.C40` screen made for more rows than the caller has is not used, PB-X draws its own
 
 **For the sysop**
+- pbxcfg's language editor shows a prompt as a caller sees it, with its pictures, on a black screen: V in the list, Alt-V while
+  you edit it ([docs/PBXCFG.md](docs/PBXCFG.md#see-a-prompt-as-a-caller-does-v-in-the-language-editor))
 - You decide what C does under a message from another node: page the sysop, nothing, or write to the board's Telegram group (pbxcfg,
   Options, Yelling). Telegram is a choice only with the add-on TGRELAY, now 1.2. C does nothing until you set it; before, it asked
   the sender for a chat, which menu function 53 still does ([docs/NODEMSG.md](docs/NODEMSG.md#what-c-does))

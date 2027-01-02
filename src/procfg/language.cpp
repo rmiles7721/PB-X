@@ -7,6 +7,7 @@
 //#include <deflang.hpp>
 
 #include "extsel.hpp"
+#include "langview.hpp"
 
 static void edit_properties();
 static bool read_default_language();
@@ -23,7 +24,7 @@ static LanguageString *default_lstrings;
 static word            num_lstrings;
 static bool           *lmissing;           // PB-X: not in the file (taken from the default) and not edited
 
-static void edit_language_string( LanguageString& l );
+static void edit_language_string( LanguageString& l, const char *langname );
 
 static int
 list_func(ExtSelectWindow& w , int i,int y,int maxheight)
@@ -172,9 +173,9 @@ edit_language(char *langname)
    cfg_text_language(langname, false);         // PB-X: its .TXT, changed by hand since
 
    tsw_clearrect(1,1,tsw_hsize,2,0x1E);
-   tsw_centerline(1,"[Alt-D] Restore default     [Alt-P] Language Properties     [Alt-S] Search");
+   tsw_centerline(1,"[V] View  [Alt-D] Restore default  [Alt-P] Language Properties  [Alt-S] Search");
 
-   KEY hotkeys[] = { KEY_ALTD , KEY_ALTP , KEY_ALTS, KEY_ALTN, 0 };
+   KEY hotkeys[] = { KEY_ALTD , KEY_ALTP , KEY_ALTS, KEY_ALTN, 'v', 'V', KEY_ALTV, 0 };
 
    ExtSelectWindow sw;
 
@@ -346,6 +347,9 @@ edit_language(char *langname)
                      last_search_num = i;
                }
                continue;
+            case 'v': case 'V': case KEY_ALTV:       // PB-X: as a caller sees it
+               view_prompt(langname, lang_file, lstrings[sw.current], lstrings, num_lstrings);
+               continue;
             case KEY_ALTD:
                {
                   lstrings[sw.current] = default_lstrings[sw.current];
@@ -363,7 +367,7 @@ edit_language(char *langname)
 
       int prevlines = list_func(sw,choice,0,0);
 
-      edit_language_string( lstrings[choice] );
+      edit_language_string( lstrings[choice], langname );
       lmissing[choice] = false;                 // PB-X: edited, so it's this language's own now
 
       if(prevlines != list_func(sw,choice,0,0)) sw.show(choice);
@@ -403,7 +407,7 @@ edit_language(char *langname)
 }
 
 static void
-edit_language_string( LanguageString& l )
+edit_language_string( LanguageString& l, const char *langname )
 {
    Field frm_all[]=
    {
@@ -513,6 +517,8 @@ edit_language_string( LanguageString& l )
    frm[6].value  = ss[6];
    frm[7].value  = ss[7];
 
+   KEY view_keys[] = { KEY_ALTV, 0 };            // PB-X: what is typed now, as a caller sees it
+
    FormWindow fw( 4,
                   5,
                   77,
@@ -526,7 +532,7 @@ edit_language_string( LanguageString& l )
 
    fw.open();
 
-   fw.title( "Edit Language String", 0x1E );
+   fw.title( "Edit Language String  [Alt-V] View", 0x1E );
 
    fw.attrib(0x1B);
 
@@ -546,23 +552,34 @@ edit_language_string( LanguageString& l )
    fw.define( frm,
               n_frm,
               0x1B,
-              0x4E );
+              0x4E,
+              view_keys );
 
-   tsw_cursoron();
-   fw.process();
-   tsw_cursoroff();
+   String result;
 
-   for(j=7;j>=0;j--) if(ss[j][0]) break;
+   for(;;)
+   {
+      tsw_cursoron();
+      bool view = fw.process() == ED_HOT;
+      tsw_cursoroff();
 
-   String result = ss[0];
+      for(j=7;j>=0;j--) if(ss[j][0]) break;
 
-   if(j > 0) result << '\n' << ss[1];
-   if(j > 1) result << '\n' << ss[2];
-   if(j > 2) result << '\n' << ss[3];
-   if(j > 3) result << '\n' << ss[4];
-   if(j > 4) result << '\n' << ss[5];
-   if(j > 5) result << '\n' << ss[6];
-   if(j > 6) result << '\n' << ss[7];
+      result = ss[0];
+
+      if(j > 0) result << '\n' << ss[1];
+      if(j > 1) result << '\n' << ss[2];
+      if(j > 2) result << '\n' << ss[3];
+      if(j > 3) result << '\n' << ss[4];
+      if(j > 4) result << '\n' << ss[5];
+      if(j > 5) result << '\n' << ss[6];
+      if(j > 6) result << '\n' << ss[7];
+
+      if(!view) break;
+
+      view_prompt(langname, lang_file, LanguageString(result,hk,l.color,l.highlight,l.flags,l.promptcolor), lstrings, num_lstrings);
+      if(frm[fw.getField()].type == FRM_STRING) KB.push(KEY_END);   // PB-X: so what is typed next doesn't replace the line
+   }
 
    if( crc32(result)+crc32(hk)+crc32(&l.color,1)+crc32(&l,sizeof(l)) != crc)
    {
