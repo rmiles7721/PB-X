@@ -21,6 +21,7 @@
  *
  * Copyright (C) 2026 PB-X contributors.  GPL 3.
  */
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
@@ -32,6 +33,7 @@
 #include "pbx_lang.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_anim.hpp"
+#include "pbx_hd.hpp"
 
 typedef std::chrono::steady_clock Clock;
 struct Track
@@ -45,7 +47,9 @@ struct Track
 static std::vector<Track> g_tracks;
 static std::string g_end;
 static int g_stop = 0;
-static enum { OFF, ARMED, RUNS } g_state = OFF;
+static enum { OFF, ARMED, RUNS, PICTURE } g_state = OFF;      /* PICTURE: an HD one stands there instead (pbx_hd.cpp) */
+static std::string g_base;                                   /* the file played, without .ANM */
+static int g_rows = 0, g_x = 1, g_cols = 0;
 static bool g_drawing = false, g_held = false;
 static Clock::time_point g_quiet, g_started;
 
@@ -65,6 +69,7 @@ static bool load(const std::string& name)
          if(!d.empty() && d.back() != '\\' && d.back() != '/') d += '\\';
          File f;
          if(!f.open((d + base + ext).c_str(), fmode_read)) continue;
+         g_base = d + base + ext.substr(0, ext.size() - 4);
          std::string line;
          size_t frames = 0;
          for(int c; frames < 5000;)
@@ -120,7 +125,7 @@ void pbx_anim_start(const std::string& name)
 void pbx_anim_output()
 {
    if(g_state == OFF || g_drawing) return;
-   if(g_state == RUNS) g_state = OFF;
+   if(g_state == RUNS || g_state == PICTURE) g_state = OFF;
    else g_quiet = Clock::now();
 }
 
@@ -128,7 +133,14 @@ void pbx_anim_output()
 void pbx_anim_key()
 {
    if(g_held) return;
-   if(g_state == RUNS && !g_drawing && !g_end.empty()) draw(g_end);
+   if(g_state == PICTURE && !g_drawing)                                /* taken away: text in its place */
+   {
+      std::string s;
+      const int y = SCREEN.getY();
+      for(int r = 0; r < g_rows; r++) s += std::string(form("\x1b[%d;%dH", y + r, g_x)) + "\x1b[0m" + std::string(size_t(g_cols), ' ');
+      draw(s);
+   }
+   if((g_state == RUNS || g_state == PICTURE) && !g_drawing && !g_end.empty()) draw(g_end);
    if(!g_drawing) g_state = OFF;
 }
 
@@ -139,7 +151,7 @@ void pbx_anim_hold(bool on) { g_held = on; }
    minute or more) is shown as it is at its end, so that it doesn't play over the picture */
 void pbx_anim_finish()
 {
-   if(g_state == OFF || g_drawing) return;
+   if(g_state == OFF || g_state == PICTURE || g_drawing) return;
    for(size_t i = 0; i < g_tracks.size();)
    {
       size_t n = 0;
@@ -155,11 +167,15 @@ void pbx_anim_finish()
 /* nothing typed: time for a frame? */
 void pbx_anim_tick()
 {
-   if(g_state == OFF || g_drawing || g_held) return;
+   if(g_state == OFF || g_state == PICTURE || g_drawing || g_held) return;
    auto now = Clock::now();
    if(g_state == ARMED)
    {
       if(now - g_quiet < std::chrono::milliseconds(150)) return;
+      g_held = true;
+      g_rows = pbx_hd_prompt(g_base, g_x, g_cols);
+      g_held = false;
+      if(g_rows) { g_state = PICTURE; return; }
       g_state = RUNS;
       g_started = now;
       for(Track& t : g_tracks) { t.at = 0; t.next = now; }

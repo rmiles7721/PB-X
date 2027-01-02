@@ -8,12 +8,21 @@ bool pbx_hd_can();                     /* it can show them.  Never asks: false u
 
 bool pbx_hd_beside(const char *name);   /* menu picture NAME has an HD one, of any size, in the caller's theme or one it falls back to */
 
+/* a moving prompt BASE.ANM is to start: draws BASE.PNG in the middle of the cursor's row instead.  Says how many rows
+   that are, and the first column and the columns; 0 = it can't */
+int  pbx_hd_prompt(const std::string& base, int& x, int& cols);
+
+/* around a value that a display code writes: while an HD picture may follow, the place is kept */
+struct PbxHdValue { int x, y; PbxHdValue(); ~PbxHdValue(); };
+
+/* a menu, or another screen of the theme with values on it */
 class PbxHdMenu
 {
 public:
+   ~PbxHdMenu();
    void begin();                       /* the menu is about to be shown */
    void shown();                       /* a menu picture was just shown (pbx_file_shown): is there an HD one beside it? */
-   /* everything of the menu is on the screen: draws it.  text: where the items are; hotkeys: the keys that work */
+   /* everything of the menu is on the screen: draws it.  text: where the items are; hotkeys: the keys that work, NULL = all */
    struct Place { int x, y, w, h; };
    void draw(const std::vector<Place>& text, const char *hotkeys);
    void leave();                       /* an item runs now */

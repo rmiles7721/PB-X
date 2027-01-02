@@ -1,4 +1,4 @@
-# HD pictures over the menus
+# HD pictures over the menus, the message reader and prompts
 
 A menu's picture can have a real picture, in full colour, on top of it. Callers whose terminal can draw see it; everybody
 else gets the ANSI screen as before. Without the files below nothing changes.
@@ -25,6 +25,7 @@ Beside the picture of a menu (menu function 40, `NAME.ANS` in the theme's TXTFIL
 The ANSI screen is always sent first. The HD picture is then drawn with holes, and in a hole the ANSI screen is seen:
 
 * where the items of the [light bar](MENUKEYS.md#a-light-bar) are,
+* where a display code wrote a value (`|UN`, `|&1`, a name or a number), over its whole width (`|$L20`),
 * where the menu wrote something after its picture: item texts, other screens, the prompt,
 * where `NAME.INI` (`NAME.C132.INI` ... for the other sizes) says so:
 
@@ -41,7 +42,23 @@ keys in front of it a place in `[HD]`.
 An animation in the prompt (`|AN`, [DISPLAY-CODES.md](DISPLAY-CODES.md)) that plays once, its frames ending in a `:wait` of a
 minute or more, is shown as it is at its end. One that goes round and round plays on; keep it within the prompt.
 
-The last row of the window is black where the picture is a Sixel one, or the terminal would move the screen up.
+The last row of the window is black where the picture is a Sixel one, or the terminal would move the screen up (not in PB-X's
+web terminal).
+
+## The message reader
+
+The reader's screen `ANSIMRD.ANS` can have one too, `ANSIMRD.PNG` with `.JXL` and `.INI` and the other sizes, in the same way.
+It may have fewer rows than the window: a picture of the heading only is 640 x 80 pixels for 5 rows, and starts in the
+upper left corner. From, To, Subject, Date and the numbers are values and stay text by themselves. It is drawn once for
+each message, not when the text moves. Keep it above the rows of the text (`|!1`).
+
+## Press Enter, and other moving prompts
+
+A moving prompt `|ANname|` can be an HD picture instead: `NAME.PNG` and `NAME.JXL` beside `NAME.ANM` (`NAME.C40.PNG` beside
+`NAME.C40.ANM`). It stands in the middle of 80 columns, its first row being the row of the cursor, and is taken away at a
+key. It doesn't move. One row (16 pixels high) fits everywhere; where more rows than one don't fit above the lower edge of
+the window or something is written under the prompt, the animation is shown as before. That also happens on the very last
+row of the window on all terminals but SyncTERM with JPEG XL and PB-X's web terminal, and always in IcyTerm, where no text takes a picture away.
 
 ## Who sees it
 

@@ -7,6 +7,8 @@ import base64, hashlib, zlib
 s = open(__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)), 'run_lightbar_test.py')).read(); exec(s[s.index('import concurrent'):s.index('def t_keys(')])
 MENUS['GLOBAL'] = menu(['G 5 7 "RAN-G" ";"', '/V 94 7 "hd" ";"'])
 MENUS['EARLY'] = menu(['#1 40 7 "MAIN" ";"', 'Q 3 7 "" ";"'] + RUN); MENUS['TOP'] = MENUS['TOP'].replace('"TIMED"', '"EARLY"').replace('"ANIM"', '"ODD"'); MENUS['ODD'] = menu(['#1 40 7 "ODD" ";"', 'Q 3 7 "" ";"'] + RUN)
+MENUS['TOP'] += '0 2 7 "PAUSE" ";" terminals=255\r\nW 82 7 "list /A=1" ";" terminals=255\r\n'; MENUS['PAUSE'] = menu(['#1 5 7 "EMPTY" ";"', 'Q 3 7 "" ";"', 'S 5 7 "RAN-S" ";"', 'X 2 7 "LOW" ";"'], '|[X01|[Y20|07|ANWAIT|'); MENUS['LOW'] = MENUS['PAUSE'].replace('|[Y20', '|[Y25')
+m = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'run_msgart_test.py')).read(); exec(m[m.index('low = lambda'):m.index('FULL = ')])      # base(): a message area
 def png(w, h):                                                     # stripes of 16 colours, each character another
     rows = b''.join(b'\0' + b''.join(bytes((40 + 13 * ((x // 8 + y // 16) % 16), 20 * (y // 16 % 10), 200 - 12 * (x // 8 % 16))) for x in range(w)) for y in range(h))
     ch = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
@@ -27,11 +29,11 @@ def sixel(d):
     return w, h, got
 class HD(Call):
     """kind: what the terminal is.  drawn: 'jxl' or 'sixel' and, per character, whether it was drawn"""
-    def __init__(s, B, kind, cols=80, rows=25, cache=None): s.kind, s.cache, s.drawn, s.pending, s.stores, s.keep = kind, {} if cache is None else cache, [], b'', 0, True; super().__init__(B, cols, rows)
+    def __init__(s, B, kind, cols=80, rows=25, cache=None): s.kind, s.cache, s.drawn, s.pending, s.stores, s.keep, s.off, s.where = kind, {} if cache is None else cache, [], b'', 0, True, (0, 0), None; super().__init__(B, cols, rows)
     def say(s, b): s.a.sendall(b)
     def string(s, t):
         k = s.kind
-        if t[:1] == b'P': w, h, got = sixel(t[1:]); cw, ch = (10, 20) if k == 'sixel' else (8, 16); s.drawn.append(('sixel', {(x, y) for y in range(h // ch) for x in range(w // cw) if sum(got[y * ch + j][x * cw + i] for j in range(ch) for i in range(cw)) == cw * ch}, {(x, y) for y in range(h // ch) for x in range(w // cw) if not any(got[y * ch + j][x * cw + i] for j in range(ch) for i in range(cw))}, (w, h))); return
+        if t[:1] == b'P': s.where = (s.T.x, s.T.y); w, h, got = sixel(t[1:]); cw, ch = (10, 20) if k == 'sixel' else (8, 16); s.drawn.append(('sixel', {(x, y) for y in range(h // ch) for x in range(w // cw) if sum(got[y * ch + j][x * cw + i] for j in range(ch) for i in range(cw)) == cw * ch}, {(x, y) for y in range(h // ch) for x in range(w // cw) if not any(got[y * ch + j][x * cw + i] for j in range(ch) for i in range(cw))}, (w, h))); return
         if k not in ('sync', 'nojxl', 'full'): assert k == 'web' and t.startswith(b'_SyncTERM:Q;'), (k, t[:40]); return
         t = t[1:]; f = t.split(b';')
         if t == b'SyncTERM:Q;JXL': s.say(b'\x1b[=1;%d-n' % (k != 'nojxl'))
@@ -39,7 +41,7 @@ class HD(Call):
         elif t.startswith(b'SyncTERM:C;L;'): import fnmatch; s.say(b'\x1b_SyncTERM:C;L\n' + b''.join(n + b'\t' + hashlib.md5(d).hexdigest().encode() + b'\n' for n, d in s.cache.items() if fnmatch.fnmatch(n.decode(), f[2].decode())) + b'\x1b\\')
         elif t.startswith(b'SyncTERM:C;LoadJXL;B=1;'): assert f[3] in s.cache; s.drawn.append(('jxl', set(), set(), s.cache[f[3]]))
         elif t.startswith(b'SyncTERM:P;Paste;'):
-            v = {p.split(b'=')[0]: int(p.split(b'=')[1]) for p in f[2:]}; assert v[b'SX'] == v[b'DX'] and v[b'SY'] == v[b'DY'] and v[b'B'] == 1
+            v = {p.split(b'=')[0]: int(p.split(b'=')[1]) for p in f[2:]}; assert v[b'DX'] - v[b'SX'] == 8 * s.off[0] and v[b'DY'] - v[b'SY'] == 16 * s.off[1] and v[b'B'] == 1
             for y in range(v[b'SY'] // 16, (v[b'SY'] + v[b'SH']) // 16):
                 for x in range(v[b'SX'] // 8, (v[b'SX'] + v[b'SW']) // 8): assert (x, y) not in s.drawn[-1][1]; s.drawn[-1][1].add((x, y))
         else: assert 0, t[:60]
@@ -88,7 +90,7 @@ def t_jxl(B, check):
 def t_sixel(B, check):
     files(B); c = HD(B, 'sixel'); look(c, check, 'Sixel', 'sixel'); check(c.drawn[-1][3] == (800, 480), 'for letters of 10 x 20, without the last row: %r' % (c.drawn[-1][3],)); check(c.bar() == (['B'], True) and not c.T.odd, 'the bar'); at = (c.T.x, c.T.y); check(at == (len('EIGHTY-' + PROMPT) + 1, 21), 'the cursor is at the prompt: %r' % (at,))
     c.drawn.clear(); c.key(b'sb', wait=.5); check(len(c.drawn) == 1, 'typed ahead: one picture at the end, %d' % len(c.drawn)); c.end()
-    c = HD(B, 'nojxl'); look(c, check, 'SyncTERM without JPEG XL', 'sixel'); c.end(); c = HD(B, 'web'); look(c, check, 'the web page', 'sixel'); check(c.drawn[-1][3] == (640, 384), 'as for letters of 8 x 16'); c.end()
+    c = HD(B, 'nojxl'); look(c, check, 'SyncTERM without JPEG XL', 'sixel'); c.end(); c = HD(B, 'web'); look(c, check, 'the web page', 'sixel', rows=25); check(c.drawn[-1][3] == (640, 400), 'as for letters of 8 x 16'); c.end()
     c = HD(B, 'icy'); look(c, check, 'IcyTerm', 'sixel'); c.got.clear(); c.key(b's'); check(b'\x1b[2J' in c.got.split(b'<ran S>')[0], 'the picture is taken off before something else is shown'); c.end()
     open(B + '/LANG/ENGLISH/TXTFILES/MAIN.INI', 'a').write('[HD]\r\nText1 = 40,3,20,2\r\nText2 = nonsense\r\n'); c = HD(B, 'sixel'); look(c, check, '[HD] Text1', 'sixel', more={(39 + i, 2 + j) for i in range(20) for j in range(2)}); c.end()
 def t_toggle(B, check):
@@ -102,14 +104,39 @@ def t_sizes(B, check):
     files(B); open(B + '/LANG/ENGLISH/TXTFILES/ODD.ANS', 'w').write('odd one'); open(B + '/LANG/ENGLISH/TXTFILES/ODD.PNG', 'wb').write(png(100, 50)); c = HD(B, 'sync', 40, 25); check(not c.drawn and c.bar(moved(-1, 1))[1], '40 columns: the 80 column picture is not for it'); c.end()
     files(B, '.C132', 132, 37); c = HD(B, 'sync', 132, 37); check(c.drawn and len(c.drawn[-1][1]) > 3000 and max(c.drawn[-1][1]) == (131, 36), 'its own for 132 x 37'); c.end()
     c = HD(B, 'sync', 132, 25); check(c.drawn and max(c.drawn[-1][1]) == (79, 24), '132 x 25: the one for 80, as the screen'); c.end(); c = HD(B, 'sync', 80, 24); check(not c.drawn, 'a picture of more rows than the window'); c.drawn.clear(); c.key(b'8', wait=.5); check(not c.drawn and b'odd one' in c.got, 'a picture of a wrong size: the text only'); c.end()
+HEADTEXT = '\x1b[2JHEADER\x1b[2;3HFrom |$L20|&1\x1b[3;3HSubj |$L30|&3\x1b[4;3HWith text\x1b[6;1H|!1\x1b[22;1H|!2\x1b[23;1Hfooter'
+def t_header(B, check):
+    X = B + '/LANG/ENGLISH/TXTFILES/ANSIMRD'; open(X + '.ANS', 'w', newline='').write(HEADTEXT); rec = open(B + '/MESSAGES.PB', 'rb').read(); q = bytearray(rec[:len(rec) // 2]); struct.pack_into('<HH', q, 0, 1, 1); os.makedirs(B + '/JAM', exist_ok=True)
+    q[4:85] = b'Pictures'.ljust(81, b'\0'); q[88:169] = b'C:\\PB\\JAM\\A1'.ljust(81, b'\0'); struct.pack_into('<H', q, 170, 0); struct.pack_into('<H', q, 190, 255); open(B + '/MESSAGES.PB', 'wb').write(bytes(q))
+    def text(kind):
+        base(B + '/JAM/A1', [(b'Writer %d' % n, b'All', b'Number %d' % n, b'\r'.join(b'Line %d of %d' % (i, n) for i in range(40)) + b'\r') for n in range(1, 4)]); c = HD(B, kind); c.key(b'w', wait=.8); c.key(b'\x1b[H', wait=.4); c.key(b'\r', wait=.8); return c
+    c = text('sync'); plain = [c.T.text(y) for y in range(25)]; check('Writer' in plain[1] and not c.drawn, 'the reader, no picture: %r' % plain[:6]); c.end()
+    open(X + '.PNG', 'wb').write(png(640, 80)); open(X + '.JXL', 'wb').write(b'a heading, made up as well'); open(X + '.INI', 'w').write('[HD]\r\nText1 = 3,4,9\r\n')
+    hole = {(7 + i, 1) for i in range(20)} | {(7 + i, 2) for i in range(30)} | {(2 + i, 3) for i in range(9)}; want = {(x, y) for x in range(80) for y in range(5)} - hole
+    for kind, how in (('sync', 'jxl'), ('sixel', 'sixel'), ('icy', 'sixel')):
+        c = text(kind); check([c.T.text(y) for y in range(25)] == plain, kind + ': the same text'); check(len(c.drawn) == 1 and c.drawn[-1][0] == how and c.drawn[-1][1] - {(x, y) for x, y in want} == set() and want - c.drawn[-1][1] == set(), '%s: over the heading, without the values: %d, %r' % (kind, len(c.drawn), c.drawn and sorted(want ^ c.drawn[-1][1])[:9]))
+        c.drawn.clear(); c.key(DN, wait=.5); check(not c.drawn and 'Line 1 ' in c.T.text(5), 'down: only the text'); c.key(RT, wait=.8); check(len(c.drawn) == 1 and 'Writer 2' in c.T.text(1), 'the next message has it again'); c.end()
+    c = text('plain'); check(not c.drawn and [c.T.text(y) for y in range(25)] == plain, 'a terminal without pictures'); c.end()
+def t_enter(B, check):
+    X = B + '/LANG/ENGLISH/TXTFILES/'; open(X + 'WAIT.ANM', 'w').write('100\n|[X30|12MOVING-1\n|[X30|12MOVING-2\n:end |[X30        \n'); open(X + 'EMPTY.ANS', 'w').write('\x1b[2J')
+    def go(kind, *k):
+        c = HD(B, kind); c.off = (28, 19); c.drawn.clear(); c.key(b'0', *k, gap=.7, wait=.2); c.pump(.3, 1.2); return c
+    c = go('sync'); check(b'MOVING-2' in c.got, 'no picture: it moves'); c.end(); open(X + 'WAIT.PNG', 'wb').write(png(24 * 8, 32)); open(X + 'WAIT.JXL', 'wb').write(b'press enter, made up as well')
+    c = go('sync'); check(len(c.drawn) == 1 and c.drawn[0][0] == 'jxl' and c.drawn[0][1] == {(x, y) for x in range(24) for y in range(2)} and b'MOVING' not in c.got, 'SyncTERM: the picture, and nothing moves: %r' % c.drawn[:1]); check((c.T.x, c.T.y) == (0, 19), 'the cursor: %r' % ((c.T.x, c.T.y),))
+    check(c.key(b's') == ['S'] and b'\x1b[20;29H' in c.got and b'\x1b[21;29H' in c.got, 'a key: taken away, and it runs'); c.end()
+    c = go('sixel'); check(len(c.drawn) == 1 and c.where == (28, 19) and b'MOVING' not in c.got, 'Sixel: %r' % (c.where,)); c.end()
+    c = go('sixel', b'x'); check(len(c.drawn) == 1 and b'MOVING' in c.got, 'Sixel, down to the last row: it moves'); c.end()
+    c = go('web', b'x'); check(len(c.drawn) == 1 and b'MOVING' in c.got, 'two rows do not fit there on the web page either'); c.end(); open(X + 'WAIT.PNG', 'wb').write(png(24 * 8, 16)); c = go('web', b'x')
+    check(len(c.drawn) == 2 and c.where == (28, 24) and b'MOVING' not in c.got, 'one row does: %r' % (c.where,)); c.end()
+    for kind in ('icy', 'plain', 'mute'): c = go(kind); check(not c.drawn and b'MOVING-2' in c.got, kind + ': it moves'); c.end()
 if __name__ == '__main__':
-    bad = []; names = [n for n in ('jxl', 'sixel', 'toggle', 'others', 'sizes') if os.environ.get('PART', n) == n]
+    bad = []; names = [n for n in ('jxl', 'sixel', 'toggle', 'others', 'sizes', 'header', 'enter') if os.environ.get('PART', n) == n]
     def part(n):
         out = []; ck = lambda ok, t: (out.append((ok, n + ': ' + t)))
         try: globals()['t_' + n](board(D + '/' + n), ck)
         except BaseException as e: import traceback; out.append((False, n + ': ' + traceback.format_exc()))
         return out
-    with concurrent.futures.ThreadPoolExecutor(5) as ex:
+    with concurrent.futures.ThreadPoolExecutor(7) as ex:
         for out in ex.map(part, names):
             for ok, t in out: print('  ok   ' if ok else '  FAIL ', t); ok or bad.append(t)
     print('%d failed' % len(bad)); sys.exit(1 if bad else 0)

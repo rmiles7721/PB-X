@@ -40,7 +40,7 @@
 #include "pbx_msgc_ini.hpp"
 #include "pbx_platform.h"
 #include "pbx_hd.hpp"
-#include "../addons/haview/sixel.hpp"
+#include "pbx_sixel.hpp"
 
 typedef std::string S;
 
@@ -51,6 +51,7 @@ static struct
    bool asked = false, answers = false;
    bool sixel = false, jxl = false;
    bool layer = false;                       /* IcyTerm: pictures lie over the text, also over text that comes later */
+   bool edge = false;                        /* PB-X's own page: a Sixel picture may go down to the last row, nothing moves up */
    int cellW = 8, cellH = 16, cols = 0, rows = 0;
    bool listed = false;
    std::set<S> has;                          /* our files in SyncTERM's cache */
@@ -141,6 +142,7 @@ pbx_hd_ask()
    auto four = [&]() { return std::find(n.begin(), n.end(), 4) != n.end(); };
    term.cellW = 8; term.cellH = 16;
    const bool web = a.find("\x1b[=7;100;0;1c") != S::npos;             /* PB-X's own page (web/www/term): pictures as on 8 x 16, whatever its letters are */
+   term.edge = web;
    term.layer = a.find("\x1b[=73;99;121;84;101;114;109") != S::npos;
    term.sixel = web || term.layer || (answer(a, "?", 'c', n) && four()) || (answer(a, "<", 'c', n) && four());
    if(answer(a, "=3;", 'n', n) && n.size() == 2) { term.cellH = n[0]; term.cellW = n[1]; }
@@ -215,6 +217,13 @@ screen(int cols, int rows)
    return v;
 }
 
+static bool g_watch = false;
+static std::vector<PbxHdMenu::Place> g_values;                       /* written by display codes since begin() */
+
+PbxHdValue::PbxHdValue() : x(0), y(0) { if(g_watch) { x = SCREEN.getX(); y = SCREEN.getY(); } }
+PbxHdValue::~PbxHdValue() { if(x && g_watch && SCREEN.getY() == y && SCREEN.getX() > x && g_values.size() < 500) g_values.push_back({ x, y, SCREEN.getX() - x, 1 }); }
+PbxHdMenu::~PbxHdMenu() { g_watch = false; }
+
 /* nothing to see in either, on the same background */
 static bool
 alike(unsigned short a, unsigned short b)
@@ -223,11 +232,30 @@ alike(unsigned short a, unsigned short b)
    return a == b || (blank(a) && blank(b) && (a >> 12) == (b >> 12));
 }
 
+/* the size of a picture in characters; false: there is none, or it is no good */
+static bool
+size_of(const S& base, int& cols, int& rows)
+{
+   const S png = contents(host(base + ".PNG"), 24);
+   if(png.empty()) return false;
+   auto num = [&](size_t i) { long v = 0; for(size_t k = i; k < i + 4; k++) v = v << 8 | (unsigned char)png[k]; return v; };
+   const long w = png.size() == 24 && !png.compare(0, 8, "\x89PNG\r\n\x1a\n") ? num(16) : 0, h = w ? num(20) : 0;
+   if(w < 8 || h < 16 || w % 8 || h % 16 || w > 8 * 255 || h > 16 * 255)
+   {
+      LOG(1, "%s.PNG: not a PNG with 8 x 16 pixels for each character", base.c_str());
+      return false;
+   }
+   cols = int(w / 8); rows = int(h / 16);
+   return true;
+}
+
 void
 PbxHdMenu::begin()
 {
    base.clear();
    before.clear();
+   g_values.clear();
+   g_watch = true;
    if(term.asked) pbx_hd_ask();                                       /* another window size: other letters, maybe */
 }
 
@@ -236,17 +264,8 @@ PbxHdMenu::shown()
 {
    if(!base.empty() || !pbx_hd_can() || pbx_matrix_on || pbx_file_shown.size() < 5 || !pbx_caller_set(PBX_SET_HD)) return;      /* one for a menu */
    if(stricmp(pbx_file_shown.c_str() + pbx_file_shown.size() - 4, ".ANS")) return;
-   const S b = pbx_file_shown.substr(0, pbx_file_shown.size() - 4), png = contents(host(b + ".PNG"), 24);
-   if(png.empty()) return;
-   auto num = [&](size_t i) { long v = 0; for(size_t k = i; k < i + 4; k++) v = v << 8 | (unsigned char)png[k]; return v; };
-   const long w = png.size() == 24 && !png.compare(0, 8, "\x89PNG\r\n\x1a\n") ? num(16) : 0, h = w ? num(20) : 0;
-   if(w < 8 || h < 16 || w % 8 || h % 16 || w > 8 * 255 || h > 16 * 255)
-   {
-      LOG(1, "%s.PNG: not a PNG with 8 x 16 pixels for each character", b.c_str());
-      return;
-   }
-   cols = int(w / 8); rows = int(h / 16);
-   if(cols > term_cols() || rows > pbx_term_rows()) return;
+   const S b = pbx_file_shown.substr(0, pbx_file_shown.size() - 4);
+   if(!size_of(b, cols, rows) || cols > term_cols() || rows > pbx_term_rows()) return;
    base = b;
    PbxFitPause fit;
    io.flush();
@@ -330,16 +349,55 @@ sixel(const S& png, int cols, int rows, const std::vector<bool>& hole)
    return s;
 }
 
+/* SyncTERM draws it from its cache: false = not this terminal, or no such file */
+static bool
+from_cache(const S& base, const std::vector<PbxHdMenu::Place>& parts, int x0, int y0)
+{
+   S name;
+   if(!term.jxl || term.cellW != 8 || term.cellH != 16 || !stored(host(base + ".JXL"), name)) return false;
+   S out = "\x1b_SyncTERM:C;LoadJXL;B=1;" + name + ST;
+   for(const PbxHdMenu::Place& p : parts)
+   {
+      char b[200];
+      snprintf(b, sizeof b, "\x1b_SyncTERM:P;Paste;SX=%d;SY=%d;SW=%d;SH=%d;DX=%d;DY=%d;B=1\x1b\\", p.x * 8, p.y * 16, p.w * 8, p.h * 16, (x0 + p.x) * 8, (y0 + p.y) * 16);
+      out += b;
+   }
+   raw(out);
+   return true;
+}
+
+int
+pbx_hd_prompt(const S& base, int& x, int& cols)
+{
+   int rows;
+   if(user_recnr < 0 || pbx_matrix_on || stamp(host(base + ".PNG")).empty() || !pbx_caller_set(PBX_SET_HD)) return 0;
+   pbx_hd_ask();
+   if(!pbx_hd_can() || term.layer || !size_of(base, cols, rows)) return 0;      /* IcyTerm: no text takes it away again */
+   const int cx = SCREEN.getX(), cy = SCREEN.getY(), left = (std::min(80, term_cols()) - cols) / 2, last = pbx_term_rows();
+   x = left + 1;
+   if(left < 0 || cy + rows - 1 > last) return 0;
+   const std::vector<unsigned short> s = screen(term_cols(), cy + rows - 1);
+   for(size_t i = size_t(cy) * size_t(term_cols()); i < s.size(); i++) if(!alike(s[i], 0x0720)) return 0;      /* something is under it */
+   if(from_cache(base, { { 0, 0, cols, rows } }, left, cy - 1)) return rows;
+   if(cy + rows - 1 >= last && !term.edge) return 0;                               /* a Sixel picture on the last row would move the screen up */
+   const S out = sixel(host(base + ".PNG"), cols, rows, std::vector<bool>(size_t(cols) * size_t(rows), false));
+   if(out.empty()) return 0;
+   raw("\x1b[" + std::to_string(cy) + ";" + std::to_string(left + 1) + "H" + out + "\x1b[" + std::to_string(cy) + ";" + std::to_string(cx) + "H");
+   return rows;
+}
+
 void
 PbxHdMenu::draw(const std::vector<Place>& text, const char *hotkeys)
 {
+   g_watch = false;
    if(base.empty()) return;
    PbxFitPause fit;
    io.flush();
+   if(!hotkeys && (io.inputbuffer.pollnext() || pbx_session_console->keyReady())) return;
    /* a key that works is there already: no picture that nobody sees */
-   while(char k = io.inputbuffer.pollnext() ? io.inputbuffer.pollnext() : io.readkey())
+   while(char k = !hotkeys ? 0 : io.inputbuffer.pollnext() ? io.inputbuffer.pollnext() : io.readkey())
    {
-      if(hotkeys && !strchr(hotkeys, toupper((unsigned char)k))) { if(io.inputbuffer.pollnext()) io.inputbuffer.getnext(); continue; }
+      if(!strchr(hotkeys, toupper((unsigned char)k))) { if(io.inputbuffer.pollnext()) io.inputbuffer.getnext(); continue; }
       if(!io.inputbuffer.pollnext()) { char one[2] = { k, 0 }; io.inputbuffer.parse(one); }
       return;
    }
@@ -359,6 +417,7 @@ PbxHdMenu::draw(const std::vector<Place>& text, const char *hotkeys)
    for(size_t i = 0; i < now.size() && i < before.size(); i++) if(!alike(now[i], before[i])) { hole[i] = true; changed++; }
    if(changed > now.size() / 2) return;
    for(const Place& p : text) cut(p.x, p.y, p.w, p.h);
+   for(const Place& p : g_values) cut(p.x, p.y, p.w, p.h);
    const int cx = SCREEN.getX(), cy = SCREEN.getY();
    if(term.layer) cut(cx, cy, 10, 1);                                /* what is typed at the prompt: elsewhere it replaces the picture */
    {
@@ -377,21 +436,9 @@ PbxHdMenu::draw(const std::vector<Place>& text, const char *hotkeys)
          }
    }
 
-   S name, out;
-   if(term.jxl && term.cellW == 8 && term.cellH == 16 && stored(host(base + ".JXL"), name))
+   if(!from_cache(base, pieces(hole, cols, rows), 0, 0))
    {
-      out = "\x1b_SyncTERM:C;LoadJXL;B=1;" + name + ST;
-      for(const Place& p : pieces(hole, cols, rows))
-      {
-         char b[200];
-         snprintf(b, sizeof b, "\x1b_SyncTERM:P;Paste;SX=%d;SY=%d;SW=%d;SH=%d;DX=%d;DY=%d;B=1\x1b\\", p.x * 8, p.y * 16, p.w * 8, p.h * 16, p.x * 8, p.y * 16);
-         out += b;
-      }
-      raw(out);
-   }
-   else
-   {
-      if(rows >= pbx_term_rows())                                    /* a Sixel picture down to the last row would move the screen up: */
+      if(rows >= pbx_term_rows() && !term.edge)                                    /* a Sixel picture down to the last row would move the screen up: */
       {
          bool words = false;                                         /* that row is black, unless there are words */
          for(size_t i = size_t(rows - 1) * size_t(cols); i < hole.size(); i++) words = words || hole[i];
@@ -404,7 +451,7 @@ PbxHdMenu::draw(const std::vector<Place>& text, const char *hotkeys)
          }
          cut(1, rows, cols, 1);
       }
-      out = sixel(host(base + ".PNG"), cols, rows, hole);
+      const S out = sixel(host(base + ".PNG"), cols, rows, hole);
       if(out.empty()) return;
       raw("\x1b[1;1H" + out + "\x1b[" + std::to_string(cy) + ";" + std::to_string(cx) + "H");
    }

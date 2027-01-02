@@ -13,7 +13,7 @@ add_library(pbbs STATIC
   rawdir.cpp scanmsg.cpp sellang.cpp sysopkey.cpp tag.cpp tag_rw.cpp
   timelog.cpp timestat.cpp tops.cpp ul.cpp usage.cpp usered.cpp userset.cpp
   userwin.cpp version.cpp viewfile.cpp zip.cpp question.cpp
-  protocol.cpp ${CMAKE_SOURCE_DIR}/src/addons/tgrelay/http.cpp ${CMAKE_SOURCE_DIR}/src/addons/haview/sixel.cpp
+  protocol.cpp ${CMAKE_SOURCE_DIR}/src/addons/tgrelay/http.cpp pbx_sixel.cpp
   session.cpp fossil.cpp pbx_glue.cpp pbx_addon_node.cpp pbx_addon_msg.cpp shell.cpp extprog.cpp dropfile.cpp pbxmain.cpp telout.cpp pbx_net.cpp pbx_lang.cpp pbx_debug.cpp)
 target_include_directories(pbbs PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_include_directories(pbbs SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/src/ext/stb)

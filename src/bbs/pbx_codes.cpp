@@ -29,6 +29,7 @@
 #include "pbx_settings.hpp"
 #include "pbx_version.h"
 #include "pbx_codes.hpp"
+#include "pbx_hd.hpp"
 #include "pbx_fit.hpp"
 #include "pbx_anim.hpp"
 #include "pbx_callerset.hpp"
@@ -82,6 +83,7 @@ put(const std::string& s)                  /* raw: codes in a value are not read
 static void
 value(const std::string& v)
 {
+   PbxHdValue here;                       /* an HD picture leaves it out (pbx_hd.cpp) */
    put(formatted(v));
 }
 
