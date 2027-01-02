@@ -53,6 +53,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - Callers with a verified email address can get an email when somebody writes to them or answers them in the echomail areas: immediately,
   once a day, or not at all. They pick it with menu function 94 `echomail` or on the web site. Off until you switch it on
   ([docs/EMAIL.md](docs/EMAIL.md#email-to-callers-about-echomail))
+- About one email in six, or attachment, went out without the `==` that should end it (base64), which strict mail programs can refuse or show
+  cut off. They are complete now
 - Where callers type their email address, at the sign-up, when they verify it and on the web site, they read which domain to whitelist
   so that the board's mail doesn't go to spam (new prompt 979)
 - Message areas of other boards on the fediverse (bbs-rs) and Lemmy communities can be followed into a local area (docs/FEDIVERSE.md).
