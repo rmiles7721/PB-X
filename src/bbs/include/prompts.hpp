@@ -1405,5 +1405,14 @@
 #define S_EN_VERIFY pb_lang[ 978 ].s
 #define S_EV_WHITELIST pb_lang[ 979 ].s
 #define S_EN_BOARD_OFF pb_lang[ 980 ].s
+#define S_NS_KEYS_R pb_lang[ 981 ].s
+#define K_NS_KEYS_R pb_lang[ 981 ].hotkeys
+#define S_NS_KEYS_TG pb_lang[ 982 ].s
+#define K_NS_KEYS_TG pb_lang[ 982 ].hotkeys
+#define S_TG_ASK pb_lang[ 983 ].s
+#define S_TG_SENDING pb_lang[ 984 ].s
+#define S_TG_SENT pb_lang[ 985 ].s
+#define S_TG_FAILED pb_lang[ 986 ].s
+#define S_NS_PAGING pb_lang[ 987 ].s
 #define S_QUOTE_LINE                                         pb_lang[ 630 ].s
 #define K_QUOTE_LINE                                         pb_lang[ 630 ].hotkeys

@@ -15,6 +15,7 @@
  *   [Access]  see pbx_access (allow/deny lists)
  *   [Addons]  Load = NAME (ADDONS\NAME.DLL; see docs/ADDONS.md)
  *   [Telegram] TGRELAY add-on settings
+ *   [NodeMsg] ChatKey, TelegramDoor, TelegramLevel: C under a node message (pbx_chatkey.hpp)
  *   [News]    pbxnews (Usenet gateway): general settings
  *   [News Server N] one news server each: Name, Server, Port, TLS, User,
  *             Password, ..., Area = n group flags

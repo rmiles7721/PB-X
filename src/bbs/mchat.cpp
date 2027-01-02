@@ -146,8 +146,7 @@ multichat(char *data)
    chat_with_node(node2);
 }
 
-/* PB-X: ask the caller on that node for a chat, and chat (also from a node
-   message, pbx_nodemsg.cpp) */
+/* PB-X: ask the caller on that node for a chat, and chat */
 void
 chat_with_node(int node2)
 {
