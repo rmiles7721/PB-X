@@ -212,6 +212,10 @@ out of `*`, ranges such as `1-40`, `C` and groups. It is scanned when its own nu
 with `X`, the area the caller is in. `/LIST=<file>` is for add-ons such as FSCAN: a file with one bit for each
 area, the first bit is area 1, in place of `<areas>`. If it can't be read, `<areas>` counts.
 
+Each area that has new files gets a screen of its own: the scan waits after an area and clears the screen before the
+next one. At the prompt, P, Up, Left or PgUp shows the area's screen before this one, with the same letters for tagging;
+Enter or Down goes on. Continue (C) shows all the rest without a pause. Callers who have More prompts off get no pauses.
+
 For 32 (download), `<areas>` limits where files may come from, and:
 
 | Option | |

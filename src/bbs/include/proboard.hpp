@@ -514,6 +514,9 @@ char *strstrl(char *,char *);
 int   check_access(unsigned,AccessFlags);        // 0 -> Denied
 int   check_access(unsigned,AccessFlags,AccessFlags);        // 0 -> Denied
 int   linecounter(int = -1);
+int   linecounter_part();                  // PB-X
+extern char pbx_back_key;                  // PB-X: what Up, Left and PgUp are in wait(keys), 0 = nothing
+extern std::string *pbx_io_record;         // PB-X: what goes to the caller is kept here too
 void  sysopkey(word);
 void  replymsg(Message&);
 int   matchstring(char *s,char *d);          // 1->ok, 0->not ok

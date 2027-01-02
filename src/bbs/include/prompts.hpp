@@ -1396,5 +1396,7 @@
 #define S_FACE_WHY pb_lang[ 931 ].s
 #define S_SOCIAL_LEFT pb_lang[ 932 ].s
 #define S_SOCIAL_PUBLIC pb_lang[ 933 ].s
+#define S_FL_BACK pb_lang[ 934 ].s
+#define K_FL_BACK pb_lang[ 934 ].hotkeys
 #define S_QUOTE_LINE                                         pb_lang[ 630 ].s
 #define K_QUOTE_LINE                                         pb_lang[ 630 ].hotkeys

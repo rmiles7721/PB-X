@@ -562,9 +562,10 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 931, "FACE_WHY", 7, 15, 0, 0, "", "|12Facebook didn't take it: |07|&1|CR|CR|15" },
    { 932, "SOCIAL_LEFT", 7, 15, 0, 0, "", "|&1 characters left" },                 /* in the editor, where a message has its subject */
    { 933, "SOCIAL_PUBLIC", 7, 15, 0, 0, "", "Everybody on the internet can read it." },
+   { 934, "FL_BACK", 7, 15, 0, 0, "P", "|08[|15P|08]|07rev " },                                  /* after prompts 134 / 347 in the new files scan: the screen before (932, 933: the editor for social posts) */
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 934;                  /* 0 .. 933: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 935;                  /* 0 .. 934: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

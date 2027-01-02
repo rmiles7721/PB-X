@@ -33,7 +33,8 @@ open(B + '/FILES/A1.BBS', 'w', newline='').write('LONG.ZIP %s\r\nNEXT.ZIP The ne
 os.makedirs(B + '/FILES/A2'); open(B + '/FILES/A2/LAST.ZIP', 'w').write('x')
 FL = [('1999 was a good year', '1k', '1999 was a good year'), ('10 games', '1k', '10 games'), ('Pack [1994] of games', '1k', 'Pack [1994] of games'), ('3.11 for Workgroups', '1k', '3.11 for Workgroups'),
       ('1.2.3 fixes', '1k', '1.2.3 fixes'), ('[2b] tagged', '1k', '[2b] tagged'), ('1942', '1k', '1942'), ('01-02-1999 50000 [7] Both counted', '49k', 'Both counted'), ('50000 01-02-1999 Size and date', '49k', 'Size and date'),
-      ('01-02-1999 50000 10 more games', '49k', '10 more games'), ('1000 Its size', '1k', 'Its size'), ('50000 [3] Size counted', '49k', 'Size counted'), ('01-02-1999 Date alone', '1k', 'Date alone'), ('[5] Counted [x]', '1k', 'Counted [x]')]
+      ('01-02-1999 50000 10 more games', '49k', '10 more games'), ('1000 Its size', '1k', 'Its size'), ('50000 [3] Size counted', '49k', 'Size counted'), ('01-02-1999 Date alone', '1k', 'Date alone'), ('[5] Counted [x]', '1k', 'Counted [x]'),
+      ('01-02-1999 30094131 A big one', '29M', 'A big one'), ('01-02-1999 1024000 Just a thousand', '0.9M', 'Just a thousand'), ('01-02-1999 2045000000 A huge one', '1.9G', 'A huge one')]
 for i, x in enumerate(FL): open(B + '/FILES/A2/T%02d.ZIP' % i, 'w').write('x' * 1000)
 open(B + '/FILES/A2.BBS', 'w', newline='').write(''.join('T%02d.ZIP %s\r\n' % (i, x[0]) for i, x in enumerate(FL)) + 'AWAY.ZIP 50000 Not here\r\nLAST.ZIP The last one\r\n')
 open(B + '/FILECFG.PRO', 'wb').write(b''.join(struct.pack('<80s80s80sHIBhhBB4sBBIB2x', b'Dir', b'C:\\PB\\FILES\\A%d.BBS' % n, b'C:\\PB\\FILES\\A%d\\' % n, 0, 0, 0, 0, 0, 0, 0, bytes(4), 0, 0, 0, 0) for n in (1, 2)))

@@ -63,11 +63,14 @@ def scan():
 try:
     until(b'last name'); a.sendall(b'Mia Mixed\r'); until(b'our password'); a.sendall(b'secret99\r')
     check(until(re.escape(MENU), True, 30) != b'', 'logged in')
-    s = scan(); seen = files(s)
+    s = scan(); seen = files(s); one = list(seen)
     check(MORE in s and 5 < len(seen) < 25, 'the scan stops after one screen (%d files)' % len(seen))
-    for name, key, turns in (('Right', b'\x1b[C', 1), ('Left', b'\x1b[D', 0), ('Down', b'\x1b[B', 1), ('Right, other way', b'\x1bOC', 1), ('Up', b'\x1b[A', 0),
+    for name, key, turns in (('Right', b'\x1b[C', 1), ('Left', b'\x1b[D', 'back'), ('Down', b'\x1b[B', 'again'), ('Right, other way', b'\x1bOC', 1), ('Up, no screen before in this area', b'\x1b[A', 0),
                              ('End', b'\x1b[F', 0), ('F1', b'\x1bOP', 0), ('F12', b'\x1b[24~', 0), ('Page Down', b'\x1b[6~', 1), ('Escape', b'\x1b', 0)):
-        a.sendall(key); n = files(quiet()); seen += n
+        a.sendall(key); n = files(quiet())
+        if turns in ('back', 'again'):                                # the scan keeps the area's screens
+            check(n == (one if turns == 'back' else seen[len(one):]), '%s: %s (%d files)' % (name, 'the screen before' if turns == 'back' else 'the same screen again', len(n))); continue
+        seen += n
         check((5 < len(n) < 25) if turns else not n, '%s: %s (%d files)' % (name, 'one screen more' if turns else 'nothing happens', len(n)))
     a.sendall(b'\x1b'); time.sleep(.03); a.sendall(b'[C'); n = files(quiet()); seen += n
     check(5 < len(n) < 25, 'an arrow that comes in two parts: one screen more (%d files)' % len(n))
