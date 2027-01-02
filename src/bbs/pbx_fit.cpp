@@ -68,10 +68,15 @@ void shrink(Cells& l, int& over, int least, int left, bool (*what)(char))
    }
 }
 
-void send(const std::string& s) { for(char c : s) io << c; }
+bool g_dry = false;                      /* pbx_fit_rows(): only counted */
+int  g_dry_col = 0, g_dry_rows = 0;
+
+void send(const std::string& s) { if(!g_dry) for(char c : s) io << c; }
+void put(char c) { if(g_dry) g_dry_col++; else io << c; }
 
 void new_line()
 {
+   if(g_dry) { g_dry_col = 0; g_dry_rows++; return; }
    io << '\n';
    pbx_fit_lines++;
    linecounter(-2);
@@ -121,7 +126,7 @@ void put_line(Cells l, int start, bool last)
    for(size_t i = l.size(); i-- > 0 && (!l[i].c || l[i].c == ' '); ) if(l[i].c) text--;
    if(start + w <= cols)
    {
-      for(const Cell& c : l) { send(c.pre); if(c.c) io << c.c; }
+      for(const Cell& c : l) { send(c.pre); if(c.c) put(c.c); }
       return;
    }
    const int room = cols - 1;
@@ -167,7 +172,7 @@ void put_line(Cells l, int start, bool last)
          {
             bool more = false;
             for(size_t k = i; k < l.size(); k++) if(l[k].c && l[k].c != ' ') more = true;
-            if(x < room && (more || last)) { io << ' '; x++; }
+            if(x < room && (more || last)) { put(' '); x++; }
          }
          i++;
          continue;
@@ -178,13 +183,13 @@ void put_line(Cells l, int start, bool last)
       if(x + n > room && x > int(indent))
       {
          new_line();
-         for(x = 0; x < int(indent); x++) io << ' ';
+         for(x = 0; x < int(indent); x++) put(' ');
       }
       for(; i < e; i++)
       {
          if(l[i].c && x >= room) { new_line(); x = 0; }          /* one word longer than the line */
          send(l[i].pre);
-         if(l[i].c) { io << l[i].c; x++; }
+         if(l[i].c) { put(l[i].c); x++; }
       }
    }
 }
@@ -235,6 +240,25 @@ bool lines(const std::string& s, std::vector<Cells>& out)
    if(!cur.pre.empty()) out.back().push_back(cur);
    if(g_table) g_col = col;
    return true;
+}
+
+/* a prompt without its codes and fields */
+std::string visible(const char *s)
+{
+   std::string out;
+   for(; *s; s++)
+   {
+      if(*s == 26) { if(s[1]) s++; continue; }
+      if(*s == '|' && s[1] && s[2])
+      {
+         if(s[1] == 'C' && s[2] == 'R') out += '\n';
+         const bool width = s[1] == '$' && s[2] != 'D' && isdigit((unsigned char)s[3]) && s[4];
+         s += width ? 4 : 2;
+         continue;
+      }
+      if((unsigned char)*s >= ' ' || *s == '\n') out += *s;
+   }
+   return out;
 }
 
 bool is_prompt(const char *text)
@@ -325,6 +349,31 @@ PbxFitPause::~PbxFitPause() { if(was) { g_on = true; g_kept.clear(); g_attr = SC
 
 PbxFitFields::PbxFitFields()  { g_fields++; }
 PbxFitFields::~PbxFitFields() { g_fields--; }
+
+int
+pbx_fit_visible(const char *prompt) { return int(visible(prompt).size()); }
+
+int
+pbx_fit_rows(std::initializer_list<const char *> prompts)
+{
+   const PbxFitTable *table = g_table;
+   g_table = nullptr;
+   g_dry = true;
+   g_dry_col = g_dry_rows = 0;
+   for(const char *p : prompts)
+   {
+      std::vector<Cells> l;
+      lines(visible(p), l);
+      for(size_t i = 0; i < l.size(); i++)
+      {
+         if(i) new_line();
+         put_line(l[i], g_dry_col, i + 1 == l.size());
+      }
+   }
+   g_dry = false;
+   g_table = table;
+   return g_dry_rows + 1;
+}
 
 void
 pbx_fit_wipe(int before)

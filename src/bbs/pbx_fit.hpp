@@ -18,6 +18,8 @@ void pbx_fit_emit();                                /* what was kept goes out no
 int  pbx_fit_col();                                 /* the column the next character gets */
 
 extern int pbx_fit_lines;                           /* lines added since the call started */
+int  pbx_fit_rows(std::initializer_list<const char *> prompts);        /* the lines that these prompts, one after the other, take on this screen */
+int  pbx_fit_visible(const char *prompt);           /* the characters of a prompt without its codes and fields */
 void pbx_fit_wipe(int lines_before);                /* wipes a prompt that may have taken more than one line */
 
 void pbx_fit_line(const char *prompt);              /* shows a prompt that stands at a fixed place: each line of it stays one line */
