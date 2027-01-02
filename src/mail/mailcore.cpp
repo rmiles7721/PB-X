@@ -992,20 +992,6 @@ mail_to_rfc(const BbsMail& m, const std::string& toAddr)
    return r;
 }
 
-std::string
-mail_b64_lines(const std::string& s)
-{
-   static const char *T = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-   std::string o, line;
-   int val = 0, bits = -6;
-   auto put = [&](char c) { line += c; if(line.size() == 76) { o += line + "\r\n"; line.clear(); } };
-   for(unsigned char c : s) { val = (val << 8) + c; bits += 8; while(bits >= 0) { put(T[(val >> bits) & 63]); bits -= 6; } }
-   if(bits > -6) put(T[((val << 8) >> (bits + 8)) & 63]);
-   while((o.size() + line.size()) % 4 && line.size() % 4) put('=');
-   if(!line.empty()) o += line + "\r\n";
-   return o;
-}
-
 /* the personal files (attachments) of message num */
 std::vector<std::pair<std::string, std::string>>
 mail_attachments_of(long num)
