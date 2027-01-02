@@ -45,6 +45,10 @@ ini(**dict(entry, Area=area)); rc, t = run('bbslist', 'show'); check(rc == 0 and
 j = json.loads(t.split('json-begin')[1].split('json-end')[0])
 check(j['name'] == 'Test "A" BBS' and j['description'] == ['One\\two', 'Three'] and j['first_online'][:4] == '1991' and j['total']['doors'] == 12 and j['total']['files'] == 2
       and j['service'][0] == dict(protocol='telnet', address='bbs.example.com', port=23) and j['software'].startswith('PB-X ') and j['sysop'] == [dict(name='Captain Obvious')], 'the JSON %r' % j)
+akas = open(B + '/AKA.PRO', 'rb').read(); open(B + '/AKA.PRO', 'wb').write(struct.pack('<4H', 911, 1770, 1, 0))
+open(B + '/FTN.INI', 'w').write('[Domains]\nDomain = zeronet 911\n[Link 911:1423/0@zeronet]\nActive = Yes\n')
+t = run('bbslist', 'show')[1]; check('"name": "Zer0net", "address": "911:1770/1"' in t, 'a network by the name people know ' + t)
+os.remove(B + '/FTN.INI'); open(B + '/AKA.PRO', 'wb').write(akas)
 sent = lambda: everything().count(b'json-begin')
 check(sent() == 0, 'show posts nothing')
 both = [subprocess.Popen([POST, '-D' + B, 'bbslist'], stdout=subprocess.DEVNULL) for _ in range(6)]; [x.wait() for x in both]

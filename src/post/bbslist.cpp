@@ -130,7 +130,7 @@ static S line(const char *name, const S& value)
 /* a network's name as people write it; FTN.INI has the short one in small letters */
 static S shown(const S& domain)
 {
-   static const char *const names[][2] = { { "fidonet", "FidoNet" }, { "fsxnet", "fsxNet" }, { "agoranet", "AgoraNet" }, { "tqwnet", "tqwNet" }, { "chefnet", "ChefNet" }, { "alley", "Alley Realms" } };
+   static const char *const names[][2] = { { "fidonet", "FidoNet" }, { "fsxnet", "fsxNet" }, { "agoranet", "AgoraNet" }, { "tqwnet", "tqwNet" }, { "chefnet", "ChefNet" }, { "alley", "Alley Realms" }, { "zeronet", "Zer0net" } };
    for(auto& n : names) if(domain == n[0]) return n[1];
    return domain;
 }
