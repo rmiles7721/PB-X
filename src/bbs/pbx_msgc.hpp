@@ -86,6 +86,7 @@ bool pbx_mc_key_within(int ms);                       /* a key within ms? (it is
 void pbx_node_message(char *data);                   /* pbx_nodemsg.cpp: function 83 (Mystic NS) */
 void pbx_node_message_check();                       /* at the menu: waiting node messages */
 void pbx_validate_email(char *data);                 /* pbx_emailval.cpp: function 84 (Mystic -V [level]) */
+void pbx_whitelist_hint();                          /* prompt 979, before the address is asked for */
 bool pbx_email_validated();
 void pbx_social_first();                             /* the question about social media, once; after verifying and at the login */
 void pbx_social_setting(const std::string& arg);     /* function 94 "social" */

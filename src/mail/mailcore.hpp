@@ -60,6 +60,11 @@ struct MailCfg
    std::vector<std::string> netmailFrom;  // who may send netmail by email (netmailgate.cpp): "address; name"
    std::string forwardFile;
    int         forwardNetmailArea = 0;   // netmail area whose new mail is forwarded too             // FORWARD.TXT: <user name> = <address>
+   /* email to callers about echomail for them (echonotice.cpp) */
+   bool        echoNotices = false;
+   int         echoNoticeTime = 8 * 60;  // "once a day" goes out then: minutes after midnight
+   int         echoNoticeMax = 10;       // most such emails to one caller in 24 hours (0 = any number)
+   bool        webSite = false;          // the board has a web site with an account page
    /* filters (filter.cpp) */
    std::string spamFilter = "None";     // None / SpamAssassin / Rspamd
    std::string spamHost;                // host:port (spamd 783, rspamd 11333)

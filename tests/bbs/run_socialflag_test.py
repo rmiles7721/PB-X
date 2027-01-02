@@ -98,7 +98,7 @@ while 'PICK-ONE:' not in g and time.time() < end:
     g += c.until('[:?\\])]\\s*$', secs=1, quiet=True)
     last = g.rstrip()[-60:].lower()
     c.say(b'y' if 'new user' in last or 'correct' in last or 'name right' in last else b'secret99\r' if 'password' in last else b'Hometown\r' if re.search('city|state|country|calling|where', last) else b'555-123456\r' if 'phone' in last or 'number' in last else b'new@a.test\r' if 'email' in last else b'01-01-70\r' if 'birth' in last else b'\r')
-check('PICK-ONE:' in g, 'signed up: ' + g[-600:]); i, k = g.find('more InterBBS'), g.find('Your email address, Enter'); check(0 < i < k and 'address of your own' in g[i:k], 'the explanation comes before the question: ' + g[-1500:] if i < 0 else 'order'); c.hang()
+check('PICK-ONE:' in g, 'signed up: ' + g[-600:]); i, k = g.find('more InterBBS'), g.find('Your email address, Enter'); check(0 < i < k and 'address of your own' in g[i:k], 'the explanation comes before the question: ' + g[-1500:] if i < 0 else 'order'); w = g.find('Whitelist test.bbs in your'); check(i < w < k, 'which domain to whitelist, right before the question'); c.hang()
 # ---- the account page
 with socket.socket() as s: s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]
 shutil.copytree(SRC + '/web', B + '/WEB'); open(B + '/PBX.INI', 'a').write('[Web]\nPages = %s/WEB/pages\nSignUp = Yes\nLoginNeedsTLS = No\n' % B)

@@ -23,6 +23,7 @@ pbxmail [-D<dir>] server     every server below + the send queue + fetching (pbx
 pbxmail [-D<dir>] send       send the queue once
 pbxmail [-D<dir>] fetch      fetch the catch-all mailbox once
 pbxmail [-D<dir>] forward    forward new mail once
+pbxmail [-D<dir>] notices    email callers about echomail for them, once, without waiting for the time of day
 pbxmail [-D<dir>] purge      remove attachments older than AttachKeepDays
 pbxmail [-D<dir>] users      list every user's address
 pbxmail [-D<dir>] held       list mail kept for users without a verified address
@@ -87,6 +88,11 @@ ImapPollSeconds = 120
 AttachDir       = C:\PB\MAILATT\   ; default <system>\MAILATT\
 AttachKeepDays  = 30
 ForwardNetmailArea = 0         ; also forward new netmail from this area
+
+; email to callers about echomail for them
+EchoNotices     = No           ; Yes: callers with a verified address can switch it on
+EchoNoticeTime  = 08:00        ; "once a day" goes out then
+EchoNoticeMax   = 10           ; most of these emails to one caller in 24 hours (0 = any number)
 
 ; spam and virus filtering (programs you install; mail goes through if they're down)
 SpamFilter      = SpamAssassin ; None / SpamAssassin (spamd) / Rspamd
@@ -225,6 +231,26 @@ Captain Obvious = captain@gmail.com
   - Netmail: a netmail that pbxtoss sends.
 - **Tokens.** They're kept 120 days in `DATA\MAIL\TOKENS.TXT`.
 
+## Email to callers about echomail
+
+With `EchoNotices = Yes` (pbxcfg: Email > Email to callers about echomail) a caller can get an email at their own address when somebody
+writes to them, or answers them, in an echomail area. Each caller picks **Off**, **Immediately** or **Once a day** with menu function 94
+`echomail` ([CALLERSET.md](CALLERSET.md)) or on the web site's account page. It starts as Off.
+
+- **Who:** callers with a verified address (flag V), at that address only. When the address changes, it stops until the new one is verified.
+- **Which messages:** the ones to their name or handle, as in the scan for personal messages at the login, in echomail and QWK network areas they
+  may read. Not their own, not those they have read before the email goes out, and none from before they switched it on.
+- **What it says:** who wrote, the area, the subject and the date, as the area shows them; not the text. It comes from `postmaster@<Domain>`
+  and says how to switch it off. An answer to it reaches the sysop, not the writer.
+- **Immediately** means within two or three minutes: messages that come together are in one email. After `EchoNoticeMax` emails in
+  24 hours the rest waits, and comes in one.
+- **Once a day** is one email after `EchoNoticeTime` with everything since the last one, and none when there is nothing.
+- **Each message once.** pbxmail remembers for 60 days whom it told about which message (by MSGID). Messages written more than 7 days ago
+  are left out, so an import or a rescan sends nothing. When you switch it on, it begins with what comes in after that.
+
+pbxmail's server does it, once a minute, and only reads the message areas: nothing is posted, and nothing goes to a network.
+It looks only into areas that changed.
+
 ## Netmail from outside: an email becomes a netmail
 
     john.doe.1-229-426@mail.example.com       netmail to John Doe at 1:229/426
@@ -257,6 +283,7 @@ Email server, "Who may send netmail by email"):
 | `FORWARD.TXT` | who gets forwarding, and where |
 | `FORWARD.PTR` | how far forwarding has got in each area |
 | `TOKENS.TXT` | reply tokens |
+| `NOTICES.TXT` | email about echomail: how far each area was looked through, what waits, who was told what |
 | `NETGATE.TXT` | emails that became netmail, for 30 days |
 | `IMAP\*.FLG` | IMAP flags |
 

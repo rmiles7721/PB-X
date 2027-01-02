@@ -44,6 +44,11 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - Downloads of files with spaces in the name or folder are counted; they were taken as not sent, and stayed tagged
 
 **Mail and messages**
+- Callers with a verified email address can get an email when somebody writes to them or answers them in the echomail areas: immediately,
+  once a day, or not at all. They pick it with menu function 94 `echomail` or on the web site. Off until you switch it on
+  ([docs/EMAIL.md](docs/EMAIL.md#email-to-callers-about-echomail))
+- Where callers type their email address, at the sign-up, when they verify it and on the web site, they read which domain to whitelist
+  so that the board's mail doesn't go to spam (new prompt 979)
 - Message areas of other boards on the fediverse (bbs-rs) and Lemmy communities can be followed into a local area (docs/FEDIVERSE.md).
   A server that doesn't answer is asked again after 15 minutes, then less and less often
 - Where the sysop allows it, callers can post and answer in those areas; the post comes from the board's account and names the caller's handle

@@ -145,6 +145,28 @@ main(int argc, char **argv)
       m.attr = MSGATTR_PRIVATE | MSGATTR_LOCAL;
       return m.add() > 0 ? 0 : 1;
    }
+   if(cmd == "echo" && argc > 7)         /* echo DIR AREA FROM TO SUBJ MSGID [DAYS-OLD]: as the tosser writes one that came in */
+   {
+      FILE *f = fopen("MSGTMP", "wb"); fprintf(f, "\x01MSGID: %s\rText\r", argv[7]); fclose(f);
+      Message m;
+      if(!m.setArea(atoi(argv[3]))) return 1;
+      snprintf(m.from, sizeof m.from, "%s", argv[4]);
+      snprintf(m.to, sizeof m.to, "%s", argv[5]);
+      snprintf(m.subj, sizeof m.subj, "%s", argv[6]);
+      m.postDate.today(); m.postTime.now();
+      if(argc > 8) m.postDate -= atoi(argv[8]);
+      m.attr = MSGATTR_ECHOMAIL;
+      long r = m.msgBase()->appendMsg(m);
+      remove("MSGTMP");
+      return r > 0 ? 0 : 1;
+   }
+   if(cmd == "readflag" && argc > 4)     /* readflag DIR AREA NUM: read by the one it is to */
+   {
+      Message m;
+      if(!m.read(atol(argv[4]), atoi(argv[3]))) return 1;
+      m.setFlag(MSGATTR_RECEIVED);
+      return 0;
+   }
    if(cmd == "netmail" && argc > 7)      /* netmail DIR AREA TO Z:N/F[.P] SUBJ TEXT */
    {
       FILE *f = fopen("MSGTMP", "wb"); fprintf(f, "%s\r\n", argv[7]); fclose(f);

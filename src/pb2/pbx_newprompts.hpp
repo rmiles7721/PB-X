@@ -563,9 +563,15 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 932, "SOCIAL_LEFT", 7, 15, 0, 0, "", "|&1 characters left" },                 /* in the editor, where a message has its subject */
    { 933, "SOCIAL_PUBLIC", 7, 15, 0, 0, "", "Everybody on the internet can read it." },
    { 934, "FL_BACK", 7, 15, 0, 0, "P", "|08[|15P|08]|07rev " },                                  /* after prompts 134 / 347 in the new files scan: the screen before (932, 933: the editor for social posts) */
+   { 975, "EN_NAME", 7, 15, 0, 0, "", "Email about echomail" },                         /* 975-980: email about echomail (pbx_callerset.cpp), 979: pbx_emailval.cpp */
+   { 976, "EN_STATES", 7, 15, 0, 0, "", "Off,Immediately,Once a day" },
+   { 977, "EN_ASK", 7, 15, 15, 1, "OID", "|CR|CR|11Email about echomail|CR|07Somebody writes to you or answers you|CR|07in the echomail areas: get an email?|CR|CR|07Now: |15|&1|CR|CR|15O|07ff, |15I|07mmediately, once a |15D|07ay: " },
+   { 978, "EN_VERIFY", 7, 15, 0, 0, "", "|CR|12This needs a verified email address.|CR" },       /* 831 follows */
+   { 979, "EV_WHITELIST", 7, 15, 0, 0, "", "|CR|07Whitelist |15|&1|07 in your|CR|07email, so our mail doesn't go to spam." },   /* before 480 and 694 */
+   { 980, "EN_BOARD_OFF", 7, 15, 0, 0, "", "|CR|12Not available on this board.|CR|PA" },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 935;                  /* 0 .. 934: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 981;                  /* 0 .. 980: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

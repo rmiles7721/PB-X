@@ -1,5 +1,6 @@
 #include <string>
 #include <vector>
+#include <algorithm>
 #define Use_MsgBase
 
 #include <stdlib.h>
@@ -965,13 +966,22 @@ JamMsgBase::scanMail(MessageIndex *msgidx,word maxmsgs)
 /* PB-X: the .JDX has the CRC of every message's To name: 8 bytes a message
    instead of its header, so a big area takes no time */
 bool
-JamMsgBase::maybeToUser(MsgArea& ma, long after, std::vector<long>& out)
+MsgBase::maybeToUser(MsgArea& ma, long after, std::vector<long>& out)
+{
+   std::vector<std::string> names = { user.name };
+   if(user.alias[0]) names.push_back(user.alias);
+   return maybeTo(ma, after, names, out);
+}
+
+bool
+JamMsgBase::maybeTo(MsgArea& ma, long after, const std::vector<std::string>& names, std::vector<long>& out)
 {
    if(!openArea(ma) || !readHeader())
       return false;
 
-   const dword name_crc  = JamCrc(user.name);
-   const dword alias_crc = user.alias[0] ? JamCrc(user.alias) : name_crc;
+   std::vector<dword> crcs;
+   for(const std::string& n : names) crcs.push_back(JamCrc((char *)n.c_str()));
+   std::sort(crcs.begin(), crcs.end());
 
    long num = long(jamHeader->baseMsgNum);
    if(after >= num) num = after + 1;
@@ -981,7 +991,7 @@ JamMsgBase::maybeToUser(MsgArea& ma, long after, std::vector<long>& out)
 
    JamIndex idx;
    for(; f_jdx.read(&idx, sizeof(JamIndex)) == sizeof(JamIndex); num++)
-      if(idx.crc32 != dword(-1) && (idx.crc32 == name_crc || idx.crc32 == alias_crc))
+      if(idx.crc32 != dword(-1) && std::binary_search(crcs.begin(), crcs.end(), dword(idx.crc32)))
          out.push_back(num);
 
    return true;

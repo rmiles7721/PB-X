@@ -126,6 +126,16 @@ MailCfg::load(const PbxSettings& st, const std::string& dataDir, std::string& er
    virusFilter = st.get(E, "VirusFilter", "None");
    virusHost = st.get(E, "VirusHost");
    forwardNetmailArea = atoi(st.get(E, "ForwardNetmailArea", "0").c_str());
+   echoNotices = yes(st.get(E, "EchoNotices"), false);
+   {
+      int h = -1, m = -1;
+      echoNoticeTime = sscanf(st.get(E, "EchoNoticeTime", "08:00").c_str(), "%d:%d", &h, &m) == 2 && h >= 0 && h < 24 && m >= 0 && m < 60 ? h * 60 + m : 8 * 60;
+   }
+   {
+      const std::string m = trim(st.get(E, "EchoNoticeMax", "10"));
+      echoNoticeMax = m.empty() || !isdigit((unsigned char)m[0]) ? 10 : atoi(m.c_str());
+   }
+   webSite = yes(st.get("Web", "Enabled"), false);
    workDir = dataDir + "MAIL";
    pbx_mkdir(workDir.c_str());
    logFile = workDir + "/PBXMAIL.LOG";

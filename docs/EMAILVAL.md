@@ -4,6 +4,8 @@
 
 1. Asks for the caller's e-mail address (prompt 480; their saved address is the default) and checks it looks like one.
    An address at this BBS's own mail domain is refused (832): its code would only come back here.
+   Before the question callers read which domain to whitelist, so that the code and later mail don't go to spam (979): it is
+   `[Email] Domain`, which all mail of the board comes from. The sign-up and the web site's forms say it too.
 2. Mails them a 6-digit code: a private message in the email area (`PBX.INI [Email] MailArea`) from the sysop, with the address in a `TO-ADDR` kludge, which pbxmail sends (the BBS drops `DATA\MAIL\SENDNOW.SEM` so pbxmail sends it straight away). Prompts 474 (sending, `|&1` = address), 475 (sent), 476 (no email system / can't send).
 3. Asks for the code (477), three tries. Right: 478, the address is marked validated, and a caller below `[level]` is raised to it. Wrong: 479.
 4. A caller whose saved address is already validated gets 481 (and the level, if they're still below it).

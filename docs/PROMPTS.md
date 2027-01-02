@@ -491,3 +491,9 @@ screen, month names, and what add-ons print (they have their own settings).
 | 932 | SOCIAL_LEFT | writing a post in the editor, in the place of the subject: &1 characters left |
 | 933 | SOCIAL_PUBLIC | under a post before the question, and over the editor without the theme's MSG_EDITOR |
 | 934 | FL_BACK | new files scan, after prompts 134 and 347 when the area has a screen before this one; its key goes back (Up, Left and PgUp do too) |
+| 975 | EN_NAME | function 94 `echomail`: the setting's name in 739 |
+| 976 | EN_STATES | function 94 `echomail`: off, immediately, once a day, commas between them |
+| 977 | EN_ASK | function 94 `echomail`: \|&1 = how it is now; keys in the order of 976. Enter leaves it as it is |
+| 978 | EN_VERIFY | the address isn't verified; 831 follows |
+| 979 | EV_WHITELIST | before 480 and 694: \|&1 = `[Email] Domain`, which all mail of the board comes from |
+| 980 | EN_BOARD_OFF | function 94 `echomail` while `[Email] EchoNotices` is No |

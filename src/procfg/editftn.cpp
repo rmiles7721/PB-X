@@ -475,6 +475,11 @@ editEmail()
       { "DKIM selector"              , "DkimSelector"   , K_STR, 40, "pbx", NULL },
       { "DKIM key (empty=DKIM.KEY)"  , "DkimKeyFile"    , K_STR, 80, "", NULL },
    };
+   static const Item echo[] = {
+      { "Email about echomail"       , "EchoNotices"    , K_YES, 0 , "No", NULL },
+      { "Once a day: at (hh:mm)"     , "EchoNoticeTime" , K_STR, 5 , "08:00", NULL },
+      { "Most a day to one caller"   , "EchoNoticeMax"  , K_NUM, 5 , "10", NULL },
+   };
    for(;;)
    {
       menu_item items[] = {
@@ -483,9 +488,10 @@ editEmail()
          { 'D', 6, 6, "     Sending: relay or direct" },
          { 'F', 6, 6, "     Spam and virus filters" },
          { 'N', 6, 6, "     Who may send netmail by email" },
+         { 'E', 6, 6, "     Email to callers about echomail" },
          { 0, 0, 0, NULL }
       };
-      int c = pickMenu(items, "Email (PBX.INI [Email], PBXMAIL)", 36, 12, 76, 18);
+      int c = pickMenu(items, "Email (PBX.INI [Email], PBXMAIL)", 36, 12, 76, 19);
       if(c < 1) break;
       Ini ini;
       ini.load("PBX.INI");
@@ -496,6 +502,8 @@ editEmail()
                                 "Relay: sends mail out.  Catch-all: the mailbox at your web host");
       if(c == 3) ch = editItems(ini, "Email", "Email - sending: relay or direct", sending, sizeof sending / sizeof *sending,
                                 "Direct = straight to their mail server, port 25.  CA list: tools\\pbxcaupd.py");
+      if(c == 6) ch = editItems(ini, "Email", "Email to callers about echomail for them", echo, sizeof echo / sizeof *echo,
+                                "Each verified caller picks: off, immediately, once a day.  0 = any number");
       if(c == 5) ch = editList(ini, "Email", "NetmailFrom", "Who may send netmail by email", 20,
                                "<email address>; <name on the netmail>    e.g.  me@gmail.com; Joe Sysop");
       if(c == 4) ch = editItems(ini, "Email", "Email - spam and virus filters", filters, sizeof filters / sizeof *filters,
