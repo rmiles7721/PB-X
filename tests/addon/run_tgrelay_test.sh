@@ -65,6 +65,9 @@ printf 'Jos\202 Test' > "$D/name.txt"
 "$SMOKE" "$D" event logon "Skip Me" "Some Handle" >/dev/null
 "$SMOKE" "$D" event logon "Real Name" "Hidden Handle" >/dev/null
 "$SMOKE" "$D" run tgrelay TEXT hello there >/dev/null
+"$SMOKE" "$D" run tgrelay SAY hi from me >/dev/null || fail "SAY"
+grep -q '^-100123|\[BBS\] .*: hi from me$' "$D/mock/sent.txt" || fail "the caller's line, without the tags"
+grep -q '"src": "bbs", "name": ".*", "text": "hi from me"' "$D/tgchat/chat.log" || fail "the caller's line in the chat log"
 "$SMOKE" "$D" event logoff "Real Name" "Over Limit" >/dev/null
 cat "$D/mock/sent.txt"
 grep -qx -- '-100123|José Test logged on to Test BBS #bbs' "$D/mock/sent.txt" || fail "logon post"

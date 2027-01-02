@@ -18,7 +18,9 @@
  *     caller's handle, never the real name: without a handle it is
  *     "A caller".  skip_users may have handles and real names.
  *   - Menu: ProBoard function 60 "TGRELAY TEXT <message>" posts a message
- *     (like "bbspost.py text").
+ *     (like "bbspost.py text").  "TGRELAY SAY <message>" is the caller talking:
+ *     "[BBS] <handle>: <message>", as the chat door writes it, also into the
+ *     chat log; it waits for Telegram's answer and returns 0 = it is there.
  *
  * PBX.INI:
  *   [Addons]
@@ -72,7 +74,7 @@
 #  define MKDIR(p) mkdir(p, 0775)
 #endif
 
-static const char *VERSION = "1.1";
+static const char *VERSION = "1.2";
 
 static const PbxHost *H = nullptr;
 static std::string    g_dataDir, g_cfgPath, g_chatLog, g_apiBase, g_logPath;
@@ -416,13 +418,13 @@ textOf(const mj::Value& msg)
 }
 
 static void
-appendRecord(const std::string& name, const std::string& text)
+appendRecord(const char *src, const std::string& name, const std::string& text)
 {
    char t[32];
    auto now = std::chrono::system_clock::now();
    double secs = std::chrono::duration<double>(now.time_since_epoch()).count();
    snprintf(t, sizeof t, "%.6f", secs);
-   std::string rec = std::string("{\"t\": ") + t + ", \"src\": \"tg\", \"name\": " + mj::quote(name) +
+   std::string rec = std::string("{\"t\": ") + t + ", \"src\": \"" + src + "\", \"name\": " + mj::quote(name) +
                      ", \"text\": " + mj::quote(text) + "}\n";
    FILE *f = fopen(g_chatLog.c_str(), "ab");
    if(!f) { makeDirsFor(g_chatLog); f = fopen(g_chatLog.c_str(), "ab"); }
@@ -469,7 +471,7 @@ relayLoop()
          if(msg["from"]["is_bot"].truthy()) continue;
          std::string text = textOf(msg);
          if(text.empty()) continue;
-         appendRecord(senderOf(msg), text);
+         appendRecord("tg", senderOf(msg), text);
       }
       FILE *f = fopen(offPath.c_str(), "w");
       if(f) { fprintf(f, "%lld", offset); fclose(f); }
@@ -538,6 +540,27 @@ a_event(const char *name, const char *arg)
    postLater([kind, user, real] { postEvent(kind, user, real); });
 }
 
+/* the caller talks in the group.  Not counted in max_per_day and without the
+   tags: those are for the board's own posts */
+static int
+say(const std::string& text)
+{
+   auto cfg = loadCfg();
+   if(!yes(get(cfg, "telegram_enabled", "no"))) { logf(false, "telegram_enabled is off, a caller's message not sent"); return 2; }
+   char handle[128] = "";
+   if(PBX_HOST_HAS(H, user_text) && H->user_text("alias", handle, sizeof handle) < 0) handle[0] = 0;
+   std::string user = trim(cp437_to_utf8(handle));
+   if(user.empty()) user = "A caller";                 /* never the real name */
+   mj::Value r; int status = 0; std::string err;
+   if(!api(cfg, "sendMessage", { { "chat_id", get(cfg, "telegram_chat") }, { "text", "[BBS] " + user + ": " + text } }, 15, r, status, err))
+   {
+      logf(true, "a caller's message FAILED (%s)", err.c_str());
+      return 2;
+   }
+   appendRecord("bbs", user, text);
+   return 0;
+}
+
 static int PBX_ADDON_CALL
 a_run(const char *args)
 {
@@ -549,7 +572,9 @@ a_run(const char *args)
       postLater([text] { postText(text); });
       return 0;
    }
-   if(H && H->write) H->write("\nTGRELAY: menu data is TGRELAY TEXT <message>\n");
+   if(first == "say" && a.size() > 4)
+      try { return say(cp437_to_utf8(trim(a.substr(4)))); } catch(...) { return 2; }
+   if(H && H->write) H->write("\nTGRELAY: menu data is TGRELAY TEXT <message> or TGRELAY SAY <message>\n");
    return 1;
 }
 

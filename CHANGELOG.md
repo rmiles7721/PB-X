@@ -88,6 +88,9 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
   a theme's `.C40` screen made for more rows than the caller has is not used, PB-X draws its own
 
 **For the sysop**
+- You decide what C does under a message from another node: page the sysop, nothing, or write to the board's Telegram group (pbxcfg,
+  Options, Yelling). Telegram is a choice only with the add-on TGRELAY, now 1.2. C does nothing until you set it; before, it asked
+  the sender for a chat, which menu function 53 still does ([docs/NODEMSG.md](docs/NODEMSG.md#what-c-does))
 - The board's entry for the Synchronet BBS List goes out by itself once a month in the echo SYNCDATA, with the numbers of that day:
   `pbxpost bbslist`, settings in pbxcfg under Networks. It can't go out twice. Off until you switch it on ([docs/POST.md](docs/POST.md#the-synchronet-bbs-list))
   Its networks have the names people know, such as Zer0net for `zeronet`

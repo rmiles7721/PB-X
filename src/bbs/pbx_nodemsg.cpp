@@ -9,7 +9,9 @@
  * Messages wait in <data>\NODEMSG\<node>.TXT and are shown when the caller
  * on that node gets to the next menu (prompt 472 from a person, 473 for a
  * message sent with data to everybody).  Under a message from a person:
- * reply, chat or go on (prompt 808).  Prompts 468-473, 808.
+ * reply, C or go on.  What C does is PBX.INI [NodeMsg] ChatKey: page the
+ * sysop (prompt 808), nothing (981) or write to the board's Telegram group
+ * (982-986).  Prompts 468-473, 808, 981-987.
  */
 #include "proboard.hpp"
 #include "pbx_platform.h"
@@ -18,6 +20,9 @@
 #include "pbx_browse.hpp"
 #include "pbx_prompt.hpp"
 #include "pbx_settings.hpp"
+#include "pbx_chatkey.hpp"
+#include "pbx_addons.hpp"
+#include "session.hpp"
 #include <string>
 #include <vector>
 #include <cstdio>
@@ -139,19 +144,66 @@ pbx_node_message(char *data)
    io << S_NS_SENT;
 }
 
-extern void chat_with_node(int node2);           /* mchat.cpp */
+extern void pagesysop(char *data);               /* chat.cpp */
+extern void (*menufunctions[])(char *);
 
-/* a message from a person: show it, then reply, chat or go on (as Mystic) */
+/* what C does for this caller, now */
+static PbxChatKey
+chat_key(const PbxSettings& st)
+{
+   PbxChatKey k = pbx_chat_key(st);
+   if(k != PBX_CHAT_TELEGRAM) return k;
+   if((int)user.level < st.number("NodeMsg", "TelegramLevel", 25, 0, 65535)) return PBX_CHAT_NOTHING;
+   for(const PbxLoadedAddon& a : pbx_node_addons().addons()) if(a.name == "TGRELAY") return k;
+   return PBX_CHAT_NOTHING;                      /* named in PBX.INI, but not there */
+}
+
+/* the board's Telegram group: the chat door of [NodeMsg] TelegramDoor, or one
+   line through the add-on.  Others see the handle, never the real name: *$ in the
+   door's command is the name of a caller without a handle, so those get the line */
+static void
+telegram(const PbxSettings& st)
+{
+   std::string door = st.get("NodeMsg", "TelegramDoor");
+   if(!door.empty() && user.alias[0])
+   {
+      std::string theme = user.language[0] ? user.language : cfg.defaultLanguage;
+      for(char& c : theme) c = char(tolower((unsigned char)c));
+      for(size_t at; (at = door.find("{theme}")) != std::string::npos; ) door.replace(at, 7, theme);
+      std::vector<char> d(door.begin(), door.end());
+      d.push_back(0);
+      LOG(2, "Telegram chat from a node message");
+      (*menufunctions[7])(d.data());
+      return;
+   }
+   io << S_TG_ASK;
+   char t[200] = "";
+   io.read(t, 70, 0);
+   if(!t[0]) return;
+   io << S_TG_SENDING << char(0xFF);
+   bool ok = pbx_addon_run("TGRELAY", (std::string("SAY ") + t).c_str()) == 0;
+   LOG(2, "Message to Telegram%s", ok ? "" : " failed");
+   io << (ok ? S_TG_SENT : S_TG_FAILED);
+}
+
+/* a message from a person: show it, then reply, C or go on */
 static void
 from_person(const std::string& name, int node, const std::string& text)
 {
    std::string head = S_NS_RECEIVED;             /* 808 waits, so the |PA at the end of 472 doesn't */
    while(head.size() >= 3 && head.compare(head.size() - 3, 3, "|PA") == 0) head.resize(head.size() - 3);
    pbx_say(head.c_str(), { name, std::to_string(node), text });
-   io << S_NS_KEYS;
-   int k = wait_language_hotkeys(K_NS_KEYS);
+   PbxSettings st;
+   st.load(syspath);
+   const PbxChatKey ck = chat_key(st);
+   int k;
+   if(ck == PBX_CHAT_PAGE)          { io << S_NS_KEYS;    k = wait_language_hotkeys(K_NS_KEYS); }
+   else if(ck == PBX_CHAT_TELEGRAM) { io << S_NS_KEYS_TG; k = wait_language_hotkeys(K_NS_KEYS_TG); }
+   else                             { io << S_NS_KEYS_R;  k = wait_language_hotkeys(K_NS_KEYS_R); }
    io << "\n";
-   if(k != 0 && k != 1) return;
+   if(k == 1 && ck == PBX_CHAT_PAGE)     { pagesysop((char *)S_NS_PAGING); return; }
+   if(k == 1 && ck == PBX_CHAT_TELEGRAM) { telegram(st); return; }
+   if(k != 0) return;
    std::string nm;
    if(!node_online(node, nm) || pbx_shown_name(nm.c_str()) != name)      /* gone, or somebody else is there now */
    {
@@ -159,7 +211,6 @@ from_person(const std::string& name, int node, const std::string& text)
       io << S_NS_NO_NODE;
       return;
    }
-   if(k == 1) { chat_with_node(node); return; }
    io << S_NS_ASK_TEXT;
    char t[200] = "";
    io.read(t, 70, 0);

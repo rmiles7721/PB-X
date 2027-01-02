@@ -28,7 +28,7 @@ SSSATT10.ZIP  SATTRACK - satellite tracker (Python)
 SSJSDB10.ZIP  SSJSONDB - score database for Synchronet JavaScript doors (Python)
 SSSYST10.ZIP  SYSTOOLS - sysop tools (Python)
 SSTDIH12.ZIP  TDIH - this day in history
-SSTGPB11.ZIP  TGRELAY - Telegram relay and logon posts
+SSTGPB12.ZIP  TGRELAY - Telegram relay and logon posts
 SSTBNK10.ZIP  TIMEBANK - Time bank: save minutes for another day
 SSTZON10.ZIP  TIMEZONE - world times
 SSTOPC12.ZIP  TOPCALL - top users screen

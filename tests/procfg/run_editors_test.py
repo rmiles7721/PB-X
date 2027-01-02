@@ -263,4 +263,14 @@ c = settings(); check(c.until(r'Port   : +50023'), 'and shown as it is'); c.key(
 check(port() == '2323' and read(PI).count('(end of file)') == 1, 'the next try counts: ' + port())
 c = Cfg('PB'); c.until('General settings'); c.key('S'); c.until('SSH port'); c.key(DN, '99999', ENT, ESC); check(c.until('from 1 to 65535'), 'SSH port 99999 is refused'); c.key(' ', '40022', ENT, ESC); c.until('Save'); c.key(ENT); c.pump(.5); c.close()
 check(re.search(r'(?m)^Port\s*= 40022', read(PI)) and port() == '2323' and read(PI).count('(end of file)') == 1, 'and 40022 is saved, one end mark'); keep.close()
+
+# 9. Options, Yelling: what C does under a node message
+def yell(ini, *ks): write(PI, ini); c = Cfg(); c.until('Configuration Utility'); c.key('\x1bOP', 'Y'); c.until('C under a node message'); c.key(*ks); return c
+def nm(k): m = re.search(r'(?m)^%s\s*= (.*?)\r?$' % k, read(PI)); return m and m[1]
+ON = '[Addons]\r\nLoad = WEATHER tgrelay\r\n'
+c = yell('[Telnet]\r\nPort = 23\r\n'); check(c.until('node message: Nothing') and 'elegram' not in c.text(), 'C under a node message: Nothing at first, no Telegram without the add-on')
+c.key(DN, DN, DN, DN, ' '); check(c.until('node message: Page'), 'Space: Page'); c.key(' '); check(c.until('node message: Nothing'), 'and Nothing again: no third choice'); c.key(' '); c.pump(.5); check(save(c) and nm('ChatKey') == 'Page', 'Page is saved: %s' % nm('ChatKey'))
+c = yell(ON); check(c.until('Telegram program') and c.until('from level: +25'), 'with the add-on: its program and level too'); c.key(DN, DN, DN, DN, ' ', ' '); check(c.until('node message: Telegram'), 'and the choice Telegram')
+c.key(DN, 'run.py {theme} *$', DN); c.pump(.5); check(save(c) and (nm('ChatKey'), nm('TelegramDoor'), nm('TelegramLevel')) == ('Telegram', 'run.py {theme} *$', None), 'Telegram and its program are saved: %s' % ((nm('ChatKey'), nm('TelegramDoor')),))
+c = yell('[NodeMsg]\r\nChatKey = Telegram\r\n'); check(c.until('node message: Nothing'), 'the add-on is out: it says Nothing'); c.close()
 print('%d failed' % fails); sys.exit(1 if fails else 0)
