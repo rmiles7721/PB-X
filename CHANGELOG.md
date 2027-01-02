@@ -56,6 +56,7 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - The board can post on its own Facebook Page: new program `pbxface`, menu function 105. New files, badges, new games, the board's news and
   texts at set times, each with its own switch, and callers' posts once the sysop approves them. The sysop can read and answer comments
   and private messages on the board. Off until you switch it on ([docs/FACEBOOK.md](docs/FACEBOOK.md))
+- The counter beside the line you write a post on has room for four digits; for Facebook it showed 150 instead of 1500 (prompt 850)
 - Callers can be asked once, after their email address is verified, whether they want access to social media. A yes sets an access flag (S)
   for menus; without it nothing is posted by or about them. The sign-up says what verifying the address is good for. Off until you switch
   it on ([docs/EMAILVAL.md](docs/EMAILVAL.md#two-flags-verified-and-social-media))

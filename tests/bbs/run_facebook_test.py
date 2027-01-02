@@ -116,6 +116,7 @@ try:
     ini(); t = face('check'); check('Connected to the Page "Shadow ! BBS"' in t and not posts and not [c for c in calls if c[0] == 'POST'], 'check posts nothing ' + t)
     # ---- a caller's post waits for the sysop
     t = call('Mia Mixed', [('done\\.\\s+\\d+ $', b'1\r'), ('x\\.\\s+\\d+ $', b'Hello & <me> 100% \x82 +1.\r'.replace(b'+1.', b'x.')), ('second\\s+\\d+ $', b'second\r'), ('sysop\\?', b'\r'), ('Thank', b'y')]); check('Thank you' in t and 'Facebook Page' in t and len(waiting()) == 1, 'a caller writes ' + t)
+    n = re.search(r'Up to\s+(\d+)', t); check(n and int(n[1]) > 999 and re.search(r'done\.\s+%s ' % n[1], t), 'the counter beside the line has all its digits ' + t)
     face(); check(not posts, 'it waits'); check('for Facebook waiting for your OK: 1' in call('Real Sysop', [('waiting for your OK: \\d', b'2\r')]), 'the sysop is told')
     t = call('Real Sysop', [('uit: ', b'1\r'), ('No posts', b'A')]); check('From: Night_Owl' in t and 'Mia' not in t, 'the sysop sees it ' + t); t = face()
     check(sent() == ['Hello & <me> 100% \u00e9 x.\nsecond\n- Night_Owl, Test BBS'] and posts[0]['link'] == 'https://bbs.test/' and not waiting(), 'approved: it goes out %s %s' % (posts, t)); face(); check(len(posts) == 1 and not [c for c in calls if c[0] == 'POST'], 'then nothing')
