@@ -95,7 +95,7 @@ QLinkedList<T>::kill()
    }
    while(p != last);
 
-   last = NULL;
+   last = current = NULL;
 }
 
 template <class T>
@@ -257,6 +257,8 @@ template <class T>
 void
 QLinkedList<T>::operator++()
 {
+    if(current == NULL || last == NULL) return;      /* PB-X: already past the end */
+
     current = current->next;
 
     if(current == last->next) current = NULL;
@@ -266,6 +268,8 @@ template <class T>
 void
 QLinkedList<T>::operator++(int)
 {
+    if(current == NULL || last == NULL) return;      /* PB-X: already past the end */
+
     current = current->next;
 
     if(current == last->next) current = NULL;
@@ -275,6 +279,8 @@ template <class T>
 void
 QLinkedList<T>::operator--()
 {
+    if(current == NULL || last == NULL) return;      /* PB-X: already past the end */
+
     current = current->prev;
 
     if(current == last) current = NULL;
@@ -284,6 +290,8 @@ template <class T>
 void
 QLinkedList<T>::operator--(int)
 {
+    if(current == NULL || last == NULL) return;      /* PB-X: already past the end */
+
     current = current->prev;
 
     if(current == last) current = NULL;

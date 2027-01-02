@@ -169,7 +169,7 @@ read_taglist()
 
    f >> n;
 
-   for(word i=0;i<n;i++,taglist++)
+   for(word i=0;i<n;i++)          // PB-X: add() needs no taglist++, which went past the end
    {
       FilesIdx fi;
 
