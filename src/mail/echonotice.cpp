@@ -36,6 +36,8 @@
 #include <memory>
 #include <set>
 #ifdef _WIN32
+#define NOUSER                                       /* its MSG isn't ours */
+#define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #endif
 
