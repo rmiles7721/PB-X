@@ -135,7 +135,7 @@ def look(cfg, bases, index, now):
                 except OSError: t = 0
                 if t > now: t = 0                                # a date in the future is an old file with a wrong date
                 day = (LISTED or {}).get((b['num'], name.lower()))
-                if day: t = min(now, time.mktime(time.strptime(day + '12', '%Y%m%d%H')))
+                if day: t = min(now, time.mktime(time.strptime(day + '235959', '%Y%m%d%H%M%S')))   # only the day is known: its end, or a run later that day would miss it
             seen[k] = 0 if too_old(cfg, b, name, now) else int(t)
         for k in [k for k in seen if k not in there]: del seen[k]
 
