@@ -1414,5 +1414,6 @@
 #define S_TG_SENT pb_lang[ 985 ].s
 #define S_TG_FAILED pb_lang[ 986 ].s
 #define S_NS_PAGING pb_lang[ 987 ].s
+#define S_TFA_SETUP_KEY pb_lang[ 988 ].s
 #define S_QUOTE_LINE                                         pb_lang[ 630 ].s
 #define K_QUOTE_LINE                                         pb_lang[ 630 ].hotkeys

@@ -111,7 +111,7 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 481, "EV_ALREADY",         7, 15,  0, 0, "",       "|CR|07Your e-mail address |15|&1|07 is already verified.|CR|CR|PA" },
    { 482, "TFA_ASK_CODE",        7, 15, 15, 1, "",        "|CR|09Authenticator code: |11" },
    { 483, "TFA_WRONG",           7, 15,  0, 0, "",        "|CR|12That code isn't right.|CR" },
-   { 484, "TFA_SETUP",           7, 15,  0, 0, "",        "|15Two-factor login|07: add this account to your authenticator app (Google Authenticator, Authy, ...):|CR|07scan the code below, or type the key |15|&1|07 (account |15|&3|07 at |15|&2|07).|CR" },
+   { 484, "TFA_SETUP",           7, 15,  0, 0, "",        "|15Two-factor login|07: scan this with your authenticator app, or type the key|CR|15|&1|07  (|15|&3|07 at |15|&2|07)|CR" },   /* over the QR code: two lines at most, or its top goes off a 25-line screen */
    { 485, "TFA_NOT_ON",          7, 15,  0, 0, "",        "|CR|12Two-factor login was not turned on.|CR|CR|PA" },
    { 486, "TFA_ON",              7, 15,  0, 0, "",        "|CR|14Two-factor login is on.  You'll be asked for a code each time you log in.|CR|CR|PA" },
    { 487, "TFA_DISABLED",        7, 15,  0, 0, "",        "|CR|07Two-factor login isn't used on this BBS.|CR|CR|PA" },
@@ -576,9 +576,10 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 985, "TG_SENT", 7, 15, 0, 0, "", "|10It is on Telegram.|CR|PA" },
    { 986, "TG_FAILED", 7, 15, 0, 0, "", "|12Telegram didn't take it. Try later.|CR|PA" },
    { 987, "NS_PAGING", 7, 15, 0, 0, "", "|07Paging the sysop..." },                                /* C = page the sysop */
+   { 988, "TFA_SETUP_KEY", 7, 15, 0, 0, "", "|15Two-factor login|07: add this account to your authenticator app (Google Authenticator, Authy, ...).|CR|CR|07Key:     |15|&1|CR|07Account: |15|&3|CR|07Board:   |15|&2|CR" },   /* as 484, where no QR code is shown */
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 988;                  /* 0 .. 987: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 989;                  /* 0 .. 988: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

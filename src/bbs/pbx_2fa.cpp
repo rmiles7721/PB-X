@@ -11,7 +11,7 @@
  *                     confirm) or turn off (needs a code; not when Required)
  * At login, after the password: the caller's code (3 tries, then hung up).
  * Not asked for rlogin (BBS links / door servers) or the local console.
- * The secret is in DATA\USERX\<n>.INI (TwoFactorKey).  Prompts 482-490.
+ * The secret is in DATA\USERX\<n>.INI (TwoFactorKey).  Prompts 482-491, 988.
  */
 #include "proboard.hpp"
 #include "pbx_platform.h"
@@ -102,15 +102,22 @@ url_enc(const std::string& s)
    return o;
 }
 
-/* the QR code in half blocks (two rows a line), black on white */
-static void
-show_qr(const std::string& text)
+/* the QR code for the text, if the screen has room for it, for two lines of text above it and for the question below it */
+static bool
+make_qr(const std::string& text, uint8_t *qr)
 {
-   uint8_t qr[qrcodegen_BUFFER_LEN_MAX], tmp[qrcodegen_BUFFER_LEN_MAX];
+   uint8_t tmp[qrcodegen_BUFFER_LEN_MAX];
    if(!qrcodegen_encodeText(text.c_str(), tmp, qr, qrcodegen_Ecc_LOW, qrcodegen_VERSION_MIN, qrcodegen_VERSION_MAX,
-                            qrcodegen_Mask_AUTO, true)) return;
+                            qrcodegen_Mask_AUTO, true)) return false;
+   int n = qrcodegen_getSize(qr) + 2;                          /* with the quiet zone */
+   return n <= pbx_mc_cols() - 2 && (n + 1) / 2 + 3 <= pbx_mc_rows();
+}
+
+/* in half blocks (two rows a line), black on white; the cursor stays behind the last line, the question begins with a new one */
+static void
+show_qr(const uint8_t *qr)
+{
    int n = qrcodegen_getSize(qr), q = 1;                       /* quiet zone */
-   if(n + 2 * q > pbx_mc_cols() - 2) return;                   /* too wide for this screen: the key alone */
    for(int y = -q; y < n + q; y += 2)
    {
       std::string line = "  ";
@@ -124,7 +131,7 @@ show_qr(const std::string& text)
       io.fullcolor(0x0F);
       pbx_mc_raw(line);
       io.fullcolor(7);
-      io << "\r\n";
+      if(y + 2 < n + q) io << "\r\n";
    }
 }
 
@@ -155,8 +162,9 @@ setup()
    std::string spaced;
    for(size_t i = 0; i < secret.size(); i++) { if(i && i % 4 == 0) spaced += ' '; spaced += secret[i]; }
    pbx_mc_info({ spaced, issuer, user.name });
-   io << S_TFA_SETUP;
-   if(ansi_mode && !pbx_petscii) show_qr(uri);
+   uint8_t qr[qrcodegen_BUFFER_LEN_MAX];
+   if(ansi_mode && !pbx_petscii && make_qr(uri, qr)) { io << S_TFA_SETUP; show_qr(qr); }
+   else io << S_TFA_SETUP_KEY;
    if(!ask_code(secret, 3)) { io << S_TFA_NOT_ON; return; }
    pbx_userx_set("TwoFactorKey", secret);
    LOG(1, "Two-factor login turned on");
