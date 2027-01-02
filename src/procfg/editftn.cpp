@@ -2183,6 +2183,27 @@ edit_pbx_menu()
       { "Language of the posts"      , "Language"    , K_STR, 5 , "en", NULL },
       { "Server"                     , "Server"      , K_STR, 80, "https://bsky.social", NULL },
    };
+   static const Item faceb[] = {
+      { "Facebook on"                , "Enabled"     , K_YES, 0 , "No", NULL },
+      { "App ID"                     , "AppID"       , K_STR, 30, "", NULL },
+      { "App secret (for the setup)" , "AppSecret"   , K_PASS, 80, "", NULL },
+      { "Token"                      , "Token"       , K_PASS, 500, "", NULL },
+      { "Page (only if you have more)", "Page"       , K_STR, 120, "", NULL },
+      { "Ask me first, always"       , "AskFirst"    , K_YES, 0 , "No", NULL },
+      { "Level that approves posts"  , "ApproveLevel", K_NUM, 5 , "255", NULL },
+      { "New files, once a day"      , "NewFiles"    , K_YES, 0 , "No", NULL },
+      { "... of areas up to level"   , "AreaLevel"   , K_NUM, 5 , "", NULL },
+      { "... not of areas named"     , "SkipAreas"   , K_STR, 500, "*crack*;*adult*;*xxx*", NULL },
+      { "Callers' badges, once a day", "Badges"      , K_YES, 0 , "No", NULL },
+      { "New games in the door list" , "NewDoors"    , K_YES, 0 , "No", NULL },
+      { "Time of day for these"      , "Time"        , K_STR, 5 , "18:00", NULL },
+      { "New lines of the board's news", "News"      , K_YES, 0 , "No", NULL },
+      { "... from this file"         , "NewsFile"    , K_STR, 120, "NEWS.TXT", NULL },
+      { "Link under each post"       , "Link"        , K_STR, 120, "", NULL },
+      { "Show me comments there"     , "Comments"    , K_YES, 0 , "No", NULL },
+      { "Show me private messages"   , "Messages"    , K_YES, 0 , "No", NULL },
+      { "Board's name (blank = same)", "Title"       , K_STR, 60, "", NULL },
+   };
    static const char *webFront[] = { "Home", "Terminal", NULL };
    static const Item webItems[] = {
       { "Web server on"              , "Enabled"     , K_YES, 0 , "No", NULL },
@@ -2424,9 +2445,10 @@ edit_pbx_menu()
             { 'S', 6, 6, "     Posts to Discord, Slack .." },
             { 'K', 6, 6, "     Bluesky: the board's posts" },
             { 'L', 6, 6, "     Synchronet BBS List" },
+            { 'A', 6, 6, "     Facebook: the Page's posts" },
             { 0, 0, 0, NULL }
          };
-         int k = pickMenu(nets, "Networks", 40, 7, 76, 23);
+         int k = pickMenu(nets, "Networks", 40, 6, 76, 23);
          if(k < 1) break;
          Ini ini;
          ini.load("PBX.INI");
@@ -2463,6 +2485,13 @@ edit_pbx_menu()
             bool ch = editItems(ini, "Bluesky", "Bluesky (PBX.INI [Bluesky])", sky, sizeof sky / sizeof *sky,
                                 "Make the app password at bsky.app, Settings.  Level blank: a new user's.  docs/BLUESKY.md");
             ch = editList(ini, "Bluesky", "Say", "Texts posted at set times", 0, "<days> <hh:mm> <text>   days: Daily or Mon,Wed,Fri   e.g. Fri 18:00 Come and play!") || ch;
+            saved(ini, ch);
+         }
+         if(k == 16)
+         {
+            bool ch = editItems(ini, "Facebook", "Facebook (PBX.INI [Facebook])", faceb, sizeof faceb / sizeof *faceb,
+                                "App ID, App secret and Token, then run: pbxface setup.  docs/FACEBOOK.md");
+            ch = editList(ini, "Facebook", "Say", "Texts posted at set times", 0, "<days> <hh:mm> <text>   days: Daily or Mon,Wed,Fri   e.g. Fri 18:00 Come and play!") || ch;
             saved(ini, ch);
          }
          if(k == 3) saved(ini, editItems(ini, "MRC", "Multi Relay Chat (PBX.INI [MRC])", mrc, sizeof mrc / sizeof *mrc,

@@ -38,7 +38,7 @@ collections, CD-ROMs, backups and anything that not every caller wants to see:
 * new file scans (menu function 37) leave the area out, unless the menu or the caller
   asks for it by its number;
 * in FSCAN (add-on, from 1.1) it is off until the caller switches it on;
-* `pbxsky` and the new files announcer (NEWFANN, from 2.1) don't post its files.
+* `pbxsky`, `pbxface` and the new files announcer (NEWFANN, from 2.1) don't post its files.
 
 The area stays in every list, and its files can be found and downloaded as before.
 

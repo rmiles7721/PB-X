@@ -156,6 +156,10 @@ c = Cfg('PB'); c.until('Networks'); c.key('B'); c.until('Synchronet BBS List'); 
 c.key(' ', DN, DN, 'Test BBS', DN, 'Sys', DN, '1991', ESC); c.until('Save'); c.key(ENT); c.pump(1); c.close()
 t = ''.join(open(os.path.join(r, 'PBX.INI')).read() for r, _, f in os.walk(B) if 'PBX.INI' in f).split('[BBSList]')[-1]
 check(all(re.search(r'(?m)^%s\s*= %s\r?$' % x, t) for x in (('Enabled', 'Yes'), ('Name', 'Test BBS'), ('Sysop', 'Sys'), ('Year', '1991'))), 'they are saved ' + t[:200])
+# the Facebook Page: the last entry, and a token that is there stays
+open(next(p for p in (B + '/DATA/PBX.INI', B + '/PBX.INI') if os.path.exists(p)), 'w').write('[Facebook]\nToken = SECRETTOKEN\nSay = Fri 18:00 Hi\n')
+c = Cfg('PB'); c.until('Networks'); c.key('B'); check(c.until('Facebook: the Page'), 'the entry for Facebook'); c.key('A'); check(c.until('Show me private messages'), 'the Facebook settings'); c.key(' ', DN, '7712345', ESC); c.until('Save'); c.key(ENT); c.pump(.5); c.key(ESC); c.pump(1); c.close()
+t = ''.join(open(os.path.join(r, 'PBX.INI')).read() for r, _, f in os.walk(B) if 'PBX.INI' in f); check(re.search(r'(?m)^Enabled\s*= Yes', t) and re.search(r'(?m)^AppID\s*= 7712345', t) and 'Token = SECRETTOKEN' in t and 'Say = Fri 18:00 Hi' in t, 'they are saved ' + t[:300])
 # the access flags of a verified address and of social media: one letter each, never the same
 open(next(p for p in (B + '/DATA/PBX.INI', B + '/PBX.INI') if os.path.exists(p)), 'w').write('[Login]\nLockAfter = 5\n')
 c = Cfg('PB'); c.until('Login, matrix'); c.key('F'); c.until('Two-factor'); c.key('V'); check(c.until('Ask about social media'), 'the flags'); c.key('S', ENT, ESC); check(c.until('need different letters'), 'two equal letters'); c.key(' ')

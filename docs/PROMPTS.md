@@ -470,3 +470,21 @@ screen, month names, and what add-ons print (they have their own settings).
 | 911 | LT_ASK | keys: download, clear, keep |
 | 912 | LT_CLEARED | after clear |
 | 913 | SL_CANT_SAVE | `SOUNDS.TXT` can't be written |
+| 914 | FACE_OFF | menu function 105 while `[Facebook]` is off |
+| 915 | FACE_HEAD | function 105, a new post: &1 how long it may be |
+| 916 | FACE_ASK_NOW | under the text, for the sysop |
+| 917 | FACE_COUNT | function 105 `check`: &1 posts |
+| 918 | FACE_FEED_HEAD | function 105 `read`, the heading without a screen `FACE_FEED`: &1 the Page |
+| 919 | FACE_IN_COUNT | function 105 `check`: &1 comments and messages |
+| 920 | FACE_IN_NONE | function 105 `answers`, nothing there |
+| 921 | FACE_IN_SHOW | over a comment or message: &1 of &2, &3 is 922 or 923, &4 from, &5 when |
+| 922 | FACE_COMMENT | a word for 921 |
+| 923 | FACE_MESSAGE | a word for 921 |
+| 924 | FACE_IN_ABOUT | the post a comment is under: &1 |
+| 925 | FACE_IN_KEYS | keys, in this order: reply, hide, done, next, previous, quit |
+| 926 | FACE_LATE | a message older than 23 hours can't be answered |
+| 927 | FACE_NO_HIDE | H at a private message |
+| 928 | FACE_ASK_SEND | under an answer |
+| 929 | FACE_ASK_HIDE | H at a comment |
+| 930 | FACE_TROUBLE | function 105 `check`: &1 what Facebook refuses |
+| 931 | FACE_WHY | over a waiting post that Facebook didn't take: &1 what it said |

@@ -253,6 +253,8 @@ add_test(NAME welcome COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_welcom
 set_tests_properties(welcome PROPERTIES TIMEOUT 120)
 add_test(NAME bluesky COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_bluesky_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxsky> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> $<TARGET_FILE:pbxweb> ${CMAKE_SOURCE_DIR} ${PBX_TEST_DIR}/bluesky)
 set_tests_properties(bluesky PROPERTIES TIMEOUT 300)
+add_test(NAME facebook COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_facebook_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxface> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR} ${PBX_TEST_DIR}/facebook)
+set_tests_properties(facebook PROPERTIES TIMEOUT 300)
 # who is asked about social media, and what the flags open
 add_test(NAME socialflag COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_socialflag_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxsky> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> $<TARGET_FILE:pbxweb> ${CMAKE_SOURCE_DIR} ${PBX_TEST_DIR}/socialflag)
 set_tests_properties(socialflag PROPERTIES TIMEOUT 300)

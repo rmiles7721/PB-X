@@ -47,6 +47,9 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
   logons and logoffs of callers who want that, each with its own switch, and posts what callers write with menu function 103 once the sysop approves it. Off until you switch it on
   ([docs/BLUESKY.md](docs/BLUESKY.md))
 - Callers can read the newest posts of the board's Bluesky account: menu function 103 with data `read`
+- The board can post on its own Facebook Page: new program `pbxface`, menu function 105. New files, badges, new games, the board's news and
+  texts at set times, each with its own switch, and callers' posts once the sysop approves them. The sysop can read and answer comments
+  and private messages on the board. Off until you switch it on ([docs/FACEBOOK.md](docs/FACEBOOK.md))
 - Callers can be asked once, after their email address is verified, whether they want access to social media. A yes sets an access flag (S)
   for menus; without it nothing is posted by or about them. The sign-up says what verifying the address is good for. Off until you switch
   it on ([docs/EMAILVAL.md](docs/EMAILVAL.md#two-flags-verified-and-social-media))

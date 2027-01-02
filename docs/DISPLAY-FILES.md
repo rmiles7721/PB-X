@@ -119,6 +119,7 @@ screen (`|!1`, `|&1`) say where.  What they mean in each one is in
 | `SA_ASK` | the same: above the question | |
 | `MG_HEAD` | list of message groups (function 82 `groups`): the top. Without it only the list is shown | |
 | `AI_CLAUDE` | AI chat (function 100) named Claude: the heading, which stays in view. `AI_<NAME>` for another chat. Without it prompts 779 and 780 | |
+| `FACE_FEED` | the Page's posts on Facebook (function 105 `read`): the heading. Without it prompt 918 | |
 | `SKY_FEED` | the account's posts on Bluesky (function 103 `read`): the heading. Without it prompt 871 | |
 | `MSG_EDITOR` | message editor | `MSG_EDITOR.INI` |
 | `MSG_EDITOR_QUOTE` | the editor's quote window | |
