@@ -542,9 +542,27 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 911, "LT_ASK", 7, 15, 15, 1, "DCK", "|CR|15D|07ownload now, |15C|07lear the list, |15K|07eep for your next call: " },
    { 912, "LT_CLEARED", 7, 15, 0, 0, "", "|CR|07The list is empty now.|CR" },
    { 913, "SL_CANT_SAVE", 7, 15, 0, 0, "", "|CR|12That can't be saved.  The log says why.|CR|PA" },
+   { 914, "FACE_OFF", 7, 15, 0, 0, "", "|CR|07This board has no Facebook Page.|CR" },        /* 914-: Facebook (pbx_social.cpp) */
+   { 915, "FACE_HEAD", 7, 15, 0, 0, "", "|15A post for the board's Facebook Page|CR|CR|07Up to |15|&1|07 characters.  Everybody on the internet can read it.|CR|07An empty line = done.|CR|CR" },
+   { 916, "FACE_ASK_NOW", 7, 15, 15, 1, "YN", "|CR|07Post this on Facebook? " },
+   { 917, "FACE_COUNT", 7, 15, 0, 0, "", "|CR|14Posts for Facebook waiting for your OK: |15|&1|CR|PA" },
+   { 918, "FACE_FEED_HEAD", 7, 15, 0, 0, "", "|15Our posts on Facebook|CR|07|&1|CR" },
+   { 919, "FACE_IN_COUNT", 7, 15, 0, 0, "", "|CR|14Comments and messages on Facebook: |15|&1|CR|PA" },
+   { 920, "FACE_IN_NONE", 7, 15, 0, 0, "", "|CR|07No comments or messages from Facebook are waiting.|CR" },
+   { 921, "FACE_IN_SHOW", 7, 15, 0, 0, "", "|15|&3 |&1 of |&2|CR|07From: |15|&4|07, |&5|CR" },
+   { 922, "FACE_COMMENT", 7, 15, 0, 0, "", "Comment" },
+   { 923, "FACE_MESSAGE", 7, 15, 0, 0, "", "Private message" },
+   { 924, "FACE_IN_ABOUT", 7, 15, 0, 0, "", "|07Under: |03|&1|CR" },
+   { 925, "FACE_IN_KEYS", 7, 15, 15, 1, "RHDNPQ", "|CR|15R|07eply |15H|07ide |15D|07one |15N|07ext |15P|07revious |15Q|07uit: " },
+   { 926, "FACE_LATE", 7, 15, 0, 0, "", "|CR|07Facebook takes an answer to a message only within 24 hours.|CR|07Answer this one on Facebook itself.|CR" },
+   { 927, "FACE_NO_HIDE", 7, 15, 0, 0, "", "|CR|07Only comments can be hidden.|CR" },
+   { 928, "FACE_ASK_SEND", 7, 15, 15, 1, "YN", "|CR|07Send this answer as the Page? " },
+   { 929, "FACE_ASK_HIDE", 7, 15, 15, 1, "YN", "|CR|07Hide this comment from everybody else? " },
+   { 930, "FACE_TROUBLE", 7, 15, 0, 0, "", "|CR|12Facebook: |07|&1|CR|PA" },
+   { 931, "FACE_WHY", 7, 15, 0, 0, "", "|12Facebook didn't take it: |07|&1|CR|CR|15" },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 914;                  /* 0 .. 913: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 932;                  /* 0 .. 931: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

@@ -46,6 +46,7 @@ A short list. The [documentation](docs) has the rest.
 * [QWK networks](docs/QWK.md), and QWK packets for callers
 * [Usenet newsgroups](docs/NEWS.md) and [RSS news feeds](docs/RSS.md)
 * [The board's own Bluesky account](docs/BLUESKY.md): announcements, and posts the sysop approves
+* [The board's own Facebook Page](docs/FACEBOOK.md): the same, and the sysop answers comments on the board
 * [Areas of other boards on the fediverse](docs/FEDIVERSE.md): bbs-rs boards and Lemmy communities
 * [Internet email](docs/EMAIL.md) for callers, with SMTP, POP3 and IMAP
 

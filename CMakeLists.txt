@@ -64,7 +64,7 @@ foreach(p "pbx=PB-X node" "pbxd=PB-X server and node monitor" "procfg=PB-X setti
           "pbxweb=PB-X web server" "pbxftp=PB-X FTP server" "pbxpng=PB-X pictures of screens" "pbxnews=PB-X newsgroups"
           "pbxtoss=PB-X FidoNet tosser" "pbxbink=PB-X FidoNet mailer" "pbxbinkd=binkd, FidoNet mailer, for PB-X"
           "pbxfreq=PB-X FidoNet file requests" "pbxqwk=PB-X QWK networking" "pbxrss=PB-X news feeds"
-          "pbxfedi=PB-X on the fediverse" "pbxsky=PB-X on Bluesky"
+          "pbxfedi=PB-X on the fediverse" "pbxsky=PB-X on Bluesky" "pbxface=PB-X on Facebook"
           "pbxpost=PB-X automatic posts" "pbxmaint=PB-X message base maintenance" "pbximport=PB-X import from Mystic"
           "pbxtext=PB-X menus and prompts as text" "pbxjs=PB-X JavaScript in the background" "pbxipcheck=PB-X address check"
           "pbxadduser=PB-X new user" "pbxdraw=PB-X ANSI editor" "pbxz=PB-X Z-machine games" "pbxdos=PB-X DOS programs"

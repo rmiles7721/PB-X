@@ -479,7 +479,8 @@ void (*menufunctions[])(char *) =
      (void (*)(char *)) pbx_approve,      // function 101 -> PB-X: approve uploads
      (void (*)(char *)) pbx_badges,       // function 102 -> PB-X: the caller's badges
      (void (*)(char *)) pbx_social,       // function 103 -> PB-X: posts for Bluesky
-     (void (*)(char *)) pbx_sounds        // function 104 -> PB-X: sound library
+     (void (*)(char *)) pbx_sounds,       // function 104 -> PB-X: sound library
+     (void (*)(char *)) pbx_social_facebook // function 105 -> PB-X: posts for Facebook
     };
 
 // PB-X: the table size, for callers outside menus (PEX MenuFunction)
