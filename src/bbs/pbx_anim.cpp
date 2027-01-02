@@ -46,7 +46,7 @@ static std::vector<Track> g_tracks;
 static std::string g_end;
 static int g_stop = 0;
 static enum { OFF, ARMED, RUNS } g_state = OFF;
-static bool g_drawing = false;
+static bool g_drawing = false, g_held = false;
 static Clock::time_point g_quiet, g_started;
 
 static bool load(const std::string& name)
@@ -127,14 +127,35 @@ void pbx_anim_output()
 /* the caller pressed a key */
 void pbx_anim_key()
 {
+   if(g_held) return;
    if(g_state == RUNS && !g_drawing && !g_end.empty()) draw(g_end);
    if(!g_drawing) g_state = OFF;
+}
+
+/* the terminal is asked something: its answer isn't a key, and nothing moves meanwhile */
+void pbx_anim_hold(bool on) { g_held = on; }
+
+/* a picture is drawn over the screen now (pbx_hd.cpp): an animation that plays once (its frames end in a :wait of a
+   minute or more) is shown as it is at its end, so that it doesn't play over the picture */
+void pbx_anim_finish()
+{
+   if(g_state == OFF || g_drawing) return;
+   for(size_t i = 0; i < g_tracks.size();)
+   {
+      size_t n = 0;
+      while(n < g_tracks[i].frames.size() && g_tracks[i].frames[n].wait < 60000) n++;
+      if(n == g_tracks[i].frames.size()) { i++; continue; }           /* goes round and round */
+      for(size_t k = 0; k < n; k++) if(!g_tracks[i].frames[k].wait) draw(g_tracks[i].frames[k].text);
+      g_tracks.erase(g_tracks.begin() + long(i));
+   }
+   if(!g_tracks.empty()) return;
+   if(g_end.empty()) g_state = OFF; else { g_state = RUNS; g_started = Clock::now(); }
 }
 
 /* nothing typed: time for a frame? */
 void pbx_anim_tick()
 {
-   if(g_state == OFF || g_drawing) return;
+   if(g_state == OFF || g_drawing || g_held) return;
    auto now = Clock::now();
    if(g_state == ARMED)
    {

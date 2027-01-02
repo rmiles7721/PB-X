@@ -27,6 +27,7 @@ public:
    void picture(const char *name);                       /* ... with these pictures: reads NAME.INI */
    void prepare();                                       /* ... all were named */
    void shown(const char *name);                         /* that picture is on the screen now */
+   void places(const std::function<void(int x, int y, int w)>& each) const;      /* where the items of the pictures shown are */
    void ready(const std::function<bool(const std::string&)>& can);    /* everything is shown.  can: this caller has an item with this key */
    void pause();                                         /* something else gets the keys and the screen */
    void used(const std::string& key);                    /* an item was chosen */

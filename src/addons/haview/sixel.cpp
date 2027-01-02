@@ -155,28 +155,32 @@ struct Palette
       return k;
    }
 };
+
+/* a JPEG or PNG: 4 bytes for every pixel, to be given to stbi_image_free(); nullptr = not a picture */
+unsigned char *read_picture(const std::string& file, int& sw, int& sh)
+{
+   int n = 0;
+   if(file.size() > 32u << 20) return nullptr;
+   const unsigned char *f = reinterpret_cast<const unsigned char *>(file.data());
+   if(!stbi_info_from_memory(f, int(file.size()), &sw, &sh, &n) || sw < 1 || sh < 1 || double(sw) * sh > 2.5e7) return nullptr;
+   return stbi_load_from_memory(f, int(file.size()), &sw, &sh, &n, 4);
 }
 
-std::string sixel_from(const std::string& file, int maxW, int maxH, int colors, int& w, int& h, unsigned back)
+/* see: which pixels are drawn, empty = all */
+std::string encode(std::vector<Pix>& im, int w, int h, int colors, const std::vector<char>& see)
 {
-   int sw = 0, sh = 0, n = 0;
-   w = h = 0;
-   if(maxW < 8 || maxH < 8 || file.size() > 32u << 20) return "";
-   const unsigned char *f = reinterpret_cast<const unsigned char *>(file.data());
-   if(!stbi_info_from_memory(f, int(file.size()), &sw, &sh, &n) || sw < 1 || sh < 1 || double(sw) * sh > 2.5e7) return "";
-   unsigned char *p = stbi_load_from_memory(f, int(file.size()), &sw, &sh, &n, 4);
-   if(!p) return "";
-   const double z = std::min({ double(maxW) / sw, double(maxH) / sh, 2.0 });
-   w = std::max(1, std::min(maxW, int(sw * z + .5))); h = std::max(1, std::min(maxH, int(sh * z + .5)));
-   std::vector<Pix> im = scale(p, sw, sh, w, h, back);
-   stbi_image_free(p);
-   Palette pal(im, std::max(2, std::min(256, colors)));
+   std::vector<Pix> some;
+   for(size_t i = 0; i < see.size(); i++) if(see[i]) some.push_back(im[i]);
+   if(!see.empty() && some.empty()) return "";
+   Palette pal(see.empty() ? im : some, std::max(2, std::min(256, colors)));
+   auto drawn = [&](int x, int y) { return see.empty() || see[size_t(y) * size_t(w) + size_t(x)]; };
 
    /* half-strength error diffusion: no bands in a sky, and not twice the bytes */
    std::vector<unsigned char> ix(im.size());
    const float K = 0.5f;
    for(int y = 0; y < h; y++) for(int x = 0; x < w; x++)
    {
+      if(!drawn(x, y)) continue;
       Pix& q = im[size_t(y) * size_t(w) + size_t(x)];
       int c[3]; for(int i = 0; i < 3; i++) c[i] = std::max(0, std::min(255, int(q.c[i] + .5f)));
       const int k = pal.find(c[0], c[1], c[2]);
@@ -200,6 +204,7 @@ std::string sixel_from(const std::string& file, int maxW, int maxH, int colors, 
       std::vector<int> used;
       for(int k = 0; k < 6 && y + k < h; k++) for(int x = 0; x < w; x++)
       {
+         if(!drawn(x, y + k)) continue;
          const size_t c = ix[size_t(y + k) * size_t(w) + size_t(x)];
          if(bits[c].empty()) { bits[c].assign(size_t(w), 0); used.push_back(int(c)); }
          bits[c][size_t(x)] |= static_cast<unsigned char>(1 << k);
@@ -225,4 +230,36 @@ std::string sixel_from(const std::string& file, int maxW, int maxH, int colors, 
    }
    o.pop_back();                                                           /* no new line after the last one */
    return o + "\x1b\\";
+}
+}
+
+std::string sixel_from(const std::string& file, int maxW, int maxH, int colors, int& w, int& h, unsigned back)
+{
+   int sw = 0, sh = 0;
+   w = h = 0;
+   if(maxW < 8 || maxH < 8) return "";
+   unsigned char *p = read_picture(file, sw, sh);
+   if(!p) return "";
+   const double z = std::min({ double(maxW) / sw, double(maxH) / sh, 2.0 });
+   w = std::max(1, std::min(maxW, int(sw * z + .5))); h = std::max(1, std::min(maxH, int(sh * z + .5)));
+   std::vector<Pix> im = scale(p, sw, sh, w, h, back);
+   stbi_image_free(p);
+   return encode(im, w, h, colors, {});
+}
+
+std::string sixel_over(const std::string& file, int cols, int rows, int cellW, int cellH, const std::vector<bool>& hole, int colors)
+{
+   int sw = 0, sh = 0, last = 0;
+   if(cols < 1 || rows < 1 || cellW < 1 || cellH < 1 || hole.size() != size_t(cols) * size_t(rows) || double(cols * cellW) * (rows * cellH) > 2.5e7) return "";
+   for(size_t i = 0; i < hole.size(); i++) if(!hole[i]) last = int(i) / cols + 1;
+   if(!last) return "";
+   unsigned char *p = read_picture(file, sw, sh);
+   if(!p) return "";
+   const int w = cols * cellW, h = last * cellH;
+   std::vector<Pix> im = scale(p, sw, sh, w, rows * cellH, 0);
+   stbi_image_free(p);
+   im.resize(size_t(w) * size_t(h));
+   std::vector<char> see(im.size());
+   for(int y = 0; y < h; y++) for(int x = 0; x < w; x++) see[size_t(y) * size_t(w) + size_t(x)] = !hole[size_t(y / cellH) * size_t(cols) + size_t(x / cellW)];
+   return encode(im, w, h, colors, see);
 }

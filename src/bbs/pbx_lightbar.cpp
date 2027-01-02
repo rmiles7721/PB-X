@@ -265,6 +265,13 @@ PbxLightbar::shown(const char *name)
 }
 
 void
+PbxLightbar::places(const std::function<void(int x, int y, int w)>& each) const
+{
+   for(const Picture& p : pictures)
+      if(p.seen) for(const Bar& b : p.bars) each(b.x, b.y, b.w);
+}
+
+void
 PbxLightbar::ready(const std::function<bool(const std::string&)>& can)
 {
    bars.clear();

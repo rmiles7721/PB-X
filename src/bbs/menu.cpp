@@ -31,6 +31,7 @@ static int pbx_run_menu_key(const char *menu, const std::string& key);
 #include "pbx_msgc.hpp"
 #include "pbx_areaorder.hpp"
 #include "pbx_lightbar.hpp"
+#include "pbx_hd.hpp"
 
 
 /* PB-X: the answer to the last Yes/No question (function 79, like Mystic's
@@ -111,11 +112,23 @@ struct MenuItem : public _MenuItem
       bool checkAccess() const;
    };
 
+/* PB-X: function 94 "hd": HD pictures on and off (pbx_hd.cpp) */
+static bool
+pbx_hd_item(const _MenuItem& m)
+{
+   if(m.function != 94) return false;
+   const char *d = m.data;
+   while(*d == ' ') d++;
+   return !strnicmp(d, "hd", 2) && (!d[2] || d[2] == ' ');
+}
+
 bool
 MenuItem::checkAccess() const
 {
    if(extra[PBX_ITEM_OK] == 1 && !pbx_menu_ok) return FALSE;     // PB-X: only after a Yes
    if(extra[PBX_ITEM_OK] == 2 &&  pbx_menu_ok) return FALSE;     // PB-X: only after a No
+
+   if(pbx_hd_item(*this) && !pbx_hd_can()) return FALSE;         // PB-X: only for terminals that can show them
 
    if(!check_access(access.minLevel , access.flags , access.flagsNot))
       return FALSE;
@@ -946,6 +959,7 @@ menu_processor()
  menufile = new _MenuFile;
  PbxMenuPrompts sized;                       // PB-X: Prompt.C40 / Prompt.C132
  PbxLightbar bar;                            // PB-X: a picture with a light bar (NAME.INI)
+ PbxHdMenu hd;                               // PB-X: an HD picture over it (NAME.PNG)
 
  if(rl_origin.empty())                       // PB-X: else the menu a door code opened
     strcpy(curmenu,pbx_matrix_on ? pbx_matrix_menu().c_str() : pbx_rlogin_start_menu());  // PB-X: [RLogin] Menu for rlogin callers
@@ -1034,6 +1048,10 @@ menu_processor()
       numitems += glob_numitems;
    }
 
+   if(!pbx_matrix_on)
+      for(i=0;i<numitems;i++)                // PB-X: can this terminal show HD pictures?  Asked when there is something to show
+         if(pbx_hd_item(*items[i]) || (items[i]->function == 40 && pbx_hd_beside(replace_stringvars(items[i]->data)))) { pbx_hd_ask(); break; }
+
    /* PB-X: the first key of every key (keys can be up to 8 characters) */
    hotkeys[0] = 0;                           // (was left from the last menu: a menu loaded again had no keys)
    for(i=0,j=0;i<numitems;i++)
@@ -1061,6 +1079,7 @@ menu_processor()
    };
    auto run_key = [&](const std::string& cmd, bool echoed, bool echoEach) {
       bool any = false;
+      hd.leave();
       bar.pause();
       bar.used(cmd);
       for(int x=0;x<numitems;x++)
@@ -1103,6 +1122,7 @@ menu_processor()
     if(!pbx_matrix_on) pbx_mail_notify();    // PB-X: "You've got mail" (pbx_mailbox.cpp)
     if(!pbx_matrix_on) pbx_badge_check();                       // PB-X: a new badge (pbx_badges.cpp)
     if(!pbx_matrix_on) pbx_node_message_check();                // PB-X: node messages (pbx_nodemsg.cpp)
+    hd.begin();
     bar.begin();                             // PB-X: the pictures with a light bar
     for(i=0;i<numitems;i++)
        if(items[i]->function==40 && items[i]->checkAccess() && menu_show_at_all(items[i],menufile)) bar.picture(replace_stringvars(items[i]->data));
@@ -1146,7 +1166,7 @@ menu_processor()
                String picture = replace_stringvars(items[i]->data);
                pbx_file_shown.clear();
                k=showansasc(picture,early);
-               if(!k) bar.shown(picture);
+               if(!k) { bar.shown(picture); hd.shown(); }
 
                io.show_local  = TRUE;
                io.show_remote = TRUE;
@@ -1232,6 +1252,11 @@ menu_processor()
                                      menufile->highlight,
                                      TRUE);
 
+    {
+       std::vector<PbxHdMenu::Place> places;
+       bar.places([&](int x, int y, int w) { places.push_back({ x, y, w, 1 }); });
+       hd.draw(places, hotkeys);
+    }
     if(bar.active())
        bar.ready([&](const std::string& cmd) { for(int x=0;x<numitems;x++) if(has_key(items[x], cmd)) return true; return false; });
 

@@ -1411,7 +1411,8 @@ static void accountPage(const Req& q, Resp& r, Session *se, const S& id)
       else if(what == "settings")
       {
          for(int i = 0; pbx_caller_set_name(i); i++)
-            if(i == PBX_SET_BLUESKY && q.arg("has_bluesky").empty()) continue;       /* not on the page: stays */
+            if(i == PBX_SET_HD) continue;                                            /* set on the terminal (menu function 94) */
+            else if(i == PBX_SET_BLUESKY && q.arg("has_bluesky").empty()) continue;       /* not on the page: stays */
             else if(i == PBX_SET_BLUESKY && !q.arg("has_social").empty() && q.arg("set_social").empty()) continue;      /* nothing of theirs is posted then */
             else if(pbx_caller_set(i) != !q.arg(S("set_") + pbx_caller_set_name(i)).empty()) pbx_caller_set_to(i, !pbx_caller_set(i));
          done = text("Saved");
