@@ -414,7 +414,7 @@ screen, month names, and what add-ons print (they have their own settings).
 | 855 | SKY_OKAY | after the sysop's yes |
 | 856 | SKY_CANT | a file can't be written |
 | 857 | SKY_COUNT | function 103 `check` |
-| 858 | SKY_NONE | nothing waits any more |
+| 858 | SKY_NONE | no posts are waiting |
 | 859 | SKY_SHOW | over a waiting post: &1 of &2, &3 from, &4 when, &5 characters |
 | 860 | SKY_KEYS | keys, in this order: approve, delete, other words, next, previous, quit |
 | 861 | SKY_ASK_DELETE | delete a waiting post? |
@@ -488,3 +488,5 @@ screen, month names, and what add-ons print (they have their own settings).
 | 929 | FACE_ASK_HIDE | H at a comment |
 | 930 | FACE_TROUBLE | function 105 `check`: &1 what Facebook refuses |
 | 931 | FACE_WHY | over a waiting post that Facebook didn't take: &1 what it said |
+| 932 | SOCIAL_LEFT | writing a post in the editor, in the place of the subject: &1 characters left |
+| 933 | SOCIAL_PUBLIC | under a post before the question, and over the editor without the theme's MSG_EDITOR |

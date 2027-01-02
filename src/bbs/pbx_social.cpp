@@ -2,7 +2,7 @@
  * pbx_social.cpp - PB-X: posts for the board's Bluesky account and Facebook Page
  * (pbx_social.hpp), menu functions 103 and 105.  docs/BLUESKY.md, docs/FACEBOOK.md
  *
- *   103           the sysop: what waits, or a new post when nothing does; others: a new post
+ *   103           the sysop: what waits; others: a new post
  *   103 write     a new post
  *   103 read      the newest posts on the account, as pbxsky saw them last
  *   103 check     tells the sysop how many wait, and nothing when none do
@@ -222,16 +222,20 @@ pbx_social_call(bool on)
 /* ------------------------------------------------- menu function 103 */
 
 static void
-showText(const S& t)
+showText(const S& t, int used)                              /* page by page; used: lines above it */
 {
-   for(char c : t) { if(c == '\n') io << '\n'; else io << c; }
-   io << '\n';
+   linecounter(used);
+   for(const S& l : pbx_wrapped(t, pbx_mc_cols() - 1)) { pbx_mc_raw(l); io << "\r\n"; if(linecounter()) return; }
 }
 
+static bool onScreen() { return ansi_mode || avatar; }
+
+/* was: what it begins with in the editor.  Without a screen it is typed line by line, anew */
 static S
-askText(size_t most, int rows)
+askText(const S& to, bool pub, size_t most, int rows, const S& was = "")
 {
    S t;
+   if(onScreen()) { t = was; return pbx_edit_post(to, pub ? pbx_words((char *)S_SOCIAL_PUBLIC) : S(), most, t) ? t : S(); }
    for(int n = 0; n < rows && t.size() < most; n++)
    {
       const int left = int(most - t.size()) - (t.empty() ? 0 : 1);
@@ -255,15 +259,19 @@ compose(bool sysop)
    }
    const S by = sysop ? S() : "\n- " + who + ", " + cfg.bbsname;
    const size_t most = pbx_social_net->most - std::min(by.size(), size_t(200));
-   pbx_mc_cls();
-   pbx_say((char *)(face() ? S_FACE_HEAD : S_SKY_HEAD), { std::to_string(most) });
+   if(!onScreen())
+   {
+      pbx_mc_cls();
+      pbx_say((char *)(face() ? S_FACE_HEAD : S_SKY_HEAD), { std::to_string(most) });
+   }
    PbxSocial p;
-   p.text = askText(most, pbx_social_net->rows);
+   p.text = askText(pbx_social_net->section, true, most, pbx_social_net->rows);
    if(p.text.empty()) return;
    p.text += by;
    p.who = who; p.owner = user.name; p.kind = "caller"; p.ok = sysop;
    io << '\n';
-   showText(p.text);
+   showText(p.text, onScreen() ? 4 : pbx_mc_rows() / 2);
+   if(onScreen()) { io << "\r\n"; io.fullcolor(7); pbx_mc_raw(pbx_words((char *)S_SOCIAL_PUBLIC)); io << "\r\n"; }
    io << (!sysop ? S_SKY_ASK : face() ? S_FACE_ASK_NOW : S_SKY_ASK_NOW);
    if(!io.ask(0)) return;
    const bool ok = pbx_social_add(p);
@@ -360,7 +368,7 @@ answers()
             PbxSocial a;
             a.kind = msg ? "message" : "answer"; a.to = p.to; a.who = p.who; a.ok = true;
             a.about = p.text.substr(0, p.text.find('\n')).substr(0, 60);
-            a.text = askText(pbx_social_net->most, pbx_social_net->rows);
+            a.text = askText(p.who, !msg, pbx_social_net->most, pbx_social_net->rows);
             if(a.text.empty()) break;
             io << S_FACE_ASK_SEND;
             if(!io.ask(0)) break;
@@ -419,7 +427,7 @@ menuFunction(char *data)
       return;
    }
    if(face() && sysop && d.find("answers") != S::npos) { answers(); return; }
-   if(v.empty() || d.find("write") != S::npos) { compose(sysop); return; }
+   if(!sysop || d.find("write") != S::npos) { compose(sysop); return; }
    size_t at = 0;
    for(;;)
    {
@@ -429,7 +437,7 @@ menuFunction(char *data)
       pbx_mc_cls();
       pbx_say((char *)S_SKY_SHOW, { std::to_string(at + 1), std::to_string(v.size()), p.who.empty() ? p.kind : p.who, p.date, std::to_string(p.text.size()) });
       if(!p.why.empty()) pbx_say((char *)S_FACE_WHY, { p.why });
-      showText(p.text);
+      showText(p.text, 6);
       io << S_SKY_KEYS;
       int k = wait_language_hotkeys(K_SKY_KEYS);
       io << '\n';
@@ -452,7 +460,7 @@ menuFunction(char *data)
             break;
          case 2:                                            /* other words */
          {
-            S t = askText(pbx_social_net->most, pbx_social_net->rows);
+            S t = askText(pbx_social_net->section, true, std::max(pbx_social_net->most, p.text.size()), pbx_social_net->rows, p.text);
             if(!t.empty()) { p.text = t; if(!pbx_social_save(p)) { io << S_SKY_CANT; io << S_PRESS_ENTER_TO_CONTINUE; } }
             break;
          }

@@ -103,13 +103,17 @@ chose (pbxcfg: Login, matrix, callers' settings).
 
 | Data | |
 |---|---|
-| empty | the sysop looks at the posts that wait; everybody else writes one |
+| empty | the sysop looks at the posts that wait, or is told that there are none; everybody else writes one |
 | `write` | writes one, the sysop too |
 | `read` | the account's newest posts, for everybody who may use the item |
 | `check` | only says how many wait for you. For an automatic item in the sysop's menu |
 
 The sysop gets each post with Approve, Delete, Edit, Next, Previous and Quit. The post
 goes out with the next run of `pbxsky`.
+
+A post is written in the full screen editor: lines wrap by themselves, and only Enter ends a paragraph in what goes out.
+The characters left are in the place of the subject, the field `str2` of the theme's MSG_EDITOR.INI. Edit opens the waiting
+post in it. Callers without ANSI type line by line.
 
 A caller sees how many characters are left (Bluesky takes 300) and is told that the
 post is public. It is signed with the handle and the board's name. Three posts of one

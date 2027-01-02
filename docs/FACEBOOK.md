@@ -111,13 +111,13 @@ PBX.INI, or pbxcfg as above:
 
 | Data | |
 |---|---|
-| empty | the sysop looks at the posts that wait; everybody else writes one |
+| empty | the sysop looks at the posts that wait, or is told that there are none; everybody else writes one |
 | `write` | writes one, the sysop too |
 | `read` | the Page's newest posts, for everybody who may use the item |
 | `answers` | the sysop: comments and private messages |
 | `check` | only tells the sysop what waits, and when Facebook refuses something. For an automatic item in the sysop's menu |
 
-A post can have 1500 characters in 25 lines. Otherwise it works as [function 103](BLUESKY.md#menu-function-103).
+A post can have 1500 characters. Otherwise it works as [function 103](BLUESKY.md#menu-function-103).
 A theme can have a heading for `read`, `FACE_FEED.ANS`; without it prompt 918 is shown.
 
 At `answers` the sysop has Reply, Hide, Done, Next, Previous and Quit. Done only takes it off this list. Replies go out as the Page

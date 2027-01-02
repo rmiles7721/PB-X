@@ -59,9 +59,9 @@ srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Mock); threading.Thread(
 B = D + '/PB'; L = B + '/LANG/ENGLISH'; shutil.rmtree(D, ignore_errors=True); os.makedirs(D); SO = B + '/DATA/FACEBOOK/'
 subprocess.check_call([SN, 'setup', B], **q); subprocess.check_call([SI, 'board', B]); os.makedirs(B + '/DATA', exist_ok=True); os.makedirs(L)
 shutil.copytree(TH + '/TXTFILES', L + '/TXTFILES'); os.makedirs(L + '/MENUS'); shutil.copy(TH + '/ENGLISH.TXT', L); subprocess.check_call([TXT, 'txt2lang', L + '/ENGLISH.TXT', L + '/ENGLISH.PBL'], **q)
-open(L + '/MENUS/TOP.MNU', 'w', newline='').write('[Menu]\r\nPrompt = "PICK-ONE:"\r\nColor = 7\r\nHighlight = 3\r\nAttr = 0\r\nRIP = ""\r\n\r\n[Items]\r\n1 105 7 "face" "" terminals=255\r\n2 105 7 "check" "check" terminals=255\r\n4 105 7 "read" "feed" terminals=255\r\n3 105 7 "answers" "in" terminals=255\r\n9 9 7 "bye" "" terminals=255\r\n')
+open(L + '/MENUS/TOP.MNU', 'w', newline='').write('[Menu]\r\nPrompt = "PICK-ONE:"\r\nColor = 7\r\nHighlight = 3\r\nAttr = 0\r\nRIP = ""\r\n\r\n[Items]\r\n1 105 7 "face" "" terminals=255\r\n2 105 7 "check" "check" terminals=255\r\n4 105 7 "read" "feed" terminals=255\r\n5 105 7 "write" "write" terminals=255\r\n3 105 7 "answers" "in" terminals=255\r\n9 9 7 "bye" "" terminals=255\r\n')
 open(B + '/LIMITS.PRO', 'wb').write(b''.join(struct.pack('<Hhhh6sHBHHhh3x', l, 60, 1000, 0, b'TEST', 0, 0, 1000, 0, 0, 60) for l in (20, 255)))
-subprocess.check_call([SN, 'adduser', B, 'Mia Mixed', 'secret99', '20', 'Night_Owl'], **q); subprocess.check_call([SN, 'adduser', B, 'Real Sysop', 'secret99', '255', 'Boss'], **q); subprocess.check_call([SN, 'adduser', B, 'Ann Ansi', 'secret99', '20', 'Annie', 'ansi'], **q)
+subprocess.check_call([SN, 'adduser', B, 'Mia Mixed', 'secret99', '20', 'Night_Owl'], **q); subprocess.check_call([SN, 'adduser', B, 'Real Sysop', 'secret99', '255', 'Boss'], **q); subprocess.check_call([SN, 'adduser', B, 'Ann Ansi', 'secret99', '20', 'Annie', 'ansi'], **q); subprocess.check_call([SN, 'adduser', B, 'Ed Ansi', 'secret99', '255', 'Eddie', 'ansi'], **q)
 base = open(B + '/PBX.INI').read() if os.path.exists(B + '/PBX.INI') else ''
 def ini(t='', on='Yes', tok=PT): open(B + '/PBX.INI', 'w', newline='').write(base + '\n[Facebook]\nEnabled = %s\nToken = %s\nServer = http://127.0.0.1:%d\nTime = 00:00\nLink = https://bbs.test/\n%s' % (on, tok, srv.server_port, t))
 outs = []
@@ -114,6 +114,8 @@ try:
     check('Done.' in t and 'Shadow ! BBS' in t and 'pages_read_user_content    NO' in t and 'no end date' in t, 'setup ' + t); check(y == x.replace('[Facebook]\n', '[Facebook]\nToken = %s\n' % PT).replace('Token = %s\n' % UT, '').replace('AppSecret = %s\n' % AS, ''), 'only the token and the secret change in PBX.INI %r' % y)
     m['fail'] = {'debug_token': err(190)}; ini(full, tok=UT); check("doesn't know this App" in face('setup') and UT in open(B + '/PBX.INI').read(), 'a wrong secret'); reset(); pages.pop()
     ini(); t = face('check'); check('Connected to the Page "Shadow ! BBS"' in t and not posts and not [c for c in calls if c[0] == 'POST'], 'check posts nothing ' + t)
+    t = call('Real Sysop', [('No posts', b'1\r')]); check('No posts are waiting' in t and 'Up to' not in t, 'nothing waits: the sysop is told, no write screen ' + t)
+    t = call('Real Sysop', [('done\\.\\s+\\d+ $', b'5\r')]); check('Up to' in t, 'write is the write screen for the sysop too ' + t)
     # ---- a caller's post waits for the sysop
     t = call('Mia Mixed', [('done\\.\\s+\\d+ $', b'1\r'), ('x\\.\\s+\\d+ $', b'Hello & <me> 100% \x82 +1.\r'.replace(b'+1.', b'x.')), ('second\\s+\\d+ $', b'second\r'), ('sysop\\?', b'\r'), ('Thank', b'y')]); check('Thank you' in t and 'Facebook Page' in t and len(waiting()) == 1, 'a caller writes ' + t)
     n = re.search(r'Up to\s+(\d+)', t); check(n and int(n[1]) > 999 and re.search(r'done\.\s+%s ' % n[1], t), 'the counter beside the line has all its digits ' + t)
@@ -121,6 +123,21 @@ try:
     t = call('Real Sysop', [('uit: ', b'1\r'), ('No posts', b'A')]); check('From: Night_Owl' in t and 'Mia' not in t, 'the sysop sees it ' + t); t = face()
     check(sent() == ['Hello & <me> 100% \u00e9 x.\nsecond\n- Night_Owl, Test BBS'] and posts[0]['link'] == 'https://bbs.test/' and not waiting(), 'approved: it goes out %s %s' % (posts, t)); face(); check(len(posts) == 1 and not [c for c in calls if c[0] == 'POST'], 'then nothing')
     check('facebook.com/' + posts[0]['id'] in open(SO + 'SENT.TXT').read(), 'SENT.TXT'); check(not os.path.exists(B + '/DATA/SOCIAL/Q') or not os.listdir(B + '/DATA/SOCIAL/Q'), 'nothing in the folder of Bluesky')
+    # ---- the editor of callers with a screen: lines wrap, only Enter ends a paragraph
+    posts.clear(); text = lambda: [l[5:-1] for l in open(waiting()[0], encoding='cp437') if l.startswith('Text=')]
+    long = ' '.join('word%d' % i for i in range(1, 31)); left = 1500 - len('\n- Annie, Test BBS')
+    def n(k): return '(?<!\\d)%d characters left' % k
+    def drop(): [os.remove(f) for f in waiting()]
+    t = call('Ann Ansi', [(n(left), b'1\r'), (n(left - len(long)), long.encode()), (n(left - len(long) - 1), b'\r'), (n(left - len(long) - 8), b'\x82nd one'), ('sysop\\?', b'\x1a'), ('Thank', b'y')])
+    check('\x1a' not in t and '\x07' not in t, 'no codes on the screen'); check(text() == [long, '\u00e9nd one', '- Annie, Test BBS'] and 'Everybody on the internet' in t and 'An empty line' not in t, 'a wrapped paragraph is one %s %s' % (text(), t)); drop()
+    # words put in at the start move on through the paragraph; Backspace at the start of a line joins; a word longer than a line; no empty ends
+    w = 'x' * 200
+    call('Ann Ansi', [(n(left), b'1\r'), (n(left - len(long)), long.encode()), (n(left - len(long) - 7), b'\x1b[A\x1b[A\x1b[A\x1b[HBefore '), (n(left - len(long) - 8), b'\x1b[B\x1b[B\x1b[B\x1b[B\x1b[F\r'), (n(left - len(long) - 8 - len(w)), w.encode()), (n(left - len(long) - 11 - len(w)), b'\r\r\r'), ('sysop\\?', b'\x1a'), ('Thank', b'y')])
+    check(text() == ['Before ' + long, w, '- Annie, Test BBS'], 'typed in between %s' % text()); drop()
+    call('Ann Ansi', [(n(left), b'1\r'), (n(left - 7), b'one\rtwo'), (n(left - 6), b'\x1b[H\x08'), (n(left - 7), b' '), ('sysop\\?', b'\x1a'), ('Thank', b'y')]); check(text() == ['one two', '- Annie, Test BBS'], 'joined %s' % text()); drop()
+    call('Ann Ansi', [(n(left), b'1\r'), (n(left - 400), b'a' * 400), (n(left - 800), b'b' * 400), (n(left - 1200), b'c' * 400), (n(0), b'd' * 400), ('More', b'\x1a'), ('sysop\\?', b'y'), ('Thank', b'y')]); check(sum(map(len, text())) + 1 == 1500, 'not more than fits'); drop()
+    t = call('Ann Ansi', [(n(left), b'1\r'), (n(left - 5), b'never'), ('Continue[^$]*Abort', b'\x1b'), ('Yes', b'A'), ('PICK', b'Y')]); check(not waiting() and 'Quote Message' not in t and 'Subject' not in t.split('Continue')[-1], 'aborted ' + t)
+    put(2, long + '\nText=second', 'wait'); t = call('Ed Ansi', [('uit: ', b'1\r'), ('characters left', b'E'), ('characters left', b'New '), ('uit: ', b'\x1a')]); check(text() == ['New ' + long, 'second'], "the sysop's other words start with the post %s %s" % (text(), t)); drop()
     # ---- never twice
     posts.clear(); put(2, 'lost one'); m['lost'] = 'feed'; t = face(); check(len(posts) == 1 and len(waiting()) == 1 and 'looks whether it arrived' in t, 'the answer is lost ' + t); reset()
     face(); check(len(posts) == 1 and not [c for c in calls if c[0] == 'POST'], 'not before it can be seen'); older(); m['fail'] = {'GET 1000/pub': err(2)}; t = face(); check(len(posts) == 1 and len(waiting()) == 1 and "can't be read" in t, 'the Page is unreadable: it waits'); reset()

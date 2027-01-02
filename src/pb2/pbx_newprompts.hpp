@@ -560,9 +560,11 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 929, "FACE_ASK_HIDE", 7, 15, 15, 1, "YN", "|CR|07Hide this comment from everybody else? " },
    { 930, "FACE_TROUBLE", 7, 15, 0, 0, "", "|CR|12Facebook: |07|&1|CR|PA" },
    { 931, "FACE_WHY", 7, 15, 0, 0, "", "|12Facebook didn't take it: |07|&1|CR|CR|15" },
+   { 932, "SOCIAL_LEFT", 7, 15, 0, 0, "", "|&1 characters left" },                 /* in the editor, where a message has its subject */
+   { 933, "SOCIAL_PUBLIC", 7, 15, 0, 0, "", "Everybody on the internet can read it." },
 };
 static const int pbx_num_new_prompts = int(sizeof pbx_new_prompts / sizeof pbx_new_prompts[0]);
-static const int PBX_LANG_PROMPTS = 932;                  /* 0 .. 931: new prompts always go at the end (sysop 2026-12-23) */
+static const int PBX_LANG_PROMPTS = 934;                  /* 0 .. 933: new prompts always go at the end (sysop 2026-12-23) */
 
 /* the built-in text of prompt n (>= 400); nullptr if there is none */
 static inline const PbxNewPrompt *pbx_new_prompt(int n)

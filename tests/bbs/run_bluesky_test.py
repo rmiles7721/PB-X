@@ -33,7 +33,7 @@ srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Mock); threading.Thread(
 B = D + '/PB'; L = B + '/LANG/ENGLISH'; shutil.rmtree(D, ignore_errors=True); os.makedirs(D); SO = B + '/DATA/SOCIAL/'
 subprocess.check_call([SN, 'setup', B], **q); subprocess.check_call([SI, 'board', B]); os.makedirs(B + '/DATA', exist_ok=True); os.makedirs(L)
 shutil.copytree(TH + '/TXTFILES', L + '/TXTFILES'); os.makedirs(L + '/MENUS'); shutil.copy(TH + '/ENGLISH.TXT', L); subprocess.check_call([TXT, 'txt2lang', L + '/ENGLISH.TXT', L + '/ENGLISH.PBL'], **q)
-open(L + '/MENUS/TOP.MNU', 'w', newline='').write('[Menu]\r\nPrompt = "PICK-ONE:"\r\nColor = 7\r\nHighlight = 3\r\nAttr = 0\r\nRIP = ""\r\n\r\n[Items]\r\n1 103 7 "sky" "" terminals=255\r\n2 103 7 "check" "check" terminals=255\r\n4 103 7 "read" "feed" terminals=255\r\n3 94 7 "bluesky on" "mine" terminals=255\r\n9 9 7 "bye" "" terminals=255\r\n')
+open(L + '/MENUS/TOP.MNU', 'w', newline='').write('[Menu]\r\nPrompt = "PICK-ONE:"\r\nColor = 7\r\nHighlight = 3\r\nAttr = 0\r\nRIP = ""\r\n\r\n[Items]\r\n1 103 7 "sky" "" terminals=255\r\n2 103 7 "check" "check" terminals=255\r\n4 103 7 "read" "feed" terminals=255\r\n5 103 7 "write" "write" terminals=255\r\n3 94 7 "bluesky on" "mine" terminals=255\r\n9 9 7 "bye" "" terminals=255\r\n')
 open(B + '/LIMITS.PRO', 'wb').write(b''.join(struct.pack('<Hhhh6sHBHHhh3x', l, 60, 1000, 0, b'TEST', 0, 0, 1000, 0, 0, 60) for l in (20, 255)))
 subprocess.check_call([SN, 'adduser', B, 'Mia Mixed', 'secret99', '20', 'Night_Owl'], **q); subprocess.check_call([SN, 'adduser', B, 'Real Sysop', 'secret99', '255', 'Boss'], **q); subprocess.check_call([SN, 'adduser', B, 'Ann Ansi', 'secret99', '20', 'Annie', 'ansi'], **q)
 base = open(B + '/PBX.INI').read() if os.path.exists(B + '/PBX.INI') else ''
@@ -85,7 +85,8 @@ try:
     v = profile['value']; check(v['labels']['values'] == [{'val': 'bot'}] and v['displayName'] == 'Mine' and v['avatar']['size'] == 12345678, 'the bot label, the rest stays %s' % v); check(open(SO + 'DID.TXT').read().strip() == DID, 'DID.TXT')
     sky(); check(not calls, 'then nothing any more')
     # ---- the sysop's own; deleting; three at most
-    t = call('Real Sysop', [('done\\.\\s+300 $', b'1\r'), ('sysop\\s+\\d+ $', b'From the sysop\r'), ('Bluesky\\?', b'\r'), ('few minutes', b'y')]); check('few minutes' in t, "the sysop's own " + t)
+    t = call('Real Sysop', [('No posts', b'1\r')]); check('No posts are waiting' in t and 'Up to' not in t, 'nothing waits: the sysop is told, no write screen ' + t)
+    t = call('Real Sysop', [('done\\.\\s+300 $', b'5\r'), ('sysop\\s+\\d+ $', b'From the sysop\r'), ('Bluesky\\?', b'\r'), ('few minutes', b'y')]); check('few minutes' in t, "the sysop's own " + t)
     mode['lost'] = True; t = sky(); k1 = list(posts); check(len(waiting()) == 1 and 'again with the next run' in t, 'no answer: it stays ' + t); mode['lost'] = False; t = sky(); check(list(posts) == k1 and not waiting() and list(posts.values())[0]['text'] == 'From the sysop', 'sent again under the same name: no second one')
     check(not [c for c in calls if c[0] == 'GET'], 'the label only once')
     def put(i, text, state='wait', who='Night_Owl', owner='Mia Mixed'): open(SO + 'Q/3lb%s.POST' % (str(i) * 10), 'w').write('State=%s\nKind=caller\nWho=%s\nOwner=%s\nDate=2027-01-01 10:00\nText=%s\nEnd=\n' % (state, who, owner, text))
