@@ -6,51 +6,70 @@
   HTML, and nothing is fetched from the Internet.
 
   NEEDS
-  PB-X (the ProBoard 2.22 fork) of 26 December 2026 or later.
+  PB-X 0.3.0 or later (the ProBoard 2.22 fork), 32 or 64 bit.
 
-  INSTALL
-  pbxcfg, Add-ons (Shift-F6), "Get add-ons from GitHub" does steps 1 and 2.
-  1. Copy the DLL for your PB-X (WIN32 or WIN64), and WEBSITES.SET, into ADDONS.
-  2. Copy the folder WEBSITES into ADDONS.
-  3. Make a folder for the sites, for example C:\BBS\websites, and name it in
-     pbxcfg, Add-ons, WEBSITES, "Its settings".  Use a folder with nothing else in
-     it: callers can read every page and text file there.
-  4. Menu item: function 60, with this data:
-        WEBSITES             the list of sites
-        WEBSITES mysite      the site in the folder "mysite" at once
-  PB-X loads it when a menu item uses it; no Load line and no restart are needed.
+  A.  INSTALL
+  C:\PB stands for your PB-X folder.
+  1. Copy WEBSITES.DLL into C:\PB\ADDONS: the one in WIN32 for a 32-bit PB-X, the
+     one in WIN64 for a 64-bit PB-X.
+  2. Copy WEBSITES.SET into C:\PB\ADDONS.
+  3. Copy the folder WEBSITES, with its four files, into C:\PB\ADDONS.
+  4. Make an empty folder for the sites: C:\BBS\websites.  For another place,
+     start pbxcfg, go to Add-ons, WEBSITES, "Its settings", and change it there.
+     Keep only web sites in it: callers can read every page and text file there.
+  PB-X needs no restart.
 
-  SAVING A SITE, WITH HTTRACK (free, www.httrack.com)
-  1. Start WinHTTrack, Next, and give the project a name without spaces, such as
-     "mysite".  Note the base path, for example C:\My Web Sites.
-  2. Action "Download web site(s)", and type the address below it.
-  3. Callers see text only, so pictures and downloads can stay away: Set options,
-     Scan Rules, and add this on a line of its own:
+  B.  SAVE A SITE
+  HTTrack is free: www.httrack.com.  Use it on any Windows PC.
+  1. Start WinHTTrack and click Next.  Project name: one short word, for example
+     mysite.  Base path: C:\My Web Sites.  Click Next.
+  2. Action: "Download web site(s)".  Type the site's address in the box below it.
+  3. Callers see text only, so leave the pictures and downloads out.  Click "Set
+     options", "Scan Rules", and add this on a line of its own:
         -*.jpg -*.jpeg -*.png -*.gif -*.zip -*.exe -*.mp3 -*.mp4 -*.pdf
-  4. Next, Finish, and wait.  A large site can take hours.
-  5. Copy the folder C:\My Web Sites\mysite into the sites' folder.  It is on the
-     list from the next caller on.  To bring it up to date, let HTTrack update the
-     project and copy it again.
-  Only save sites that allow it, and be gentle: HTTrack's own limits are fine.
+  4. Click Next, then Finish, and wait.  A large site can take hours.
+  5. Look through what you got.  Put up only what you may, and want to, show.
+  6. Copy the folder C:\My Web Sites\mysite into C:\BBS\websites.
+  To bring it up to date, let HTTrack update the project and copy it again.
 
-  With wget:   wget -m -k -E -np --restrict-file-names=windows https://the.site/
-  Then put the folder "the.site" in the sites' folder.
-
-  Any other folder with .htm, .html or .txt files works too.  One without a first
-  page (index.html and the like) is shown as a list of its files.
-
-  A site on another drive: a junction made by you in the sites' folder is on the
-  list and opens like any site.  Callers can then read every page and text file in
-  the folder it points to, so point it at a site and nothing else:
-        mklink /J C:\BBS\websites\mysite D:\sites\mysite
-
-  Sites whose pages are made by JavaScript in the browser can't be saved this way:
-  their pages are empty.
-
-  NAMES IN THE LIST
-  A site's name is its folder's name.  To show something else, make SITES.TXT in
-  the sites' folder, a line for each:
+  C.  GIVE IT A NAME
+  Make a text file C:\BBS\websites\SITES.TXT, with a line for each site:
         mysite = My old home page
+  Without a line callers see the folder's name, mysite.
+
+  D.  PUT IT ON A MENU
+  In pbxcfg add a menu item with a free key, function 60, and this data:
+        WEBSITES             shows the list of sites
+        WEBSITES mysite      opens the site in the folder mysite at once
+  Log on and press the key.  That's all.
+
+  TAKE A PAGE OR A SITE OFF
+  A page: delete its file in C:\BBS\websites\mysite, or move it out of there.  To
+  find the file, put the light bar on a link to the page: the line above the keys
+  shows its name.  Afterwards links to it are grey.
+  HTTrack brings it back at the next update, so delete it again after that.
+  A site: move its folder out of C:\BBS\websites.
+  Both count at once, without a restart.
+
+  IF SOMETHING IS WRONG
+  "There are no saved web sites here at the moment."
+                         The folder in "Its settings" isn't the one with the
+                         sites, or the sites aren't each in their own folder, or
+                         the name in the menu item isn't a folder's name.
+  A list of files comes  The site has no first page (index.html, default.htm and
+                         the like).  The files open all the same.
+  Pages are empty        The site makes its pages with JavaScript in the browser.
+                         Such a site can't be saved this way.
+
+  OTHER WAYS
+  wget:   wget -m -k -E -np --restrict-file-names=windows https://the.site/
+  Then copy the folder "the.site" into C:\BBS\websites.
+  Any folder with .htm, .html or .txt files works too.
+
+  A site on another drive: a junction in C:\BBS\websites opens like any site.
+  Callers can then read every page and text file in the folder it points to, so
+  point it at a site and nothing else:
+        mklink /J C:\BBS\websites\mysite D:\sites\mysite
 
   KEYS
   Arrows, Tab      to the next or last link; at the end the next screen
