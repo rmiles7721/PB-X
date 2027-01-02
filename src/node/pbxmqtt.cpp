@@ -20,7 +20,8 @@
  *
  * Subscribes to [MQTT Sub 1..8] Topic and does Action:
  *   flag  File created when the value is in On (comma list), deleted otherwise
- *   file  Template (with {value}) written to File
+ *   file  Template (with {value}) written to File; {topic} in File = the last
+ *         part of the topic, so that one subscription can keep many files
  *   run   Command (with {value}) run
  * Json = take that field (dots for nested fields) from a JSON payload,
  * Default = the value when the payload is empty.  {value} in a command is
@@ -183,7 +184,7 @@ static std::string g_sys, g_data;
 static std::vector<std::string> g_log;
 static pbx_mqtt_sock g_sock;
 static struct mqtt_client g_cli;
-static uint8_t g_sendbuf[65536], g_recvbuf[16384];
+static uint8_t g_sendbuf[65536], g_recvbuf[65536];
 static bool    g_connected = false;
 static time_t  g_nextTry = 0, g_lastStats = 0, g_connectedAt = 0;
 static bool    g_republish = false;
@@ -734,6 +735,43 @@ static void runCommand(const std::string& cmd)
 #endif
 }
 
+/* the last part of a topic as a file name; empty when it has more than letters, digits, - and _ */
+static std::string topicName(const std::string& topic)
+{
+   std::string o;
+   for(char c : topic.substr(topic.rfind('/') == std::string::npos ? 0 : topic.rfind('/') + 1))
+   {
+      if(!(isalnum((unsigned char)c) || c == '-' || c == '_') || o.size() == 60) return "";
+      o += c;
+   }
+   static const char *const dev[] = { "con", "prn", "aux", "nul" };      /* Windows takes these for devices */
+   const std::string l = lower(o);
+   for(const char *d : dev) if(l == d) return "";
+   if(l.size() == 4 && (l.compare(0, 3, "com") == 0 || l.compare(0, 3, "lpt") == 0) && isdigit((unsigned char)l[3])) return "";
+   return o;
+}
+
+/* all of it or nothing: a caller's screen may be reading the file */
+static bool writeWhole(const std::string& p, const std::string& text)
+{
+   const std::string tmp = p + ".tmp";
+   FILE *fp = fopen(tmp.c_str(), "wb");
+   if(!fp) return false;
+   bool ok = fwrite(text.data(), 1, text.size(), fp) == text.size();
+   ok = fclose(fp) == 0 && ok;
+#ifdef _WIN32
+   for(int i = 0; ok; i++)
+   {
+      if(MoveFileExA(tmp.c_str(), p.c_str(), MOVEFILE_REPLACE_EXISTING)) break;
+      if(i == 10) ok = false; else Sleep(20);                /* somebody has it open */
+   }
+#else
+   ok = ok && rename(tmp.c_str(), p.c_str()) == 0;
+#endif
+   if(!ok) remove(tmp.c_str());
+   return ok;
+}
+
 static void handleMessage(const std::string& topic, const std::string& payload, bool kept)
 {
    if(!C.disc.empty() && topic == C.disc + "/status")
@@ -765,14 +803,22 @@ static void handleMessage(const std::string& topic, const std::string& payload, 
       else if(s.action == "file")
       {
          std::string text = s.tmpl;
-         size_t at;
-         while((at = text.find("{value}")) != std::string::npos) text.replace(at, 7, v);
-         for(const std::string& f : s.files)
+         size_t at = 0;
+         while((at = text.find("{value}", at)) != std::string::npos) { text.replace(at, 7, v); at += v.size(); }
+         const std::string last = topicName(topic);
+         for(const std::string& f0 : s.files)
          {
-            FILE *fp = fopen(hostPath(f).c_str(), "wb");
-            if(fp) { fwrite(text.data(), 1, text.size(), fp); fclose(fp); }
+            std::string f = f0;
+            const bool each = f.find("{topic}") != std::string::npos;
+            if(each && last.empty()) { mlog("[%s] %s: no name for a file", s.name.c_str(), topic.c_str()); continue; }
+            while((at = f.find("{topic}")) != std::string::npos) f.replace(at, 7, last);
+            const bool ok = writeWhole(hostPath(f), text);
+            if(!each) { mlog("[%s] %s %s", s.name.c_str(), ok ? "wrote" : "can't write", v.c_str()); continue; }
+            /* values that come all the time, and may be long: only the file's name, and only when something is new */
+            static std::map<std::string, bool> told;
+            auto it = told.find(f);
+            if(it == told.end() || it->second != ok) { told[f] = ok; mlog("[%s] %s %s", s.name.c_str(), ok ? "writes" : "can't write", f.c_str()); }
          }
-         mlog("[%s] wrote %s", s.name.c_str(), v.c_str());
       }
       else if(s.action == "run")
       {

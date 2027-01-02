@@ -1,0 +1,3 @@
+stb_image 2.34, Sean Barrett, public domain or MIT licence
+https://github.com/nothings/stb (stb_image.h, unchanged).
+Reads JPEG and PNG pictures for the add-on HAVIEW.

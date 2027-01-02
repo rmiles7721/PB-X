@@ -9,6 +9,7 @@ SSELKB10.ZIP  ELSIEKB - AI chat door (Python)
 SSFONT10.ZIP  FONTVIEW - TheDraw font gallery
 SSFSCN11.ZIP  FSCAN - new file scan settings (PEX)
 SSGATE11.ZIP  GATEKEEP - bot check with random letters (PEX)
+SSHAVW10.ZIP  HAVIEW - Home Assistant: printers, climate, media, a camera
 SSILC10.ZIP   ILC - InterBBS last callers (JavaScript)
 SSLCPB14.ZIP  LASTCALL - last callers (PEX)
 SSLOGM10.ZIP  LOGINMSG - tells who logged on, not for invisible callers

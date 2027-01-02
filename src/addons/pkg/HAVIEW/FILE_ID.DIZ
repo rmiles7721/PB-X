@@ -1,0 +1,11 @@
+HAVIEW 1.0 - Home Assistant for PB-X
+(ProBoard fork), add-on DLL
+
+Callers look at what your Home Assistant
+says: 3D printers, climate, music, and a
+camera or print preview as a Sixel picture.
+You decide in Home Assistant what is on a
+screen.  40, 80 and 132 columns.  English,
+German, Spanish.  32/64 bit, GPL, with
+source.  Start with HAVIEW.DOC.
+By Captain Obvious, Shadowscope BBS

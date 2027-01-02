@@ -74,7 +74,7 @@ These work like the Mystic bridge's bbsmqttd.py.
 | Action | `flag`, `file` or `run` |
 | Json | take this field out of a JSON message (dots for a field inside a field, e.g. `attributes.state`). Blank = the whole message |
 | Default | the value when the message is empty |
-| File | flag: the file to make or delete. file: the file to write |
+| File | flag: the file to make or delete. file: the file to write; `{topic}` in it = the last part of the topic, so that one subscription with `+` keeps a file for each. A topic whose last part has anything but letters, digits, `-` and `_` is passed over |
 | On | flag: values that make the file (comma list, any case). Default `on,yes,true,1,away,not_home`; any other value deletes it |
 | Template | file: the text to write, `{value}` = the value |
 | Command | run: the command to run in the system folder, `{value}` = the value. Only letters, digits, spaces and `. _ - @ : /` of the value are used |
@@ -87,4 +87,16 @@ Example: Home Assistant turns a sysop-away flag file on and off
     Action = flag
     File   = C:\PB\SEMAPHORE\SYSOP.AWY
 
-Each action is written to PBXD.LOG.
+Example: everything Home Assistant sends to `mybbs/ha/<name>` in a file of its own, for
+the add-on HAVIEW ([ADDONS.md](ADDONS.md#haview---home-assistant-for-callers))
+
+    [MQTT Sub 2]
+    Name   = Home Assistant screens
+    Topic  = mybbs/ha/+
+    Action = file
+    File   = C:\PB\DATA\HA\{topic}.JSN
+
+A message can be 64 KB long. A file is written beside the old one and then takes its
+place, so nobody reads half a file.
+
+Each action is written to PBXD.LOG; with `{topic}` only the file's name, not what is in it.

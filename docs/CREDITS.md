@@ -28,6 +28,7 @@ John Riley and the ProBoard Development Ninja Team.
 | Mbed TLS | The Mbed TLS contributors | Apache 2.0 | TLS |
 | miniz | Rich Geldreich, RAD Game Tools, Valve Software, Tenacious Software | MIT | ZIP |
 | dr_wav, dr_mp3, stb_vorbis | David Reid (mackron); Sean Barrett | public domain | reading WAV, MP3 and Ogg for the library of sounds |
+| stb_image | Sean Barrett | public domain | reading JPEG and PNG for the add-on HAVIEW |
 | libarchive | Tim Kientzle and others | BSD, below | `pbxdiz`: TAR, 7Z |
 | liblzma (XZ Utils) | Lasse Collin and others | 0BSD | `pbxdiz`: XZ, 7Z |
 | bzip2 | Julian Seward | BSD style, below | `pbxdiz`: BZIP2 |
