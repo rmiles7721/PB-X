@@ -5,6 +5,10 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 ## 0.4.0 - not released yet
 
 **Callers' screens**
+- Menus can have HD pictures: a PNG beside a menu's ANSI screen is drawn over it for callers with SyncTERM, IcyTerm, BBSTerm,
+  the web terminal and others that can show pictures. Items, light bar and prompt stay text. The message reader's heading and
+  the "press Enter" prompt can have one too. Menu function 94 `hd` switches
+  them on and off ([docs/HD-MENUS.md](docs/HD-MENUS.md)); without the files nothing changes
 - Menus with a picture can have a light bar: Up, Down, Left, Right and Enter, and the hotkeys as before. A theme switches it on
   for a menu with a small file beside the picture ([docs/MENUKEYS.md](docs/MENUKEYS.md#a-light-bar)); without it nothing changes
 - A theme can have short screens for narrow, low windows such as 40 x 25, `NAME.C40S.ANS`, beside the tall `NAME.C40.ANS`

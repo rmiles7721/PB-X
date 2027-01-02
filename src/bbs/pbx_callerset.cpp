@@ -18,6 +18,7 @@
  *   social     may use social media: the access flag of pbx_socialflag.hpp, not kept in USERX
  *   echomail   email about echomail to the caller: off, now (immediately) or daily
  *   bluesky    logon and logoff may be posted by the board's Bluesky account
+ *   hd         HD pictures over the menus (pbx_hd.cpp); only for terminals that can show them
  *
  * Kept in DATA\USERX\<n>.INI; callers who never changed one get [Callers] in
  * PBX.INI (pbxcfg, PB-X Settings, Login).  Signatures: DATA\USERX\<n>.SIG.
@@ -34,6 +35,7 @@
 #include "pbx_settings.hpp"
 #include "pbx_msgc.hpp"
 #include "pbx_callerset.hpp"
+#include "pbx_hd.hpp"
 
 std::string pbx_userx_get(const std::string& key, const std::string& def);
 std::string pbx_userx_get_of(long record, const std::string& key, const std::string& def);
@@ -50,6 +52,7 @@ static const struct { const char *arg, *key, *def; } sets[] = {
    { "autosig",   "AutoSignature",  "Off" },
    { "qwke",      "QWKE",           "Off" },
    { "bluesky",   "Bluesky",        "Off" },
+   { "hd",        "HDMenus",        "On"  },
 };
 static const int NSETS = int(sizeof sets / sizeof sets[0]);
 
@@ -305,6 +308,7 @@ pbx_caller_setting(char *data)
    int i = 0;
    while(i < NSETS && stricmp(name.c_str(), sets[i].arg)) i++;
    if(i == NSETS) { LOG("Function 94: \"%.40s\" is not a setting (docs/CALLERSET.md)", d.c_str()); return; }
+   if(i == PBX_SET_HD) { pbx_hd_ask(); if(!pbx_hd_can()) { LOG(2, "This terminal can't show HD pictures"); return; } }
    if(i == PBX_SET_AUTOSIG && !stricmp(arg.c_str(), "edit")) { sig_edit(); return; }
    if(i == PBX_SET_AUTOSIG && !stricmp(arg.c_str(), "view")) { sig_view(); return; }
    bool on = arg.empty() ? !pbx_caller_set(i) : is_on(arg) || arg == "1";

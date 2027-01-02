@@ -33,6 +33,7 @@ void pbx_msggroup_screen();        /* setarea.cpp */
 #include "pbx_codes.hpp"
 #include "pbx_lang.hpp"
 #include "pbx_msgc.hpp"
+#include "pbx_hd.hpp"
 #include "pbx_msgart.hpp"
 #include "pbx_lightbar.hpp"
 #include "pbx_browse.hpp"
@@ -830,7 +831,11 @@ struct Center
                        m.next ? std::to_string(m.next) : "", status(m), timeStr(m.postTime) });
          std::string saved[15];
          for(int i = 0; i < 15; i++) saved[i] = pbx_prompt_info[i];
+         PbxHdMenu hd;                           /* an HD picture over the heading */
+         if(bar && pbx_hd_beside("ANSIMRD")) pbx_hd_ask();
+         hd.begin();
          bool tmpl = bar && pbx_mc_screen("ANSIMRD");
+         if(tmpl) hd.shown();
          int y1 = 7, y2 = pbx_mc_rows() - 1;
          if(tmpl && pbx_screen_info[1].set) y1 = pbx_screen_info[1].y;
          if(tmpl && pbx_screen_info[2].set) y2 = pbx_screen_info[2].y;
@@ -851,6 +856,7 @@ struct Center
          struct Ice { bool on = false; ~Ice() { if(on) pbx_mc_raw("\x1b[?33l"); } } ice;      /* off again with this message */
          if(art.ice && art.view.colors) { pbx_mc_raw("\x1b[?33h"); ice.on = !pbx_ice_colors; }
          int top = 0;
+         bool drawn = false;
          for(;;)
          {
             io.fullcolor(byte(attr));
@@ -888,6 +894,7 @@ struct Center
                io.clreol();
             }
             else pbx_mc_goto(pbx_screen_info[2].x, y2 + 1 <= pbx_mc_rows() ? y2 + 1 : y2);
+            if(!drawn) { hd.draw({}, nullptr); drawn = true; }
             int k = pbx_mc_key();
             int ku = k < 256 ? toupper(k) : k;
             auto K = [&](char c) { return ku == key(S_MC_READER_KEYS, RD_ORDER, c); };

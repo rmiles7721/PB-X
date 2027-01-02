@@ -2310,6 +2310,7 @@ edit_pbx_menu()
       { "Auto-signature"             , "AutoSignature" , K_CHOICE, 0, "Off", onOff },
       { "QWKE mail packets"          , "QWKE"          , K_CHOICE, 0, "Off", onOff },
       { "Their logons on Bluesky"    , "Bluesky"       , K_CHOICE, 0, "Off", onOff },
+      { "HD pictures in menus"       , "HDMenus"       , K_CHOICE, 0, "On", onOff },
       { "Lines in a signature"       , "SignatureLines", K_STR, 2, "5", NULL },
    };
    static const char *areaStyles[] = { "Index", "List", NULL };

@@ -365,7 +365,7 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 734, "MATRIX_NOT_FOUND", 7, 15, 0, 2, "", "|CR|CR|12Name or password not right.|CR|CR|PA" },
    { 735, "MATRIX_NAME_TAKEN", 7, 15, 0, 2, "", "|CR|CR|12That name already has an account.|CR|CR|PA" },
    { 736, "MATRIX_APPLIED", 7, 15, 0, 2, "", "|CR|CR|10Thank you, |15|&1|10.  Your account will be looked at by the sysop.|CR|CR|PA" },
-   { 737, "SETTING_NAMES", 7, 15, 0, 2, "", "Quote window,Lightbar message reader,Start at the message list,Start at the mail list,Lightbar file list,Full screen node chat,Available for chat and node messages,Auto-signature,QWKE mail packets,My logons and logoffs on Bluesky" },
+   { 737, "SETTING_NAMES", 7, 15, 0, 2, "", "Quote window,Lightbar message reader,Start at the message list,Start at the mail list,Lightbar file list,Full screen node chat,Available for chat and node messages,Auto-signature,QWKE mail packets,My logons and logoffs on Bluesky,HD pictures in menus" },
    { 738, "SETTING_ONOFF", 7, 15, 0, 2, "", "On,Off" },
    { 739, "SETTING_CHANGED", 7, 15, 0, 2, "", "|CR|CR|09|&1|08: |15|&2|CR" },
    { 740, "SIG_NONE", 7, 15, 0, 2, "", "|CR|CR|14You have no signature yet.|CR" },

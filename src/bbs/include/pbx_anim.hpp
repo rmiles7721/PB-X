@@ -5,3 +5,5 @@ void pbx_anim_start(const std::string& name);
 void pbx_anim_output();
 void pbx_anim_key();
 void pbx_anim_tick();
+void pbx_anim_hold(bool on);
+void pbx_anim_finish();

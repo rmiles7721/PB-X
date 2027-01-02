@@ -317,7 +317,7 @@ at most together.  Enter goes back.
 
 `<setting> [on|off]`; without `on` or `off` it changes to the other one.
 Settings: `quote` `reader` `msgindex` `mailindex` `filelist` `nodechat`
-`available` `autosig` `qwke` `bluesky` `social`, and `autosig edit`, `autosig view`.  What each does
+`available` `autosig` `qwke` `bluesky` `hd` `social`, and `autosig edit`, `autosig view`.  What each does
 is in [CALLERSET.md](CALLERSET.md).
 
 ## Codes in a door command line

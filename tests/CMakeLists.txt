@@ -290,6 +290,8 @@ add_test(NAME tagline COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_taglin
 set_tests_properties(tagline PROPERTIES TIMEOUT 180)
 add_test(NAME lightbar COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_lightbar_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/lightbar)
 set_tests_properties(lightbar PROPERTIES TIMEOUT 120)
+add_test(NAME hdmenu COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_hdmenu_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/hdmenu)
+set_tests_properties(hdmenu PROPERTIES TIMEOUT 120)
 # the new file scan, and areas with "New files" = No
 add_test(NAME newfiles COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_newfiles_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/newfiles $<TARGET_FILE:pbxpost>)
 set_tests_properties(newfiles PROPERTIES TIMEOUT 180)

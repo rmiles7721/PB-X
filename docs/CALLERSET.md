@@ -19,6 +19,7 @@ A menu item with function 94 changes one of the caller's settings. Data:
 | `autosig` | the signature goes under new messages, but not in areas that go to the fediverse | not | off |
 | `qwke` | mail packets (function 98) in QWKE format | plain QWK | off |
 | `bluesky` | the board may post on Bluesky when the caller logs on and off ([BLUESKY.md](BLUESKY.md#logons-and-logoffs)) | never | off |
+| `hd` | HD pictures over the menus ([HD-MENUS.md](HD-MENUS.md)); only for terminals that can show them, others don't have the item | ANSI screens only | on |
 | `social` | access to the board's social media, by the access flag `[Login] SocialFlag` ([EMAILVAL.md](EMAILVAL.md#two-flags-verified-and-social-media)) | no access | asked |
 | `echomail` | email when somebody writes to the caller in the echomail areas ([EMAIL.md](EMAIL.md#email-to-callers-about-echomail)) | never | off |
 
