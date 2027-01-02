@@ -1,0 +1,18 @@
+; Las palabras de los sitios web guardados (tema SPANISH).  Lo que falta viene de ENGLISH.LNG.
+Title = |15Sitios web guardados
+ListKeys = |15Arriba|07/|15Abajo|07 + |15Enter|07 o un n£mero = leer   |15Q|07 = salir
+ListKeys40 = |15Flechas|07+|15Enter|07 o n£mero, |15Q|07=salir
+Keys = "|15|&1|07/|15|&2 |15Flechas|07 |15Enter|07=abrir |15Esp|07=m s |15B|07=subir |15G|07=atr s |15F|07=buscar |15H|07=inicio |15L|07ista |15Q|07"
+Number = "|07N£mero de enlace: |15"
+SiteNumber = "|07N£mero de sitio: |15"
+Find = "|07Buscar: |15"
+NotFound = |12No est  en esta p gina.
+NoNumber = |12No existe ese n£mero.
+NoPlace = |12Esa parte de la p gina no existe.
+NoBack = |12Aqu¡ empezaste.
+CantShow = |12Esa p gina no se puede mostrar como texto.
+Empty = (Esta p gina no tiene texto.)
+Cut = (La p gina es demasiado larga; esta es la primera parte.)
+NoSites = |CR|07Ahora no hay sitios web guardados.|CR
+NoAnsi = |CR|07Tu terminal necesita ANSI para esto.|CR
+Status = Lee sitios web guardados

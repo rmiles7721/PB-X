@@ -183,6 +183,19 @@ Their words are in `<THEME>.LNG`, with `ENGLISH.LNG` for what a theme hasn't got
 
 Test: `tests/addon/run_booth_test.py` (ctest `booth`).
 
+## WEBSITES - saved web sites
+
+Menu function 60, data `WEBSITES`, or `WEBSITES mysite` for the site in the folder
+`mysite`. Callers read copies of web sites that HTTrack or wget left on the disk, as
+pages of text with a light bar on the links; nothing is fetched. Settings, in pbxcfg
+or `ADDONS\WEBSITES\WEBSITES.INI`: the folder with the sites (a folder for each,
+`SITES.TXT` there gives them names) and whether links have numbers. Words and
+colours: `<THEME>.LNG`. Nothing outside a site's folder can be read: every name is
+worked out from that folder, and links and junctions in it are passed over. How to
+save a site: `src/addons/pkg/WEBSITES/WEBSITES.DOC`.
+
+Test: `tests/addon/run_websites_test.py` (ctest `websites`).
+
 ## New host functions (26 December 2026)
 
 `prompt`, `ask`, `config`, `user_text`, `user_get`, `user_set`, `link_write`,

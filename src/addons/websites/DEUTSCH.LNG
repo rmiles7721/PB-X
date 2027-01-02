@@ -1,0 +1,18 @@
+; Die Woerter der gespeicherten Webseiten (Theme DEUTSCH).  Was hier fehlt, kommt aus ENGLISH.LNG.
+Title = |15Gespeicherte Webseiten
+ListKeys = |15Hoch|07/|15Runter|07 + |15Enter|07 oder Nummer = lesen   |15Q|07 = Ende
+ListKeys40 = |15Pfeile|07+|15Enter|07 oder Nummer, |15Q|07=Ende
+Keys = "|15|&1|07/|15|&2 |15Pfeile|07=Link |15Enter|07=auf |15Leer|07=ab |15B|07=hoch |15G|07=zurck |15F|07=Suche |15H|07=Start |15L|07iste |15Q|07"
+Number = "|07Link-Nummer: |15"
+SiteNumber = "|07Seitennummer: |15"
+Find = "|07Suchen: |15"
+NotFound = |12Nicht auf dieser Seite.
+NoNumber = |12Diese Nummer gibt es nicht.
+NoPlace = |12Diesen Teil der Seite gibt es nicht.
+NoBack = |12Hier hast du angefangen.
+CantShow = |12Diese Seite l„sst sich nicht als Text zeigen.
+Empty = (Diese Seite hat keinen Text.)
+Cut = (Die Seite ist zu lang; das ist der erste Teil.)
+NoSites = |CR|07Zur Zeit gibt es hier keine gespeicherten Webseiten.|CR
+NoAnsi = |CR|07Dein Terminal braucht dafr ANSI.|CR
+Status = Liest alte Webseiten

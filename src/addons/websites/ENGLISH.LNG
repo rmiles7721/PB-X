@@ -1,0 +1,32 @@
+; The words of the saved web sites.  Copy this file as <THEME>.LNG (OZ.LNG, MOON.LNG ...)
+; for another theme; what that one hasn't got comes from ENGLISH.LNG.
+; |00-|23 colours, |&1 .. |&9 fields.  "..." keeps spaces at the ends.
+; Words that end in 40 are for screens with fewer than 80 columns.
+Title = |15Saved Web Sites
+ListKeys = |15Up|07/|15Down|07 + |15Enter|07 or a number = read a site   |15Q|07 = quit
+ListKeys40 = |15Arrows|07+|15Enter|07 or number, |15Q|07uit
+; |&1 this screen, |&2 all screens of the page
+Keys = "|15|&1|07/|15|&2 |08[|15Arrows|08]|07link |08[|15Enter|08]|07open |08[|15Space|08]|07next |15B|07ack |15G|07o back |15F|07ind |15H|07ome |15L|07ist |15Q|07uit"
+Keys40 = "|15|&1|07/|15|&2 |07Arrows Enter # Spc |15B G F H L Q"
+Number = "|07Link number: |15"
+SiteNumber = "|07Site number: |15"
+Find = "|07Find: |15"
+NotFound = |12Not on this page.
+NoNumber = |12There is no such number.
+NoPlace = |12That part of the page isn't there.
+NoBack = |12This is where you started.
+CantShow = |12That page can't be shown as text.
+Empty = (This page has no text.)
+Cut = (The page is too long; this is the first part.)
+NoSites = |CR|07There are no saved web sites here at the moment.|CR
+NoAnsi = |CR|07Your terminal needs ANSI for this.|CR
+; in the list of who is online, 26 characters at most
+Status = Reading saved web sites
+; colours, 0-15; ColorBar 0-127 (background * 16 + colour): the light bar
+ColorText = 7
+ColorLink = 11
+ColorHeading = 15
+ColorNumber = 3
+ColorDim = 8
+ColorTitle = 15
+ColorBar = 31

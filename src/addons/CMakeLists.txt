@@ -30,7 +30,7 @@ else()
   target_link_libraries(dialup PRIVATE Threads::Threads)
 endif()
 
-# run from menus: QWKMENU (98), BBSLINK (86), DOORPARTY (87), VOTE, TIMEBANK
+# run from menus: QWKMENU (98), BBSLINK (86), DOORPARTY (87), VOTE, TIMEBANK, WEBSITES
 add_library(qwkmenu SHARED qwkmenu/qwkmenu.cpp qwkmenu/qwkcaller.cpp)
 target_link_libraries(qwkmenu PRIVATE miniz_pbx)
 add_library(bbslink SHARED bbslink/bbslink.cpp ../bbs/pbx_net.cpp)
@@ -42,7 +42,8 @@ target_compile_definitions(doorparty PRIVATE LIBSSH_STATIC)
 target_link_libraries(doorparty PRIVATE ssh mbedtls_pbx)
 add_library(vote SHARED vote/vote.cpp)
 add_library(timebank SHARED timebank/timebank.cpp)
-foreach(a qwkmenu bbslink doorparty vote timebank)
+add_library(websites SHARED websites/websites.cpp websites/webpage.cpp)
+foreach(a qwkmenu bbslink doorparty vote timebank websites)
   target_include_directories(${a} PRIVATE ${CMAKE_SOURCE_DIR}/src/addon)
   set_target_properties(${a} PROPERTIES PREFIX "" CXX_VISIBILITY_PRESET hidden)
   if(WIN32)

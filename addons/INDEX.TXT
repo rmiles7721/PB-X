@@ -34,3 +34,4 @@ SSTOPC12.ZIP  TOPCALL - top users screen
 SSTOPF10.ZIP  TOPFILES - top downloads
 SSVOTE10.ZIP  VOTE - Voting booth
 SSWEPB12.ZIP  WEATHER - weather bar and forecast
+SSSITE10.ZIP  WEBSITES - Saved web sites, as pages of text

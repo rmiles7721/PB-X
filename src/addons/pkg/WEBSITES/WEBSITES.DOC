@@ -1,0 +1,75 @@
+  WEBSITES 1.0  -  saved web sites for PB-X (add-on DLL)
+  ------------------------------------------------------
+  by Captain Obvious, Shadowscope BBS  (bbs.shadowscope.com)   Jan 2027
+
+  Callers read copies of web sites on your disk, as pages of text.  They never see
+  HTML, and nothing is fetched from the Internet.
+
+  NEEDS
+  PB-X (the ProBoard 2.22 fork) of 26 December 2026 or later.
+
+  INSTALL
+  pbxcfg, Add-ons (Shift-F6), "Get add-ons from GitHub" does steps 1 and 2.
+  1. Copy the DLL for your PB-X (WIN32 or WIN64), and WEBSITES.SET, into ADDONS.
+  2. Copy the folder WEBSITES into ADDONS.
+  3. Make a folder for the sites, for example C:\BBS\websites, and name it in
+     pbxcfg, Add-ons, WEBSITES, "Its settings".  Use a folder with nothing else in
+     it: callers can read every page and text file there.
+  4. Menu item: function 60, with this data:
+        WEBSITES             the list of sites
+        WEBSITES mysite      the site in the folder "mysite" at once
+  PB-X loads it when a menu item uses it; no Load line and no restart are needed.
+
+  SAVING A SITE, WITH HTTRACK (free, www.httrack.com)
+  1. Start WinHTTrack, Next, and give the project a name without spaces, such as
+     "mysite".  Note the base path, for example C:\My Web Sites.
+  2. Action "Download web site(s)", and type the address below it.
+  3. Callers see text only, so pictures and downloads can stay away: Set options,
+     Scan Rules, and add this on a line of its own:
+        -*.jpg -*.jpeg -*.png -*.gif -*.zip -*.exe -*.mp3 -*.mp4 -*.pdf
+  4. Next, Finish, and wait.  A large site can take hours.
+  5. Copy the folder C:\My Web Sites\mysite into the sites' folder.  It is on the
+     list from the next caller on.  To bring it up to date, let HTTrack update the
+     project and copy it again.
+  Only save sites that allow it, and be gentle: HTTrack's own limits are fine.
+
+  With wget:   wget -m -k -E -np --restrict-file-names=windows https://the.site/
+  Then put the folder "the.site" in the sites' folder.
+
+  Any other folder with .htm, .html or .txt files works too.  One without a first
+  page (index.html and the like) is shown as a list of its files.
+
+  Sites whose pages are made by JavaScript in the browser can't be saved this way:
+  their pages are empty.
+
+  NAMES IN THE LIST
+  A site's name is its folder's name.  To show something else, make SITES.TXT in
+  the sites' folder, a line for each:
+        mysite = My old home page
+
+  KEYS
+  Arrows, Tab      to the next or last link; at the end the next screen
+  Enter            open the link
+  1, 2, 3 ...      open the link with that number
+  Space, PgDn      next screen        B, PgUp      the one before
+  Home, End        first and last screen of the page
+  G, Backspace     back to the page before
+  F, N             find a text on this page, find it again
+  H                the site's first page
+  L                the list of sites
+  Q, Esc           quit
+
+  Links to other sites, pictures and files are in grey, without a number: they
+  aren't in the copy, or aren't text.
+
+  WHAT CALLERS CAN'T DO
+  Leave the site's folder: not with "..", a drive, a network name, or a shortcut,
+  junction or link inside it.  HTTrack's own files (hts-cache, hts-log.txt,
+  cookies.txt) and names that start with a dot aren't shown.
+
+  WORDS AND COLOURS
+  ADDONS\WEBSITES\ENGLISH.LNG.  For another theme copy it as <THEME>.LNG, for
+  example OZ.LNG, and change what you like.
+
+  LICENCE
+  GPL 3.  Source in SRC and at github.com/rmiles7721/PB-X.

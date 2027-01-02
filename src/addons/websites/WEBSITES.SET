@@ -1,0 +1,5 @@
+; Settings screen in pbxcfg, Add-ons (WEBSITES)
+File=ADDONS\WEBSITES\WEBSITES.INI
+Section=WebSites
+Item = Folder;Folder with the saved sites;text;C:\BBS\websites
+Item = Numbers;A number before each link;yes;Yes
