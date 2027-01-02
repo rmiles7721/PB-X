@@ -285,7 +285,7 @@ set_tests_properties(tagline PROPERTIES TIMEOUT 180)
 add_test(NAME lightbar COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_lightbar_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/lightbar)
 set_tests_properties(lightbar PROPERTIES TIMEOUT 120)
 # the new file scan, and areas with "New files" = No
-add_test(NAME newfiles COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_newfiles_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/newfiles)
+add_test(NAME newfiles COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_newfiles_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/newfiles $<TARGET_FILE:pbxpost>)
 set_tests_properties(newfiles PROPERTIES TIMEOUT 180)
 # the library of sounds, menu function 104
 add_test(NAME sounds COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/bbs/run_sounds_test.py $<TARGET_FILE:pbx> $<TARGET_FILE:pbxtext> $<TARGET_FILE:smoke_import> $<TARGET_FILE:smoke_news> $<TARGET_FILE:sexyz> ${CMAKE_SOURCE_DIR}/themes/ENGLISH ${PBX_TEST_DIR}/sounds)

@@ -124,4 +124,13 @@ send('2:250/1.5', ask); out, o = toss(); a = areas(); r = o.get('2:250/1.5', '')
 check(a['FN_SYSOP'][1] == ['2:250/2'] and a['AGN_SYS'][1] == ['2:250/2'] and a['SYSOP.CHAT'][1] == ['2:250/2', '2:250/1.5'], 'sysop echoes'); check('NEW_SYSOP' not in a and '2:250/2.0' not in o and 'NEW_SYSOP: only for sysops' in r, 'asked for a sysop echo')
 check('   FN_SYSOP' not in r and ' * SYSOP.CHAT' in r, 'sysop echoes in the list')
 i = open('FTN.INI').read(); open('FTN.INI', 'w').write(i.replace('Name = Point\n', 'Name = Point\nSysop = Yes\n')); send('2:250/1.5', ask); toss(); check(areas()['FN_SYSOP'][1] == ['2:250/2', '2:250/1.5'], 'a point that may')
+# a file area: a new version of a file that is listed is new again, its line stays
+import struct
+os.makedirs('TICF', exist_ok=True); c = glob.glob('**/FILECFG.PRO', recursive=True); c = c[0] if c else 'FILECFG.PRO'; z = lambda s: s.encode().ljust(80, b'\0')
+open(c, 'wb').write(z('Tics') + z('') + z('C:\\PB\\TICF\\') + bytes(26)); open('TICF/NODES.TXT', 'w').write('old'); os.utime('TICF/NODES.TXT', (1e9, 1e9)); open('TICF/FILES.BBS', 'w').write('NODES.TXT  09-09-2001  3 [0] Nodes\r\n')
+open('FILEECHO.BBS', 'w').write('Hub ! Joe\n#1 NODE.FILES 2:250/2\n')
+POST = os.path.join(os.path.dirname(os.path.dirname(T)), 'post', 'pbxpost' + os.path.splitext(T)[1]); day = time.strftime('%Y%m%d')
+new = lambda: subprocess.run([POST, '-D' + B, 'listed', day], stdout=subprocess.PIPE).stdout.decode(); check('NODES.TXT' not in new(), 'an old file')
+open('FTN/IN/NODES.TXT', 'w').write('newer\n'); open('FTN/IN/c.tic', 'w').write('Area NODE.FILES\nFrom 2:250/2\nFile NODES.TXT\nDesc Nodes\nSeenby 2:250/2\n')
+out, o = toss(); check('1 TIC file(s), 0 bad' in out and open('TICF/NODES.TXT').read() == 'newer\n' and open('TICF/FILES.BBS').read().count('NODES') == 1 and 'listed|1|%s|NODES.TXT' % day in new(), 'a new version is new: %s %s' % (out[-300:], new()))
 print('hub:', 'FAILED' if bad else 'PASSED'); sys.exit(bad != 0)

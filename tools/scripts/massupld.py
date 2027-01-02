@@ -29,6 +29,8 @@ description from the archive (FILE_ID.DIZ, else DESC.SDI, an .NFO, a README,
 DESCRIPT.ION or a text with the archive's name; the program pbxdiz reads it), else the file's line in a
 DESCRIPT.ION of the same folder,
 a line in the area's list and one in the index (FILESIDX.PB / FILESIDX.PBX).
+The line has the file's own date; today's when that is in the future or before 1980.
+The file is new to the callers all the same: pbxpost notes the day it was listed.
 Lists are only added to.  The files themselves are never changed, moved or
 deleted; an infected file is reported and stays out of the lists.
 Areas with "Virus Scan" = No in pbxcfg are never scanned.
@@ -83,6 +85,30 @@ def find_pbxdiz(root):
     exe = 'pbxdiz.exe' if os.name == 'nt' else 'pbxdiz'
     p = os.path.join(root, exe)
     return p if os.path.isfile(p) else shutil.which(exe)
+
+
+def note_listed(root, maps, say):
+    """pbxpost notes the day files came into the lists (DATA\\LISTED): new files scans go by that"""
+    exe = 'pbxpost.exe' if os.name == 'nt' else 'pbxpost'
+    p = os.path.join(root, exe)
+    p = p if os.path.isfile(p) else shutil.which(exe)
+    why = "%s isn't in %s" % (exe, root)
+    if p:
+        try:
+            r = subprocess.run([p, '-D' + root, 'listed'], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=3600,
+                               env=dict(os.environ, PBX_MAP='|'.join('%s=%s' % m for m in maps)), creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            if not r.returncode: return
+            why = (r.stdout.decode('cp437').strip().splitlines() or ['error %d' % r.returncode])[0]
+        except (OSError, subprocess.SubprocessError) as e: why = str(e)
+    say("the day these files were listed isn't noted, so new files scans find them later or not at all: " + why)
+
+
+def list_date(t, now):
+    """the file's own date for the list; today's when it can't be right: in the future or before 1980"""
+    today = datetime.date.fromtimestamp(now)
+    try: d = datetime.date.fromtimestamp(t)
+    except (OSError, OverflowError, ValueError): d = today
+    return (d if datetime.date(1980, 1, 1) <= d <= today else today).strftime('%m-%d-%Y')
 
 
 def run(cmd):
@@ -436,7 +462,8 @@ def main():
     say('mass upload' + (' (-n: nothing is changed)' if dry else ''))
     clam = Clam(ini)
     if clam.why: say('no virus scan: ' + clam.why)
-    now, today = time.time(), datetime.date.today().strftime('%m-%d-%Y')
+    now = time.time()
+    if not dry: note_listed(root, maps, say)                    # what is listed already, before the new ones come
     areas = added = looked = failed = unscanned = waiting = 0
     count = len(cfg) // AREA
     for a in range(1, count + 1):
@@ -472,7 +499,8 @@ def main():
             st = e.stat()
             if getattr(st, 'st_file_attributes', 0) & 6:          # hidden, system
                 continue
-            if now - max(st.st_mtime, getattr(st, 'st_birthtime', st.st_ctime)) < WAIT:
+            came = [x for x in (st.st_mtime, getattr(st, 'st_birthtime', st.st_ctime)) if x <= now]     # a date in the future says nothing
+            if came and now - max(came) < WAIT:
                 waiting += 1; again = True
                 say('area %d %s: %s was only just copied, next time' % (a, name, n)); continue
             if not st.st_size:
@@ -481,11 +509,11 @@ def main():
                 if n.encode(NAMES).decode(NAMES) != n: raise UnicodeEncodeError(NAMES, n, 0, 1, 'other letters')
             except UnicodeEncodeError:
                 say("area %d %s: %s has letters the lists can't hold: rename it" % (a, name, ascii(n))); failed += 1; again = True; continue
-            new.append((n, st.st_size))
+            new.append((n, st.st_size, list_date(st.st_mtime, now)))
         text, idx, lidx = b'', b'', b''
         done = 0
         ion = ion_file(folder) if new and pbxdiz else {}
-        for n, size in sorted(new, key=lambda f: f[0].lower()):
+        for n, size, date in sorted(new, key=lambda f: f[0].lower()):
             p = os.path.join(folder, n)
             try:
                 with open(p, 'rb') as f: f.read(1)
@@ -510,7 +538,7 @@ def main():
             if why: say('area %d %s: %s %s' % (a, name, n, why))
             first = d[0].strip() if d and plain(d[0]).strip() else 'No description'
             shown = n if is83(n) and n[0] not in '-+|!;*' else '"' + n + '"'
-            text += shown.encode(NAMES) + ('  %s  %d [0] %s\r\n' % (today, size, first)).encode('cp437', 'replace')
+            text += shown.encode(NAMES) + ('  %s  %d [0] %s\r\n' % (date, size, first)).encode('cp437', 'replace')
             for l in d[1:]:
                 text += (' ' * 31 + '| ' + l.rstrip() + '\r\n').encode('cp437', 'replace')
             if is83(n): idx += n.upper().encode(NAMES)[:12].ljust(13, b'\0') + struct.pack('<H', a)
@@ -527,6 +555,7 @@ def main():
                 say("area %d %s: can't write the list or the index (%s)" % (a, name, e.strerror)); failed += 1; continue
         added += done
         if not again and not dry: seen[str(a)] = stamp
+    if added and not dry: note_listed(root, maps, say)
     if not dry:
         with open(seenfile + '.$$$', 'w') as f: json.dump(seen, f)
         os.replace(seenfile + '.$$$', seenfile)

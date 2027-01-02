@@ -10,7 +10,6 @@
 #include <string>
 #include <vector>
 #include <map>
-#include <unordered_set>
 #include <algorithm>
 #include "pbx_desc.hpp"
 #include "proboard.hpp"
@@ -20,6 +19,7 @@
 #include "pbx_prompt.hpp"
 #include "pbx_areaorder.hpp"
 #include "pbx_fit.hpp"
+#include "pbx_listed.hpp"
 
 static char *valid="ABCDEFGHIJKLMNOPQRSTUVWXYZ_1234567890#$";
 
@@ -542,17 +542,6 @@ keyword_search(char *data)
 
 
 
-// PB-X: the names of an area's new files, for looking up in capitals or not
-static std::string
-name_key( const char *s )
-{
-     std::string k = s;
-     for ( char& c : k ) if ( c >= 'a'  &&  c <= 'z' ) c -= 'a' - 'A';
-     return k;
-}
-
-
-
 void new_files( char *data )
 {
      int      group = 0;
@@ -562,13 +551,9 @@ void new_files( char *data )
      String   param[ 40 ];
      BitArray arealist( MAX_FILE_AREAS, 1 );
 
-     // PB-X: all of them, with long names (it was the first 200, 12 characters)
-     std::unordered_set<std::string> newf;
-
-     // PB-X: a file dated after tomorrow has a wrong date: it would be new in every scan
-     Date     latest;
-     latest.today();
-     latest++;
+     // PB-X: new is what came into the list since then, whatever the file's own date (it was the date on the
+     //       disk, of the first 200 files, 12 characters)
+     PbxListedDays listed;
 
      int npara  =  parse_data( data, param );
 
@@ -705,23 +690,20 @@ void new_files( char *data )
           }
 
 
-          DirScan find( FileName( fa.filepath, "*.*" ) );
+          std::string why;
 
-
-          newf.clear();
-
-          for ( ;  int( find );  find++ )
+          if ( ! pbx_listed( fa, listed, why ) )
           {
-               Date d = find.date();
-
-               if ( d >= cmpdate  &&  d <= latest )
-               {
-                    newf.insert( name_key( find.name() ) );
-               }
+               LOG( "New files of area %d: %s", z, why.c_str() );
           }
 
 
-          if ( newf.empty() )
+          const int since = pbx_day( cmpdate );
+          bool any = FALSE;
+
+          for ( auto& l : listed ) if ( l.second  &&  l.second >= since ) { any = TRUE; break; }
+
+          if ( ! any )
           {
                continue;
           }
@@ -755,7 +737,10 @@ void new_files( char *data )
 
                     getfname( line, file );
 
-                    if ( newf.count( name_key( file ) ) )
+                    auto l = listed.find( pbx_listed_key( file ) );
+
+                    if ( l != listed.end()  &&  l->second  &&  l->second >= since  &&
+                         int( DirScan( FileName( fa.filepath, file ) ) ) )        // PB-X: and it is there
                     {
                          found = TRUE;
 

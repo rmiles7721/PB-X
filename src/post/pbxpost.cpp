@@ -4,6 +4,7 @@
  *   pbxpost [-D<dir>] ads [number or name]     the messages of PBX.INI [Post 1], [Post 2] ...
  *   pbxpost [-D<dir>] text <area[,area]> <from> <to> <subject> <file> [address]
  *   pbxpost [-D<dir>] areas                    the areas, one a line, for scripts
+ *   pbxpost [-D<dir>] listed [yyyymmdd]        looks for files that came into the lists; the ones since that day, for scripts
  *   pbxpost [-D<dir>] bbslist [show]           the board's entry for the Synchronet BBS List, once a month
  *
  * What Mystic's MUTIL does with [PostTextFiles].  ANSI files go in as they are,
@@ -29,6 +30,7 @@
 #include "pbx_version.h"
 #include "bbsdata.hpp"
 #include "bbslist.hpp"
+#include "pbx_listed.hpp"
 #ifdef _WIN32
 #  include <direct.h>
 #  define chdir _chdir
@@ -153,12 +155,13 @@ static int run(int argc, char **argv)
       else if(a.empty() && x.size() > 2 && x[0] == '-' && x[1] == 'S') dosDir = x.substr(2);
       else a.push_back(x);
    }
-   if(a.empty() || !(a[0] == "areas" || a[0] == "ads" || (a[0] == "bbslist" && (a.size() == 1 || (a.size() == 2 && a[1] == "show"))) || (a[0] == "text" && a.size() >= 6)))
+   if(a.empty() || !(a[0] == "areas" || (a[0] == "listed" && (a.size() == 1 || (a.size() == 2 && a[1].size() == 8 && a[1].find_first_not_of("0123456789") == S::npos))) || a[0] == "ads" || (a[0] == "bbslist" && (a.size() == 1 || (a.size() == 2 && a[1] == "show"))) || (a[0] == "text" && a.size() >= 6)))
    {
       printf("pbxpost %s - PB-X: posts texts in message areas\n"
              "usage: pbxpost [-D<dir>] ads [number or name]\n"
              "       pbxpost [-D<dir>] text <area[,area]> <from> <to> <subject> <file> [address]\n"
              "       pbxpost [-D<dir>] areas\n"
+             "       pbxpost [-D<dir>] listed [yyyymmdd]\n"
              "       pbxpost [-D<dir>] bbslist [show]\n"
              "ads: the messages of pbxcfg, Messages to post (PBX.INI [Post 1] ...); docs/POST.md\n"
              "bbslist: the board's entry for the Synchronet BBS List, once a month; show: only shows it\n", PBX_VERSION);
@@ -179,6 +182,25 @@ static int run(int argc, char **argv)
          MsgArea ma;
          if(ma.read(n) && ma.name[0]) printf("msg|%d|%s|%s\n", n, bbs_trim(ma.name).c_str(), ma.msgKind == MSG_LOCAL ? "local" : ma.msgKind == MSG_NET ? "net" : "echo");
       }
+      return 0;
+   }
+   if(a[0] == "listed")
+   {
+      int files = 0, looked = 0, bad = 0;
+      const int since = a.size() > 1 ? atoi(a[1].c_str()) : 0;
+      for(int n = 1; n <= FileArea::highAreaNum(); n++)
+      {
+         FileArea fa;
+         if(!fa.read(n) || !fa.name[0] || !fa.filepath[0]) continue;
+         PbxListedDays days;
+         S why;
+         int fresh = 0;
+         looked++;
+         if(!pbx_listed(fa, days, why, &fresh)) { bad++; say("area %d %s: %s", n, bbs_trim(fa.name).c_str(), why.c_str()); }
+         files += fresh;
+         if(since) for(auto& d : days) if(d.second >= since) printf("listed|%d|%08d|%s\n", n, d.second, d.first.c_str());
+      }
+      printf("%d new in the lists of %d areas%s\n", files, looked, bad ? (", " + std::to_string(bad) + " with a problem").c_str() : "");
       return 0;
    }
    /* a folder of its own for MSGTMP */

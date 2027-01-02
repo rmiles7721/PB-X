@@ -14,7 +14,7 @@ os.makedirs(B + '/F1')
 open(B + '/F1/A.ZIP', 'wb').write(b'x' * 3000)
 open(B + '/F1/FILES.BBS', 'wb').write(b'A.ZIP  [3] First file\r\n+ more |04of it\r\n+[Uploader: Joe]\r\nGONE.ZIP not here\r\n')
 z = lambda t, n: t.encode().ljust(n, b'\0')
-open(B + '/FILECFG.PRO', 'wb').write(z('Games', 80) + z('', 80) + z('C:\\PB\\F1\\', 80) + struct.pack('<H4sBhhBB4sBB4sB2s', 10, b'', 0, 0, 0, 0, 0, b'\0' * 4, 1, 0, b'', 1, b''))
+open(B + '/FILECFG.PRO', 'wb').write(z('Games', 80) + z('', 80) + z('C:\\PB\\F1\\', 80) + struct.pack('<H4sBhhBB4sBB4sB2s', 10, b'', 0, 0, 0, 0, 0, b'\0' * 4, 1, 0, b'', 0, b''))
 rc, t = run('areas'); msg = [l.split('|') for l in t.splitlines() if l.startswith('msg|')]
 check(rc == 0 and msg and t.startswith('file|1|Games|') and t.splitlines()[0].endswith('|new'), 'areas ' + t)
 area = msg[0][1]
@@ -78,12 +78,22 @@ quiet(1); check(run('areas')[1].splitlines()[0].endswith('|quiet'), 'areas: quie
 open(B + '/F1/C.ZIP', 'wb').write(b'z'); open(B + '/F1/FILES.BBS', 'ab').write(b'C.ZIP Quiet\r\n'); time.sleep(1.1); job('*'); nf('--dry-run'); time.sleep(1.1)
 for areas, n in (('*', 0), ('games', 0), ('1', 1)): job(areas); t = nf('--dry-run'); check('%d new file(s)' % n in t, 'Areas = %s: %s' % (areas, t))
 quiet(0); job('*'); check('1 new file(s)' in nf('--dry-run'), 'Yes again')
-# NotBefore: the upload date in the list counts, then when the file came
+# NotBefore: the day the file was first listed counts, whatever its own date
 i = S + '/newfann.ini'; was = open(i).read()
 def since(d): open(i, 'w').write(was.replace('BBSName', 'NotBefore = %s\nBBSName' % d))
 nf(); today_ = time.strftime('%m-%d-%Y'); time.sleep(1.1)
 for n, d in (('OLD.ZIP', '12-31-2020  [0] '), ('NEW.ZIP', today_ + '  12 [0] '), ('BARE.ZIP', ''), ('WRONG.ZIP', '01-01-2099 [0] ')): open(B + '/F1/' + n, 'wb').write(b'n'); open(B + '/F1/FILES.BBS', 'ab').write(('%s %sText of %s\r\n' % (n, d, n)).encode())
-since('2021-01-01'); t = nf('--dry-run'); m = open(B + '/LOGS/newfann_local.txt').read(); check('2 new file(s)' in t and 'NEW.ZIP' in m and 'BARE.ZIP' in m and 'Text of NEW.ZIP' in m and '[0]' not in m and today_ not in m, 'NotBefore: %s %s' % (t, m))
+since('2021-01-01'); t = nf('--dry-run'); m = open(B + '/LOGS/newfann_local.txt').read(); check('4 new file(s)' in t and 'OLD.ZIP' in m and 'NEW.ZIP' in m and 'BARE.ZIP' in m and 'Text of NEW.ZIP' in m and '[0]' not in m and today_ not in m, 'NotBefore: %s %s' % (t, m))
 since('2098-01-01'); check('0 new file(s)' in nf('--dry-run'), 'NotBefore: nothing is from then')
+# files that were listed before this looked first have the date in the list; an area that is new to it with old files
+import glob
+check(glob.glob((B + '/DATA' if os.path.isdir(B + '/DATA') else B) + '/LISTED/*.TXT') and not (os.path.isdir(B + '/DATA') and os.path.exists(B + '/LISTED')), 'pbxpost: the records are in the right place')
+idx = S + '/NEWFANN.IDX'; kept = open(idx, 'rb').read(); os.remove(idx); [os.remove(f) for f in glob.glob(B + '/LISTED/*') + glob.glob(B + '/DATA/LISTED/*')]
+since('2021-01-01'); t = nf('--dry-run'); m = open(B + '/LOGS/newfann_local.txt').read(); check('NEW.ZIP' in m and 'OLD.ZIP' not in m and 'B.ZIP ' not in m and 'WRONG.ZIP' not in m, 'the first time: %s %s' % (t, m))
+os.utime(B + '/F1/NEW.ZIP', (1e9, 1e9)); t = nf('--dry-run'); check('NEW.ZIP' in open(B + '/LOGS/newfann_local.txt').read(), 'an area it never saw, old file listed today: ' + t)
+# a pbxpost that doesn't know "listed" yet: said, and the date in the list counts as before
+open(idx, 'wb').write(kept); old = B + '/oldpost'; open(old, 'w').write('#!/bin/sh\n[ "$2" = listed ] && exit 2\nexec %s "$@"\n' % POST); os.chmod(old, 0o755)
+since('2021-01-01'); open(i, 'a').close(); x = open(i).read(); open(i, 'w').write(x.replace('PBXPOST = ' + POST, 'PBXPOST = ' + old))
+t = nf('--dry-run'); check('too old' in t, 'an old pbxpost ' + t)
 since('Jan 1'); check('must be a day' in nf('--dry-run'), 'NotBefore: a slip is told'); open(i, 'w').write(was)
 sys.exit(1 if fails else 0)

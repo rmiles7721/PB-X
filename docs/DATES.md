@@ -14,6 +14,7 @@ and what was fixed in the date sweep (21 Dec 2026).
 | JAM | 32-bit unsigned Unix time | 1970-2106 | |
 | Squish / *.MSG | DOS date stamp / FTS-0001 text | 1980-2107 / 2-digit | handled by Husky SMAPI |
 | FILES.BBS | `MM-DD-YYYY` (or `YY`) after the file name, optional | parsed with `NormalizeYear()` | the Mystic converter writes 4-digit years |
+| `DATA\LISTED\*.TXT` | `YYYYMMDD NAME` | any | the day a file was first listed ([UPLOADS.md](UPLOADS.md#two-dates-the-files-own-and-the-day-it-was-listed)) |
 | Drop files | each format's own layout (DOOR.SYS `MM-DD-YY`, DOORDROP.INI ISO) | by spec | |
 | `time_t` | 64-bit on Linux and MinGW (Win32 and Win64) | past 2038 | timers, inactivity, logs |
 | File sizes | 32-bit `long` (ProBoard) | up to 2 GB | files of 2 GB or more now show as 2 GB - 1 instead of a wrapped number |

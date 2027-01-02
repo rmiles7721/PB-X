@@ -12,8 +12,9 @@
 #   python newfann.py --list-bases    the file and message areas with their numbers
 #
 # A file is new when it wasn't in the area's list the last time this script
-# looked; NEWFANN.IDX remembers that.  The first run goes by the files' dates.
-# NotBefore in newfann.ini: files added before that day never count as new.
+# looked; NEWFANN.IDX remembers that.  The first run, and an area it sees for the
+# first time, go by the day PB-X noted that the files were listed (pbxpost listed).
+# NotBefore in newfann.ini: files listed before that day never count as new.
 # Run it from an event in pbxcfg (Shift-F1, type Command).  Python 3 only, no
 # extra packages.  It needs pbxpost.exe.
 #
@@ -22,6 +23,7 @@
 import configparser, datetime, fnmatch, gzip, json, os, re, subprocess, sys, textwrap, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+LISTED = None                                                           # {(area number, name): day it was first listed, yyyymmdd}; None: pbxpost can't tell
 LISTDATE = {}                                                           # (list, name) -> upload date in the list, yyyymmdd
 INI = next((p for p in (os.path.join(HERE, n) for n in ('newfann.ini', 'NEWFANN.INI')) if os.path.exists(p)), os.path.join(HERE, 'newfann.ini'))
 LOGF = None
@@ -71,6 +73,18 @@ def areas(cfg):
     return files, msgs
 
 
+def listed(cfg, now):
+    """the days PB-X noted that files came into the lists, whatever date the files have"""
+    global LISTED
+    r = pbxpost(cfg, 'listed', cfg['notbefore'] or time.strftime('%Y%m%d', time.localtime(now - 60 * 86400)))
+    t = r.stdout.decode('cp437', 'replace')
+    if r.returncode == 2: log('this pbxpost is too old to say when files were listed: going by the dates in the lists'); return
+    if r.returncode: raise OSError('pbxpost listed: %s' % t.strip())
+    LISTED = {(int(p[1]), p[3].lower()): p[2] for p in (l.split('|', 3) for l in t.splitlines()) if p[0] == 'listed' and len(p) == 4}
+    for l in t.splitlines():
+        if l.startswith('area '): log(l)
+
+
 def files_bbs(path):
     """[(name, [description lines])] of a FILES.BBS"""
     try: d = open(path, encoding='cp437', errors='replace').read()
@@ -91,9 +105,11 @@ def files_bbs(path):
 
 
 def too_old(cfg, b, name, now):
-    """added before NotBefore?  By the upload date in the list; without one, by when
-    the file was put in its folder.  A date in the future is an old file too."""
+    """added before NotBefore?  By the day it was first listed.  With an old pbxpost by the
+    date in the list; without one, by when the file was put in its folder, and a date in
+    the future is an old file too."""
     if not cfg['notbefore']: return False
+    if LISTED is not None: return LISTED.get((b['num'], name.lower()), '') < cfg['notbefore']
     day = lambda t: time.strftime('%Y%m%d', time.localtime(t))
     d = LISTDATE.get((b['list'], name.lower()))
     if not d:
@@ -118,6 +134,8 @@ def look(cfg, bases, index, now):
                 try: t = os.path.getmtime(os.path.join(b['path'], name))
                 except OSError: t = 0
                 if t > now: t = 0                                # a date in the future is an old file with a wrong date
+                day = (LISTED or {}).get((b['num'], name.lower()))
+                if day: t = min(now, time.mktime(time.strptime(day + '12', '%Y%m%d%H')))
             seen[k] = 0 if too_old(cfg, b, name, now) else int(t)
         for k in [k for k in seen if k not in there]: del seen[k]
 
@@ -292,6 +310,7 @@ def main(argv):
         try: index = json.load(gzip.open(cfg['index'], 'rt', encoding='utf-8'))
         except (OSError, ValueError, EOFError): index = {}
         now, ok = time.time(), True
+        listed(cfg, now)
         look(cfg, bases, index, now)
         for job in cfg['jobs']:
             if job['name'].lower() not in names if names else not yes(job.get('enabled', 'yes')): continue

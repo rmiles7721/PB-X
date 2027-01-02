@@ -15,6 +15,7 @@
 #include "proboard.hpp"
 #include "pbx_platform.h"
 #include "pbx_upload.hpp"
+#include "pbx_listed.hpp"
 #include "miniz.h"
 #include <cstdio>
 #include <cstring>
@@ -151,7 +152,12 @@ toArea(int area, const std::string& src, const std::string& name, const std::vec
       log("!can't move " + name + " into " + dir);
       return false;
    }
-   if(existed) return true;                         // already listed
+   if(existed)                                      // already listed, but a new version is new
+   {
+      std::string why;
+      if(!pbx_listed_again(fa, name.c_str(), why)) log("!" + name + " won't be in the new files: " + why);
+      return true;
+   }
    std::vector<std::string> inside;                 // the TIC didn't say anything: what the archive says
    bool said = false;
    for(const std::string& l : desc) said |= !trim(l).empty() && !ieq(trim(l), "No description");

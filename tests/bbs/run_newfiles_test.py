@@ -2,7 +2,7 @@
 """The new file scan, menu function 37: names with small letters, long names, more than 200 new files, files dated in the future.  And "New files" = No of a file area (pbxcfg): left out for *, ranges and groups, not for a
 number or X.  FSCAN.PEX 1.1 from the repository's package: these areas are off until the caller switches them on, also above area
 1000, what 1.0 kept still counts, and another user's choice never does.
-run_newfiles_test.py pbx pbxtext smoke_import smoke_news theme-folder scratch"""
+run_newfiles_test.py pbx pbxtext smoke_import smoke_news theme-folder scratch pbxpost"""
 import os, re, shutil, socket, struct, subprocess, sys, time
 PBX, TXT, SI, SN, TH, D = [os.path.abspath(a) for a in sys.argv[1:7]]
 shutil.rmtree(D, ignore_errors=True); B = D + '/PB'; L = B + '/LANG/ENGLISH'
@@ -118,4 +118,29 @@ try:
     check(not miss, 'all %d new files are listed, missing: %s' % (len(lot), miss[:5]))
     is_([n for n in ('past.zip', 'future.zip', 'far.zip', 'gone.zip') if n in t], [], 'not the old ones, not those dated in the future, whatever the date in the list')
 finally: c.end()
+# new = came into the list since then, not the file's date: an old file that is listed now, and a list of an area that was empty
+def put(a, n, when=1e9, text='', lst=True):
+    os.makedirs(B + '/FILES/A%d' % a, exist_ok=True); p = B + '/FILES/A%d/%s' % (a, n); open(p, 'w').write('x'); os.utime(p, (when, when))
+    if lst: open(B + '/FILES/A%d.BBS' % a, 'a', newline='').write(n + text + ' A file\r\n')
+def new_today():
+    c.send('B\r'); c.until(rb'MM.DD.YY|ate'); time.sleep(.3); c.send(time.strftime('%m%d%Y') + '\r'); t = b''; t0 = time.time()
+    while time.time() - t0 < 60 and MENU not in t:
+        t += c.until(re.escape(MENU) + rb'|ontinue', False, 5); time.sleep(.05)
+        if MENU not in t: c.send('\r')
+    return re.sub(rb'\x1b\[[\d;]*[A-Za-z]', b'', t).decode('cp437').lower()
+put(1200, 'AGED.ZIP', text='  09-09-2001  1 [0]'); put(1200, 'NOLINE.ZIP', lst=False); open(B + '/FILES/A1200.BBS', 'a').write('NOTHERE.ZIP Gone\r\n')
+os.utime(B + '/FILES/A1200/past.zip', (now, now))
+c = Call('Mia Mixed')
+try:
+    t = new_today(); check('aged.zip' in t and '2001' in t, 'an old file that came into the list today is new, and keeps its own date')
+    is_([n for n in ('noline.zip', 'nothere.zip', 'past.zip') if n in t], [], "not one without a line, not one that isn't there, not a listed one with a new date on the disk")
+finally: c.end()
+check(glob.glob(B + '/DATA/LISTED/*.TXT') and not os.path.exists(B + '/LISTED'), 'the records are in DATA, not beside it')
+rec = glob.glob(B + '/**/LISTED/*.TXT', recursive=True); d = [open(r, 'rb').read() for r in rec if b'A1200.BBS' in open(r, 'rb').read()]
+check(len(d) == 1 and d[0][:13] == b'PBX-LISTED 1 ' and d[0][62:64] == b'\r\n' and d[0].count(b'AGED.ZIP') == 1 and (time.strftime('%Y%m%d') + ' AGED.ZIP').encode() in d[0], 'the record: %r' % [x[:90] for x in d])
+# three at once
+ps = [subprocess.Popen([sys.argv[7], '-D' + B, 'listed', '20000101'], stdout=subprocess.PIPE) for _ in range(3)]; put(1200, 'RACE.ZIP'); o = [p.communicate()[0].decode('cp437') for p in ps]
+o = subprocess.run([sys.argv[7], '-D' + B, 'listed', time.strftime('%Y%m%d')], stdout=subprocess.PIPE).stdout.decode('cp437')
+rec = [open(r, 'rb').read() for r in glob.glob(B + '/**/LISTED/*.TXT', recursive=True)]; d = [x for x in rec if b'A1200.BBS' in x][0]
+check('listed|1200|%s|RACE.ZIP' % time.strftime('%Y%m%d') in o and d.count(b'RACE.ZIP') == 1 and '|PAST.ZIP' not in o, 'pbxpost listed, three at once: each name once')
 print('%d failed' % fails); sys.exit(1 if fails else 0)

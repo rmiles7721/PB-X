@@ -83,6 +83,12 @@ with an active link are filled in each time.
     file|number|name|FILES.BBS|folder|new or quiet
     msg|number|name|local, echo or net
 
+`pbxpost listed 20270101` looks through the lists for files that came in, and prints
+the ones first listed since that day; without a day only how many it found
+([UPLOADS.md](UPLOADS.md#two-dates-the-files-own-and-the-day-it-was-listed)):
+
+    listed|area|yyyymmdd|NAME
+
 `quiet` = the area has "New files" = No in pbxcfg.  The new files announcer (`NEWFANN.PY`) uses both.  Exit code 0 means everything
 was posted.
 
@@ -92,7 +98,7 @@ was posted.
 files that came in since its last run.  Its settings are its own: `newfann.ini`
 and the templates in the folder `newfann`, both as on Mystic; `[General] PBX = `
 is PB-X's folder, and `MsgBase` and `Areas` are PB-X areas (`--list-bases`).  On
-the first run it goes by the files' dates, after that by what is new in the lists.
+the first run it goes by the days the files were listed, after that by what is new in the lists.
 Areas with "New files" = No ([PBXCFG.md](PBXCFG.md#new-files-yes-or-no)) are left out, unless
 a job has their number in `Areas`.  `[General] NotBefore = 2027-01-31` leaves out
-everything that came in before that day. `--dry-run` shows the result in `LOGS` and posts nothing.
+everything that was first listed before that day, whatever the date of the file. `--dry-run` shows the result in `LOGS` and posts nothing.
