@@ -515,6 +515,7 @@ int   check_access(unsigned,AccessFlags);        // 0 -> Denied
 int   check_access(unsigned,AccessFlags,AccessFlags);        // 0 -> Denied
 int   linecounter(int = -1);
 int   linecounter_part();                  // PB-X
+extern int (*pbx_more_rows)();             // PB-X: the lines that the prompt of io.more_func takes
 extern char pbx_back_key;                  // PB-X: what Up, Left and PgUp are in wait(keys), 0 = nothing
 extern std::string *pbx_io_record;         // PB-X: what goes to the caller is kept here too
 void  sysopkey(word);

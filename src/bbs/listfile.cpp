@@ -133,6 +133,19 @@ void page_show(const Page& p, bool clear)
 }
 }
 
+/* PB-X: the lines to keep free for what filelist_more() asks: on a narrow screen that can be more than one, and the top
+   of the list would go out of sight */
+static int
+filelist_more_rows()
+{
+   if(!pbx_narrow()) return 1;
+   const bool back = paged && !strchr(K_MORE_TAG, toupper(*K_FL_BACK ? *K_FL_BACK : 'P'));
+   const char *more = strlen(K_MORE_TAG) == 5 ? (const char *)S_FV_VIEW_KEY : "", *end = strlen(K_END_OF_LIST_TAG) == 3 ? (const char *)S_FV_VIEW_KEY : "";
+   return std::max({ pbx_fit_rows({ S_MORE_TAG, more, back ? (const char *)S_FL_BACK : "" }),
+                     pbx_fit_rows({ S_END_OF_LIST_TAG, end, back ? (const char *)S_FL_BACK : "" }),
+                     pbx_fit_rows({ S_ENTER_FILE_TAGS }), pbx_fit_rows({ S_FV_WHICH }), pbx_fit_rows({ S_X_FILES_TAGGED(form("99")) }) });
+}
+
 static int
 filelist_more()
 {
@@ -209,6 +222,8 @@ filelist_more()
          io.show_remote = TRUE;
 
          String tagged;
+         const int asked_at = pbx_fit_lines;
+         int line_start = 0;                               // PB-X: a narrow screen: the letters that are in the lines above
 
          io << '\r' << S_ENTER_FILE_TAGS;
 
@@ -220,7 +235,7 @@ filelist_more()
 
             if(c == '\r') break;
 
-            if(c == '\b' && tagged.len())
+            if(c == '\b' && tagged.len() > line_start)
             {
                io << "\b\b  \b\b";
 
@@ -236,6 +251,12 @@ filelist_more()
 
             if(tag_chars[i] && i < num_local_tags)
             {
+               if(pbx_narrow() && SCREEN.getX() + 2 > pbx_mc_cols())
+               {
+                  io << '\n';
+                  pbx_fit_lines++;
+                  line_start = tagged.len();
+               }
                io << c << "\7,";
                io.fullcolor(tagcharcol);
                tagged << c;
@@ -258,6 +279,7 @@ filelist_more()
                taglist.add(local_tags[j]);
          }
 
+         if(pbx_narrow()) pbx_fit_wipe(asked_at);
          const int tagged_at = pbx_fit_lines;
          io << '\r' << S_X_FILES_TAGGED(form("%d",taglist.count()));
 
@@ -433,7 +455,7 @@ list_files(char *data)
    }
 
    eol = FALSE;
-   io.more_func = filelist_more;
+   io.more_func = filelist_more; pbx_more_rows = filelist_more_rows;
    clear_tags();
 
    char *line = new char[500];
@@ -457,7 +479,7 @@ list_files(char *data)
       remember_pos = tf.pos();
    }
 
-   io.more_func = NULLFUNC;
+   io.more_func = NULLFUNC; pbx_more_rows = nullptr;
 
    delete [] line;
 
@@ -563,7 +585,7 @@ keyword_search(char *data)
    char *line = new char[500];
 
    eol = FALSE;
-   io.more_func = filelist_more;
+   io.more_func = filelist_more; pbx_more_rows = filelist_more_rows;
    clear_tags();
 
    bool interrupted = FALSE;
@@ -636,7 +658,7 @@ keyword_search(char *data)
 
    delete [] line;
 
-   io.more_func = NULLFUNC;
+   io.more_func = NULLFUNC; pbx_more_rows = nullptr;
 
    if(num_local_tags && !interrupted)
    {
@@ -738,7 +760,7 @@ void new_files( char *data )
 
 
      eol          = FALSE;
-     io.more_func = filelist_more;
+     io.more_func = filelist_more; pbx_more_rows = filelist_more_rows;
 
      clear_tags();
 
@@ -965,7 +987,7 @@ void new_files( char *data )
      delete [] line;
 
 
-     io.more_func = NULLFUNC;
+     io.more_func = NULLFUNC; pbx_more_rows = nullptr;
      pbx_io_record = nullptr;
 
 
@@ -1027,7 +1049,7 @@ filename_search(char *data)
    int prev_arealen = 1;
 
    eol = FALSE;
-   io.more_func = filelist_more;
+   io.more_func = filelist_more; pbx_more_rows = filelist_more_rows;
    clear_tags();
 
    for(int z : pbx_areas_in_order(true))
@@ -1129,7 +1151,7 @@ filename_search(char *data)
 
    delete [] line;
 
-   io.more_func = NULLFUNC;
+   io.more_func = NULLFUNC; pbx_more_rows = nullptr;
 
    if(!interrupted)
    {

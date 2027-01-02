@@ -123,6 +123,9 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
   The same happened after a door
 - MQTT subscriptions: one with `+` in its topic can keep a file for each topic (`{topic}` in `File`), and messages can be 64 KB long.
   A value with `{value}` in it no longer stops `pbxd` ([docs/MQTT.md](docs/MQTT.md#subscriptions-mqtt-sub-1--mqtt-sub-8))
+- The list of tagged files shows long file names in full, as far as the line has room for them, and not only their first 12 characters
+- File lists on 40 columns keep room for a More prompt of two or three lines, as in the German and Spanish themes; the top line went out
+  of sight. A long question for the letters to tag no longer leaves a piece of itself behind
 
 **Add-ons**
 - FSCAN 1.1: areas with "New files" = No are off until the caller switches them on; more than 1000 areas; fits 40 columns

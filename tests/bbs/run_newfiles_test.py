@@ -205,4 +205,55 @@ c = Call('Ann Other')
 try:
     files(1, 2); files(3, 2); s = Scan(c).next('\r'); check(s.names[-2:] == ['X3000.ZIP', 'X3001.ZIP'] and len(re.split(CLEAR, s.raw)) == 1, 'who has clear screens off gets none')
 finally: c.end()
+# long prompts on 40 columns: they take two or three lines, and the top of the list stays in sight
+class Grid:
+    """what a terminal of 40 x h shows"""
+    def __init__(s, h): s.h = h; s.clear(); s.lost = 0
+    def clear(s): s.r = [''] * s.h; s.x = s.y = 0
+    def feed(s, d):
+        for m in re.finditer(r'\x1b\[([\d;?]*)([A-Za-z])|([^\x1b])', d.decode('cp437')):
+            n, k, c = m.groups()
+            if k == 'J' or c == '\f': s.clear()
+            elif k == 'K': s.r[s.y] = s.r[s.y][:s.x]
+            elif k == 'A': s.y = max(0, s.y - int(n or 1))
+            elif k == 'C': s.x += int(n or 1)
+            elif k == 'H': v = [int(i or 1) for i in (n or '1;1').split(';')]; s.y, s.x = min(v[0], s.h) - 1, v[1] - 1
+            elif c == '\r': s.x = 0
+            elif c == '\n': s.down()
+            elif c == '\b': s.x = max(0, s.x - 1)
+            elif c and ord(c) >= 32:
+                if s.x == 40: s.x = 0; s.down()
+                s.r[s.y] = s.r[s.y].ljust(s.x)[:s.x] + c + s.r[s.y][s.x + 1:]; s.x += 1
+        return s
+    def down(s):
+        s.y += 1
+        if s.y == s.h: s.lost += bool(s.r[0].strip()); s.r = s.r[1:] + ['']; s.y -= 1
+GERMAN = {134: r'7 15 0 0 "JNCTE" "\0AWeiter? \08[\0FJ\07a\08,\0FN\07ein\08,\0FC\08=\07Dauernd\08,\0FT\08=\07Markieren\08,\0FE\07ditieren\08]"', 135: r'7 15 7 1 "" "\0A[\02*\0A] \07Buchstaben der Dateien zum Markieren:"',
+          347: r'7 15 0 0 "CTE" "\0AEnde der Liste \08[\0FC\08=\07Weiter\08,\0FT\08=\07Markieren\08,\0FE\07ditieren\08]"', 934: '7 15 0 0 "Z" "|08[|15Z|08]|07urueck "'}
+T = L + '/ENGLISH.TXT'; t = [l for l in open(T, 'rb').read().split(b'\r\n') if not re.match(rb'(134|135|347|934) ', l)]
+name = {134: 'MORE_TAG', 135: 'ENTER_FILE_TAGS', 347: 'END_OF_LIST_TAG', 934: 'FL_BACK'}
+open(T, 'wb').write(b'\r\n'.join([l for l in t if l] + [('%d %s %s' % (n, name[n], v)).encode() for n, v in GERMAN.items()] + [b'']))
+subprocess.check_call([TXT, 'txt2lang', T, L + '/ENGLISH.PBL'], stdout=subprocess.DEVNULL)
+PROMPT = rb'urueck |iew '
+files(1, 60); files(3, 2)
+c = Call('Mia Mixed', ':40:25')
+try:
+    def got(key=''):
+        if key: c.send(key)
+        t = b''; end = time.time() + 1.2
+        while time.time() < end:
+            try: t += c.a.recv(65536)
+            except socket.timeout: pass
+        t = c.got + t; c.got = b''; return t
+    c.send('D\r'); c.until(rb'MM.DD.YY|ate'); time.sleep(.3); c.send('01012010\r'); g = Grid(25); g.feed(got()); n = []; first = []
+    def page(what, key, new=False):
+        g.lost = 0; g.feed(got(key)); f = re.findall(r'(\S) (X\d{4})\.ZIP', '\n'.join(g.r)); n.append(len(f)); first.append(f[:1])
+        check((new or g.lost == 0) and f and 'Weiter?' in '\n'.join(g.r), '%s: %s, first file %s' % (what, 'new' if new else '%d lines went off the top' % g.lost, f[:1])); return f
+    b = page('long prompt, second screen', '\r', True); a = page('back to the first', 'Z'); check(a[0] == ('A', 'X1000'), 'its first file is there'); check(page('on to the second', '\r') == b, 'the same files'); page('the third', '\r', True); check(page('back again', '\x1b[A') == b, 'the second as it was')
+    before = [r.strip() for r in g.r if r.strip()]; g.lost = 0
+    g.feed(got('T')); check('Buchstaben' in '\n'.join(g.r), 'the long tag question')
+    for k in b: c.send(k[0]); time.sleep(.03)
+    g.feed(got('\r')); check('Buchstaben' not in '\n'.join(g.r) and '%d ' % len(b) in '\n'.join(g.r), 'it is gone when the files are tagged: %r' % g.r[-5:])
+    g.feed(got('\r')); check([r.strip() for r in g.r if r.strip()] == before and g.lost == 0, 'and the screen is as before: %r' % [(x, y) for x, y in zip(before, [r.strip() for r in g.r if r.strip()]) if x != y])
+finally: c.end()
 print('%d failed' % fails); sys.exit(1 if fails else 0)
