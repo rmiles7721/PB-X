@@ -35,6 +35,10 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
   text, and follow the links in them with a light bar or numbers ([docs/ADDONS.md](docs/ADDONS.md#websites---saved-web-sites))
 - New file scans can leave file areas out: **New files** = No in pbxcfg, for collections, CD-ROMs, backups and the like.
   The areas stay in the lists, and a caller can still scan one by its number or switch it on in FSCAN
+- New files are the ones that came into the lists since then, whatever date they have: PB-X keeps the day each file was first
+  listed beside the file's own date (`DATA\LISTED`, [docs/UPLOADS.md](docs/UPLOADS.md#two-dates-the-files-own-and-the-day-it-was-listed)).
+  An old file you add shows as new; mass upload writes the file's own date in the list, today's only for a date in the
+  future or before 1980. The new files announcer (NEWFANN 2.2) goes by that day too. New: `pbxpost listed`
 - Downloads of files with spaces in the name or folder are counted; they were taken as not sent, and stayed tagged
 
 **Mail and messages**

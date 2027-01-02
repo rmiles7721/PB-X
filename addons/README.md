@@ -30,7 +30,7 @@ make; the last screen of the install says which.
 | LASTCALL | [SSLCPB14.ZIP](SSLCPB14.ZIP) | PEX | Last callers |  |
 | LOGINMSG | [SSLOGM10.ZIP](SSLOGM10.ZIP) | DLL | Tells who logged on, not for invisible callers |  |
 | MAGIC8 | [SS8BAL10.ZIP](SS8BAL10.ZIP) | DLL | Magic 8 Ball |  |
-| NEWFANN | [SSNFAN21.ZIP](SSNFAN21.ZIP) | Python | New files announcer |  |
+| NEWFANN | [SSNFAN22.ZIP](SSNFAN22.ZIP) | Python | New files announcer |  |
 | NEWS | [SSNWPB14.ZIP](SSNWPB14.ZIP) | PEX | News board |  |
 | NEWUSERS | [SSNEWU12.ZIP](SSNEWU12.ZIP) | DLL | New users list |  |
 | NODELIST | [SSNDLS10.ZIP](SSNDLS10.ZIP) | DLL | Node list browser | node lists in the NODELIST folder |

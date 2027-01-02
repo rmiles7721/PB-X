@@ -30,6 +30,7 @@
 #include "proboard.hpp"
 #include "pbx_js_int.hpp"
 #include "pbx_desc.hpp"
+#include "pbx_listed.hpp"
 
 #ifdef _WIN32
 #  define strcasecmp _stricmp
@@ -350,13 +351,26 @@ struct JsFileBase
    std::string error;
    std::vector<std::string> lines;
    std::vector<Entry> files;
+   PbxListedDays listed;
    bool load()
    {
       FileArea fa;
       if(!fa.read(area)) return false;
       readLines(listPath(fa), lines);
       parseList(lines, files);
+      std::string why;
+      if(!pbx_listed(fa, listed, why)) LOG("New files of area %d: %s", area, why.c_str());
       return true;
+   }
+   /* when it came into the list: the start of that day, 0 = long ago */
+   time_t added(const std::string& name) const
+   {
+      auto i = listed.find(pbx_listed_key(name.c_str()));
+      if(i == listed.end() || !i->second) return 0;
+      struct tm t = {};
+      t.tm_year = i->second / 10000 - 1900; t.tm_mon = i->second / 100 % 100 - 1; t.tm_mday = i->second % 100; t.tm_isdst = -1;
+      time_t v = mktime(&t);
+      return v < 0 ? 0 : v;
    }
    bool save()
    {
@@ -434,7 +448,7 @@ static JSValue fileObject(JSContext *ctx, JsFileBase *fb, const Entry& e, int de
       str(ctx, o, "author", "");
       str(ctx, o, "tags", "");
       num(ctx, o, "size", have ? double(st.st_size) : -1);
-      num(ctx, o, "added", have ? double(st.st_mtime) : 0);
+      num(ctx, o, "added", double(fb->added(e.name)));
       num(ctx, o, "cost", 0);
       num(ctx, o, "times_downloaded", e.counter < 0 ? 0 : e.counter);
       num(ctx, o, "last_downloaded", 0);
@@ -460,13 +474,16 @@ static std::vector<const Entry *> selectFiles(JSContext *ctx, JsFileBase *fb, co
    fa.read(fb->area);
    std::vector<const Entry *> v;
    std::map<const Entry *, std::pair<time_t, off_t>> st;
-   const time_t now = time(nullptr);
    for(const Entry& e : fb->files)
    {
       if(!spec.empty() && !wildMatch(spec.c_str(), e.name.c_str())) continue;
       struct stat s;
       bool have = stat((filePath(fa) + e.name).c_str(), &s) == 0;
-      if(since && (!have || s.st_mtime < since || s.st_mtime > now + 86400)) continue;      /* dated in the future: a wrong date, not new */
+      if(since)                          /* only the day is known: all of that day counts */
+      {
+         const time_t t = fb->added(e.name);
+         if(!have || !t || t + 86400 <= since) continue;
+      }
       st[&e] = { have ? s.st_mtime : 0, have ? s.st_size : 0 };
       v.push_back(&e);
    }
@@ -709,7 +726,7 @@ FBFN(fb_get_lastfile)
    FileArea fa;
    time_t newest = 0;
    if(fb->area && fa.read(fb->area))
-      for(const Entry& e : fb->files) { struct stat st; if(stat((filePath(fa) + e.name).c_str(), &st) == 0 && st.st_mtime > newest) newest = st.st_mtime; }
+      for(const Entry& e : fb->files) newest = std::max(newest, fb->added(e.name));
    return JS_NewFloat64(ctx, double(newest));
 }
 FBFN(fb_get_zero) { FB; return JS_NewInt32(ctx, 0); }

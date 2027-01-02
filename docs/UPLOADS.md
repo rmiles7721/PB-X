@@ -116,6 +116,9 @@ Menu item, function 7: `python C:\PB\SYSTOOLS\MASSUPLD.PY -p`.
 | `-p` | wait for a key at the end, for a menu |
 | `-D<dir>`, `-M<dir>=<folder>` | as for pbxd; pbxd's own `-M` also counts |
 
+The line in the list has the file's own date, or today's when that date is in
+the future or before 1980. See [two dates](#two-dates-the-files-own-and-the-day-it-was-listed).
+
 Lists are only added to, and files are never changed, moved or deleted. A file
 newer than a minute waits for the next run, because it may still be being
 copied. An infected file is reported and stays out of the lists until a run with `-k`;
@@ -124,6 +127,22 @@ areas with Virus Scan = No aren't scanned. Files named
 go in PBX.INI `[Uploads] MassIgnore`, with spaces between them. CD-ROM areas
 are left alone. The scanner command of pbxcfg isn't run. The log is
 `LOGS\MASSUPLD.LOG`.
+
+### Two dates: the file's own and the day it was listed
+
+`FILES.BBS` has room for one date, the file's own. PB-X keeps the day each file
+first came into a list beside it, in `DATA\LISTED`, one small text file for each
+list. New means listed since then, whatever date the file has: for the new files
+scan (menu function 37, FSCAN), `added` and `since` of scripts, and `NotBefore` of NEWFANN.
+
+* The first time PB-X looks at a list, its files get the date in the list, or the
+  file's date when it has none; one in the future counts as long ago. After that,
+  names it didn't know get the day it sees them. It looks at a new files scan,
+  at every mass upload, and when `pbxpost listed` runs (NEWFANN does that).
+* A file that comes in again through TIC under the same name is new again.
+  Otherwise a name that is in the record stays as it is, also when its line is gone for a while.
+* `pbxpost listed 20270101` shows what was listed since that day.
+* Deleting `DATA\LISTED` is safe: PB-X starts over from the dates in the lists.
 
 ### Files that say "No description"
 

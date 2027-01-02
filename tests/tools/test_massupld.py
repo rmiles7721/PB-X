@@ -99,6 +99,16 @@ with tempfile.TemporaryDirectory() as t:
               .replace(b'box tool\r\n', b'[1995] A box tool\r\n' + m + b'Good.\r\n')
     want = want.replace(b'icture of it\r\n', b'A picture of it\r\n' + m + b'\r\n' + m + b'by me\r\n').replace(b'GIF' + e + b'dated one', b'GIF' + e + b'A dated one')
     check(raw() == want and '5 descriptions put in' in o, '-c -w repairs them, all else stays as it was ' + repr(raw()))
+    # the file's own date goes into the list, today's when it can't be right; pbxpost notes the day before and after
+    open(t + '/pbxpost', 'w').write('#!/bin/sh\nprintf "%%s\\n" "$1 $2 $PBX_MAP $(grep -c AGED %s/games.bbs)" >> %s/called\n' % (t, t)); os.chmod(t + '/pbxpost', 0o755)
+    now = time.time(); today = time.strftime('%m-%d-%Y')
+    for n, w in (('AGED.GIF', 1e9), ('AHEAD.GIF', now + 9e7), ('ANCIENT.GIF', 1e8), ('NOW.GIF', now)): open(g + n, 'wb').write(b'GIF89a'); os.utime(g + n, (w, w))
+    o = run('-n'); check(not os.path.exists(t + '/called'), '-n notes nothing')
+    o = run(); d = {x.split()[0]: x.split()[1] for x in listed('games').splitlines() if x.split()[0] in ('AGED.GIF', 'AHEAD.GIF', 'ANCIENT.GIF', 'NOW.GIF')}
+    check(d == {'AGED.GIF': time.strftime('%m-%d-%Y', time.localtime(1e9)), 'AHEAD.GIF': today, 'ANCIENT.GIF': today, 'NOW.GIF': today}, 'dates %r' % d)
+    check(int(os.stat(g + 'ANCIENT.GIF').st_mtime) == int(1e8), 'the file keeps its date')
+    v = open(t + '/called').read().splitlines(); check(len(v) == 2 and v[0].endswith(' 0') and v[1].endswith(' 1') and v[0].startswith('-D' + t + ' listed ') and 'C:\\bbs\\games=' in v[0], 'pbxpost ran before and after %r' % v)
+    os.remove(t + '/pbxpost'); open(g + 'ONE.GIF', 'wb').write(b'GIF89a'); check("isn't noted" in run() and 'ONE.GIF' in listed('games'), 'without pbxpost it says so')
     left = [f for r, _, fs in os.walk(t) for f in fs if f.endswith('.COM')]
     check(len(left) == 3, 'no file was touched')
 sys.exit(1 if fails else 0)
