@@ -31,6 +31,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - A library of sounds, menu function 104: categories, a description beside each name, Enter plays a sound in terminals that can
   (SyncTERM, Carrier, IcyTerm, the web terminal). One is downloaded as it is, tagged ones come in one ZIP ([docs/SOUNDS.md](docs/SOUNDS.md))
 - A caller who logs off with tagged files or sounds is asked: download now, clear the list, or keep it for the next call
+- Saved web sites (new add-on WEBSITES 1.0): callers read copies of web sites on your disk, made with HTTrack or wget, as pages of
+  text, and follow the links in them with a light bar or numbers ([docs/ADDONS.md](docs/ADDONS.md#websites---saved-web-sites))
 - New file scans can leave file areas out: **New files** = No in pbxcfg, for collections, CD-ROMs, backups and the like.
   The areas stay in the lists, and a caller can still scan one by its number or switch it on in FSCAN
 - Downloads of files with spaces in the name or folder are counted; they were taken as not sent, and stayed tagged

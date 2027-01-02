@@ -74,7 +74,7 @@ foreach(p "pbx=PB-X node" "pbxd=PB-X server and node monitor" "procfg=PB-X setti
   string(REGEX REPLACE "^[^=]+=" "" words "${p}")
   pbx_file_version(${target} ${PBX_VERSION} "${words}" "PB-X")
 endforeach()
-foreach(a tgrelay weather dialup qwkmenu bbslink doorparty vote timebank)
+foreach(a tgrelay weather dialup qwkmenu bbslink doorparty vote timebank websites)
   pbx_addon_version(${a})
 endforeach()
 

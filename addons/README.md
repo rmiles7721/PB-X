@@ -51,6 +51,7 @@ make; the last screen of the install says which.
 | TOPFILES | [SSTOPF10.ZIP](SSTOPF10.ZIP) | DLL | Top downloads |  |
 | VOTE | [SSVOTE10.ZIP](SSVOTE10.ZIP) | DLL | Voting booth |  |
 | WEATHER | [SSWEPB12.ZIP](SSWEPB12.ZIP) | DLL | Weather bar and forecast |  |
+| WEBSITES | [SSSITE10.ZIP](SSSITE10.ZIP) | DLL | Saved web sites, as pages of text |  |
 
 The DLLs are for Windows.  PEX and JavaScript packages work on Linux too.
 
