@@ -107,7 +107,7 @@ PbxUserList::load()
    }
    sec = base;
    rows = lines(rowName.c_str());
-   if(rows.empty()) LOG(1, "%s has no %s in [%s]%s", file.c_str(), rowName.c_str(), base.c_str(), builtin ? "" : ": the language prompts are used");
+   if(rows.empty()) LOG(1, "%s has no %c%s in [%c%s]%s", file.c_str(), toupper(rowName[0]), rowName.c_str() + 1, toupper(base[0]), base.c_str() + 1, builtin ? "" : ": the language prompts are used");
    return !rows.empty();
 }
 
