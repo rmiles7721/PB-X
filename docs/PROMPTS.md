@@ -406,7 +406,7 @@ screen, month names, and what add-ons print (they have their own settings).
 | 847 | TL_FOOT | the keys, on the last line |
 | 848 | SKY_OFF | menu function 103 while `[Bluesky]` is off |
 | 849 | SKY_HEAD | function 103, a new post: &1 how long it may be |
-| 850 | SKY_LINE | before each line: &1 characters left |
+| 850 | SKY_LINE | before each line: &1 characters left (up to four digits) |
 | 851 | SKY_FULL | a caller has too many waiting |
 | 852 | SKY_ASK | under the text, for callers |
 | 853 | SKY_ASK_NOW | under the text, for the sysop |

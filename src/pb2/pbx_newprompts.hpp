@@ -478,7 +478,7 @@ static const PbxNewPrompt pbx_new_prompts[] = {
    { 847, "TL_FOOT", 7, 15, 0, 0, "", "|08[|15Enter|08] |07use  |08[|15Up/Down|08] |07move  |08[|15Esc|08] |07none" },
    { 848, "SKY_OFF", 7, 15, 0, 0, "", "|CR|07This board has no Bluesky account.|CR" },
    { 849, "SKY_HEAD", 7, 15, 0, 0, "", "|15A post for the board's Bluesky account|CR|CR|07Up to |15|&1|07 characters.  Everybody on the internet can read it.|CR|07An empty line = done.|CR|CR" },
-   { 850, "SKY_LINE", 7, 15, 0, 0, "", "|08|$L03|&1 |07" },
+   { 850, "SKY_LINE", 7, 15, 0, 0, "", "|08|$L04|&1 |07" },
    { 851, "SKY_FULL", 7, 15, 0, 0, "", "|CR|07You have |15|&1|07 posts waiting already.  The sysop has to look at them first.|CR" },
    { 852, "SKY_ASK", 7, 15, 15, 1, "YN", "|CR|07Give this to the sysop? " },
    { 853, "SKY_ASK_NOW", 7, 15, 15, 1, "YN", "|CR|07Post this on Bluesky? " },
