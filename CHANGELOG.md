@@ -117,6 +117,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
   and so is a sysop. Listing the current area, or an area named in a menu, looks at its level now as well
 - After a door or any other outside program the caller is still known as verified. PB-X forgot the email address and its mark until the
   caller logged off: Social Media asked to verify again, Internet email was refused, and switching social media off erased the address
+- A caller who left with two or more tagged files with short names could not log in again: PB-X crashed when it read the saved tags.
+  The same happened after a door
 
 **Add-ons**
 - FSCAN 1.1: areas with "New files" = No are off until the caller switches them on; more than 1000 areas; fits 40 columns
