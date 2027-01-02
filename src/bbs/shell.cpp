@@ -188,7 +188,8 @@ shell(char *data)
  uo.setstatus(UO_SHELLING);
 
  pbx_debug_where = "before a DOS shell/door";
- if(password_ok && user_recnr >= 0) user.write(FALSE);      // PB-X: not before the password (login.cpp)
+ if(password_ok && user_recnr >= 0 && user.write(FALSE))    // PB-X: not before the password (login.cpp)
+   user.pbxDirty = 0;                                       // saved: what another program changes meanwhile stays
 
  write_taglist();
 
@@ -524,6 +525,8 @@ void write_exitinfo2()
 
      RA2_UsersPbBBS upb;
 
+     memset( (void *) &upb, 0, sizeof upb );          // PB-X: toRa() compares with what is in it
+
 
      time_adj       = timer.used();
      user.timeUsed += time_adj;
@@ -760,13 +763,23 @@ read_exitinfo2()
 
  RA2_UsersPbBBS upb;
 
+ /* PB-X: EXITINFO.BBS has only the RemoteAccess part of the user.  The rest goes
+    through upb, and toRa() puts PB-X's own fields (email address, its mark,
+    password) in it only when they are marked as changed: without that the
+    caller had none of them after a door */
+ memset(ei,0,sizeof(exitinfo2));
+ memset((void *)&upb,0,sizeof upb);
+ const uint8_t dirty = user.pbxDirty;
+ user.pbxDirty = 0xFF;
  user.toRa(ei->users_bbs,ei->usersxi_bbs,upb);
+ user.pbxDirty = dirty;
 
  memset(ei,0,sizeof(exitinfo2));
 
  File f(form("%sEXITINFO.BBS",mypath));
  if(f.read(ei,sizeof(exitinfo2)) != sizeof(exitinfo2))
    {
+    user.timeUsed -= time_adj;              // PB-X: write_exitinfo2() added it
     delete ei;
     return;
    }
@@ -777,6 +790,7 @@ read_exitinfo2()
  unsigned oldlevel = user.level;
 
  user.fromRa(ei->users_bbs,ei->usersxi_bbs,upb);
+ user.pbxDirty = dirty;                     // PB-X: what wasn't saved yet still isn't
 
  user.timeUsed -= time_adj;
 

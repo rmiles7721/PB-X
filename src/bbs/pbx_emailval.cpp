@@ -62,18 +62,25 @@ set_verified(User& u, bool on)
    pbx_mark_verified(st, u, on);
 }
 
-/* the address and its mark are written now, not when the call ends: pbxmail goes by them */
+/* the address and its mark are written now, not when the call ends: pbxmail goes by them.
+   An address this call didn't set is never written over the one in the record: the record's
+   counts (it was changed on the web page meanwhile, or this copy lost it) */
 static void
 save_address()
 {
    User u;
    if(user_recnr < 0 || !u.read(user_recnr) || stricmp(u.name, user.name)) return;
+   if(!(user.pbxDirty & 2) && stricmp(u.email, user.email))
+   {
+      user.setEmail(u.email);
+      set_verified(user, u.email[0] && (u.pbxFlags & PBXU_VERIFIED));
+   }
    u.setEmail(user.email);
    u.setPbxFlag(PBXU_VERIFIED, (user.pbxFlags & PBXU_VERIFIED) != 0);
    u.setPbxFlag(PBXU_SOCIALASKED, (user.pbxFlags & PBXU_SOCIALASKED) != 0);
    u.aFlags = user.aFlags;
    u.level = user.level;
-   u.write(FALSE);
+   if(u.write(FALSE)) user.pbxDirty &= uint8_t(~2);
    updatemenu = TRUE;                                 /* the menu he is in has other items now */
 }
 

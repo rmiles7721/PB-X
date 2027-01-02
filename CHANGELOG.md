@@ -97,6 +97,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - A file area's minimum age counts for callers on a terminal too: area lists, file lists, searches, new files, viewing, downloads, tagged
   files and scripts. Before, only the web site, FTP and file requests went by it. Without a birth date on record a caller is too young,
   and so is a sysop. Listing the current area, or an area named in a menu, looks at its level now as well
+- After a door or any other outside program the caller is still known as verified. PB-X forgot the email address and its mark until the
+  caller logged off: Social Media asked to verify again, Internet email was refused, and switching social media off erased the address
 
 **Add-ons**
 - FSCAN 1.1: areas with "New files" = No are off until the caller switches them on; more than 1000 areas; fits 40 columns
