@@ -309,6 +309,13 @@ list_files(char *data)
 
    if(!fa.read(areanum)) return;
 
+   if(!fa.allowed())                              // PB-X: the caller's area, or a menu's, was listed without a look at level and age
+   {
+      LOG(1,"File area refused (%s)",fa.name);
+      io << S_ACCESS_DENIED << "\n\n" << S_PRESS_ENTER_TO_CONTINUE;
+      return;
+   }
+
    if(pbx_caller_set(PBX_SET_FILELIST) && pbx_file_list(areanum)) return;   // PB-X: the lightbar list
 
    LOG(2,"Files listed (%s)",fa.name);
@@ -369,7 +376,7 @@ show_tags(BitArray& arealist, int group)
    char line[500];
    for(int z : pbx_areas_in_order(true))
    {
-      if(!arealist[z] || !fa.read(z) || !check_access(fa.level,fa.flags,fa.flagsNot)) continue;
+      if(!arealist[z] || !fa.read(z) || !fa.allowed()) continue;
       if(group && !fa.allGroups && fa.groups[0] != group && fa.groups[1] != group && fa.groups[2] != group && fa.groups[3] != group) continue;
       File tf;
       if(!tf.open(fa.listpath,fmode_read | fmode_text)) continue;
@@ -463,7 +470,7 @@ keyword_search(char *data)
       if(interrupted) break;
       bool linefeed = TRUE;
 
-      if(!arealist[z] || !fa.read(z) || !check_access(fa.level,fa.flags,fa.flagsNot)) continue;
+      if(!arealist[z] || !fa.read(z) || !fa.allowed()) continue;
 
       if(group && !fa.allGroups)
       {
@@ -660,9 +667,7 @@ void new_files( char *data )
 
           if ( ! arealist[ z ]  || 
                ! fa.read( z )   || 
-               ! check_access( fa.level,
-                               fa.flags,
-                               fa.flagsNot ) )
+               ! fa.allowed() )
           {
                continue;
           }
@@ -890,7 +895,7 @@ filename_search(char *data)
       if(interrupted) break;
       bool linefeed = TRUE;
 
-      if(!arealist[z] || !fa.read(z) || !check_access(fa.level,fa.flags,fa.flagsNot)) continue;
+      if(!arealist[z] || !fa.read(z) || !fa.allowed()) continue;
 
       if(group && !fa.allGroups)
       {

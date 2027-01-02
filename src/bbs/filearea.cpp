@@ -73,6 +73,18 @@ FileArea::read(int a)
    return (name[0]) ? TRUE:FALSE;
 }
 
+// PB-X: the one rule for who may see a file area: terminal, web, FTP, scripts.
+//       No birth date, or one that can't be, is too young, for the sysop too
+bool
+FileArea::allowed() const
+{
+   if(!check_access(level, flags, flagsNot)) return FALSE;
+
+   if(!minAge) return TRUE;
+
+   return user.birthDate.ok() && Date(TODAY).age(user.birthDate) >= minAge;
+}
+
 void
 FileArea::close()
 {

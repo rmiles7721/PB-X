@@ -365,7 +365,7 @@ download(char *data)
 
                if(!matchfile(input_files.get().name,idx.name)) continue;
 
-               if(!fa.read(idx.area) || !check_access(fa.level,fa.flags,fa.flagsNot)) continue;
+               if(!fa.read(idx.area) || !fa.allowed()) continue;
 
                LinkedList<String> dirlist;
 

@@ -75,6 +75,7 @@ struct FileArea : _FileArea
    int  areaNum;
 
    bool read(int);
+   bool allowed() const;                         // PB-X: level, flags and minimum age let this caller in
 
    static void close();
    static int  highAreaNum();

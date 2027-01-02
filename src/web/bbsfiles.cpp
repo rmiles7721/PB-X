@@ -115,7 +115,7 @@ std::vector<Entry> fileList(FileArea& fa)
    return out;
 }
 
-bool canGet(FileArea& fa) { return check_access(fa.level, fa.flags, fa.flagsNot) && (!fa.minAge || age() >= fa.minAge); }
+bool canGet(FileArea& fa) { return fa.allowed(); }
 
 /* the file on disk: only a plain name, only in the area's own folder */
 S filePath(FileArea& fa, const S& name, long long& size, time_t& when)

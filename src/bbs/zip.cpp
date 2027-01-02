@@ -395,7 +395,7 @@ find_area(char *fn,FileArea &fa)
 
          if(!stricmp(fidx.name,fn))
          {
-            if(fa.read(fidx.area) && check_access(fa.level,fa.flags,fa.flagsNot))
+            if(fa.read(fidx.area) && fa.allowed())
                return TRUE;
          }
       }
