@@ -95,7 +95,7 @@ main(int argc, char **argv)
       printf("posted #%ld\n", n);
       return n > 0 ? 0 : 1;
    }
-   if(cmd == "adduser" && argc > 5)      /* adduser DIR NAME PASSWORD LEVEL [HANDLE [ansi | ansi+hot | ansi+cls]] */
+   if(cmd == "adduser" && argc > 5)      /* adduser DIR NAME PASSWORD LEVEL [HANDLE [ansi | ansi+hot | ansi+cls, also guest hidden notops]] */
    {
       User u;
       u.newUser();
@@ -107,6 +107,9 @@ main(int argc, char **argv)
       if(argc > 7) u.uFlags |= UFLAG_ANSI;
       if(argc > 7 && strstr(argv[7], "hot")) u.uFlags |= UFLAG_HOTKEYS;
       if(argc > 7 && strstr(argv[7], "cls")) u.uFlags |= UFLAG_CLEAR;
+      if(argc > 7 && strstr(argv[7], "guest")) u.uFlags |= UFLAG_GUEST;
+      if(argc > 7 && strstr(argv[7], "hidden")) u.uFlags |= UFLAG_HIDDEN;
+      if(argc > 7 && strstr(argv[7], "notops")) u.uFlags |= UFLAG_NOTOPS;
       bool ok = u.write(TRUE);
       printf("user %s %s\n", u.name, ok ? "added" : "NOT added");
       return ok ? 0 : 1;

@@ -95,7 +95,7 @@ screen, month names, and what add-ons print (they have their own settings).
 | 536 | INVISIBLE_CALLS |  | last callers, sysop only |
 | 537 | INVISIBLE_LINE |  | &1 name &2 in &3 out &4 node |
 | 538 | USERLIST_ROW |  | &1 name &2 city &3 last date &4 time &5 calls &6 level name. Not used when the theme has a USERLIST.INI (USERLIST.md) |
-| 539 | ONLINE_ROW |  | who's online: &1 node &2 name &3 city, then the status (USER_ONLINE_STATUS_...) |
+| 539 | ONLINE_ROW |  | who's online: &1 node &2 name &3 city &4 number of badges, then the status (USER_ONLINE_STATUS_...) |
 | 540 | ONLINE_ROW_FREE |  | &1 node, then USER_ONLINE_NO_USER_ONLINE |
 | 541 | TOPS_HEAD |  | top lists: &1 title &2 unit |
 | 542 | TOPS_ROW |  | &1 place &2 name &3 number |

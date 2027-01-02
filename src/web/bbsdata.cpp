@@ -12,6 +12,7 @@
 #include "session.hpp"
 #include "pbx_platform.h"
 #include "bbsdata.hpp"
+#include "pbx_doorstat.hpp"
 #include "pbx_public.hpp"
 #ifdef _WIN32
 #  include <direct.h>
@@ -178,27 +179,8 @@ std::vector<BbsRow> bbs_top_doors(int max)
    std::vector<BbsRow> v;
    std::string d;
    if(!bbs_read_file(bbs_host(bbs_dos + "DATA\\DOORSTAT.CSV"), d) && !bbs_read_file(bbs_data + "DOORSTAT.CSV", d)) return v;
-   struct Row { std::string name, last; long n; };
-   std::vector<Row> r;
-   size_t i = d.find('\n');
-   while(i != std::string::npos && ++i < d.size())
-   {
-      size_t e = d.find('\n', i);
-      std::string l = d.substr(i, e == std::string::npos ? std::string::npos : e - i), cur;
-      std::vector<std::string> c;
-      bool q = false;
-      for(size_t k = 0; k <= l.size(); k++)
-      {
-         char ch = k < l.size() ? l[k] : ',';
-         if(ch == '"') { if(q && k + 1 < l.size() && l[k + 1] == '"') { cur += '"'; k++; } else q = !q; }
-         else if(ch == ',' && (!q || k == l.size())) { c.push_back(bbs_trim(cur)); cur.clear(); }
-         else cur += ch;
-      }
-      if(c.size() >= 4 && atol(c[3].c_str()) > 0) r.push_back({ c[1].empty() ? c[0] : c[1], c.size() > 5 ? c[5].substr(0, 10) : "", atol(c[3].c_str()) });
-      i = e;
-   }
-   std::stable_sort(r.begin(), r.end(), [](const Row& a, const Row& b) { return a.n > b.n; });
-   for(size_t k = 0; k < r.size() && int(k) < max; k++) v.push_back({ std::to_string(k + 1), r[k].name, std::to_string(r[k].n), r[k].last });
+   const std::vector<PbxDoorPlays> r = pbx_top_doors(d);
+   for(size_t k = 0; k < r.size() && int(k) < max; k++) v.push_back({ std::to_string(k + 1), r[k].name, std::to_string(r[k].plays), r[k].last });
    return v;
 }
 

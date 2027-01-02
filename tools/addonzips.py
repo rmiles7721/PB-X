@@ -19,8 +19,8 @@ M = {'SS8BAL10': 'MAGIC8 - Magic 8 Ball', 'SSDCNT10': 'DOORSTAT - door play coun
  'SSJSDB10': 'SSJSONDB - score database for Synchronet JavaScript doors (Python)', 'SSFSCN11': 'FSCAN - new file scan settings (PEX)', 'SSNFAN22': 'NEWFANN - new files announcer (Python)', 'SSGATE11': 'GATEKEEP - bot check with random letters (PEX)',
  'SSVOTE10': 'VOTE - Voting booth', 'SSSITE10': 'WEBSITES - Saved web sites, as pages of text', 'SSHAVW10': 'HAVIEW - Home Assistant: printers, climate, media, a camera', 'SSTBNK10': 'TIMEBANK - Time bank: save minutes for another day', 'SSQWKM10': 'QWKMENU - QWK mail packets for callers (menu function 98)', 'SSBLNK11': 'BBSLINK - BBSLink door network (menu function 86)', 'SSDPTY10': 'DOORPARTY - DoorParty door network (menu function 87)', 'SSDIAL10': 'DIALUP - callers with a modem or a serial cable', 'SSWEPB12': 'WEATHER - weather bar and forecast', 'SSTGPB12': 'TGRELAY - Telegram relay and logon posts', 'SSNWPB14': 'NEWS - news board (PEX)', 'SSZMPB10': 'PBXZ - Z-machine games, with Zork I',
  'SSBTPB11': 'ANTIBOT - bot check before login (PEX)', 'SSLIPB12': 'ONELINER - one-liner wall (PEX)', 'SSNEWU12': 'NEWUSERS - new users list',
- 'SSTDIH12': 'TDIH - this day in history', 'SSTOPF10': 'TOPFILES - top downloads', 'SSTOPC12': 'TOPCALL - top users screen', 'SSNDPB11': "NODES - who's online (PEX)",
- 'SSLCPB14': 'LASTCALL - last callers (PEX)', 'SSSYST10': 'SYSTOOLS - sysop tools (Python)', 'SSELKB10': 'ELSIEKB - AI chat door (Python)'}
+ 'SSTDIH12': 'TDIH - this day in history', 'SSTOPF10': 'TOPFILES - top downloads', 'SSTOPC12': 'TOPCALL - top users screen', 'SSNDPB12': "NODES - who's online (PEX)",
+ 'SSLCPB15': 'LASTCALL - last callers (PEX)', 'SSSYST10': 'SYSTOOLS - sysop tools (Python)', 'SSELKB10': 'ELSIEKB - AI chat door (Python)'}
 crlf = lambda d: d.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
 out = R + '/addons'; os.makedirs(out, exist_ok=True)
 for n, ((files, notes), text) in D.items():

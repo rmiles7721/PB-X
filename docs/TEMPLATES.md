@@ -10,6 +10,7 @@ names, numbers and text.  This page has all of them.
 | A menu's light bar | `NAME.INI` of its picture | [MENUKEYS.md](MENUKEYS.md#a-light-bar) |
 | Last callers | `LASTCALL.INI` | [below](#last-callers-lastcallini) |
 | User list | `USERLIST.INI` | [below](#user-list-userlistini) |
+| Newest badges, leaderboard, badges behind a name | `BADGES.INI` | [below](#badges-badgesini) |
 | Messages: list and reader | `ANSIMLST` `ANSIMRD` | [below](#message-list-and-reader) |
 | Message areas | `MSG_INDEX.INI` | [below](#message-areas-msg_indexini) |
 | Message editor | `MSG_EDITOR.INI` | [below](#message-editor-msg_editorini) |
@@ -65,7 +66,7 @@ names, numbers and text.  This page has all of them.
 
 ## Last callers: LASTCALL.INI
 
-For the add-on LASTCALL (menu function 51), version 1.4.  No blanks around the
+For the add-on LASTCALL (menu function 51), version 1.5.  No blanks around the
 `=`.
 
 | Key | |
@@ -89,6 +90,10 @@ For the add-on LASTCALL (menu function 51), version 1.4.  No blanks around the
     Row=|14 {name,31} |13{dd} {mon} |12{in}-{out} |10{min,3}' |12{node,3}
     Pause=|15 Press |14[Enter]|15 to continue.
 
+`Screen`, `Y`, `Count`, `Line` and `PauseFile` (also with `40` and `132` behind the
+key) put the list at a place of its own on a screen; see LASTCALL.DOC.  The number
+of badges behind a name: [BADGES.INI](#badges-badgesini).
+
 Data of the menu item: how many callers, `/N=node` for one node, `/H` for handles.
 
 ## User list: USERLIST.INI
@@ -104,8 +109,16 @@ All about it: [USERLIST.md](USERLIST.md).
 | `Pause` / `PauseScreen` | text / screen for "press Enter" |
 
 Fields: `{name}` `{city}` `{state}` `{country}` `{date}` `{time}` `{dd}` `{mm}` `{yy}`
-`{mon}` `{first}` `{calls}` `{posts}` `{uploads}` `{downloads}` `{level}` `{id}`
+`{mon}` `{first}` `{calls}` `{posts}` `{uploads}` `{downloads}` `{badges}` `{level}` `{id}`
 `{count}`; `{name,30}` is 30 wide.
+
+## Badges: BADGES.INI
+
+Built in (menu function 102).  Sections `[Newest]` (the last badges earned),
+`[Leaders]` (the leaderboard) and the same with `40` and `132` behind the name,
+`[Titles]` (names of the lists) and `[Names]` (`Mark=|14*`: the sign before the number
+of badges behind a name, for the add-ons LASTCALL 1.5 and NODES 1.2).  Keys and
+fields: [BADGES.md](BADGES.md#the-look-badgesini).
 
 ## Message list and reader
 

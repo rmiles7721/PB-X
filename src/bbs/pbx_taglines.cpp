@@ -119,6 +119,26 @@ pbx_userx_get_of(long record, const std::string& key, const std::string& def)
    return def;
 }
 
+/* the keys that have a value */
+std::vector<std::string>
+pbx_userx_keys(long record)
+{
+   std::vector<std::string> v;
+   FILE *f = record < 0 ? NULL : fopen(userx_file(record).c_str(), "rt");
+   if(!f) return v;
+   char b[512];
+   while(fgets(b, sizeof b, f))
+   {
+      const char *e = strchr(b, '=');
+      if(!e || !e[1 + strspn(e + 1, " \r\n")]) continue;
+      std::string k(b, size_t(e - b));
+      while(!k.empty() && k.back() == ' ') k.pop_back();
+      v.push_back(k);
+   }
+   fclose(f);
+   return v;
+}
+
 void
 pbx_userx_set(const std::string& key, const std::string& value)
 {

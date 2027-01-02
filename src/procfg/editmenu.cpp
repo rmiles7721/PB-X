@@ -448,7 +448,7 @@ char *menufunctions[]=
           "99 - News reader (RSS)",
           "100 - AI chat",
           "101 - Approve uploads",             // PB-X: pbx_hold (docs/UPLOADS.md)
-          "102 - The caller's badges",         // PB-X: pbx_badges (docs/BADGES.md)
+          "102 - Badges, newest, leaderboard", // PB-X: pbx_badges (docs/BADGES.md)
           "103 - Posts for Bluesky",           // PB-X: pbx_social (docs/BLUESKY.md)
           "104 - Sound library",               // PB-X: pbx_sounds (docs/SOUNDS.md)
           "105 - Posts for Facebook"           // PB-X: pbx_social_facebook (docs/FACEBOOK.md)

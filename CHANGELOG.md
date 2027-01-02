@@ -16,6 +16,9 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - The library of text files has lines for 132 columns too, `GFHI.C132` and `GFLO.C132`, beside `GFMAIN.C132`
 - Callers earn badges for calls, messages, files, hours and years; a new one is shown like a node message,
   and menu function 102 lists them. Off until you switch it on ([docs/BADGES.md](docs/BADGES.md))
+- Badges show in more places: the newest ones at login (menu function 102 `newest`), a leaderboard with most badges, most played
+  games, messages, uploads, hours and longest with the board (102 `leaders`), a column in the user list (`{badges}`), and the number
+  behind the name in who's online and last callers (add-ons NODES 1.2 and LASTCALL 1.5). A theme's `BADGES.INI` has their look
 - The list of message groups can have a heading of the theme, `MG_HEAD`, and a group's own screen comes on an empty screen
 - The AI chats (menu function 100) start on an empty screen, with a heading that stays in view while the chat scrolls.
   A theme can have its own, `AI_CLAUDE` ([docs/AI.md](docs/AI.md))

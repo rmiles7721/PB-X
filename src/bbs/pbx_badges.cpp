@@ -28,6 +28,7 @@ typedef std::string S;
 S pbx_userx_get(const S& key, const S& def);
 S pbx_userx_get_of(long record, const S& key, const S& def);
 void pbx_userx_set(const S& key, const S& value);
+std::vector<S> pbx_userx_keys(long record);
 void pbx_system_note(const S& text);              /* pbx_nodemsg.cpp */
 
 static const struct { const char *what, *label; } kinds[] = {
@@ -87,6 +88,27 @@ have(const S& what)
 
 S
 pbx_badge_date(long record, const PbxBadge& b) { return pbx_userx_get_of(record, "Badge " + b.id(), ""); }
+
+/* the list of badges is read once: a caller's program ends with the call */
+S
+pbx_badge_number(long record)
+{
+   static int on = -1;
+   static std::vector<S> ids;
+   if(on < 0)
+   {
+      on = pbx_badges_on();
+      if(on) for(const PbxBadge& b : pbx_badge_rules()) ids.push_back("badge " + b.id());
+   }
+   if(!on || record < 0) return "";
+   int n = 0;
+   for(S k : pbx_userx_keys(record))
+   {
+      for(char& c : k) c = char(tolower((unsigned char)c));
+      if(std::find(ids.begin(), ids.end(), k) != ids.end()) n++;
+   }
+   return n ? std::to_string(n) : S();
+}
 
 static S
 news_file()
@@ -168,9 +190,10 @@ pbx_badge_news(size_t max)
 
 /* 102 */
 void
-pbx_badges(char *)
+pbx_badges(char *data)
 {
    if(user_recnr < 0) return;
+   if(data && *data) { pbx_badge_lists(data); return; }
    if(!pbx_badges_on()) { LOG(1, "Badges are off (PBX.INI [Badges])"); io << S_BD_NONE; return; }
    pbx_badge_check();
    std::vector<PbxBadge> all = pbx_badge_rules(), next;

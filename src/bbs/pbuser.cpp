@@ -8,6 +8,7 @@
 #include "pbx_prompt.hpp"
 #include "pbx_fit.hpp"
 #include "pbx_userlist.hpp"
+#include "pbx_badges.hpp"
 
 
 
@@ -45,6 +46,8 @@ void User::list( char *s,
 
           linecounter( 2 );
      }
+
+     const bool badges = look  &&  look->uses( "badges" );        // PB-X: read only when the list shows them
 
      io.enablestop();
      
@@ -119,7 +122,7 @@ void User::list( char *s,
                                    { "dd", two( ld[ 0 ], ever ) }, { "mm", two( ld[ 1 ], ever ) }, { "yy", two( ld[ 2 ] % 100, ever ) },
                                    { "mon", ever ? months_short[ ld[ 1 ] ] : "---" }, { "first", short_date( tuser.firstDate ) },
                                    { "posts", std::to_string( tuser.msgsPosted ) }, { "uploads", std::to_string( tuser.numUploads ) },
-                                   { "downloads", std::to_string( tuser.numDownloads ) } } ) )
+                                   { "downloads", std::to_string( tuser.numDownloads ) }, { "badges", badges ? pbx_badge_number( rec ) : "" } } ) )
                     break;
 
                continue;

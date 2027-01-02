@@ -30,4 +30,5 @@ RIP       = ""
 #1    40   7 "" ";" terminals=255
 #1    60   7 "MB-LOGIN JOIN" ";" terminals=255
 #1    60  15 "_LC" ";"
+#1   102   7 "newest" ";" terminals=255
 #1     4   6 "MAIN" ";" terminals=255
