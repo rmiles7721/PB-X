@@ -1394,5 +1394,7 @@
 #define K_FACE_ASK_HIDE pb_lang[ 929 ].hotkeys
 #define S_FACE_TROUBLE pb_lang[ 930 ].s
 #define S_FACE_WHY pb_lang[ 931 ].s
+#define S_SOCIAL_LEFT pb_lang[ 932 ].s
+#define S_SOCIAL_PUBLIC pb_lang[ 933 ].s
 #define S_QUOTE_LINE                                         pb_lang[ 630 ].s
 #define K_QUOTE_LINE                                         pb_lang[ 630 ].hotkeys

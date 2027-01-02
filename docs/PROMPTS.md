@@ -488,3 +488,5 @@ screen, month names, and what add-ons print (they have their own settings).
 | 929 | FACE_ASK_HIDE | H at a comment |
 | 930 | FACE_TROUBLE | function 105 `check`: &1 what Facebook refuses |
 | 931 | FACE_WHY | over a waiting post that Facebook didn't take: &1 what it said |
+| 932 | SOCIAL_LEFT | writing a post in the editor, in the place of the subject: &1 characters left |
+| 933 | SOCIAL_PUBLIC | under a post before the question, and over the editor without the theme's MSG_EDITOR |

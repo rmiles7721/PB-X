@@ -50,6 +50,10 @@ void pbx_mc_edit(int area, Message& m);              /* edit an existing message
 bool pbx_mystic_editor(const std::string& to, std::string& subj, const std::vector<std::string>& quote,
                        const std::string& quoteFrom, const std::string& quoteDate, bool startFromMsgtmp);
 
+/* a post of at most that many characters for a social network (pbx_social.cpp): \n only where Enter was pressed; text = what it
+   begins with.  Needs a caller with a screen */
+bool pbx_edit_post(const std::string& to, const std::string& note, size_t most, std::string& text);
+
 /* ProBoard's own message functions (27 write, the old reader's reply): a new message in the same editor.
    usable: a caller with a screen, and no external editor set by the sysop.  edit: false = aborted or kept as a draft (no MSGTMP) */
 bool pbx_new_message_editor();

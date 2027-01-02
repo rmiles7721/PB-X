@@ -111,6 +111,10 @@ chose (pbxcfg: Login, matrix, callers' settings).
 The sysop gets each post with Approve, Delete, Edit, Next, Previous and Quit. The post
 goes out with the next run of `pbxsky`.
 
+A post is written in the full screen editor: lines wrap by themselves, and only Enter ends a paragraph in what goes out.
+The characters left are in the place of the subject, the field `str2` of the theme's MSG_EDITOR.INI. Edit opens the waiting
+post in it. Callers without ANSI type line by line.
+
 A caller sees how many characters are left (Bluesky takes 300) and is told that the
 post is public. It is signed with the handle and the board's name. Three posts of one
 caller can wait; guests can't write. Give the item a level to say who may use it.

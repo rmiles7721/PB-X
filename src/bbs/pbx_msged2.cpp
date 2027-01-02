@@ -113,7 +113,7 @@ static std::string drafts_dir()
 #endif
 }
 
-static bool save_draft(const std::string& subj, const std::vector<std::string>& text)
+template<class V> static bool save_draft(const std::string& subj, const V& text)
 {
    bool empty = true;
    for(auto& l : text) if(!l.empty()) empty = false;
@@ -175,10 +175,21 @@ bool yesNoBox(const std::string& def, const char *fallbackText)
    return c == 'Y';
 }
 
+/* a line on the screen.  join, only used for a post: how it goes on in the next line, which is the same paragraph */
+struct Line : std::string
+{
+   char join = 0;                            /* 0: it doesn't, ' ': the space between them was left out, 1: a long word, cut */
+   Line(const std::string& s = "", char j = 0) : std::string(s), join(j) {}
+   Line(const char *s) : std::string(s) {}
+};
+
 struct Editor
 {
    PbxIni ini;
-   std::vector<std::string> lines { "" };
+   std::vector<Line> lines { Line() };
+   size_t most = 0;                          /* a post for a social network: at most this many characters, and paragraphs; 0 = a message */
+   long leftShown = -1;
+   std::string first, note;                  /* the post to begin with; a line about it for a screen without the theme's */
    int cx = 0, cy = 0, top = 0;
    bool insert = true;
    int x1 = 1, y1 = 6, x2 = 79, y2 = 22;
@@ -246,13 +257,15 @@ struct Editor
 
    void drawScreen()
    {
+      if(most) { leftShown = long(most - length()); subj = leftText(); }
       tmpl = !small && pbx_mc_screen("MSG_EDITOR");
       if(!tmpl)
       {
          pbx_mc_cls();
-         pbx_say((char *)S_MC_EDIT_HEAD, { to, subj });
+         pbx_say((char *)S_MC_EDIT_HEAD, { to, most ? note : subj });
          x1 = 1; y1 = 4; x2 = std::min(79, pbx_mc_cols() - 1); y2 = pbx_mc_rows() - 1;
-         if(small) sy = pbx_mc_rows();
+         if(small || most) sy = pbx_mc_rows();
+         if(most) { sx = 1; autoSuggest = false; leftShown = -1; }      /* that line has the characters left */
          if(qTopText > y2) qTopText = y2 - 9;
       }
       else fields();
@@ -332,6 +345,128 @@ struct Editor
          lines.insert(lines.begin() + i + 1, rest);
          i++;
       }
+   }
+
+   /* ------------------------------------------------- a post: paragraphs
+      What the lines show is always the paragraph wrapped anew, so the text that goes out has line ends only where Enter was pressed. */
+   struct Para { int a, b; std::string s; size_t off; };    /* lines a to b; the cursor's place in it */
+   Para para(int y, int x)
+   {
+      Para p { y, y, "", 0 };
+      while(p.a > 0 && lines[size_t(p.a - 1)].join) p.a--;
+      while(p.b + 1 < int(lines.size()) && lines[size_t(p.b)].join) p.b++;
+      for(int i = p.a; i <= p.b; i++)
+      {
+         if(i == y) p.off = p.s.size() + size_t(x);
+         p.s += lines[size_t(i)];
+         if(lines[size_t(i)].join == ' ') p.s += ' ';
+      }
+      return p;
+   }
+   void addPara(std::vector<Line>& out, const std::string& s)
+   {
+      const size_t w = size_t(width() - 1);
+      size_t p = 0;
+      while(s.size() - p > w)
+      {
+         const size_t cut = s.rfind(' ', p + w);
+         if(cut == std::string::npos || cut <= p) { out.push_back(Line(s.substr(p, w), 1)); p += w; }
+         else { out.push_back(Line(s.substr(p, cut - p), ' ')); p = cut + 1; }
+      }
+      out.push_back(Line(s.substr(p)));
+   }
+   /* these paragraphs take the place of lines a to b; the cursor is at off of the last one */
+   void setParas(int a, int b, const std::vector<std::string>& ps, size_t off)
+   {
+      const std::vector<Line> old = lines;
+      std::vector<Line> in;
+      size_t i = 0;
+      for(const std::string& s : ps) { i = in.size(); addPara(in, s); }
+      while(in[i].join && (off > in[i].size() || (off == in[i].size() && in[i].join == 1))) { off -= in[i].size() + (in[i].join == ' '); i++; }
+      cy = a + int(i); cx = int(off);
+      lines.erase(lines.begin() + a, lines.begin() + b + 1);
+      lines.insert(lines.begin() + a, in.begin(), in.end());
+      for(int y = top; y < top + rows(); y++)
+      {
+         const std::string was = y < int(old.size()) ? std::string(old[size_t(y)]) : "", is = y < int(lines.size()) ? std::string(lines[size_t(y)]) : "";
+         if(was != is || y == cy) drawLine(y);
+      }
+   }
+   size_t length()
+   {
+      size_t n = 0;
+      for(size_t i = 0; i < lines.size(); i++) n += lines[i].size() + (i + 1 < lines.size() && lines[i].join != 1);
+      return n;
+   }
+   std::string leftText()
+   {
+      std::string n = std::to_string(std::max(0L, leftShown));
+      return pbx_words(pbx_fill((char *)S_SOCIAL_LEFT, { std::string(n.size() < 4 ? 4 - n.size() : 0, ' ') + n }));
+   }
+   void showLeft()
+   {
+      const long n = long(most) - long(length());
+      if(n == leftShown) return;
+      leftShown = n;
+      subj = leftText();
+      const std::string field = tmpl ? str(2, "") : "";
+      if(field.empty()) { status(subj); return; }
+      pbx_mc_info({ to, subj });
+      io << (char *)field.c_str();
+   }
+   /* the keys that change the text; false: not one of them */
+   bool postKey(int k)
+   {
+      Para p = para(cy, cx);
+      const bool room = length() < most;
+      if(k == 13)
+      {
+         if(!room) { io << '\x07'; return true; }
+         setParas(p.a, p.b, { p.s.substr(0, p.off), p.s.substr(p.off) }, 0);
+      }
+      else if(k == 8)
+      {
+         if(p.off) { p.s.erase(p.off - 1, 1); setParas(p.a, p.b, { p.s }, p.off - 1); }
+         else if(p.a > 0) { const Para q = para(p.a - 1, 0); setParas(q.a, p.b, { q.s + p.s }, q.s.size()); }
+      }
+      else if(k == MK_DEL || k == 127)
+      {
+         if(p.off < p.s.size()) { p.s.erase(p.off, 1); setParas(p.a, p.b, { p.s }, p.off); }
+         else if(p.b + 1 < int(lines.size())) { const Para q = para(p.b + 1, 0); setParas(p.a, q.b, { p.s + q.s }, p.off); }
+      }
+      else if(k == 25)                                       /* Ctrl-Y: the line on the screen */
+      {
+         if(p.a == p.b) { if(lines.size() > 1) lines.erase(lines.begin() + cy); else lines[0].clear(); cx = 0; drawText(cy); return true; }
+         const size_t at = para(cy, 0).off;
+         p.s.erase(at, cy < p.b ? para(cy + 1, 0).off - at : std::string::npos);
+         setParas(p.a, p.b, { p.s }, at);
+      }
+      else if(k >= 32 && k < 256)
+      {
+         if(!insert && p.off < p.s.size()) p.s[p.off] = char(k);
+         else if(!room) { io << '\x07'; return true; }
+         else p.s.insert(p.off, 1, char(k));
+         setParas(p.a, p.b, { p.s }, p.off + 1);
+      }
+      else return false;
+      return true;
+   }
+   /* as it goes out: no spaces at the ends of lines, no empty lines around it, one at most in a row */
+   std::string postText()
+   {
+      std::string t;
+      int blank = 0;
+      for(int i = 0; i < int(lines.size());)
+      {
+         Para p = para(i, 0);
+         i = p.b + 1;
+         while(!p.s.empty() && p.s.back() == ' ') p.s.pop_back();
+         if(p.s.empty()) { blank++; continue; }
+         if(!t.empty()) t += blank ? "\n\n" : "\n";
+         t += p.s;
+         blank = 0;
+      }
+      return t;
    }
 
    /* --------------------------------------------------- quote window */
@@ -462,9 +597,18 @@ struct Editor
       if(p && size_t(p - keys) < sug.size())
       {
          std::string r = sug[size_t(p - keys)];
-         lines[size_t(cy)].replace(a, b - a, r);
-         cx = int(a + r.size());
-         wrap(cy);
+         if(!most)
+         {
+            lines[size_t(cy)].replace(a, b - a, r);
+            cx = int(a + r.size());
+            wrap(cy);
+         }
+         else if(length() - (b - a) + r.size() <= most)
+         {
+            Para q = para(cy, int(a));
+            q.s.replace(q.off, b - a, r);
+            setParas(q.a, q.b, { q.s }, q.off + r.size());
+         }
       }
       drawScreen();
    }
@@ -544,14 +688,23 @@ struct Editor
    {
       setup();
       drawScreen();
+      if(most)                                               /* the width is known now */
+      {
+         lines.clear();
+         for(size_t a = 0, b; ; a = b + 1) { b = first.find('\n', a); addPara(lines, first.substr(a, b == std::string::npos ? b : b - a)); if(b == std::string::npos) break; }
+         drawText(0);
+      }
       for(;;)
       {
          if(cy >= int(lines.size())) cy = int(lines.size()) - 1;
          if(cx > int(lines[size_t(cy)].size())) cx = int(lines[size_t(cy)].size());
+         if(most) showLeft();
          place();
          if(spellOn && autoSuggest && !pbx_mc_key_within(suggestDelay ? 500 : 0)) { autoSuggestLine(); place(); }
          int k = pbx_mc_key();
          std::string& l = lines[size_t(cy)];
+         if(most && (k == 17 || (k == 23 && !spellOn))) continue;             /* nothing to quote */
+         if(most && postKey(k)) continue;
          if(k == 23 && spellOn) { suggestBox(); continue; }    /* Ctrl-W */
          if(k == 12)                                          /* Ctrl-L: spell check on / off */
          {
@@ -618,7 +771,7 @@ struct Editor
                std::string it = items.substr(a, b == std::string::npos ? std::string::npos : b - a);
                a = b == std::string::npos ? items.size() + 1 : b + 1;
                if(toupper((unsigned char)it.c_str()[0]) == 'F' && g_draftArea <= 0) continue;   /* a text file, not a message: no drafts */
-               if(it.size() > 2 && strchr("CSAQHBFTU", toupper((unsigned char)it[0]))) { if(!keep.empty()) keep += ','; keep += it; }
+               if(it.size() > 2 && strchr(most ? "CSAH" : "CSAQHBFTU", toupper((unsigned char)it[0]))) { if(!keep.empty()) keep += ','; keep += it; }
             }
             int c = pbx_mc_popup(title.c_str(), keep, f.size() > 1 ? atoi(f[1].c_str()) : 1, f.size() > 4 ? atoi(f[2].c_str()) : 0, f.size() > 4 ? atoi(f[3].c_str()) : 0);
             if(c == 'S') return 1;
@@ -733,6 +886,18 @@ bool pbx_mystic_editor(const std::string& to, std::string& subj, const std::vect
    fclose(f);
    subj = e.subj;
    return r == 1;                                            /* a draft: MSGTMP kept, not posted */
+}
+
+/* a post for a social network in the same editor: paragraphs, and the characters that are left in the place of the subject.
+   false = aborted or empty.  Nothing is kept when the caller hangs up */
+bool pbx_edit_post(const std::string& to, const std::string& note, size_t most, std::string& text)
+{
+   Editor e;
+   e.to = to; e.note = note; e.most = most; e.first = text;
+   const bool ok = e.run() == 1;
+   pbx_mc_cls();
+   if(ok) text = e.postText();
+   return ok && !text.empty();
 }
 
 /* ---------------------------------------------------------------- posting */

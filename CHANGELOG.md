@@ -59,6 +59,9 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
 - The counter beside the line you write a post on has room for four digits; for Facebook it showed 150 instead of 1500 (prompt 850)
 - Menu functions 103 and 105 without data tell the sysop when no posts are waiting. They opened the write screen then;
   a menu item with data `write` opens it for the sysop too
+- Posts for Bluesky and Facebook, and answers to comments, are written in the full screen editor: lines wrap by themselves, Enter
+  starts a new paragraph, and the characters left are in the place of the subject. The sysop rewords a waiting post instead of
+  typing it anew. Callers without ANSI still type line by line
 - Callers can be asked once, after their email address is verified, whether they want access to social media. A yes sets an access flag (S)
   for menus; without it nothing is posted by or about them. The sign-up says what verifying the address is good for. Off until you switch
   it on ([docs/EMAILVAL.md](docs/EMAILVAL.md#two-flags-verified-and-social-media))
