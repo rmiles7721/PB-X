@@ -110,6 +110,8 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
   "3.11 for Workgroups" lost its 3.11, and "Pack [1994] of games" everything up to the bracket
 - The new files scan lists files with small letters in their name and files with long names; it left them out. It lists all new files
   of an area, not only the first 200, and no longer those dated after tomorrow, which were new in every scan (scripts too: `get_list`)
+- In the new files scan each area with new files has a screen of its own, and a caller can go back to the area's earlier screens to
+  tag a file there: P, Up, Left or PgUp at the prompt (new prompt 934). In all file lists a size from 10 MB up no longer runs into the date
 - A file area's minimum age counts for callers on a terminal too: area lists, file lists, searches, new files, viewing, downloads, tagged
   files and scripts. Before, only the web site, FTP and file requests went by it. Without a birth date on record a caller is too young,
   and so is a sysop. Listing the current area, or an area named in a menu, looks at its level now as well

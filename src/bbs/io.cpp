@@ -323,12 +323,22 @@ fossilio::flush()
    }
 }
 
+std::string *pbx_io_record = nullptr;    // PB-X: a copy of what is sent, to show it again later
+
 fossilio&
 fossilio::operator<<(char c)
 {
    if(pbx_fit_take(c)) return *this;      // PB-X: part of a prompt on a narrow screen
 
    if(c=='\f' && !cls_mode && user_recnr>=0 && !SCREEN.inEscape()) return *this;
+
+   struct Once                            // what is added below isn't kept: it is added again
+   {
+      std::string *r = pbx_io_record;
+      ~Once() { pbx_io_record = r; }
+   } once;
+   if(once.r && byte(c) != 255) *once.r += c;
+   pbx_io_record = nullptr;
 
    if(c=='\f' && !SCREEN.inEscape())
    {
@@ -1263,6 +1273,8 @@ pbx_poll_key(const char *hotkeys)
    return behind > 0 ? byte(behind) : 0;
 }
 
+char pbx_back_key = 0;
+
 byte
 fossilio::wait(char *s_in, bool next)
 {
@@ -1281,6 +1293,7 @@ fossilio::wait(char *s_in, bool next)
       {
          int behind, key = pbx_mc_after_esc(behind);
          if(next && (key == MK_RIGHT || key == MK_DOWN || key == MK_PGDN)) return '\r';
+         if(pbx_back_key && (key == MK_LEFT || key == MK_UP || key == MK_PGUP)) return pbx_back_key;
          if(behind <= 0) continue;
          k = toupper(behind);
       }

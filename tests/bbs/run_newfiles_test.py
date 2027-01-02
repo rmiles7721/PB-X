@@ -12,10 +12,10 @@ os.makedirs(B + '/DATA', exist_ok=True); os.makedirs(L)
 shutil.copy(TH + '/ENGLISH.TXT', L); shutil.copytree(TH + '/MENUS', L + '/MENUS'); shutil.copytree(TH + '/TXTFILES', L + '/TXTFILES')
 subprocess.check_call([TXT, 'txt2lang', L + '/ENGLISH.TXT', L + '/ENGLISH.PBL'], stdout=subprocess.DEVNULL)
 import glob, zipfile
-ITEMS = ((1, 37, '*'), (2, 37, '1-9'), (3, 37, '* /FG=7'), (4, 37, '2'), (5, 37, '* 2 -1'), (6, 37, 'X'), (7, 60, 'FSCAN SCAN'), (8, 60, 'FSCAN AREAS'), (9, 37, '/LIST=C:\\PB\\NONE.X *'), ('B', 37, '1200'))
+ITEMS = ((1, 37, '*'), (2, 37, '1-9'), (3, 37, '* /FG=7'), (4, 37, '2'), (5, 37, '* 2 -1'), (6, 37, 'X'), (7, 60, 'FSCAN SCAN'), (8, 60, 'FSCAN AREAS'), (9, 37, '/LIST=C:\\PB\\NONE.X *'), ('B', 37, '1200'), ('D', 37, '1 3'))
 open(L + '/MENUS/TOP.MNU', 'w', newline='').write('[Menu]\r\nPrompt = "PICK-ONE:"\r\nColor = 7\r\nHighlight = 3\r\nAttr = 0\r\nRIP = ""\r\n\r\n[Items]\r\n' + ''.join('%s %d 7 "%s" "" terminals=255\r\n' % i for i in ITEMS))
 open(B + '/LIMITS.PRO', 'wb').write(struct.pack('<Hhhh6sHBHHhh3x', 100, 60, 1000, 0, b'TEST', 0, 0, 1000, 0, 0, 60))
-for u in ('Mia Mixed', 'Ann Other'): subprocess.check_call([SN, 'adduser', B, u, 'secret99', '100', u.split()[0], 'ansi'], stdout=subprocess.DEVNULL)
+for u in ('Mia Mixed', 'Ann Other'): subprocess.check_call([SN, 'adduser', B, u, 'secret99', '100', u.split()[0], 'ansi+cls' if u[0] == 'M' else 'ansi'], stdout=subprocess.DEVNULL)
 os.makedirs(B + '/PEX', exist_ok=True)
 with zipfile.ZipFile(glob.glob(os.path.dirname(os.path.abspath(__file__)) + '/../../addons/SSFSCN*.ZIP')[0]) as z: open(B + '/PEX/FSCAN.PEX', 'wb').write(z.read('FSCAN.PEX'))
 p = (B + '/DATA' if os.path.exists(B + '/DATA/CONFIG.PRO') else B) + '/CONFIG.PRO'; d = bytearray(open(p, 'rb').read()); d[1287:1348] = b'C:\\PB\\PEX\\'.ljust(61, b'\0'); open(p, 'wb').write(d)
@@ -26,7 +26,7 @@ with open(B + '/FILECFG.PRO', 'wb') as f:
         f.write(struct.pack('<80s80s80sHIBhhBB4sBBIBBB', b'Dir %d' % n, b'C:\\PB\\FILES\\A%d.BBS' % n, b'C:\\PB\\FILES\\A%d\\' % n, 0, 0, 0, 0, 0, 0, 0, bytes([7 if n < 3 else 1, 0, 0, 0]), 0, 0, 0, 0, 0, q))
         if n not in HAVE: continue
         d = '%s/FILES/A%d' % (B, n); os.makedirs(d); open(d + '/F%04d.ZIP' % n, 'w').write('x'); open(d + '.BBS', 'w').write('F%04d.ZIP A file\r\n' % n)
-MENU = b'PICK-ONE:'
+MENU = b'PICK-ONE:'; PROMPT = rb'|iew '
 fails = 0
 def check(ok, what):
     global fails
@@ -52,8 +52,14 @@ class Call:
         m = re.search(t, s.got)
         if not m: print('no %r in %r' % (t, s.got[-600:])); s.got = b''; return b''
         r, s.got = s.got[:m.end()], s.got[m.end():]; return r
+    def rest(s, key='\r', secs=60):                              # to the menu; key at each prompt
+        t, end = b'', time.time() + secs
+        while MENU not in t and time.time() < end:
+            t += s.until(re.escape(MENU) + PROMPT, False, 5)
+            if MENU not in t: time.sleep(.05); s.send(key)
+        return t
     def scan(s, key):                                           # the areas whose file was listed
-        s.send('%s\r' % key); s.until(rb'MM.DD.YY|ate'); time.sleep(.3); s.send('01012000\r'); t = s.until(re.escape(MENU), True)
+        s.send('%s\r' % key); s.until(rb'MM.DD.YY|ate'); time.sleep(.3); s.send('01012000\r'); t = s.rest()
         return sorted({int(x) for x in re.findall(rb'F(\d{4})\.ZIP', t)})
     def areas(s, *keys):
         s.send('8\r'); t = s.until(rb'Enter = done: ')
@@ -110,10 +116,7 @@ for n in lot + list(when): open(d + '/' + n, 'w').write('x'); os.utime(d + '/' +
 open(B + '/FILES/A1200.BBS', 'w', newline='').write(''.join(('"%s"' % n if ' ' in n else n.upper() if n == 'other.zip' else n) + ' A file\r\n' for n in [*lot, 'past.zip 01-01-2033  5 [0]', 'Future.zip', 'FAR.ZIP', 'GONE.ZIP']))
 c = Call('Mia Mixed')
 try:
-    c.send('B\r'); c.until(rb'MM.DD.YY|ate'); time.sleep(.3); c.send('01012010\r'); t = b''; t0 = time.time()
-    while time.time() - t0 < 60 and MENU not in t:
-        t += c.until(re.escape(MENU) + rb'|ontinue', False, 5); time.sleep(.05)
-        if MENU not in t: c.send('\r')
+    c.send('B\r'); c.until(rb'MM.DD.YY|ate'); time.sleep(.3); c.send('01012010\r'); t = c.rest()
     t = re.sub(rb'\x1b\[[\d;]*[A-Za-z]', b'', t).decode('cp437').lower(); miss = [n for n in lot if n.lower() not in t]
     check(not miss, 'all %d new files are listed, missing: %s' % (len(lot), miss[:5]))
     is_([n for n in ('past.zip', 'future.zip', 'far.zip', 'gone.zip') if n in t], [], 'not the old ones, not those dated in the future, whatever the date in the list')
@@ -143,4 +146,63 @@ ps = [subprocess.Popen([sys.argv[7], '-D' + B, 'listed', '20000101'], stdout=sub
 o = subprocess.run([sys.argv[7], '-D' + B, 'listed', time.strftime('%Y%m%d')], stdout=subprocess.PIPE).stdout.decode('cp437')
 rec = [open(r, 'rb').read() for r in glob.glob(B + '/**/LISTED/*.TXT', recursive=True)]; d = [x for x in rec if b'A1200.BBS' in x][0]
 check('listed|1200|%s|RACE.ZIP' % time.strftime('%Y%m%d') in o and d.count(b'RACE.ZIP') == 1 and '|PAST.ZIP' not in o, 'pbxpost listed, three at once: each name once')
+# each area with new files has its own screen; earlier screens of the area can be had again, and files tagged there
+plain = lambda t: re.sub(rb'\x1b\[[\d;]*[A-Za-z]', b'', t).decode('cp437')
+CLEAR = rb'\x0c|\x1b\[2?J'
+def files(area, n, desc='A file'):
+    for f in glob.glob(B + '/FILES/A%d/*' % area): os.remove(f)
+    names = ['X%d%03d.ZIP' % (area, i) for i in range(n)]
+    for x in names: open(B + '/FILES/A%d/%s' % (area, x), 'w').write('x')
+    open(B + '/FILES/A%d.BBS' % area, 'w', newline='').write(''.join('%s %s\r\n' % (x, desc) for x in names))
+class Scan:
+    def __init__(s, c): s.c = c; c.send('D\r'); c.until(rb'MM.DD.YY|ate'); time.sleep(.3); c.send('01012010\r'); s.next()
+    def next(s, key=''):
+        if key: s.c.send(key)
+        s.raw = s.c.until(re.escape(MENU) + PROMPT, False, 8); time.sleep(.1)
+        try: s.raw += s.c.got + s.c.a.recv(65536)
+        except socket.timeout: s.raw += s.c.got
+        s.c.got = b''; s.at = re.split(CLEAR, s.raw)[-1]; s.text = plain(s.at)
+        s.names = re.findall(r'X\d{4,}\.ZIP', s.text); s.letters = re.findall(r'(?:^|[\s])(\S) X\d+\.ZIP', s.text); s.menu = MENU in s.raw; return s
+c = Call('Mia Mixed')
+try:
+    files(1, 2); files(3, 2); s = Scan(c)
+    check(s.names == ['X1000.ZIP', 'X1001.ZIP'] and 'rev' not in s.text and 'Continue' in s.text, 'the first area alone, and a prompt: %r' % s.text[-300:])
+    s.next('\r'); check(len(re.split(CLEAR, s.raw)) > 1 and s.names == ['X3000.ZIP', 'X3001.ZIP'] and s.letters == ['A', 'B'] and 'Dir 3' in s.text and 'Dir 1' not in s.text and 'End of list' in s.text, 'an empty screen for the second: %r' % s.text[-400:])
+    check(s.next('\r').menu, 'the end')
+    s = Scan(c).next('N'); check(s.menu and not s.names, 'No ends the scan')
+    s = Scan(c).next('C'); check(s.names == ['X3000.ZIP', 'X3001.ZIP'] and len(re.split(CLEAR, s.raw)) == 1 and 'End of list' in s.text, 'Continuous: no pause, nothing is cleared: %r' % s.text[-300:]); s.next('\r')
+    for n in range(18, 25):
+        files(1, n); s = Scan(c); got = []
+        while not s.menu and len(got) < 9: got.append(s.names); s.next('\r')
+        check([x for g in got for x in g] == ['X1%03d.ZIP' % i for i in range(n)] + ['X3000.ZIP', 'X3001.ZIP'] and all(got), '%d files: each once, no prompt without files: %s' % (n, [len(g) for g in got]))
+    files(1, 60); s = Scan(c); one = s.names; l1 = s.letters; s.next('\r'); two = s.names; l2 = s.letters
+    check(len(one) > 15 and len(two) > 15 and '[P]rev' in s.text, 'a second screen can go back: %r' % s.text[-90:])
+    s.next('P'); check((s.names, s.letters) == (one, l1) and 'Dir 1' in s.text and 'rev' not in s.text, 'P: the first again, with its letters: %s' % s.names[:2])
+    s.next('\r'); check((s.names, s.letters) == (two, l2), 'and the second again: %s %s, was %s %s' % (s.names, s.letters, two, l2))
+    s.next('\x1b[A'); check(s.names == one, 'Up goes back'); s.next('\x1b[B'); check(s.names == two, 'Down goes on')
+    s.next('\x1b[D'); check(s.names == one, 'Left goes back')
+finally: c.end()
+def tag(k):
+    c.send('T'); c.until(rb'characters:'); time.sleep(.3); c.send(k); time.sleep(.3); c.send('\r'); t = plain(c.until(rb'tagged')); time.sleep(.3); return t
+c = Call('Mia Mixed')
+try:
+    s = Scan(c); s.next('\r'); s.next('\r'); three = s.names; l3 = s.letters; s.next('\x1b[5~'); s.next('\x1b[5~'); check(s.names == one, 'PgUp twice: the first of three')
+    tag('C'); s.next('\r'); check('Continue' in s.text, 'the prompt again')
+    s.next('\x1b[6~'); s.next('\x1b[6~'); check((s.names, s.letters) == (three, l3), 'back on the third')
+    t = tag(l3[0]); check('2' in t, 'two tagged: %r' % t[-80:]); time.sleep(.3); s.next('\r')
+finally: c.end()
+c = Call('Mia Mixed')
+try:
+    s = Scan(c); s.next('\r'); s.next('P'); s.next('C'); check([x for x in s.names if x.startswith('X1')] == ['X1%03d.ZIP' % i for i in range(60)][len(one):] and 'X3001.ZIP' in s.names and 'End of list' in s.text, 'Continuous on an earlier screen: the rest, once: %d' % len(s.names)); check(s.next('\r').menu, 'done')
+    files(3, 30); files(1, 1); s = Scan(c); s.next('\r'); a3 = s.names; s.next('\r'); b3 = s.names; check('End of list' in s.text and '[P]rev' in s.text, 'the end of the list can go back too')
+    s.next('P'); check(s.names == a3 and 'End of list' not in s.text and 'Continue' in s.text, 'from the end: an earlier screen'); s.next('\r'); check(s.names == b3 and 'End of list' in s.text, 'and the end again'); s.next('P'); check(s.next('N').menu, 'No there')
+finally: c.end()
+c = Call('Mia Mixed', ':40:25')
+try:
+    files(1, 30); s = Scan(c); w1 = s.names; s.next('\r'); w2 = s.names; s.next('P'); check(w1 and w2 and s.names == w1 and max(len(x.strip('\r')) for x in s.text.split('\n')) < 41, '40 columns: back to the first: %r' % s.text[-200:])
+finally: c.end()
+c = Call('Ann Other')
+try:
+    files(1, 2); files(3, 2); s = Scan(c).next('\r'); check(s.names[-2:] == ['X3000.ZIP', 'X3001.ZIP'] and len(re.split(CLEAR, s.raw)) == 1, 'who has clear screens off gets none')
+finally: c.end()
 print('%d failed' % fails); sys.exit(1 if fails else 0)

@@ -194,12 +194,82 @@ static char more_or_number()
 // reset=-2 -> increment, never stop (PB-X)
 //----------------------  
 
+// PB-X: how full the screen is, and "Continuous" at a More prompt
+static int  linecount  = 0;
+static bool continuous = FALSE;
+
+
+
+// PB-X: the More prompt (was in linecounter())
+static int ask_more()
+{
+     char rep;
+
+
+     if ( io.more_func )
+     {
+          rep  =  char( ( *io.more_func ) () );
+     }
+     else
+     {
+          byte oldcolor = SCREEN.attrib();
+
+          
+          
+
+          const int before = pbx_fit_lines;
+          io << S_MORE;
+
+
+          // PB-X: what is on the screen, not the text's length: with
+          // colour codes that is too much, and with |DFp132| (the
+          // prompt in a file of its own) too little - the rest stayed
+          int  prompt_len  =  SCREEN.getX() - 1;
+
+
+          if ( pbx_more_number )
+               rep  =  more_or_number();
+          else
+               rep  =  wait_language_hotkeys( K_MORE, TRUE, TRUE );
+
+
+          if ( pbx_fit_lines > before )                 // PB-X: more than one line on a narrow screen
+               pbx_fit_wipe( before );
+          else
+          io  <<  '\r' 
+              <<  String( ' ', prompt_len ) 
+              <<  '\r';
+
+          io.fullcolor( oldcolor );
+
+          io.show_remote = TRUE;
+
+    
+     }
+
+   
+     if ( rep == '\r' ) 
+     {
+          rep = 0;
+     }
+
+
+     if ( rep == 2 )
+     {
+          continuous = TRUE;
+          rep        = 0;
+     }
+
+
+     linecount = 0;
+
+     return rep;
+}
+
+
+
 int linecounter( int reset )  
 {
-     static int  linecount  = 0;
-     static bool continuous = FALSE;
-
-
      if ( reset >= 0 )
      {
           linecount  = reset;
@@ -227,71 +297,24 @@ int linecounter( int reset )
                            &&  !continuous  
                            &&  pause_mode )
      {
-          char rep;
-
-
-          if ( io.more_func )
-          {
-               rep  =  char( ( *io.more_func ) () );
-          }
-          else
-          {
-               byte oldcolor = SCREEN.attrib();
-
-               
-               
-
-               const int before = pbx_fit_lines;
-               io << S_MORE;
-
-
-               // PB-X: what is on the screen, not the text's length: with
-               // colour codes that is too much, and with |DFp132| (the
-               // prompt in a file of its own) too little - the rest stayed
-               int  prompt_len  =  SCREEN.getX() - 1;
-
-
-               if ( pbx_more_number )
-                    rep  =  more_or_number();
-               else
-                    rep  =  wait_language_hotkeys( K_MORE, TRUE, TRUE );
-
-
-               if ( pbx_fit_lines > before )                 // PB-X: more than one line on a narrow screen
-                    pbx_fit_wipe( before );
-               else
-               io  <<  '\r' 
-                   <<  String( ' ', prompt_len ) 
-                   <<  '\r';
-
-               io.fullcolor( oldcolor );
-
-               io.show_remote = TRUE;
-
-         
-          }
-
-        
-          if ( rep == '\r' ) 
-          {
-               rep = 0;
-          }
-
-
-          if ( rep == 2 )
-          {
-               continuous = TRUE;
-               rep        = 0;
-          }
-
-
-          linecount = 0;
-
-          return rep;
+          return ask_more();
      }
 
 
      return 0;
+}
+
+
+
+// PB-X: the end of a part that has a screen of its own.  1 = the caller said No, 0 = go on with an empty
+//       screen, 2 = go on without one: the caller said Continuous, or never has More prompts
+int linecounter_part()
+{
+     if ( continuous  ||  ! pause_mode ) return 2;
+
+     if ( linecount  &&  ask_more() ) return 1;          // 0: the screen was full, that was asked just now
+
+     return continuous ? 2 : 0;
 }
 
 

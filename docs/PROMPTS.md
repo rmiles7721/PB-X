@@ -490,3 +490,4 @@ screen, month names, and what add-ons print (they have their own settings).
 | 931 | FACE_WHY | over a waiting post that Facebook didn't take: &1 what it said |
 | 932 | SOCIAL_LEFT | writing a post in the editor, in the place of the subject: &1 characters left |
 | 933 | SOCIAL_PUBLIC | under a post before the question, and over the editor without the theme's MSG_EDITOR |
+| 934 | FL_BACK | new files scan, after prompts 134 and 347 when the area has a screen before this one; its key goes back (Up, Left and PgUp do too) |

@@ -89,16 +89,67 @@ static bool eol = FALSE;
 
 void pbx_view_tagged(TagFile& t);          // PB-X: pbx_fileview.cpp
 
+/* PB-X: the new files scan keeps the screens of the area it is in, so that the caller can go back to one and tag a
+   file there.  Each has the letters it was shown with. */
+namespace {
+struct Page { std::string text; byte attr; std::vector<TagFile> tags; };
+bool              paged = false;
+std::vector<Page> pages;
+std::string       page_text;             /* the one that is being shown */
+byte              page_attr = 7;
+
+void pages_end()
+{
+   paged = false;
+   pages.clear();
+   page_text.clear();
+   pbx_io_record = nullptr;
+}
+
+/* an area starts: head = what is on its first screen already */
+void pages_begin(const std::string& head, byte attr)
+{
+   pages_end();
+   paged = true;
+   page_text = head;
+   page_attr = attr;
+   pbx_io_record = &page_text;
+}
+
+void page_tags(const Page& p)
+{
+   num_local_tags = int(p.tags.size());
+   std::copy(p.tags.begin(), p.tags.end(), local_tags);
+}
+
+void page_show(const Page& p, bool clear)
+{
+   const bool was = stopped;
+   if(clear) io << (cls_mode ? "\f" : "\n");
+   io.fullcolor(p.attr);
+   for(char c : p.text) io << c;
+   stopped = was;
+   page_tags(p);
+}
+}
+
 static int
 filelist_more()
 {
+   // PB-X: the screen that is full now; "at" = the one the caller looks at
+   std::string *const record = pbx_io_record;
+   pbx_io_record = nullptr;
+   size_t at = 0;
+   if(paged)
+   {
+      if(!page_text.empty() || pages.empty()) pages.push_back({ page_text, page_attr, std::vector<TagFile>(local_tags, local_tags + num_local_tags) });
+      page_text.clear();
+      at = pages.size() - 1;
+   }
+
    // PB-X: V = view a file.  A theme that puts its own key after Tag and Edit
    //       in prompts 134 / 347 has the word in its text already; for the
    //       others PB-X adds the key V and prompt 494.
-   String keys = eol ? K_END_OF_LIST_TAG : K_MORE_TAG;
-   const int viewkey = eol ? 3 : 5;
-   bool addview = keys.len() == viewkey;
-   if(addview) keys << 'V';
 
    int rep;
    int i;
@@ -107,6 +158,23 @@ filelist_more()
 
    for(;;)
    {
+      const bool eol = ::eol && (!paged || at + 1 == pages.size());        // on an earlier screen there is more to come
+      String keys = eol ? K_END_OF_LIST_TAG : K_MORE_TAG;
+      const int viewkey = eol ? 3 : 5;
+      bool addview = keys.len() == viewkey;
+      if(addview) keys << 'V';
+
+      int backkey = -1;
+      pbx_back_key = 0;
+      if(paged && at > 0)
+      {
+         char k = char(toupper(*K_FL_BACK ? *K_FL_BACK : 'P'));
+         if(strchr(keys, k)) k = 1;                       // the theme has that key for something else: only the arrows
+         backkey = keys.len();
+         keys << k;
+         pbx_back_key = k;
+      }
+
       const int before = pbx_fit_lines;
 
       if(eol)
@@ -115,6 +183,7 @@ filelist_more()
          io << S_MORE_TAG;
 
       if(addview) io << S_FV_VIEW_KEY;
+      if(pbx_back_key > 1) io << S_FL_BACK;
 
       if(eol)
          rep = wait_language_hotkeys(keys);
@@ -124,7 +193,16 @@ filelist_more()
       if(pbx_narrow()) pbx_fit_wipe(before);
       else io << '\r' << String(' ',79) << '\r';
 
+      pbx_back_key = 0;
+
       if(rep == '\r') rep = 0;
+
+      if(backkey >= 0 && rep == backkey)
+      {
+         io.show_remote = TRUE;
+         page_show(pages[--at], true);
+         continue;
+      }
 
       if(rep == (eol ? 1 : 3))
       {
@@ -208,6 +286,8 @@ filelist_more()
          {
             pbx_view_tagged(local_tags[j]);
 
+            if(paged) { page_show(pages[at], true); continue; }
+
             // the files that were on the screen, with their letters again
             int first = num_local_tags > last_tag && last_tag > 0 ? last_tag : 0;   // the letters go round
             int show  = user.screenLength - 4;
@@ -227,6 +307,8 @@ filelist_more()
 
          edit_taglist();
 
+         if(paged) { page_show(pages[at], true); continue; }
+
          io << "\f\7";
 
          rep = 0;
@@ -239,6 +321,23 @@ filelist_more()
       }
       else
       {
+         if(rep == 0 && paged && at + 1 < pages.size())       // PB-X: from an earlier screen to the next
+         {
+            io.show_remote = TRUE;
+            page_show(pages[++at], true);
+            continue;
+         }
+
+         if(rep == 2 && paged)                                // PB-X: Continuous: the rest of what was shown, then on
+         {
+            io.show_remote = TRUE;
+            while(at + 1 < pages.size()) page_show(pages[++at], false);
+            pages_end();
+            if(::eol) { rep = 0; continue; }
+            pbx_io_record = nullptr;
+            break;
+         }
+
          if(rep >= 0 && rep <= 2) break;
       }
 
@@ -247,6 +346,12 @@ filelist_more()
    io.show_remote = TRUE;
 
    io.fullcolor(oldcolor);
+
+   if(paged)
+   {
+      page_attr = SCREEN.attrib();
+      pbx_io_record = record;
+   }
 
    return rep;
 }
@@ -641,6 +746,8 @@ void new_files( char *data )
      char *line          =  new char[ 500 ];
      bool  interrupted   =  FALSE;
      int nshown = 0;                              // PB-X: the areas are counted: 1, 2, 3 ...
+     bool shown = false;                          // PB-X: an area had new files
+     int  go    = pause_mode ? 0 : 2;             // PB-X: linecounter_part(): 2 = no pauses
      int   prev_arealen  =  1;
 
 
@@ -678,9 +785,14 @@ void new_files( char *data )
           }
 
 
+          static std::string head;                    // PB-X: the heading, for the first screen of the area
+          byte        head_attr = SCREEN.attrib();
+
+          pbx_io_record = & head;
           prev_arealen  =  display_areaname( ++nshown,
                                              fa.name,
                                              prev_arealen );
+          pbx_io_record = nullptr;
 
           if ( stopped )
           {
@@ -745,6 +857,44 @@ void new_files( char *data )
                          found = TRUE;
 
 
+                         // PB-X: each area with new files has a screen of its own, unless the caller said Continuous
+                         if ( linefeed  &&  shown )
+                         {
+                              if ( pbx_narrow() ) pbx_fit_wipe( pbx_fit_lines );
+                              else                io << '\r' << String( ' ', 79 ) << '\r';
+
+                              go = linecounter_part();
+
+                              if ( go == 1 )
+                              {
+                                   interrupted = TRUE;
+
+                                   break;
+                              }
+
+                              if ( go == 0 )
+                              {
+                                   clear_tags();
+                                   io << ( cls_mode ? "\f" : "\n" );
+                                   linecounter( 0 );
+                              }
+
+                              head.clear();
+                              head_attr     = SCREEN.attrib();
+                              pbx_io_record = & head;
+                              prev_arealen  = display_areaname( nshown, fa.name, 1 );
+                              pbx_io_record = nullptr;
+                         }
+
+                         if ( linefeed )
+                         {
+                              if ( go == 0 ) pages_begin( head, head_attr );
+                              else           pages_end();
+                         }
+
+                         shown = true;
+
+
                          if ( linefeed )
                          {
                               io << '\n';
@@ -807,6 +957,8 @@ void new_files( char *data )
                     }
                }
           }
+
+          pbx_io_record = nullptr;                // PB-X: the names of the next areas aren't part of this one's screen
      }
 
 
@@ -814,6 +966,7 @@ void new_files( char *data )
 
 
      io.more_func = NULLFUNC;
+     pbx_io_record = nullptr;
 
 
      if ( ! interrupted )
@@ -826,6 +979,8 @@ void new_files( char *data )
           }
 
      }
+
+     pages_end();
 }
 
 
@@ -1248,7 +1403,19 @@ bool near displayline( char     *line,
                str  <<  fullcolor_string( cfg.listColorSize );
 
 
-               if ( ( size + 512L )  /  1024L  >  1000L )
+               // PB-X: always a space before it: "28.7M" and "1000k" ran into the date
+               if ( size  >=  1000L * 1024L * 1024L )
+               {
+                    str  <<  form( "%2ld.%1ldG ",
+                                   size  /  1073741824L,
+                                   size  %  1073741824L  /  1024L  *  10L  /  1048576L );
+               }
+               else if ( size  >=  10L * 1024L * 1024L )
+               {
+                    str  <<  form( "%4ldM ",
+                                   ( size + 524288L )  /  1048576L );
+               }
+               else if ( ( size + 512L )  /  1024L  >=  1000L )
                {
                     str  <<  form( "%2ld.%1ldM ",
                                    ( size + 512L )  /    1024L / 1024L,
