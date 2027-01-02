@@ -264,11 +264,40 @@ PbxLightbar::shown(const char *name)
          p.seen = true;
 }
 
+static std::vector<unsigned short>
+cells(int x, int y, int w)
+{
+   const word *c = y < tsw_vsize ? tsw_cells(y + SCREEN.minY - 1) : NULL;
+   std::vector<unsigned short> v;
+   for(; w > 0; x++, w--) v.push_back(c && x > 0 ? c[x + SCREEN.minX - 2] : word(0x0720));
+   return v;
+}
+
+/* " G " on a colour of its own, also with half blocks for its ends, and at most one blank before the item: how many
+   characters from there to the item.  Without one: 1 when there is a blank before the item, for the bar's round end */
+static int
+key_box(int x, int y)
+{
+   const int most = std::min(10, x - 1);
+   const std::vector<unsigned short> c = cells(x - most, y, most);
+   auto at = [&](int back) { return back <= most ? c[size_t(most - back)] : 0; };
+   int i = (at(1) & 0xff) == ' ' && !(at(1) >> 12) ? 2 : 1, n = 0;
+   const int blank = i - 1;
+   auto half = [&](int c, int to) { return (at(i) & 0xff) == c && !(at(i) >> 12) && (!to || (at(i) >> 8 & 15) == to) ? 1 : 0; };
+   i += half(0xdd, 0);
+   const int back = at(i) >> 12;
+   bool letter = false;
+   for(; back && at(i) >> 12 == back && (at(i) & 0xff) >= ' ' && (at(i) & 0xff) < 127; i++, n++) letter = letter || (at(i) & 0xff) > ' ';
+   i += half(0xde, back);
+   if(!letter || n > 5) return blank;
+   return i <= most && (at(i) & 0xff) == ' ' && !(at(i) >> 12) ? i : i - 1;      /* and the blank before it, for the round end */
+}
+
 void
 PbxLightbar::places(const std::function<void(int x, int y, int w)>& each) const
 {
    for(const Picture& p : pictures)
-      if(p.seen) for(const Bar& b : p.bars) each(b.x, b.y, b.w);
+      if(p.seen) for(const Bar& b : p.bars) { const int k = key_box(b.x, b.y); each(b.x - k, b.y, b.w + k); }
 }
 
 void
@@ -283,7 +312,8 @@ PbxLightbar::ready(const std::function<bool(const std::string&)>& can)
    if(sel < 0) return;
    PbxFitPause fit;
    io.flush();                               /* the screen in memory has the caller's size */
-   paint(true);
+   cover();
+   if(!draw()) paint(true);
    io.flush();
 }
 
@@ -306,23 +336,41 @@ PbxLightbar::used(const std::string& key)
 }
 
 /* ------------------------------------------------------------- the bar */
+/* keeps what the bar will cover */
+void
+PbxLightbar::cover()
+{
+   const Bar& b = bars[size_t(sel)];
+   under = cells(b.x, b.y, b.w);
+   box = key_box(b.x, b.y);
+   tried = drawn = false;
+}
+
+/* the bar as a picture, when the menu is one (PbxHdMenu::bar) */
+bool
+PbxLightbar::draw()
+{
+   const Bar& b = bars[size_t(sel)];
+   tried = true;
+   if(!picture_bar) return false;
+   std::vector<unsigned short> all = cells(b.x - box, b.y, box);
+   all.insert(all.end(), under.begin(), under.end());
+   return drawn = picture_bar(b.x - box, b.y, all, box, b.color);
+}
+
 void
 PbxLightbar::paint(bool on)
 {
    const Bar& b = bars[size_t(sel)];
    const int cx = SCREEN.getX(), cy = SCREEN.getY();
    const byte ca = SCREEN.attrib();
-   int w = b.w;
-   if(b.y >= rows && b.x + w - 1 >= cols) w--;                 /* a character in the last place of the screen scrolls it */
-   if(on)
-   {
-      const word *c = b.y < tsw_vsize ? tsw_cells(b.y + SCREEN.minY - 1) : NULL;
-      under.clear();
-      for(int x = b.x; x < b.x + w; x++) under.push_back(c ? c[x + SCREEN.minX - 2] : word(0x0720));
-   }
-   io << form("\x1b[%d;%dH", b.y, b.x);
+   std::vector<unsigned short> row = under;
+   if(b.y >= rows && b.x + b.w - 1 >= cols) row.pop_back();    /* a character in the last place of the screen scrolls it */
+   const int before = !on && drawn ? box : 0;                  /* the picture was over the key too */
+   if(before) { const std::vector<unsigned short> k = cells(b.x - before, b.y, before); row.insert(row.begin(), k.begin(), k.end()); }
+   io << form("\x1b[%d;%dH", b.y, b.x - before);
    int last = -1;
-   for(unsigned short cell : under)
+   for(unsigned short cell : row)
    {
       const int a = on ? b.color : cell >> 8;
       const unsigned char c = (unsigned char)(cell & 0xFF);
@@ -365,7 +413,11 @@ PbxLightbar::move(int k)
    paint(false);
    sel = to;
    at = bars[size_t(sel)].key;
-   paint(true);
+   cover();
+   /* one step: the picture at once.  An arrow key held down: plain bars until it is let go (wait) */
+   const bool single = g_arrows.empty() && ms_since(moved) > 150;
+   moved = Clock::now();
+   if(!single || !draw()) paint(true);
    io.flush();
 }
 
@@ -406,6 +458,7 @@ PbxLightbar::wait(const char *hotkeys, long seconds)
          start = Clock::now();
          continue;
       }
+      if(sel >= 0 && !tried && g_state == NONE && ms_since(moved) > 150) { draw(); io.flush(); }
       if(!pbx_matrix_on && pbx_mail_waiting()) return AGAIN;
       if(seconds > 0 && g_state == NONE && ms_since(start) >= seconds * 1000) return TIMER;
       if(ms_since(info) > 5000) { update_display(); info = Clock::now(); }

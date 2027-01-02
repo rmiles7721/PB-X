@@ -8,6 +8,7 @@
  */
 #include "../addons/haview/sixel.cpp"
 #include "pbx_sixel.hpp"
+#include "../web/font8x16.hpp"
 
 namespace
 {
@@ -96,4 +97,45 @@ std::string sixel_over(const std::string& file, int cols, int rows, int cellW, i
    std::vector<char> see(im.size());
    for(int y = 0; y < h; y++) for(int x = 0; x < w; x++) see[size_t(y) * size_t(w) + size_t(x)] = !hole[size_t(y / cellH) * size_t(cols) + size_t(x / cellW)];
    return encode(im, w, h, colors, see);
+}
+
+std::string sixel_bar(const std::string& file, const std::vector<unsigned short>& cells, int box, unsigned char color, int cellW, int cellH)
+{
+   static const unsigned char VGA[16][3] = { {0,0,0}, {0,0,170}, {0,170,0}, {0,170,170}, {170,0,0}, {170,0,170}, {170,85,0}, {170,170,170},
+      {85,85,85}, {85,85,255}, {85,255,85}, {85,255,255}, {255,85,85}, {255,85,255}, {255,255,85}, {255,255,255} };
+   static const unsigned char KEY[3] = { 255, 205, 70 }, BLACK[3] = { 0, 0, 0 };
+   const int END = 16, H = 16, n = int(cells.size()), w = n * 8;
+   int bw = 0, bh = 0, comp = 0;
+   if(n < 1 || n > 255 || cellW < 1 || cellH < 1 || file.size() > 1u << 20) return "";
+   const unsigned char *f = reinterpret_cast<const unsigned char *>(file.data());
+   if(!stbi_info_from_memory(f, int(file.size()), &bw, &bh, &comp) || bw < 3 * END || bw > 4096 || bh < 8 || bh > 64) return "";
+   unsigned char *p = stbi_load_from_memory(f, int(file.size()), &bw, &bh, &comp, 4);
+   if(!p) return "";
+
+   int last = n;
+   while(last > box + 1 && ((cells[size_t(last - 1)] & 0xff) == ' ' || !(cells[size_t(last - 1)] & 0xff))) last--;
+   const int len = std::max(2 * END, std::min(n, last + 1) * 8), mid = bw - 2 * END;
+   std::vector<unsigned char> im(size_t(w) * size_t(H) * 4, 255);
+   auto put = [&](int x, int y, const unsigned char *c) { if(x >= 0 && x < w && y >= 0 && y < H) std::copy(c, c + 3, &im[size_t(y * w + x) * 4]); };
+   for(int y = 0; y < H; y++) for(int x = 0; x < w; x++)
+   {
+      const unsigned char *back = VGA[cells[size_t(x / 8)] >> 12 & 15];
+      if(x / 8 < box) back = BLACK;
+      unsigned char c[3] = { back[0], back[1], back[2] };
+      if(x < len)
+      {
+         int from = x < END ? x : x >= len - END ? bw - (len - x) : (x - END) % (2 * mid);
+         if(x >= END && x < len - END) from = END + (from < mid ? from : 2 * mid - 1 - from);      /* there and back: no seams */
+         const unsigned char *s = p + size_t(y * bh / H * bw + from) * 4;
+         for(int i = 0; i < 3; i++) c[i] = static_cast<unsigned char>((s[i] * s[3] + back[i] * (255 - s[3]) + 127) / 255);
+      }
+      put(x, y, c);
+   }
+   stbi_image_free(p);
+   for(int pass = 0; pass < 2; pass++)                                     /* the letters' shadow, then the letters */
+      for(int i = 0; i < n; i++) for(int y = 0; y < H; y++) for(int x = 0; x < 8 && (i >= box || (cells[size_t(i)] & 0xff) < 0xb0); x++)      /* not the blocks around the key */
+         if(FONT8X16[cells[size_t(i)] & 0xff][y] & (0x80 >> x)) put(i * 8 + x + !pass, y + !pass, !pass ? BLACK : i < box ? KEY : VGA[color & 15]);
+
+   std::vector<Pix> pix = scale(im.data(), w, H, n * cellW, cellH, 0);
+   return encode(pix, n * cellW, cellH, 32, {});
 }

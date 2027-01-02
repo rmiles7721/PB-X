@@ -9,6 +9,9 @@ The newest version is on top. How the numbers work: [docs/RELEASES.md](docs/RELE
   the web terminal and others that can show pictures. Items, light bar and prompt stay text. The message reader's heading and
   the "press Enter" prompt can have one too. Menu function 94 `hd` switches
   them on and off ([docs/HD-MENUS.md](docs/HD-MENUS.md)); without the files nothing changes
+- HD pictures for the other screens of a theme too, such as last callers, who's online, goodbye and the backgrounds of add-ons; a
+  light bar that is a picture and moves with the selection, `LIGHTBAR.PNG`; and pictures for a screen's own moving prompt
+  ([docs/HD-MENUS.md](docs/HD-MENUS.md#the-light-bar)). Moving parts of the ANSI screen no longer play on top of an HD picture
 - Menus with a picture can have a light bar: Up, Down, Left, Right and Enter, and the hotkeys as before. A theme switches it on
   for a menu with a small file beside the picture ([docs/MENUKEYS.md](docs/MENUKEYS.md#a-light-bar)); without it nothing changes
 - A theme can have short screens for narrow, low windows such as 40 x 25, `NAME.C40S.ANS`, beside the tall `NAME.C40.ANS`

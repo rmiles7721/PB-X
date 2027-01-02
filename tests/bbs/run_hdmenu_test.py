@@ -129,8 +129,25 @@ def t_enter(B, check):
     c = go('web', b'x'); check(len(c.drawn) == 1 and b'MOVING' in c.got, 'two rows do not fit there on the web page either'); c.end(); open(X + 'WAIT.PNG', 'wb').write(png(24 * 8, 16)); c = go('web', b'x')
     check(len(c.drawn) == 2 and c.where == (28, 24) and b'MOVING' not in c.got, 'one row does: %r' % (c.where,)); c.end()
     for kind in ('icy', 'plain', 'mute'): c = go(kind); check(not c.drawn and b'MOVING-2' in c.got, kind + ': it moves'); c.end()
+def t_bar(B, check):
+    files(B); X = B + '/LANG/ENGLISH/TXTFILES/'; open(X + 'LIGHTBAR.PNG', 'wb').write(png(64, 16)); t = open(X + 'MAIN.ANS', encoding='latin-1', newline='').read(); i = t.index('\x1b[8;3H'); t = t[:i] + t[i:].replace('\x1b[0;35m<', '\x1b[0m ', 1) + '\x1b[8;1H\x1b[0;1;41mB \x1b[0m\x1b[1;1H'; open(X + 'MAIN.ANS', 'w', encoding='latin-1', newline='').write(t)
+    c = HD(B, 'sixel'); check(len(c.drawn) == 2 and c.drawn[-1][3] == (150, 20) and c.where == (0, 7), 'the bar is a picture over the key and the item: %r %r' % (c.drawn[-1][3], c.where)); check(c.bar()[0] == [], 'and no text bar'); at = (c.T.x, c.T.y); check(at == (len('EIGHTY-' + PROMPT) + 1, 21), 'the cursor: %r' % (at,))
+    c.drawn.clear(); time.sleep(.3); c.key(DN, wait=.4); check(len(c.drawn) == 1 and c.where == (3, 8) and c.drawn[-1][3] == (120, 20), 'down: one picture, there: %r' % (c.where,)); check(b'\x1b[8;1H' in c.got and (c.T.x, c.T.y) == at, 'and key and item are text again where it was'); n = len(c.got)
+    c.drawn.clear(); time.sleep(.3); c.key(DN + DN + DN, wait=.5); check(len(c.drawn) < 3 and c.where == (21, 19), 'three at once: not a picture for each, and one at the end: %d %r' % (len(c.drawn), c.where)); check(c.key(b'\r') == ['Z'], 'Enter'); c.end()
+    for kind in ('icy', 'plain'): c = HD(B, kind); check(c.bar()[0] == ['B'], kind + ': the text bar'); c.end()
+    open(X + 'LIGHTBAR.PNG', 'wb').write(png(16, 16)); c = HD(B, 'sixel'); check(len(c.drawn) == 1 and c.bar()[0] == ['B'], 'a picture that is no bar: the text bar'); c.end()
+def t_screens(B, check):
+    X = B + '/LANG/ENGLISH/TXTFILES/'; open(X + 'RAN-G.ANS', 'w').write('\x05\x1b[2J\x1b[1;1H<ran G>\x1b[5;5H|UN\x1b[9;9HEYES'); open(X + 'RAN-G.PNG', 'wb').write(png(640, 320)); open(X + 'RAN-S.PNG', 'wb').write(png(640, 320))
+    c = HD(B, 'sixel'); c.key(b'g', wait=.5); d = c.drawn; every = {(x, y) for x in range(80) for y in range(20)}; check(len(d) == 1 and every - d[0][1] == {(4 + i, 4) for i in range(9)}, 'a screen of its own: drawn, but not over the name on it: %r' % (d and sorted(every - d[0][1])[:12]))
+    c.drawn.clear(); c.key(b's', wait=.5); check(not c.drawn, 'one that is not at the top of the screen: text only'); c.end()
+    c = HD(B, 'icy'); c.key(b'g', wait=.5); check(not c.drawn, 'IcyTerm: text only, lists on it would be under it'); c.end(); c = HD(B, 'plain'); c.key(b'g', wait=.5); check(not c.drawn, 'no pictures'); c.end()
+    # a prompt that moves, on such a screen: what moves over the picture stands still
+    open(X + 'EMPTY.ANS', 'w').write('\x1b[2J\x1b[9;9HEYES'); open(X + 'EMPTY.PNG', 'wb').write(png(640, 320)); anm = '100\n\x1b[20;30HMOVING-1\n:wait 99999\n100\n\x1b[9;9HOOOO\n\x1b[9;9HEYES\n:end \x1b[20;30HMOVING-E\n'; open(X + 'WAIT.ANM', 'w').write(anm)
+    def go(kind='sixel'): c = HD(B, kind); c.drawn.clear(); c.key(b'0', gap=.7, wait=.2); c.pump(.3, 1.2); return c
+    c = go(); check(len(c.drawn) == 1 and b'OOOO' not in c.got and b'MOVING-1' in c.got, 'the prompt is there, the eyes stand still: %d' % len(c.drawn)); c.end(); c = go('plain'); check(b'OOOO' in c.got, 'without the picture they move'); c.end()
+    open(X + 'WAIT.ANM.PNG', 'wb').write(png(96, 32)); open(X + 'WAIT.INI', 'w').write('[HD]\r\nPrompt = 29,20\r\n'); c = go(); check(len(c.drawn) == 2 and c.where == (28, 19) and c.drawn[1][3] == (120, 40), 'the prompt has a picture with its own place: %r' % (c.where,)); c.drawn.clear(); check(c.key(b's') == ['S'], 'a key'); c.end()
 if __name__ == '__main__':
-    bad = []; names = [n for n in ('jxl', 'sixel', 'toggle', 'others', 'sizes', 'header', 'enter') if os.environ.get('PART', n) == n]
+    bad = []; names = [n for n in ('jxl', 'sixel', 'toggle', 'others', 'sizes', 'header', 'enter', 'bar', 'screens') if os.environ.get('PART', n) == n]
     def part(n):
         out = []; ck = lambda ok, t: (out.append((ok, n + ': ' + t)))
         try: globals()['t_' + n](board(D + '/' + n), ck)

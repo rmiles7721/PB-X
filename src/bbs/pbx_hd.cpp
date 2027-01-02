@@ -386,6 +386,74 @@ pbx_hd_prompt(const S& base, int& x, int& cols)
    return rows;
 }
 
+/* a prompt's picture with a place of its own */
+static bool
+prompt_place(const S& base, int& x, int& y)
+{
+   PbxIni ini;
+   const size_t at = base.find_last_of("\\/");
+   const S n = base.substr(at == S::npos ? 0 : at + 1);
+   if(!ini.load((n.substr(0, n.find('.')) + ".INI").c_str()) || stricmp(ini.file.c_str(), (base + ".INI").c_str())) return false;
+   const S v = ini.get("HD", "Prompt");
+   if(v.empty()) return false;
+   if(sscanf(v.c_str(), "%d,%d", &x, &y) == 2 && x > 0 && y > 0) return true;
+   LOG(1, "%s: [HD] Prompt = %.40s is not column,row", ini.file.c_str(), v.c_str());
+   return false;
+}
+
+bool
+pbx_hd_prompt_has(const S& base)
+{
+   int x, y;
+   if(user_recnr < 0 || pbx_matrix_on || stamp(host(base + ".ANM.PNG")).empty() || !pbx_caller_set(PBX_SET_HD) || !prompt_place(base, x, y)) return false;
+   pbx_hd_ask();
+   return pbx_hd_can() && !term.layer;
+}
+
+bool
+pbx_hd_prompt_over(const S& base)
+{
+   int x, y, w, h;
+   if(!pbx_hd_prompt_has(base) || !prompt_place(base, x, y) || !size_of(base + ".ANM", w, h)) return false;
+   const int rows = pbx_term_rows();
+   if(y + h - 1 <= rows && x + w - 1 <= term_cols() && from_cache(base + ".ANM", { { 0, 0, w, h } }, x - 1, y - 1)) return true;
+   const int last = rows - !term.edge;                                /* a Sixel picture on the last row would move the screen up */
+   if(x + w - 1 > term_cols() || y > last) return false;
+   std::vector<bool> hole(size_t(w) * size_t(h), false);
+   for(int r = std::max(0, last - y + 1); r < h; r++) for(int c = 0; c < w; c++) hole[size_t(r) * size_t(w) + size_t(c)] = true;
+   if(y + h - 1 > last && last < rows && x + w - 1 < term_cols())    /* what the text prompt has there doesn't fit the picture */
+   {
+      const int cx = SCREEN.getX(), cy = SCREEN.getY();
+      const byte a = SCREEN.attrib();
+      io << form("\x1b[%d;%dH\x1b[0m", rows, x) << std::string(size_t(w), ' ').c_str() << form("\x1b[%d;%dH", cy, cx);
+      io.fullcolor(a);
+      io.flush();
+   }
+   const S out = sixel(host(base + ".ANM.PNG"), w, h, hole);
+   if(out.empty()) return false;
+   raw("\x1b[" + std::to_string(y) + ";" + std::to_string(x) + "H" + out + "\x1b[" + std::to_string(SCREEN.getY()) + ";" + std::to_string(SCREEN.getX()) + "H");
+   return true;
+}
+
+/* the picture drawn last: where, and the screen under it then */
+static struct { int cols = 0, rows = 0; std::vector<bool> hole; std::vector<unsigned short> text; } drawn;
+
+std::function<bool(int, int)>
+pbx_hd_covers(bool art)
+{
+   if(!drawn.cols || drawn.cols > term_cols() || drawn.rows > pbx_term_rows()) return {};
+   const std::vector<unsigned short> now = screen(drawn.cols, drawn.rows);
+   size_t was = 0, is = 0;
+   for(size_t i = 0; i < now.size(); i++) if(!alike(drawn.text[i], 0x0720)) { was++; if(alike(now[i], drawn.text[i])) is++; }
+   if(!was || is * 2 < was) { drawn.cols = 0; return {}; }           /* another screen now */
+   return [now, art](int x, int y)
+   {
+      if(x < 1 || y < 1 || x > drawn.cols || y > drawn.rows) return false;
+      const size_t i = size_t(y - 1) * size_t(drawn.cols) + size_t(x - 1);
+      return !drawn.hole[i] && alike(now[i], drawn.text[i]) && !(art && alike(now[i], 0x0720));         /* text written there since then has taken it away */
+   };
+}
+
 void
 PbxHdMenu::draw(const std::vector<Place>& text, const char *hotkeys)
 {
@@ -455,7 +523,34 @@ PbxHdMenu::draw(const std::vector<Place>& text, const char *hotkeys)
       if(out.empty()) return;
       raw("\x1b[1;1H" + out + "\x1b[" + std::to_string(cy) + ";" + std::to_string(cx) + "H");
    }
+   drawn.cols = cols; drawn.rows = rows;
+   drawn.hole = hole;
+   drawn.text = screen(cols, rows);
+   pbx_anim_under(pbx_hd_covers());
    over = true;
+}
+
+bool
+PbxHdMenu::bar(int x, int y, const std::vector<unsigned short>& cells, int box, unsigned char color)
+{
+   if(!over || term.layer || !term.sixel || (y >= pbx_term_rows() && !term.edge)) return false;
+   const size_t at = base.find_last_of("\\/");
+   const S png = host(base.substr(0, at == S::npos ? 0 : at + 1) + "LIGHTBAR.PNG"), st = stamp(png);
+   if(st.empty()) return false;
+   static std::map<S, S> made;
+   S key = png + "|" + st + "|" + std::to_string(term.cellW) + "x" + std::to_string(term.cellH) + "|" + std::to_string(box) + "," + std::to_string(color);
+   for(unsigned short c : cells) key += "," + std::to_string(c);
+   auto i = made.find(key);
+   if(i == made.end())
+   {
+      const S s = sixel_bar(contents(png), cells, box, color, term.cellW, term.cellH);
+      if(s.empty()) LOG(1, "%s: not a light bar (a PNG, 48 pixels wide or more)", png.c_str());
+      if(made.size() > 300) made.clear();
+      i = made.emplace(key, s).first;
+   }
+   if(i->second.empty()) return false;
+   raw("\x1b[" + std::to_string(y) + ";" + std::to_string(x) + "H" + i->second + "\x1b[" + std::to_string(SCREEN.getY()) + ";" + std::to_string(SCREEN.getX()) + "H");
+   return true;
 }
 
 void
@@ -463,4 +558,39 @@ PbxHdMenu::leave()
 {
    if(over && term.layer) { io << "\x1b[2J"; io.flush(); }           /* what comes now would be under the picture */
    over = false;
+}
+
+/* ------------------------------------------- other screens: last callers, goodbye, the background of an add-on ... */
+bool PbxHdFile::off = false;
+PbxHdFile::PbxHdFile(bool outermost) : free_(outermost && !off) {}
+PbxHdFile::~PbxHdFile()
+{
+   if(!hd) return;
+   delete hd;
+   g_watch = menu;                                                    /* an item that a menu runs while it is being shown */
+   g_values.swap(values);
+}
+
+void
+PbxHdFile::opened(const S& file)
+{
+   if(!free_ || user_recnr < 0 || pbx_matrix_on || !ansi_mode || file.size() < 5 || stricmp(file.c_str() + file.size() - 4, ".ANS")) return;
+   if(stamp(host(file.substr(0, file.size() - 4) + ".PNG")).empty() || !pbx_caller_set(PBX_SET_HD)) return;
+   /* it has to stand in the upper left corner */
+   const S start = contents(host(file), 200);
+   if((SCREEN.getX() != 1 || SCREEN.getY() != 1) && start.find("\x1b[2J") == S::npos && start.find('\f') == S::npos && start.find("|CL") == S::npos) return;
+   pbx_hd_ask();
+   if(!pbx_hd_can() || term.layer) return;                            /* IcyTerm: the lists that are written on it would be under it */
+   menu = g_watch;
+   values.swap(g_values);
+   hd = new PbxHdMenu;
+   hd->begin();
+}
+
+void
+PbxHdFile::shown()
+{
+   if(!hd) return;
+   hd->shown();
+   hd->draw({}, NULL);
 }
